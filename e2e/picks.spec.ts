@@ -119,6 +119,12 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect(page.getByTestId("mesh-stats")).toBeVisible();
+  // The draft overlay carries the sketch's fixed X/Y references as quiet
+  // dashed lines; the model step overlay does not.
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-sketch-reference-curves",
+    "2",
+  );
 
   // The preview owns the canvas, so the ordinary pick tools are a read-only
   // row. Their shortcuts are inert too: `m` must not open measure behind the

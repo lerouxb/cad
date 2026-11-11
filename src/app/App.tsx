@@ -933,6 +933,35 @@ export function App() {
         activeRegions.length > 0) ||
       ((extrudeDraft !== null || revolveDraft !== null) &&
         activeRegions.length > 0);
+
+    // A draft shows the sketch's fixed X/Y references as quiet dashed lines,
+    // clipped to the drawn extent so the ±1000 mm construction axes never
+    // dominate the model view. They are a view aid, not profile geometry.
+    const draftOpen = extrudeDraft !== null || revolveDraft !== null;
+    const pushDraftReferences = (): void => {
+      if (!draftOpen) return;
+      let extent = 0;
+      for (const curve of curves) {
+        for (const [x, y] of curve.points) {
+          extent = Math.max(extent, Math.abs(x), Math.abs(y));
+        }
+      }
+      const span = Math.max(30, extent * 1.15);
+      curves.push({
+        points: [
+          [-span, 0],
+          [span, 0],
+        ],
+        reference: true,
+      });
+      curves.push({
+        points: [
+          [0, -span],
+          [0, span],
+        ],
+        reference: true,
+      });
+    };
     if (usedProfiles) {
       const seen = new Set<string>();
       const closeRing = (
@@ -988,6 +1017,7 @@ export function App() {
         pushCurve(outer);
         for (const hole of holes) pushCurve(hole);
       }
+      pushDraftReferences();
       return { curves, points: [], fills, ...(frame ? { frame } : {}) };
     }
 
@@ -1028,6 +1058,7 @@ export function App() {
         });
       }
     }
+    pushDraftReferences();
     return {
       curves,
       points: activeSketchFeature.sketch.points.flatMap((point) => {

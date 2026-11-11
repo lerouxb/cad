@@ -86,6 +86,8 @@ export interface SketchOverlayData {
   curves: ReadonlyArray<{
     points: ReadonlyArray<readonly [number, number]>;
     construction?: boolean;
+    /** A fixed X/Y reference axis: quiet and never a profile edge. */
+    reference?: boolean;
   }>;
   points: ReadonlyArray<{
     position: readonly [number, number];
@@ -287,6 +289,9 @@ export class Viewport {
     this.sketchOverlay = overlay;
     this.canvas.dataset.sketchOverlay = overlay ? "on" : "off";
     this.canvas.dataset.sketchCurves = String(overlay?.curves.length ?? 0);
+    this.canvas.dataset.sketchReferenceCurves = String(
+      overlay?.curves.filter((curve) => curve.reference).length ?? 0,
+    );
     this.canvas.dataset.sketchFills = String(overlay?.fills?.length ?? 0);
     // The drawing sits on its plane in world depth, so the body occludes it.
     this.canvas.dataset.sketchDepth = overlay ? "depth" : "";
@@ -1854,7 +1859,9 @@ export class Viewport {
         this.sketch.add(line);
         return line;
       };
-      if (curve.construction) {
+      if (curve.reference) {
+        makeLine(lineMaterial(dim, 1, 0.55, true), 20);
+      } else if (curve.construction) {
         makeLine(lineMaterial(dim, 1.2, 0.85, true), 20);
       } else {
         // The highlighter is the mark; the ink centerline is what makes it
