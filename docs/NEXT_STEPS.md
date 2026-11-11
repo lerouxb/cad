@@ -119,9 +119,14 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     point pick, resolves the nearest sketch line / X/Y reference within a
     plane-local tolerance, and sets the axis without leaving the model. The
     sketch candidate overlay remains behind the foot bridge for precise picks.
-  - [ ] Axis polish: candidate hover/emphasis, the infinite dash-dot axis, the
-    partial-angle end-profile/arc preview and a 3D axis on a model edge (waits
-    for datum axes). Keep the profile-side/angle error visible in the form.
+  - [x] Axis candidates are drawn in the model while the pick is armed: every
+    user line and both X/Y references get the highlighter block + ink; the
+    canvas exposes `data-sketch-axis-candidates`.
+  - [x] The chosen axis is an infinite dashed highlighter+ink line through the
+    sketch plane (`data-draft-axis`), so the profile side is obvious.
+  - [ ] Axis polish: candidate hover, the partial-angle end-profile/arc preview
+    and a 3D axis on a model edge (waits for datum axes). Keep the
+    profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
     tools are read-only, the note reads `profiles · click a region` while
     picking, and the row has the quiet `done`. The `look at sketch` preset and

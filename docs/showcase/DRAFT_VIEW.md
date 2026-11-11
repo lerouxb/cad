@@ -195,14 +195,17 @@ in 3D on the sketch plane.
   references. They are highlighted in axis mode; the region fills are
   decoration. Clicking a candidate sets the axis and returns to the form.
   *Landed:* the model click resolves the nearest line segment / X/Y reference
-  within a small local tolerance (`revolveAxisAtPoint`); candidate hover,
-  emphasis and the infinite axis render are still open.
+  within a small local tolerance (`revolveAxisAtPoint`), and candidates are
+  drawn with the highlighter block + ink. The chosen axis is an infinite dashed
+  highlighter+ink line; candidate hover and the partial-angle preview are still
+  open.
 - **No silent default.** A new revolve opens with no axis; the primary is
   disabled and the hint says to pick one. The study's live scene starts after
   that pick so the preview is visible.
 - **The chosen axis is an infinite dash-dot line** through the sketch plane,
   drawn with the same highlighter block + ink centerline as a selected sketch
-  line. It extends past the sketch so the profile's side is obvious.
+  line. It extends past the sketch so the profile's side is obvious. *Landed:*
+  the line is dashed and extends 1.6× the drawn extent (`data-draft-axis`).
 - **The profile/axis relation is visible.** The profile must be on one side of
   the infinite line or touch it. An axis that crosses the profile is shown in
   cut red with an inline error; the primary is disabled. No profile re-target and

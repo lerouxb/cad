@@ -631,12 +631,14 @@ docs/
   select regions in bulk on the plane, and the preview dims so the plane is
   readable. The model tool row shows `profiles · click a
   region` and a quiet `done` while picking. The axis row is a model point pick
-  (`revolveAxisAtPoint`: nearest sketch line / X/Y reference); the transitional
-  `pick in sketch` foot action still opens the sketch candidate overlay for
-  precise line picks. While that preview owns the
-  canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
-  are disabled and their shortcuts are inert; the row is a read-only readout until the
-  model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's
+  (`revolveAxisAtPoint`: nearest sketch line / X/Y reference), and its
+  candidates get the highlighter block + ink (`data-sketch-axis-candidates`) and
+  the chosen axis is an infinite dashed highlighter+ink line
+  (`data-draft-axis`); the transitional `pick in sketch` foot action still opens the sketch
+  candidate overlay for precise line picks. While that preview owns the
+  canvas, the ordinary tools and filter row are disabled until the profile/axis
+  pick is armed; measure and the filter row stay disabled and their shortcuts
+  are inert. The draft overlay also draws the sketch's
   fixed X/Y references as quiet dashed lines clipped to the drawn extent, so the
   ±1000 mm construction axes never dominate the model view. A faint plane quad padded
   to that extent marks the draft plane under the fills (`data-draft-plane`); it is
