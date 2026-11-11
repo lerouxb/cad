@@ -145,8 +145,9 @@ picking (`auto` stays on the sketch/existing-feature path). Then:
   stage does not switch; `all` / `voids` are in the model form while picking.
 
 This is an in-progress change to the pattern table, not the final app. The single
-candidate (axis/support) is unchanged: it is still a row + `pick`; only its
-candidate lines are rendered in the model view.
+candidate (axis/support) is still a row + `pick`; the revolve axis now picks the
+nearest sketch line or X/Y reference from a model point (`revolveAxisAtPoint`),
+with the sketch candidate overlay still available behind the foot bridge.
 
 ## 5. Single candidate: axis and support
 

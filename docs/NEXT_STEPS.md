@@ -68,11 +68,11 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - [x] View-only stage return (`view 3D`) from the sketch, and a model-side
     `look at sketch` **camera preset** (normal to the plane, still in the
     model). The draft form and profile list stay open and the model overlay
-    fills the selected draft profiles; the form's profile/axis row is the
+    fills the selected draft profiles; the foot `pick in sketch` bridge is the
     stage switch for precise picking.
   - [x] New extrude/revolve drafts and existing revolve editors open on the
-    model with an initial fit; the profile/axis rows still switch to the sketch
-    for precise picking until the model pick mode lands.
+    model with an initial fit; the profile/axis picks work in the model, with
+    the foot bridge kept for precise sketch picks.
   - [x] A background press on an extrude/revolve preview is a no-op (the canvas
     is the orbit surface); footer cancel, Escape and the timeline are the exits.
     Ordinary face/edge picking is suspended while the preview owns the canvas
@@ -115,8 +115,13 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     preview while a pick is active so the plane is readable; the preview is
     solid while tuning values. Region hover emphasizes the face under the
     cursor.
-  - Reuse the axis candidate pick in 3D; show the infinite axis and the
-    profile-side/angle error in the model.
+  - [x] Reuse the axis candidate pick in the model: the axis row arms a model
+    point pick, resolves the nearest sketch line / X/Y reference within a
+    plane-local tolerance, and sets the axis without leaving the model. The
+    sketch candidate overlay remains behind the foot bridge for precise picks.
+  - [ ] Axis polish: candidate hover/emphasis, the infinite dash-dot axis, the
+    partial-angle end-profile/arc preview and a 3D axis on a model edge (waits
+    for datum axes). Keep the profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
     tools are read-only, the note reads `profiles · click a region` while
     picking, and the row has the quiet `done`. The `look at sketch` preset and

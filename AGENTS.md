@@ -630,10 +630,10 @@ docs/
   the cursor is emphasized, the model form offers `all` / `voids`, box/lasso
   select regions in bulk on the plane, and the preview dims so the plane is
   readable. The model tool row shows `profiles · click a
-  region` and a quiet `done` while picking. The axis row still switches to the
-  sketch; a
-  transitional `pick in sketch` foot action keeps that precise surface
-  available for every draft/editor. While that preview owns the
+  region` and a quiet `done` while picking. The axis row is a model point pick
+  (`revolveAxisAtPoint`: nearest sketch line / X/Y reference); the transitional
+  `pick in sketch` foot action still opens the sketch candidate overlay for
+  precise line picks. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
   are disabled and their shortcuts are inert; the row is a read-only readout until the
   model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's

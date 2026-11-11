@@ -88,8 +88,10 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 - **Draft view: the rest of the model picker and controls.** Model profile
   picking's first slice (row `pick`/`done`, click projection,
   toggle/Shift-add, box/lasso, Enter/Escape/Delete), the overlay references/plane quad, framing and presets
-  have landed. Still app UX work tracked in `NEXT_STEPS` item 8: the 3D axis
-  pick and on-geometry height/angle handles (`auto` stays on the
+  have landed, including the in-plane model axis pick. Still app UX work
+  tracked in `NEXT_STEPS` item 8: axis candidate hover/emphasis, the infinite
+  axis and partial-angle preview, a 3D axis on a model edge (waits for datum
+  axes), and on-geometry height/angle handles (`auto` stays on the
   sketch/existing-feature path because a new feature requires an explicit
   profile). The `pick in sketch` foot action is a transitional bridge, not the
   target design. No dependency gap.

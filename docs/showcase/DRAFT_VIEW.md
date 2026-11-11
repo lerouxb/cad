@@ -145,7 +145,8 @@ plane is not a special flat world; it is a plane with a frame.
 > ghosts so the plane is readable and the face under the cursor is emphasized.
 > The model form also offers `all` / `voids` while picking, the model tool row
 > shows `profiles · click a region` with a quiet `done`, and an existing extrude
-> editor picks live, and box/lasso select regions in bulk on the plane. `Auto`
+> editor picks live, box/lasso select regions in bulk on the plane, and the
+> axis row picks the nearest sketch line / X/Y reference in the model. `Auto`
 > stays on the sketch/existing-feature path because a new feature requires an
 > explicit profile. A transitional `pick in sketch` foot action
 > keeps the precise sketch surface available.
@@ -193,6 +194,9 @@ in 3D on the sketch plane.
 - **Candidates:** every sketch line (construction included) and the X/Y
   references. They are highlighted in axis mode; the region fills are
   decoration. Clicking a candidate sets the axis and returns to the form.
+  *Landed:* the model click resolves the nearest line segment / X/Y reference
+  within a small local tolerance (`revolveAxisAtPoint`); candidate hover,
+  emphasis and the infinite axis render are still open.
 - **No silent default.** A new revolve opens with no axis; the primary is
   disabled and the hint says to pick one. The study's live scene starts after
   that pick so the preview is visible.
