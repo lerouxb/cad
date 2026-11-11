@@ -28,6 +28,8 @@ interface FeaturePopoverProps {
   onToggleSymmetric: () => void;
   onOperation: (operation: ExtrudeFeature["operation"]) => void;
   hasBase?: boolean;
+  /** A new draft with no body cannot join; an editor keeps join to show loss. */
+  canJoin?: boolean;
   onEnd: (end: ExtrudeFeature["end"]) => void;
   onSelectProfiles: () => void;
   onRemoveProfile: (index: number) => void;
@@ -68,6 +70,7 @@ export function FeaturePopover({
   onToggleSymmetric,
   onOperation,
   hasBase = true,
+  canJoin = true,
   onEnd,
   onSelectProfiles,
   onRemoveProfile,
@@ -195,6 +198,7 @@ export function FeaturePopover({
           value={feature.operation}
           onChange={onOperation}
           hasBase={hasBase}
+          canJoin={canJoin}
           testIdPrefix="extrude-operation"
         />
       </div>

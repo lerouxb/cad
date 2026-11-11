@@ -334,6 +334,21 @@ describe("document schema", () => {
     expect(addExtrudeFeature(firstOnly, "sketch-1")?.feature.operation).toBe(
       "new",
     );
+
+    // A revolve already makes a body, so the next extrude joins it rather than
+    // starting a second body.
+    const revolved = addRevolveFeature(
+      firstOnly,
+      "sketch-1",
+      [],
+      { kind: "reference", axis: "y" },
+      360,
+      "new",
+      "ccw",
+    );
+    expect(
+      addExtrudeFeature(revolved.doc, "sketch-1")?.feature.operation,
+    ).toBe("join");
   });
 
   it("adds an undoable fillet, validates it and cascades when its source dies", () => {

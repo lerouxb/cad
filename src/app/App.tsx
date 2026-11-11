@@ -1647,6 +1647,20 @@ export function App() {
           isOffsetFaceFeature(feature)),
     );
   }, [buildDoc, activeFeature]);
+  /**
+   * A new extrude appends to the end of history, so its base is the document's
+   * body, not only the prefix through the selected sketch. A new revolve is
+   * inserted after its sketch and uses `hasBaseForForm` instead.
+   */
+  const documentHasBody = useMemo(
+    () =>
+      doc.features.some(
+        (feature) =>
+          feature.suppressed !== true &&
+          (isExtrudeFeature(feature) || isRevolveFeature(feature)),
+      ),
+    [doc],
+  );
 
   // While editing a sketch on a world or datum plane there is no supporting
   // face to project. Show the body that exists at this step as faint projected
@@ -3944,13 +3958,9 @@ export function App() {
     setFilletOpen(false);
     setFilletRadiusBefore(null);
     setActiveFeatureId(source.id);
-    // Default to join when the document already has a body. A join with
-    // nothing to join would be a silent fallback; the draft says "new"
-    // instead. (The new extrude appends after the existing history, so this
-    // looks at the whole document, not just the prefix at the sketch cursor.)
-    const hasBody = current.doc.features.some(
-      (feature) => isExtrudeFeature(feature) && feature.suppressed !== true,
-    );
+    // A new extrude appends to the end of history, so "is there a body to join"
+    // is a document-level question (and a revolve body counts).
+    const hasBody = documentHasBody;
     setExtrudeDraft({
       sketchId: source.id,
       regions: [...regions],
@@ -4031,12 +4041,9 @@ export function App() {
     const source = activeSketchFeature;
     const ids = [...profileSelection];
     if (!source || ids.length === 0) return;
-    const current = getState();
-    const hasBody = current.doc.features.some(
-      (feature) =>
-        (isExtrudeFeature(feature) || isRevolveFeature(feature)) &&
-        feature.suppressed !== true,
-    );
+    // A new revolve is inserted after its sketch, so the prefix through that
+    // sketch is its base. A join with no base is disabled in the form.
+    const hasBody = hasBaseForForm;
     setSupportOpen(false);
     setDatumDraft(null);
     setHistoryNotice(null);
@@ -8201,7 +8208,8 @@ export function App() {
                   end: operation === "cut" ? draft.end : "blind",
                 }))
               }
-              hasBase={hasBaseForForm}
+              hasBase={documentHasBody}
+              canJoin={documentHasBody}
               onEnd={(end) =>
                 updateExtrudeDraft((draft) =>
                   end === "throughAll"
@@ -8253,6 +8261,9 @@ export function App() {
                 direction={revolveDraft.direction}
                 operation={revolveDraft.operation}
                 hasBase={hasBaseForForm}
+                canJoin={
+                  revolveDraft.mode === "new" ? hasBaseForForm : true
+                }
                 isDraft={revolveDraft.mode === "new"}
                 error={revolveDraftError ?? revolvePreviewError}
                 position={popoverPosition}

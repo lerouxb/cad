@@ -391,7 +391,12 @@ export function addExtrudeFeature(
     ...(options.height !== undefined ? { height: options.height } : {}),
   });
   const operation =
-    options.operation ?? (doc.features.some(isExtrudeFeature) ? "join" : "new");
+    options.operation ??
+    (doc.features.some(
+      (feature) => isExtrudeFeature(feature) || isRevolveFeature(feature),
+    )
+      ? "join"
+      : "new");
   const feature = { ...base, operation };
   return {
     doc: { ...doc, features: [...doc.features, feature] },

@@ -25,6 +25,8 @@ interface RevolvePopoverProps {
   direction: "ccw" | "cw";
   operation: ExtrudeOperation;
   hasBase: boolean;
+  /** A new draft with no body cannot join; an editor keeps join to show loss. */
+  canJoin?: boolean;
   isDraft: boolean;
   error?: string | null;
   position: PopoverPosition;
@@ -64,6 +66,7 @@ export function RevolvePopover({
   direction,
   operation,
   hasBase,
+  canJoin = true,
   isDraft,
   error,
   position,
@@ -245,6 +248,7 @@ export function RevolvePopover({
           value={operation}
           onChange={onOperation}
           hasBase={hasBase}
+          canJoin={canJoin}
           testIdPrefix="revolve-operation"
         />
       </div>

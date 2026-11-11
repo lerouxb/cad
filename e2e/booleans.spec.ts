@@ -1,9 +1,24 @@
 import { expect } from "@playwright/test";
 import { collectErrors, resetExample, test, volume } from "./support/app";
-import { clickSketch, dragSketch } from "./support/sketch";
+import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
+});
+
+test("a new extrude defaults to join when a body exists", async ({
+  app: page,
+}) => {
+  const errors = collectErrors(page);
+  await enterSketch(page);
+  await page.getByTestId("new-extrude").click();
+  await expect(page.getByTestId("extrude-operation-join")).toBeEnabled();
+  await expect(page.getByTestId("extrude-operation-join")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByTestId("extrude-cancel").click();
+  expect(errors).toEqual([]);
 });
 
 test("join previews added material", async ({ app: page }) => {
@@ -96,7 +111,7 @@ test("cut previews removed material in red with a ghost cutter", async ({
   expect(errors).toEqual([]);
 });
 
-test("a first feature disables cut and intersect", async ({ app: page }) => {
+test("a first feature disables join, cut and intersect", async ({ app: page }) => {
   const errors = collectErrors(page);
   await page.getByTestId("clear-document").click();
   await page.getByTestId("insert-gap-start").click();
@@ -109,7 +124,11 @@ test("a first feature disables cut and intersect", async ({ app: page }) => {
   await clickSketch(page, 15, 5);
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("extrude-operation-new")).toBeEnabled();
-  await expect(page.getByTestId("extrude-operation-join")).toBeEnabled();
+  await expect(page.getByTestId("extrude-operation-new")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("extrude-operation-join")).toBeDisabled();
   await expect(page.getByTestId("extrude-operation-cut")).toBeDisabled();
   await expect(page.getByTestId("extrude-operation-intersect")).toBeDisabled();
   await page.getByTestId("extrude-cancel").click();
