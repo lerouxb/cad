@@ -64,9 +64,11 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   model entry, model fit, selected-profile fill, view-only stage round trip,
   preview background rule and plane-aware oblique framing landed (`552af78`,
   `45ceadc`, `8967f0d`).
-  - [x] View-only `view 3D` / `look at sketch` stage toggle in the foot; the
-    draft form and profile list stay open and the model overlay fills the
-    selected draft profiles.
+  - [x] View-only stage return (`view 3D`) from the sketch, and a model-side
+    `look at sketch` **camera preset** (normal to the plane, still in the
+    model). The draft form and profile list stay open and the model overlay
+    fills the selected draft profiles; the form's profile/axis row is the
+    stage switch for precise picking.
   - [x] New extrude/revolve drafts and existing revolve editors open on the
     model with an initial fit; the profile/axis rows still switch to the sketch
     for precise picking until the model pick mode lands.
@@ -93,8 +95,8 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - Reuse the axis candidate pick in 3D; show the infinite axis and the
     profile-side/angle error in the model.
   - [ ] Add the draft input state to the model tool options row (the ordinary
-    tools are already read-only), the `look at sketch` view preset, and the
-    on-geometry height/angle handles.
+    tools and the `look at sketch` preset are already in) and the on-geometry
+    height/angle handles.
   - [ ] Remaining exit rules: Escape exits a pick first then cancels; Enter is
     `done` while picking; Delete clears the profile set; apply selects the new
     step; cancel restores the seed sketch or the existing editor baseline.

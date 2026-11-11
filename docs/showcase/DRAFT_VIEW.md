@@ -310,7 +310,7 @@ place a sketch can be seen.
 | O1 | Should the draft show dimensions and constraint marks over the model? | No; they are authoring annotations. The profile/axis and the list are the input readout. | Proposed |
 | O2 | Should profile fills be visible when not picking, or only in profile mode? | The preview body owns the plane while tuning; profile fills (selected and unselected) return in profile mode. The selected profile can keep a wash when the plane is genuinely visible, but never as a wireframe through the body. | Proposed |
 | O3 | Can the draft start from a model edge axis? | Not v1; the same pick surface can later accept a 3D edge. | Deferred |
-| O4 | Should `look at sketch` be a foot preset or a form row? | Foot, because it changes only the view. | Proposed |
+| O4 | Should `look at sketch` be a foot preset or a form row? | Foot, because it changes only the view. | Implemented (2026-11-11): the model foot turns the camera normal to the plane; the form row is the stage switch |
 | O5 | Does apply keep the camera where the user left it? | Yes; do not snap to a canned view after applying. | Proposed |
 | O6 | Can a draft open the sketch for editing? | No; cancel first. An `edit sketch` action would need to commit/cancel the draft. | Open |
 | O7 | What does an empty model click do when no pick is active? | Nothing; the form is the cancel. | Proposed |
