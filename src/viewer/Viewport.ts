@@ -86,6 +86,8 @@ export interface ViewportOptions {
     point: readonly [number, number] | null,
     additive: boolean,
   ) => void;
+  /** The sketch-plane point under the cursor while the profile pick is armed. */
+  onProfileHover?: (point: readonly [number, number] | null) => void;
 }
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
@@ -108,6 +110,8 @@ export interface SketchOverlayData {
     holes?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
     /** A selected draft profile, versus the quiet all-region pick wash. */
     selected?: boolean;
+    /** The region under the cursor while picking. */
+    hover?: boolean;
     /** Void profiles stay fainter until selected. */
     kind?: "material" | "void";
   }>;
@@ -170,6 +174,9 @@ export class Viewport {
     point: readonly [number, number] | null,
     additive: boolean,
   ) => void;
+  private readonly onProfileHover?: (
+    point: readonly [number, number] | null,
+  ) => void;
   /** undefined = off; null = the default XY plane. */
   private profilePickFrame: PlaneFrame | null | undefined = undefined;
   private resizeObserver: ResizeObserver;
@@ -214,6 +221,7 @@ export class Viewport {
     this.onPick = options.onPick;
     this.onMarquee = options.onMarquee;
     this.onProfilePick = options.onProfilePick;
+    this.onProfileHover = options.onProfileHover;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -1040,9 +1048,12 @@ export class Viewport {
       return;
     }
     if (this.profilePickFrame !== undefined) {
-      // Region hover is a later slice; never show a body face/edge behind the
-      // draft while the profile pick owns the canvas.
+      // Region hover is region-aware in App; never show a body face/edge
+      // behind the draft while the profile pick owns the canvas.
       this.setHover(null);
+      this.onProfileHover?.(
+        this.profilePointAt(event.clientX, event.clientY),
+      );
       return;
     }
     if (event.buttons !== 0) {
@@ -1152,6 +1163,7 @@ export class Viewport {
     this.pointerStart = null;
     this.suppressClick = false;
     this.setHover(null);
+    if (this.profilePickFrame !== undefined) this.onProfileHover?.(null);
   };
 
   /** Change the selection gesture. Box/lasso take over the drag. */
@@ -2006,10 +2018,17 @@ export class Viewport {
       }
       const geometry = frameGeometry(new THREE.ShapeGeometry(shape));
       const washed = fill.selected === false;
+      const opacity = washed
+        ? fill.hover
+          ? 0.15
+          : fill.kind === "void"
+            ? 0.035
+            : 0.08
+        : 0.18;
       const material = new THREE.MeshBasicMaterial({
         color: highlighter,
         transparent: true,
-        opacity: washed ? (fill.kind === "void" ? 0.035 : 0.08) : 0.18,
+        opacity,
         depthTest: true,
         depthWrite: false,
         polygonOffset: true,

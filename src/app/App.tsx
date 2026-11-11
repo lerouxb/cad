@@ -548,6 +548,10 @@ export function App() {
   const [revolveAxisPicking, setRevolveAxisPicking] = useState(false);
   /** A new draft's model profile pick (DRAFT_VIEW §5). */
   const [draftProfilePicking, setDraftProfilePicking] = useState(false);
+  /** The draft region under the cursor while that pick is armed. */
+  const [draftProfileHover, setDraftProfileHover] = useState<string | null>(
+    null,
+  );
   const [datumDraft, setDatumDraft] = useState<DatumPlaneDraft | null>(null);
   const extrudeHeight = activeExtrude?.height ?? 12;
   const storedRegionIds = revolveDraft
@@ -742,6 +746,9 @@ export function App() {
   >(() => {});
   const handleProfilePickRef = useRef<
     (point: readonly [number, number] | null, additive: boolean) => void
+  >(() => {});
+  const handleProfileHoverRef = useRef<
+    (point: readonly [number, number] | null) => void
   >(() => {});
   const cancelBlendRef = useRef<() => void>(() => {});
   const blendDraftOpenRef = useRef(false);
@@ -1066,6 +1073,7 @@ export function App() {
         outer: Array<[number, number]>;
         holes: Array<Array<[number, number]>>;
         selected: boolean;
+        hover: boolean;
         kind: "material" | "void";
       }> = [];
       // While picking, every face is visible: the selected ones stay the
@@ -1082,6 +1090,7 @@ export function App() {
               .filter((hole) => hole.length >= 3)
               .map(closeRing),
             selected: draftPicking ? activeRegionIds.includes(region.id) : true,
+            hover: draftPicking && draftProfileHover === region.id,
             kind: region.kind,
           });
         }
@@ -1119,9 +1128,17 @@ export function App() {
     extrudeDraft,
     revolveDraft,
     draftProfilePicking,
+    draftProfileHover,
     regions,
     activeRegionIds,
   ]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.dataset.profileHover =
+      draftProfilePicking && mode === "model" ? draftProfileHover ?? "" : "";
+  }, [draftProfileHover, draftProfilePicking, mode]);
 
   // Profile picking is a model-stage draft mode: the viewport maps clicks onto
   // the resolved plane. Leaving the model/draft clears the flag at the cancel,
@@ -3433,9 +3450,11 @@ export function App() {
   const toggleDraftProfilePick = (): void => {
     if (draftProfilePicking) {
       setDraftProfilePicking(false);
+      setDraftProfileHover(null);
       return;
     }
     setDraftProfilePicking(true);
+    setDraftProfileHover(null);
     setRevolveAxisPicking(false);
     setModelTool("select");
     setSelection([]);
@@ -4015,9 +4034,29 @@ export function App() {
     }
   };
 
-  // The viewport is created once; keep the profile-pick callback current.
+  /**
+   * The region under the cursor while picking, so the all-region wash can
+   * emphasize one face. The id is also published on the canvas for tests.
+   */
+  const handleDraftProfileHover = (
+    point: readonly [number, number] | null,
+  ): void => {
+    if (!draftProfilePicking || !point) {
+      setDraftProfileHover(null);
+      return;
+    }
+    const sourceRegions = revolveDraft
+      ? rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions
+      : regions;
+    const id =
+      regionAtPoint(sourceRegions, [point[0], point[1]])?.id ?? null;
+    setDraftProfileHover((current) => (current === id ? current : id));
+  };
+
+  // The viewport is created once; keep the profile-pick callbacks current.
   useEffect(() => {
     handleProfilePickRef.current = handleDraftProfilePick;
+    handleProfileHoverRef.current = handleDraftProfileHover;
   });
 
   const cancelRevolveEditor = (history = true): void => {
@@ -4349,6 +4388,9 @@ export function App() {
       },
       onProfilePick: (point, additive) => {
         handleProfilePickRef.current(point, additive);
+      },
+      onProfileHover: (point) => {
+        handleProfileHoverRef.current(point);
       },
     });
     viewportRef.current = viewport;
@@ -6457,6 +6499,7 @@ export function App() {
   /** Transitional precise-picking surface while the model pick grows. */
   const showDraftInSketch = (): void => {
     setDraftProfilePicking(false);
+    setDraftProfileHover(null);
     setMode("sketch");
     setTool("select");
     setSelection([]);

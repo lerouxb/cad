@@ -192,6 +192,12 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   const box = (await canvas.boundingBox())!;
   const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
+  // Hover resolves the same face under the cursor and clears off the sketch.
+  await page.mouse.move(center.x, center.y);
+  await expect(canvas).toHaveAttribute("data-profile-hover", /^reg-/);
+  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.08);
+  await expect(canvas).toHaveAttribute("data-profile-hover", "");
+
   // The default plate is centred on its hole, so the canvas centre resolves to
   // the void profile. A plain click toggles it in.
   await page.mouse.click(center.x, center.y);
