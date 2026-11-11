@@ -271,8 +271,8 @@ docs/
 - **Feature-form inputs follow `docs/showcase/PICKS.md`.** There are three pick patterns:
   model faces/edges are **always live** on the stage (plain click toggles, Shift adds, no
   pick button, the form forces the matching filter and restores `all`); profiles use a
-  `select` / `pick in sketch` stage switch and a region list; a single axis/support uses a
-  row + `pick` with a candidate mode (Escape exits the pick first, never a chip wall).
+  model `pick` / `done` click/box/lasso mode and a region list; a single axis/support uses
+  a row + `pick` with a candidate mode (Escape exits the pick first, never a chip wall).
   Every multi input is a row (`faces 2 selected`) then a list directly under it
   (`Face 1 · planar · 640 mm² · remove`) **before** the value row; the list scrolls and is
   the truth. Empty inputs show `0 selected` and disable the primary; an empty model click
@@ -314,7 +314,7 @@ docs/
   is the contract. Schema v14 `RevolveFeature` stores `sketchId`, regions, an explicit axis
   (a sketch line id or the X/Y reference), a 1–360° angle, a partial direction and
   new body/join/cut/intersect. The profile popover's `revolve…` chip starts the draft; the
-  form follows PICKS with a profile `select` / `pick in sketch` row and an
+  form follows PICKS with a profile `pick` / `done` row and an
   `axis · line N · construction · pick` row. Clicking a candidate sketch line or the X/Y
   reference in the stage sets the axis (no silent default), and the candidates are
   highlighted during the pick. It validates that every region stays on one side of the
@@ -639,11 +639,13 @@ docs/
   (`revolveAxisAtPoint`: nearest sketch line / X/Y reference), and its
   candidates get the highlighter block + ink (`data-sketch-axis-candidates`) and
   the chosen axis is an infinite dashed highlighter+ink line
-  (`data-draft-axis`); the transitional `pick in sketch` foot action still opens the sketch
-  candidate overlay for precise line picks. While that preview owns the
-  canvas, the ordinary tools and filter row are disabled until the profile/axis
-  pick is armed; measure and the filter row stay disabled and their shortcuts
-  are inert. The draft overlay also draws the sketch's
+  (`data-draft-axis`). The profile and axis picks never leave the model for the
+  sketch stage; the sketch region panel/profile mode is legacy and unreachable from a
+  draft. `look at sketch` is a camera preset that uses the plane's +Y as camera up (a
+  Z-up normal view is a gimbal pole); `fit`/`frameAll` restores the Z-up convention. While
+  that preview owns the canvas, the ordinary tools and filter row are disabled until the
+  profile/axis pick is armed; measure and the filter row stay disabled and their
+  shortcuts are inert. The draft overlay also draws the sketch's
   fixed X/Y references as quiet dashed lines clipped to the drawn extent, so the
   ±1000 mm construction axes never dominate the model view. A faint plane quad padded
   to that extent marks the draft plane under the fills (`data-draft-plane`); it is

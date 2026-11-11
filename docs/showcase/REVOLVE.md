@@ -278,10 +278,11 @@ Implemented (2026-11-10):
 - Schema v14 `RevolveFeature` (`sketchId`, `regions`, explicit `axis`, 1–360° `angle`,
   partial `direction`, `operation`, `suppressed`), validation and migration.
 - `revolve…` in the profile selection popover starts a UI-only draft. The form follows
-  [`PICKS.md`](PICKS.md): the profile row is `N selected` with `select` / `pick in sketch`
+  [`PICKS.md`](PICKS.md): the profile row is `N selected` with `pick` / `done`
   and a `Profile N` list; the axis is `axis · line N · construction · pick`, not a chip
-  wall. The axis pick highlights the candidate sketch lines and X/Y references, and a
-  stage click sets the axis. Escape exits the pick first; the next Escape cancels.
+  wall. The axis pick highlights the candidate sketch lines and X/Y references in the
+  model, and a model click sets the axis. Escape exits the pick first; the next Escape
+  cancels.
 - The shared `MeasureField` angle, ccw/cw for partial angles, and the four-way
   new body / join / cut / intersect row follow. Preview uses the same added/removed/ghost
   boolean-difference language as extrude and offset.

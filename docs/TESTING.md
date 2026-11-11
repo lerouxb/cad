@@ -89,14 +89,18 @@ persists, add it to `resetExample`, not to the individual spec.
    `data-bodies`/`data-shells`/`data-valid`; the stage publishes `data-picked-face`,
    `data-hover-kind`,
    `data-hover-edge-length`,
-   `data-hover-edge-ref` and `data-camera`; the mesh publishes bounds/volume/faces.
+   `data-hover-edge-ref`, `data-camera`, `data-camera-up` and
+   `data-sketch-frame`; the mesh publishes bounds/volume/faces.
    A test that clicks a pixel and then guesses what got selected is a future
    flake. Click, read the readout, compare the stable ref.
 4. **A still camera is a precondition.** `fitView()` and every orbit in a test
    must be followed by `waitForCameraSettled()`. Orbit damping moves the camera
    for several frames; a screen-space scan taken mid-drift can miss an edge on
    one row and hit it on another. Picking itself always refreshes the camera
-   matrix, so a still camera is only needed for scans.
+   matrix, so a still camera is only needed for scans. `clickSketch()` in a
+   model draft projects the local sketch point with those camera/frame datasets
+   (and arms the profile row when needed), so it waits for the camera too;
+   `dragSketch()` uses the projected four-corner screen box for a model box.
 5. **One behaviour per test.** A failure should name the behaviour, not the
    setup. Share the setup helper, not the assertions. The fillet flow shows the
    trade-off: `createPlateFillet()` (fit, select four edges, apply) plus three

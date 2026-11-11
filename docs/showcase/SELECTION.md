@@ -221,9 +221,8 @@ A feature chip starts the form from the current selection; the form then follows
 - **Model multi** — faces (offset/shell) and edges (fillet/chamfer) are always
   live on the model stage. A click toggles, Shift adds, there is no pick button,
   and the form forces the matching filter for its duration.
-- **Sketch regions** — profiles use a `select` row (or `pick in sketch`) that
-  switches to the sketch stage; region fills are the targets and the form stays
-  open.
+- **Sketch regions** — profiles use a `pick` / `done` model pick; region fills
+  are the targets and the form/preview stay open.
 - **Single candidate** — a revolve axis or a support uses a row + `pick` and a
   temporary candidate mode; Escape exits the pick first.
 

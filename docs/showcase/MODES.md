@@ -215,8 +215,8 @@ cursor exactly like the end tail (full document, no step, track at the end).
 | S7 | Dimension tool · choosing a target | — | drop the target, stay in the dimension tool D1 | `input` · place the dimension if a target is chosen | `nav` · drop target | — |
 | S8 | Inline dimension editor | commit | cancel | cancel D4 (today: commits) | cancel, then `nav` D5 (today: commits first) | text edit |
 | S9 | Point X/Y inline editor | commit | cancel | cancel D4 | cancel, then `nav` D5 | text edit |
-| S10 | Profile selection · **sketch bridge** (draft/editor) | see §3.2a (the draft is authoritative there) | see §3.2a | empty click: keep the draft | `nav` · cancel draft | see §3.2a |
-| S11 | Profile selection · **existing extrude** | done → model (close editor) | cancel editor (revert) → model | empty click: clear region selection, stay | `nav` · cancel editor D5 | — |
+| S10 | Profile selection · **legacy sketch mode** | not reachable from a draft; see §3.2a | — | — | — | — |
+| S11 | Profile selection · **legacy existing extrude** | not reachable from a draft; see §3.2a | — | — | — | — |
 | S12 | Sketch corner fillet `[popover]` | apply if the radius is valid | cancel, restore the radius | cancel | `nav` · cancel | — |
 
 Notes:
@@ -225,8 +225,9 @@ Notes:
   background branch.
 - In **normal sketch select**, a region click selects the profile family and opens
   the profile popover; it does **not** start an extrude. The popover's `extrude…`
-  chip enters S10. Box/lasso at this level marquees sketch geometry/dimensions
-  through the current filter; in **profile mode** (S10/S11) it marquees regions.
+  chip starts the §3.2a model draft. Box/lasso at this level marquees sketch
+  geometry/dimensions through the current filter; the legacy sketch profile mode
+  (S10/S11) is no longer reachable from a draft.
   Backspace deletes the geometry/dimension set, or clears the profile set.
 - Double-click a line draft commits it; double-click a dimension label edits it.
 - A **constraint mark** is a selectable annotation: hover previews the companions
@@ -260,7 +261,7 @@ Notes:
 | M14 | Rename input (document / feature) | commit | cancel | commit on blur (text field) | blur commits, then `nav` | text edit |
 | M15 | Measure mode `[popover]` (0–2 targets) | — | close, drop the targets | canvas: `input` (add/remove a target); elsewhere close | close, then `nav` | — |
 | M16 | Offset face draft/editor `[popover]` | apply if ≥ 1 face and the preview is valid | cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |
-| M17 | Revolve draft/editor `[popover]` | see §3.2a while in the model; the sketch bridge keeps this row | see §3.2a | the canvas is the profile/axis pick surface (model: §3.2a) | `nav` · cancel (revert) D5 | — |
+| M17 | Revolve draft/editor `[popover]` | see §3.2a | see §3.2a | the canvas is the model profile/axis pick surface | `nav` · cancel (revert) D5 | — |
 
 Notes:
 
@@ -294,9 +295,9 @@ Notes:
 > a no-op (DRAFT_VIEW D11), and the profile row is a real model pick (`pick` /
 > `done`) with click-to-toggle, Shift-add, box/lasso, Enter/Escape/Delete, an
 > all-region wash, a hovered-face emphasis and a ghosted preview. The axis row is
-> also a model point pick. The foot `pick in sketch` bridge still opens the sketch
-> stage for precise region/axis picks; for a draft/editor the §3.2a rows are
-> authoritative and S10/M17 govern that bridge only.
+> also a model point pick. The profile/axis picks never leave the model; S10/S11
+> are legacy sketch-stage rows, unreachable from a draft. The §3.2a rows are the
+> authoritative draft contract.
 
 A sketch-consuming feature draft moves to the model stage. The source sketch is a
 read-only overlay on its plane; the preview is the subject. The profile and axis
@@ -315,10 +316,9 @@ the one meaning of "leave".
 
 For the landed preview forms this supersedes the **stage-background** cell of
 M4/M17: an extrude/revolve draft or editor keeps the form on a background press
-(the canvas is the orbit surface). The transitional foot `pick in sketch`
-action still switches to the sketch, so S10/M17 govern that bridge; the model
-draft itself is governed by the table above. Delete the bridge and S10's draft
-use once the model picker covers precise picks.
+(the canvas is the orbit surface). The model draft is governed by the table
+above; S10/S11 are legacy sketch-stage rows and nothing reaches them from a
+draft.
 
 ### 3.3 Global keyboard
 

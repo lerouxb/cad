@@ -120,9 +120,8 @@ A feature form is a set of **inputs** and **values**. Inputs follow
 - **Model multi** (faces for offset/shell, edges for fillet/chamfer): the model
   stage is always live. A click toggles an item; Shift adds; there is no pick
   button. The form forces the matching filter and restores `all` on close.
-- **Sketch regions** (profiles): the row has `select` (or `pick in sketch`); it
-  switches to the sketch stage and makes region fills the targets. The form
-  stays open.
+- **Sketch regions** (profiles): the row has `pick` / `done`; it makes region
+  fills the model pick targets. The form/preview stay open.
 - **Single candidate** (revolve axis, support): the row shows the current value
   and a `pick` button; the stage enters a candidate pick. Escape exits the pick
   first, then cancels.

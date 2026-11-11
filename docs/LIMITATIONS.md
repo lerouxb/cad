@@ -85,16 +85,17 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   feature-graph ADR, not an upstream kernel change.
 - **Adjacent non-parallel selected faces.** A move-face set needs a combined
   vertex solve; independent per-face sweeps are wrong.
-- **Draft view: the rest of the model picker and controls.** Model profile
-  picking's first slice (row `pick`/`done`, click projection,
-  toggle/Shift-add, box/lasso, Enter/Escape/Delete), the overlay references/plane quad, framing and presets
-  have landed, including the in-plane model axis pick. Still app UX work
+- **Draft view: the remaining model-picker polish and controls.** Model profile
+  picking (row `pick`/`done`, click/box/lasso, toggle/Shift-add,
+  Enter/Escape/Delete, hover, all-region wash, ghosted preview), the overlay
+  references/plane quad, framing/presets, the in-plane model axis pick,
+  candidate emphasis and the infinite axis line have landed. Still app UX work
   tracked in `NEXT_STEPS` item 8: axis candidate hover, the partial-angle
-  preview, a 3D axis on a model edge (waits for datum
-  axes), and on-geometry height/angle handles (`auto` stays on the
-  sketch/existing-feature path because a new feature requires an explicit
-  profile). The `pick in sketch` foot action is a transitional bridge, not the
-  target design. No dependency gap.
+  preview, a 3D axis on a model edge (waits for datum axes), and on-geometry
+  height/angle handles. `auto` is offered for an existing feature, not a new one
+  (an explicit profile is required). The legacy sketch-stage region panel and
+  `profileMode` are unreachable from a draft and should be removed. No
+  dependency gap.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.
 - **Multi-body, assemblies, patterns, mirrors, drafts, lofts/sweeps, splines,

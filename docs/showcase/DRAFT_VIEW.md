@@ -148,12 +148,11 @@ plane is not a special flat world; it is a plane with a frame.
 > editor picks live, box/lasso select regions in bulk on the plane, and the
 > axis row picks the nearest sketch line / X/Y reference in the model. `Auto`
 > stays on the sketch/existing-feature path because a new feature requires an
-> explicit profile. A transitional `pick in sketch` foot action
-> keeps the precise sketch surface available.
+> explicit profile, while an existing feature also offers `auto`. The profile
+> and axis picks never leave the model for the sketch stage.
 
-Profiles are **a model pick mode**, not a stage switch. The form's row changes
-from `profile 2 selected  pick in sketch` to `profile 2 selected  pick` (and
-`done` while picking).
+Profiles are **a model pick mode**, not a stage switch. The form's row is
+`profile 2 selected  pick` (and `done` while picking).
 
 - Entering profile mode makes the **region fills** the primary pick targets:
   material regions and void profiles, exactly the same region ids the sketch
@@ -333,7 +332,7 @@ place a sketch can be seen.
 | O1 | Should the draft show dimensions and constraint marks over the model? | No; they are authoring annotations. The profile/axis and the list are the input readout. | Proposed |
 | O2 | Should profile fills be visible when not picking, or only in profile mode? | The preview body owns the plane while tuning; profile fills (selected and unselected) return in profile mode. The selected profile can keep a wash when the plane is genuinely visible, but never as a wireframe through the body. | Proposed |
 | O3 | Can the draft start from a model edge axis? | Not v1; the same pick surface can later accept a 3D edge. | Deferred |
-| O4 | Should `look at sketch` be a foot preset or a form row? | Foot, because it changes only the view. | Implemented (2026-11-11): the model foot turns the camera normal to the plane; the form row is the stage switch |
+| O4 | Should `look at sketch` be a foot preset or a form row? | Foot, because it changes only the view. | Implemented (2026-11-11): the model foot turns the camera normal to the plane, using the plane's +Y as up |
 | O5 | Does apply keep the camera where the user left it? | Yes; do not snap to a canned view after applying. | Proposed |
 | O6 | Can a draft open the sketch for editing? | No; cancel first. An `edit sketch` action would need to commit/cancel the draft. | Open |
 | O7 | What does an empty model click do when no pick is active? | Nothing; the form is the cancel. | Proposed |
@@ -343,20 +342,15 @@ place a sketch can be seen.
 
 ## 13. Current implementation and gap
 
-**Not implemented.** Current behaviour:
+**Implemented.** The draft opens in the model; profile picking is a
+click/box/lasso model mode with the all-region wash and ghosted preview; the
+axis is a model point pick with candidate emphasis and an infinite axis line.
+`look at sketch` is a camera preset, and `fit` restores the oblique drafting
+view. Remaining: axis candidate hover, the partial-angle end-profile/arc
+preview, on-geometry height/angle handles, a 3D axis on a model edge, and
+removing the now-unreachable sketch-stage region panel/`profileMode` code.
 
-- `beginExtrudeDraft()` and `beginRevolveDraft()` set `mode = "sketch"` and keep
-  the draft in the sketch stage; the plan and MODES still describe the
-  sketch-stage draft (S10, M17).
-- The worker already builds the draft preview in either stage; the model view
-  already draws the active sketch on its plane (`modelSketchOverlay`), including
-  selected profile fills for an active extrude.
-- The model view has face/edge picking, but the sketch overlay is not a pick
-  surface; the profile row says `select` / `pick in sketch` and switches stages.
-- The revolve axis pick is already a candidate mode in the sketch; it needs the
-  same mode with the 3D cursor and overlay.
-
-The implementation path is deliberately small:
+The original implementation path was deliberately small:
 
 1. Move the two `setMode("sketch")` calls to `setMode("model")` and frame the
    camera on the sketch plane + preview.

@@ -65,11 +65,10 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   preview background rule, plane-aware oblique framing, draft overlay
   references/plane quad, normal-view preset and draft-aware Fit landed
   (`552af78`, `45ceadc`, `8967f0d`).
-  - [x] View-only stage return (`view 3D`) from the sketch, and a model-side
-    `look at sketch` **camera preset** (normal to the plane, still in the
-    model). The draft form and profile list stay open and the model overlay
-    fills the selected draft profiles; the foot `pick in sketch` bridge is the
-    stage switch for precise picking.
+  - [x] `look at sketch` is a **camera preset** (normal to the plane, still in
+    the model). Drafts are model-only: the profile/axis rows never switch back
+    to the sketch stage. The preset uses the plane's +Y as camera up so a Z-up
+    normal view does not roll; `fit` restores the Z-up convention.
   - [x] New extrude/revolve drafts and existing revolve editors open on the
     model with an initial fit; the profile/axis picks work in the model, with
     the foot bridge kept for precise sketch picks.
@@ -100,13 +99,11 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     no-op. While picking, every face is washed (selected highlighter, the rest
     quiet, voids fainter), the face under the cursor is emphasized, and the
     preview ghosts so the plane is readable. The model form offers the same
-    **all** / **voids** bulk helpers while picking (`Auto` stays on the
-    sketch/existing-feature path because a new feature requires an explicit
-    profile). A transitional `pick in sketch` foot action keeps the precise
-    sketch surface available until the rest of the picker lands.
+    **all** / **voids** bulk helpers while picking; an existing feature also
+    gets `auto` (a new feature requires an explicit profile).
   - [x] Model profile pick works on an existing **extrude** editor too: the
-    first click materialises a legacy empty `regions` list from the effective
-    auto selection, then toggles, and cancel restores the baseline.
+    first plain click replaces a derived auto selection with the clicked face;
+    later clicks toggle the explicit list, and cancel restores the baseline.
   - [x] Model profile pick supports box (window) and lasso (crossing) on the
     plane: the viewport projects the marquee to local coordinates and the same
     replace / Shift-toggle rules as the sketch region marquee apply.
@@ -129,9 +126,11 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
     tools are read-only, the note reads `profiles · click a region` while
-    picking, and the row has the quiet `done`. The `look at sketch` preset and
-    the foot stage bridge are in.
+    picking, and the row has the quiet `done`. The `look at sketch` preset is
+    in.
   - [ ] On-geometry height/angle handles remain.
+  - [ ] Remove the legacy sketch-stage region panel / `profileMode` code: the
+    model pick is now the only route, so nothing reaches it.
   - Update `MODES.md` S10/M17 and the D8 background rule when it lands; do not
     leave both contracts active. Tests: model preview on entry, region
     add/remove + list, 3D axis pick, cancel-to-sketch, background no-op,

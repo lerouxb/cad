@@ -21,7 +21,7 @@ sketch-stage profile pick, and a single candidate pick for an axis or support.**
 | Pattern | Inputs | Stage behaviour | Row control | List |
 | --- | --- | --- | --- | --- |
 | **Model multi** | faces (offset, shell), edges (fillet, chamfer) | the model stage is the pick surface for the whole form; no pick mode | none; the hint says `click faces/edges in the model to add or remove` | yes, one row per item |
-| **Sketch regions** | profiles (extrude, revolve) | the sketch stage becomes the pick surface; region fills are pickable, geometry is decoration | `select` in model mode, `pick in sketch` in sketch mode | yes, one row per profile |
+| **Sketch regions** | profiles (extrude, revolve) | the model preview is the pick surface; region fills are pickable, geometry is decoration | `pick` / `done` | yes, one row per profile |
 | **Single candidate** | axis (revolve), support (datum/sketch) | a temporary candidate mode: only the candidates are pickable | `pick`; the row shows the current value | no; one value row |
 
 There is no fourth pattern. A control that configures a value (distance, angle,
@@ -101,17 +101,15 @@ list is the detail.
 ## 4. Sketch regions: profiles
 
 - The profile row is `profile  2 selected  pick` / `done` for a new extrude
-  draft or an existing extrude/revolve editor, and `profile  2 selected
-  pick in sketch` in the sketch stage.
+  draft or an existing extrude/revolve editor. The pick never leaves the model
+  for the sketch stage.
 - `pick` enters the model region pick (click to toggle, Shift adds; Escape
-  exits the pick first, Enter is `done`). The form's `pick in sketch`/foot action
-  switches to the sketch stage and makes region fills the primary pick targets.
-  The form stays open; the stage is the form's pick surface. A transitional
-  `pick in sketch` foot action switches a model draft to the precise sketch
-  surface until the model picker covers all of this.
+  exits the pick first, Enter is `done`). The form stays open and the preview
+  is the pick surface.
 - Click a region to toggle it; Shift adds; box/lasso selects regions in bulk.
-  The same `All / Voids / Auto` panel appears when there is more than one region.
-  `Auto` is the explicit largest-material helper, never an invisible default.
+  `all` / `voids` appear in the form while picking; an existing feature also
+  offers `auto`, which clears back to the largest material. A new feature
+  requires an explicit profile, never an invisible default.
 - The profile list follows the row. Each row is `Profile N · area · remove`.
   Multiple regions are listed and removable.
 - Changing the source sketch clears the profile list and any dependent input
@@ -218,7 +216,7 @@ The form reads top to bottom in one order:
 | P3 | One list per multi input; `Kind N` + mono detail + `remove`. | Consistent, scannable, removable without the stage. |
 | P4 | Model inputs are **always live**; plain click toggles; Shift adds; no pick button. | The stage is already the model; a button would be a mode for nothing. |
 | P5 | A model form **forces its filter** (`faces`/`edges`) and restores `all`; one family at a time. | A face click must never clear an edge set, and vice versa. |
-| P6 | Profiles use a **model pick** (`pick` / `done`) for drafts and existing editors; `pick in sketch` keeps the precise sketch switch. | The subject is the solid; the sketch switch stays for precise region marquees. |
+| P6 | Profiles use a **model pick** (`pick` / `done`) for drafts and existing editors. | The subject is the solid; the pick never leaves the preview. |
 | P7 | A single candidate uses **row + `pick`**, never a chip wall; Escape exits the pick first. | An axis/support is one decision, not a list of guesses. |
 | P8 | Empty input = `0 selected` + reason + disabled primary; **no auto-pick**. | An input is a decision, not a default. |
 | P9 | **Seed from selection; edit from stored inputs; source change clears.** | The list is the truth at every entry point. |
@@ -245,7 +243,7 @@ Implemented (2026-11-10):
   filter (read-only) and restores `all` on close. The form lists every input as
   `Face N` / `Edge N` with a mono detail and `remove`.
 - **Sketch regions** (extrude, revolve): the profile row shows `N selected` with
-  `select` / `pick in sketch`, followed by a `Profile N` list above the value.
+  `pick` / `done`, followed by a `Profile N` list above the value.
   The revolve axis is `axis · line N · construction · pick` with candidate
   highlighting; there is no chip wall.
 - **Offset/shell/blend** put their input row and list above the value and use
