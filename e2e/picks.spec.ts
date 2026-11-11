@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { collectErrors, resetExample, test } from "./support/app";
 import {
   fitView,
@@ -8,6 +8,28 @@ import {
 } from "./support/model";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { sketchOnPickedFace } from "./support/workflow";
+
+/** The unit vector from the orbit target to the camera. */
+async function cameraDirection(page: Page): Promise<[number, number, number]> {
+  const camera = (
+    await page
+      .locator("canvas.viewport-canvas")
+      .getAttribute("data-camera")
+  )!
+    .split(",")
+    .map(Number);
+  const direction: [number, number, number] = [
+    camera[0]! - camera[3]!,
+    camera[1]! - camera[4]!,
+    camera[2]! - camera[5]!,
+  ];
+  const length = Math.hypot(...direction);
+  return direction.map((value) => value / length) as [
+    number,
+    number,
+    number,
+  ];
+}
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
@@ -114,6 +136,13 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   );
 
   await page.getByTestId("draft-look-at-sketch").click();
+  await waitForCameraSettled(page);
+  // The preset stays on the model; the form is still open and the tools stay
+  // locked. The form's own row is the stage switch.
+  await expect(page.getByTestId("model-tool-select")).toBeVisible();
+  await expect(page.getByTestId("model-tool-select")).toBeDisabled();
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await page.getByTestId("popover-select-profiles").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await page.getByTestId("draft-view-3d").click();
@@ -148,20 +177,18 @@ test("a face sketch draft frames the view on its plane", async ({
   // on the face's side and below the sketch, not at the canned world iso
   // (0.9, -1.15, 0.75), which looks at the face from above and would make the
   // plane read edge-on from the wrong side.
-  const camera = (
-    await page
-      .locator("canvas.viewport-canvas")
-      .getAttribute("data-camera")
-  )!
-    .split(",")
-    .map(Number);
-  const direction = [
-    camera[0]! - camera[3]!,
-    camera[1]! - camera[4]!,
-    camera[2]! - camera[5]!,
-  ];
-  const length = Math.hypot(...direction);
-  expect(direction[2]! / length).toBeLessThan(-0.4);
+  expect((await cameraDirection(page))[2]).toBeLessThan(-0.4);
+
+  // `look at sketch` is a view preset, not a stage switch: the camera turns
+  // normal to the face while the draft and the locked tool row stay put.
+  await page.getByTestId("draft-look-at-sketch").click();
+  await waitForCameraSettled(page);
+  const [normalX, normalY, normalZ] = await cameraDirection(page);
+  expect(normalX).toBeGreaterThan(0.95);
+  expect(Math.abs(normalY)).toBeLessThan(0.1);
+  expect(Math.abs(normalZ)).toBeLessThan(0.1);
+  await expect(page.getByTestId("model-tool-select")).toBeVisible();
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
 
   await page.getByTestId("extrude-cancel").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();

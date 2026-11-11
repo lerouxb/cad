@@ -6258,19 +6258,9 @@ export function App() {
     setFitToken((token) => token + 1);
   };
 
-  const showDraftInSketch = (): void => {
-    setMode("sketch");
-    setTool("select");
-    setSelection([]);
-    setSelectedConstraintId(null);
-    setCancelToken((token) => token + 1);
-    setBodyPick(null);
-    setEdgeSelection([]);
-    setFaceSelection([]);
-    setSelectOther(null);
-    viewportRef.current?.clearPick();
-    viewportRef.current?.setFaceSelection([]);
-    setFitToken((token) => token + 1);
+  /** `look at sketch` is a view preset: stay on the model, look normal. */
+  const lookAtDraftSketch = (): void => {
+    viewportRef.current?.frameDraftNormal(modelSketchOverlay?.frame ?? null);
   };
   const matchedSolve =
     editor.solved && editor.solvedFor === activeSketchFeature?.id
@@ -7530,7 +7520,7 @@ export function App() {
                     <button
                       className="text-action"
                       type="button"
-                      onClick={showDraftInSketch}
+                      onClick={lookAtDraftSketch}
                       data-testid="draft-look-at-sketch"
                     >
                       look at sketch
