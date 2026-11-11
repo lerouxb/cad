@@ -244,6 +244,13 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
+  // The model tool row also offers the quiet `done`.
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("draft-profile-done")).toBeVisible();
+  await page.getByTestId("draft-profile-done").click();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+
   // Escape exits the pick first and only cancels on the second press.
   await page.getByTestId("popover-select-profiles").click();
   await page.keyboard.press("Escape");

@@ -7204,6 +7204,16 @@ export function App() {
                       : "preview · orbit to inspect"}
                   </span>
                 ) : null}
+                {draftProfilePicking ? (
+                  <button
+                    className="text-action"
+                    type="button"
+                    onClick={toggleDraftProfilePick}
+                    data-testid="draft-profile-done"
+                  >
+                    done
+                  </button>
+                ) : null}
               </div>
               <ToolOptionsRow
                 kicker="filter"
