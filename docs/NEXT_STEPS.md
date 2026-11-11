@@ -176,6 +176,8 @@ UX slice is blocked.
 
 ## Done
 
+- 2026-11-11 — model drafts choose `join` only when a body exists (extrude or
+  revolve) and disable `join` on a new feature with no base.
 - 2026-11-11 — dimension double-click sole-selection regression (`7c7185d`).
 - 2026-11-11 — support-picker face/datum details (`c528793`).
 - 2026-11-11 — revolve angle presets (`c9824ee`).

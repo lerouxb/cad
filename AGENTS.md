@@ -398,12 +398,17 @@ docs/
   line. Pair the endpoints by reflecting one edge across the axis and taking the nearest
   unused endpoint of the other; this is the rectangle-about-a-centreline workflow and
   needs no new solver or drag row (each pair is the existing constraint).
-- **No silent join fallback.** A first extrude with `operation: "join"` is a worker error
-  ("Nothing exists to join."), not an implicit first body; the timeline step reports it.
-  The new-extrude draft defaults to `new` when the document has no unsuppressed extrude.
-  A disjoint join cannot be detected reliably before the multi-body/Combine work (OCCT can
-  return a touching result as a compound), so it is still a known follow-up; do not claim
-  it is surfaced yet. Lost-body follow-the-merge is a recovery offer, never automatic.
+- **Join is the default only when there is a body to join.** A new extrude's operation is
+  `join` when the document has an unsuppressed extrude **or revolve** body, else `new`;
+  `join` is disabled in a new draft with no base (`OperationRow`'s `canJoin`), so there is
+  no doomed join to fall back from. A new extrude appends to the end of history, so its
+  base is the document's body; a new revolve inserts after its sketch, so its base is the
+  prefix through that sketch. An existing feature with a lost base keeps `join` enabled
+  and surfaces the worker error ("Nothing exists to join."); the timeline step reports
+  it — do not silently rewrite a stored operation. A disjoint join cannot be detected
+  reliably before the multi-body/Combine work (OCCT can return a touching result as a
+  compound), so it is still a known follow-up; do not claim it is surfaced yet. Lost-body
+  follow-the-merge is a recovery offer, never automatic.
 - **Angle dimension values are degrees** in the `slvs` API. `C_SYMMETRIC_LINE` takes the
   two points in `ptA`/`ptB` and the axis line in `entityA`; the npm helper has a different
   signature from its `.d.ts`.

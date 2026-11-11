@@ -442,7 +442,9 @@ symmetric). The sketch is no longer React component state.
   prefix solid per cacheKey, applies new/join/cut, and returns per-feature build
   statuses. It is still a single body: `new` after a base is an error, a first `join` or
   `cut` with no base is an error ("Nothing exists to join/cut"), and multiple bodies are
-  later. No operation silently falls back to a different one.
+  later. A new draft defaults to `join` only when a body exists (an unsuppressed extrude
+  or revolve) and disables `join` otherwise; a stored join with no base remains a visible
+  error. No operation silently falls back to a different one.
 - **The history is a real feature tree.** The timeline renders `doc.features` in order.
   Clicking a feature makes it active and opens its editor: a sketch opens the sketch
   canvas, an extrude opens the model plus its `FeaturePopover`, and a datum plane opens

@@ -48,16 +48,20 @@ signed-distance modification, not a boolean. Components are out of scope
   are not. A dropdown hides the alternatives and is the source of the current
   drift.
 - The row label is `operation`. The footer summary repeats only the chosen word.
-- **Default:** when the draft opens, `new body` if the document has no body yet,
-  `join` if it does. This is the draft's starting value, not a fallback: the user
-  can see it and change it before applying.
+- **Default:** when the draft opens, `join` if a body exists to join, otherwise
+  `new body`. A body is an unsuppressed extrude **or revolve**. A new extrude
+  appends to the end of history and looks at the document; a new revolve is
+  inserted after its sketch and looks at the prefix through that sketch. This is
+  the draft's starting value, not a fallback: the user can see it before applying.
 - **No silent changes after that.** Once the user has chosen an operation, an
   impossible one is an error, never a different operation. A `join` with nothing
   to join does not quietly become `new body`; a `cut` does not become `join`.
-- Show all four options even when two are unavailable. `cut`/`intersect` are
-  disabled on a first feature with the hint `cut and intersect need a body`; the
-  primary is disabled with the same reason. Do not hide options to make the row
-  look tidy.
+- Show all four options even when some are unavailable. `cut`/`intersect` are
+  disabled on a first feature with the hint `cut and intersect need a body`, and
+  `join` is disabled on a **new** feature with no body (`join needs a body`); the
+  primary carries the same reason. An existing feature with a lost base keeps
+  `join` enabled and surfaces the worker error. Do not hide options to make the
+  row look tidy.
 - `new body` keeps its semantics and its result-body preview: the whole body is
   new, so tinting it all would read as a selection. `join` keeps its semantics but
   previews the **added** material in the highlighter; the target and the overlap
@@ -194,7 +198,7 @@ body (`→ body`). Do not add four boolean options to the offset form.
 | Intersect where the tool contains the target | valid; the result is the target |
 | Intersect where the target contains the tool | valid; the result is the tool volume |
 | Cut/intersect after a failed or missing base | the step is skipped with a lost-body error; no retarget |
-| `join` with nothing to join | visible worker error; never a silent `new body` |
+| `join` with nothing to join | a new draft disables `join`; an existing feature keeps it and shows the visible worker error, never a silent `new body` |
 | `through all` on new body/join/intersect | disabled; end returns to `blind` |
 | `to object` / `to next` ends on the target surface for cut/intersect | visible no-overlap error; use `blind` or `through all` (cut) |
 | Offset faces distance too large | existing offset error, never a boolean fallback |
