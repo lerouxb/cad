@@ -6300,6 +6300,14 @@ export function App() {
   const lookAtDraftSketch = (): void => {
     viewportRef.current?.frameDraftNormal(modelSketchOverlay?.frame ?? null);
   };
+  /** Fit stays plane-aware while a draft is open; otherwise it is world iso. */
+  const fitStage = (): void => {
+    if (draftStageOpen) {
+      viewportRef.current?.frameDraft(modelSketchOverlay?.frame ?? null);
+      return;
+    }
+    viewportRef.current?.frameAll();
+  };
   const matchedSolve =
     editor.solved && editor.solvedFor === activeSketchFeature?.id
       ? editor.solved
@@ -7567,7 +7575,7 @@ export function App() {
                   <button
                     className="text-action"
                     type="button"
-                    onClick={() => viewportRef.current?.frameAll()}
+                    onClick={fitStage}
                     aria-label="Fit view"
                   >
                     fit

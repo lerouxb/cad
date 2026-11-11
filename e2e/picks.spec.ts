@@ -205,6 +205,12 @@ test("a face sketch draft frames the view on its plane", async ({
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
 
+  // Fit returns to the oblique drafting view from the normal preset; it is
+  // not the canned world iso while a draft is open.
+  await page.getByRole("button", { name: "Fit view" }).click();
+  await waitForCameraSettled(page);
+  expect((await cameraDirection(page))[2]).toBeLessThan(-0.4);
+
   await page.getByTestId("extrude-cancel").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   expect(errors).toEqual([]);
