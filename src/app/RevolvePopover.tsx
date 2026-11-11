@@ -4,7 +4,13 @@ import type { ExtrudeOperation, RevolveAxis } from "../core/doc/types";
 import type { SketchCurve } from "../core/sketch/types";
 import { MeasureField } from "./MeasureField";
 import { OPERATION_LABELS, OperationRow } from "./OperationRow";
-import { countLabel, InputRow, PickList } from "./PickRows";
+import {
+  countLabel,
+  InputRow,
+  PickList,
+  ProfileAssistRow,
+  type ProfileAssist,
+} from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface RevolvePopoverProps {
@@ -28,6 +34,7 @@ interface RevolvePopoverProps {
   /** A model draft can pick regions on the model; the row then reads pick/done. */
   modelProfilePick?: boolean;
   profilePicking?: boolean;
+  profileAssist?: ProfileAssist;
   onPickAxis: () => void;
   onAngle: (value: number) => void;
   onAngleEnd: () => void;
@@ -65,6 +72,7 @@ export function RevolvePopover({
   onRemoveProfile,
   modelProfilePick = false,
   profilePicking = false,
+  profileAssist,
   onPickAxis,
   onAngle,
   onAngleEnd,
@@ -157,6 +165,9 @@ export function RevolvePopover({
         removeTestId="revolve-remove-profile"
         testId="revolve-profile-list"
       />
+      {profilePicking ? (
+        <ProfileAssistRow assist={profileAssist} testPrefix="revolve" />
+      ) : null}
 
       <InputRow
         label="axis"

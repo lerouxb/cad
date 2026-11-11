@@ -213,6 +213,16 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await page.keyboard.up("Shift");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
+  // The model form offers the same bulk helpers; All takes the material plate
+  // and Voids takes the disk, so their areas distinguish the classes.
+  await expect(page.getByTestId("extrude-profile-assist")).toBeVisible();
+  await page.getByTestId("extrude-all-regions").click();
+  await expect(page.getByTestId("extrude-profile-list")).toContainText(
+    "2,198.9",
+  );
+  await page.getByTestId("extrude-all-voids").click();
+  await expect(page.getByTestId("extrude-profile-list")).toContainText("201.1");
+
   // Delete clears the profile set and keeps the form open.
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("0 selected");

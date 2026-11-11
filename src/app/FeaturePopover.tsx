@@ -3,7 +3,13 @@ import type { SketchRegion } from "../core/sketch/loops";
 import type { ExtrudeFeature, SketchFeature } from "../core/doc/types";
 import { MeasureField } from "./MeasureField";
 import { OPERATION_LABELS, OperationRow } from "./OperationRow";
-import { countLabel, InputRow, PickList } from "./PickRows";
+import {
+  countLabel,
+  InputRow,
+  PickList,
+  ProfileAssistRow,
+  type ProfileAssist,
+} from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface FeaturePopoverProps {
@@ -28,6 +34,8 @@ interface FeaturePopoverProps {
   /** A new draft can pick regions on the model; the row then reads pick/done. */
   modelProfilePick?: boolean;
   profilePicking?: boolean;
+  /** All / Voids / Auto under the profile list while the model pick is armed. */
+  profileAssist?: ProfileAssist;
   /** Popover chrome. Drafts use the same form with different wording/test ids. */
   kicker?: string;
   title?: string;
@@ -65,6 +73,7 @@ export function FeaturePopover({
   onRemoveProfile,
   modelProfilePick = false,
   profilePicking = false,
+  profileAssist,
   kicker = "extrude feature",
   title,
   testId = "feature-popover",
@@ -149,6 +158,9 @@ export function FeaturePopover({
         removeTestId="extrude-remove-profile"
         testId="extrude-profile-list"
       />
+      {profilePicking ? (
+        <ProfileAssistRow assist={profileAssist} testPrefix="extrude" />
+      ) : null}
 
       <MeasureField
         label="distance"

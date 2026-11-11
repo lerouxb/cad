@@ -8014,6 +8014,12 @@ export function App() {
               onRemoveProfile={removeExtrudeProfile}
               modelProfilePick
               profilePicking={draftProfilePicking}
+              profileAssist={{
+                regionCount: regions.length,
+                hasVoids,
+                onAll: selectAllRegions,
+                onVoids: selectAllVoids,
+              }}
               kicker="new feature"
               title={`Extrude ${activeSketchFeature?.name ?? ""}`.trim()}
               testId="extrude-draft-popover"
@@ -8056,6 +8062,12 @@ export function App() {
                 onRemoveProfile={removeRevolveProfile}
                 modelProfilePick
                 profilePicking={draftProfilePicking}
+                profileAssist={{
+                  regionCount: regions.length,
+                  hasVoids,
+                  onAll: selectAllRegions,
+                  onVoids: selectAllVoids,
+                }}
                 onPickAxis={beginRevolveAxisPick}
                 onAngle={(angle) =>
                   updateRevolveDraft(

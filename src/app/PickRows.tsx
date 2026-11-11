@@ -95,3 +95,52 @@ export function PickList({
 export function countLabel(count: number): string {
   return `${count} selected`;
 }
+
+/** The All / Voids / Auto helper for a model profile pick. */
+export interface ProfileAssist {
+  regionCount: number;
+  hasVoids: boolean;
+  onAll: () => void;
+  onVoids: () => void;
+}
+
+/**
+ * Bulk region helpers under the profile list. Shown only when there is more
+ * than one face, and only while the model pick is armed so the wash shows the
+ * result. Auto stays on the sketch/existing-feature path: a new feature
+ * requires an explicit profile.
+ */
+export function ProfileAssistRow({
+  assist,
+  testPrefix,
+}: {
+  assist?: ProfileAssist;
+  testPrefix: string;
+}) {
+  if (!assist || assist.regionCount <= 1) return null;
+  return (
+    <div className="feature-row" data-testid={`${testPrefix}-profile-assist`}>
+      <span className="detail-key">all regions</span>
+      <span className="sc-chip-row">
+        <button
+          className="sc-chip"
+          type="button"
+          onClick={assist.onAll}
+          data-testid={`${testPrefix}-all-regions`}
+        >
+          all
+        </button>
+        {assist.hasVoids ? (
+          <button
+            className="sc-chip"
+            type="button"
+            onClick={assist.onVoids}
+            data-testid={`${testPrefix}-all-voids`}
+          >
+            voids
+          </button>
+        ) : null}
+      </span>
+    </div>
+  );
+}
