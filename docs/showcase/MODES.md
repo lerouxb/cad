@@ -293,7 +293,7 @@ Notes:
 > now open on the model with the preview, a background press on that preview is
 > a no-op (DRAFT_VIEW D11), and the profile row is a real model pick (`pick` /
 > `done`) with click-to-toggle, Shift-add, Enter/Escape/Delete, an all-region
-> wash and a ghosted preview. Hover and marquee are still open. The axis row
+> wash, a hovered-face emphasis and a ghosted preview. Marquee is still open. The axis row
 > still switches to the sketch (S10/M17); a transitional `pick in sketch` foot
 > action keeps the precise sketch surface available.
 

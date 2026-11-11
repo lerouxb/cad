@@ -98,16 +98,18 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     resolves the face, plain toggles and Shift adds. Escape exits the pick
     first, Enter is `done`, Delete clears the set, and the empty click is a
     no-op. While picking, every face is washed (selected highlighter, the rest
-    quiet, voids fainter) and the preview ghosts so the plane is readable. A
+    quiet, voids fainter), the face under the cursor is emphasized, and the
+    preview ghosts so the plane is readable. A
     transitional `pick in sketch` foot action keeps the precise sketch surface
     available until the rest of the picker lands.
-  - [ ] Model profile pick, remaining: hover highlight, box/lasso region
-    picks, the `All / Voids / Auto` helper in the model form, and model picking
-    for an existing **extrude** editor (revolve editors already pick live).
+  - [ ] Model profile pick, remaining: box/lasso region picks, the
+    `All / Voids / Auto` helper in the model form, and model picking for an
+    existing **extrude** editor (revolve editors already pick live).
   - [x] In profile mode, show **all** regions (selected highlighter, other
     faces quiet, voids fainter), draw the user edges/construction, and ghost the
     preview while a pick is active so the plane is readable; the preview is
-    solid while tuning values. Region hover is the remaining piece.
+    solid while tuning values. Region hover emphasizes the face under the
+    cursor.
   - Reuse the axis candidate pick in 3D; show the infinite axis and the
     profile-side/angle error in the model.
   - [ ] Add the draft input state to the model tool options row: the ordinary

@@ -133,9 +133,9 @@ stage, with the source sketch on its plane. The profile row uses
 fills rendered in the model view. **Landed:** the row, the click projection
 (`setProfilePick`), region hit testing (`regionAtPoint`), toggle/Shift-add,
 Enter/Escape/Delete, the empty-pick no-op, an all-region wash (selected
-highlighter, other faces quiet, voids fainter) and a ghosted preview. Still
-open: hover, box/lasso, `All / Voids / Auto` and model picking for an existing
-extrude editor. Then:
+highlighter, other faces quiet, voids fainter), a hovered-face emphasis and a
+ghosted preview. Still open: box/lasso, `All / Voids / Auto` and model picking
+for an existing extrude editor. Then:
 
 - entering the pick ghosts the preview body and makes the region fills targets
   (landed);

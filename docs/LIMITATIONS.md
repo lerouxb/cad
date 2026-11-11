@@ -88,8 +88,8 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 - **Draft view: the rest of the model picker and controls.** Model profile
   picking's first slice (row `pick`/`done`, click projection, toggle/Shift-add,
   Enter/Escape/Delete), the overlay references/plane quad, framing and presets
-  have landed. Still app UX work tracked in `NEXT_STEPS` item 8: profile hover,
-  box/lasso region picks, the model `All / Voids / Auto` helper, model picking
+  have landed. Still app UX work tracked in `NEXT_STEPS` item 8: box/lasso region
+  picks, the model `All / Voids / Auto` helper, model picking
   for an existing extrude editor, the 3D axis pick, the quiet `done` in the
   model tool row and on-geometry height/angle handles. The `pick in sketch`
   foot action is a transitional bridge, not the target design. No dependency
