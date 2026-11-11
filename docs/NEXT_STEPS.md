@@ -104,9 +104,10 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     sketch/existing-feature path because a new feature requires an explicit
     profile). A transitional `pick in sketch` foot action keeps the precise
     sketch surface available until the rest of the picker lands.
-  - [ ] Model profile pick, remaining: box/lasso region picks and model
-    picking for an existing **extrude** editor (revolve editors already pick
-    live).
+  - [x] Model profile pick works on an existing **extrude** editor too: the
+    first click materialises a legacy empty `regions` list from the effective
+    auto selection, then toggles, and cancel restores the baseline.
+  - [ ] Model profile pick, remaining: box/lasso region picks.
   - [x] In profile mode, show **all** regions (selected highlighter, other
     faces quiet, voids fainter), draw the user edges/construction, and ghost the
     preview while a pick is active so the plane is readable; the preview is

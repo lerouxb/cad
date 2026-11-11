@@ -143,10 +143,10 @@ plane is not a special flat world; it is a plane with a frame.
 > ordinary model tools stay disabled. While picking, every face is washed
 > (selected highlighter, other faces quiet, voids fainter) and the preview
 > ghosts so the plane is readable and the face under the cursor is emphasized.
-> The model form also offers `all` / `voids` while picking. Still open:
-> box/lasso and model picking for an existing extrude editor (revolve editors
-> pick live); `Auto` stays on the sketch/existing-feature path because a new
-> feature requires an explicit profile. A transitional `pick in sketch` foot action
+> The model form also offers `all` / `voids` while picking, and an existing
+> extrude editor picks live. Still open: box/lasso; `Auto` stays on the
+> sketch/existing-feature path because a new feature requires an explicit
+> profile. A transitional `pick in sketch` foot action
 > keeps the precise sketch surface available.
 
 Profiles are **a model pick mode**, not a stage switch. The form's row changes

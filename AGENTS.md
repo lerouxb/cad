@@ -628,9 +628,9 @@ docs/
   (`Viewport.setProfilePick`, `regionAtPoint`). While picking, all regions are
   washed (selected highlighter, the rest quiet, voids fainter), the face under
   the cursor is emphasized, the model form offers `all` / `voids`, and the preview
-  dims so the plane is readable. An existing **extrude** editor and the
-  axis row still switch to the sketch; a transitional `pick in sketch` foot action
-  keeps that precise surface available. While that preview owns the
+  dims so the plane is readable. The axis row still switches to the sketch; a
+  transitional `pick in sketch` foot action keeps that precise surface
+  available for every draft/editor. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
   are disabled and their shortcuts are inert; the row is a read-only readout until the
   model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's

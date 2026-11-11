@@ -101,11 +101,10 @@ list is the detail.
 ## 4. Sketch regions: profiles
 
 - The profile row is `profile  2 selected  pick` / `done` for a new extrude
-  draft or a revolve draft/editor, and `profile  2 selected  pick in sketch` in
-  the sketch stage. An existing **extrude** editor still reads `select` in model
-  mode.
+  draft or an existing extrude/revolve editor, and `profile  2 selected
+  pick in sketch` in the sketch stage.
 - `pick` enters the model region pick (click to toggle, Shift adds; Escape
-  exits the pick first, Enter is `done`). `select` (existing extrude editor)
+  exits the pick first, Enter is `done`). The form's `pick in sketch`/foot action
   switches to the sketch stage and makes region fills the primary pick targets.
   The form stays open; the stage is the form's pick surface. A transitional
   `pick in sketch` foot action switches a model draft to the precise sketch
@@ -135,8 +134,7 @@ fills rendered in the model view. **Landed:** the row, the click projection
 Enter/Escape/Delete, the empty-pick no-op, an all-region wash (selected
 highlighter, other faces quiet, voids fainter), a hovered-face emphasis and a
 ghosted preview. The model form offers `all` / `voids` while picking (`auto`
-stays on the sketch/existing-feature path). Still open: box/lasso and model
-picking for an existing extrude editor. Then:
+stays on the sketch/existing-feature path). Still open: box/lasso. Then:
 
 - entering the pick ghosts the preview body and makes the region fills targets
   (landed);
@@ -220,7 +218,7 @@ The form reads top to bottom in one order:
 | P3 | One list per multi input; `Kind N` + mono detail + `remove`. | Consistent, scannable, removable without the stage. |
 | P4 | Model inputs are **always live**; plain click toggles; Shift adds; no pick button. | The stage is already the model; a button would be a mode for nothing. |
 | P5 | A model form **forces its filter** (`faces`/`edges`) and restores `all`; one family at a time. | A face click must never clear an edge set, and vice versa. |
-| P6 | Profiles use a **model pick** (`pick` / `done`) for drafts; an existing extrude editor keeps the sketch **stage switch** (`select` / `pick in sketch`). | The draft's subject is the solid; an editor's geometry lives in the sketch. |
+| P6 | Profiles use a **model pick** (`pick` / `done`) for drafts and existing editors; `pick in sketch` keeps the precise sketch switch. | The subject is the solid; the sketch switch stays for precise region marquees. |
 | P7 | A single candidate uses **row + `pick`**, never a chip wall; Escape exits the pick first. | An axis/support is one decision, not a list of guesses. |
 | P8 | Empty input = `0 selected` + reason + disabled primary; **no auto-pick**. | An input is a decision, not a default. |
 | P9 | **Seed from selection; edit from stored inputs; source change clears.** | The list is the truth at every entry point. |

@@ -90,7 +90,7 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   Enter/Escape/Delete), the overlay references/plane quad, framing and presets
   have landed. Still app UX work tracked in `NEXT_STEPS` item 8: box/lasso region
   picks (the model form has `all` / `voids`; `auto` stays on the
-  sketch/existing-feature path), model picking for an existing extrude editor, the 3D axis pick, the quiet `done` in the
+  sketch/existing-feature path), the 3D axis pick, the quiet `done` in the
   model tool row and on-geometry height/angle handles. The `pick in sketch`
   foot action is a transitional bridge, not the target design. No dependency
   gap.
