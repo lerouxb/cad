@@ -215,7 +215,7 @@ cursor exactly like the end tail (full document, no step, track at the end).
 | S7 | Dimension tool · choosing a target | — | drop the target, stay in the dimension tool D1 | `input` · place the dimension if a target is chosen | `nav` · drop target | — |
 | S8 | Inline dimension editor | commit | cancel | cancel D4 (today: commits) | cancel, then `nav` D5 (today: commits first) | text edit |
 | S9 | Point X/Y inline editor | commit | cancel | cancel D4 | cancel, then `nav` D5 | text edit |
-| S10 | Profile selection · **new extrude draft** | apply if ≥ 1 region; else visible no-op (footer explains) | cancel the draft, stay on the source sketch step | empty click: clear the region selection, keep the draft D7 | `nav` · cancel draft | clear the selected profiles D7 |
+| S10 | Profile selection · **sketch bridge** (draft/editor) | see §3.2a (the draft is authoritative there) | see §3.2a | empty click: keep the draft | `nav` · cancel draft | see §3.2a |
 | S11 | Profile selection · **existing extrude** | done → model (close editor) | cancel editor (revert) → model | empty click: clear region selection, stay | `nav` · cancel editor D5 | — |
 | S12 | Sketch corner fillet `[popover]` | apply if the radius is valid | cancel, restore the radius | cancel | `nav` · cancel | — |
 
@@ -260,7 +260,7 @@ Notes:
 | M14 | Rename input (document / feature) | commit | cancel | commit on blur (text field) | blur commits, then `nav` | text edit |
 | M15 | Measure mode `[popover]` (0–2 targets) | — | close, drop the targets | canvas: `input` (add/remove a target); elsewhere close | close, then `nav` | — |
 | M16 | Offset face draft/editor `[popover]` | apply if ≥ 1 face and the preview is valid | cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |
-| M17 | Revolve draft/editor `[popover]` | apply if the profile, axis and angle are valid | cancel (revert); an axis pick exits first | cancel (revert); the canvas is the profile/axis pick surface | `nav` · cancel (revert) D5 | — |
+| M17 | Revolve draft/editor `[popover]` | see §3.2a while in the model; the sketch bridge keeps this row | see §3.2a | the canvas is the profile/axis pick surface (model: §3.2a) | `nav` · cancel (revert) D5 | — |
 
 Notes:
 
@@ -292,10 +292,11 @@ Notes:
 > [`DRAFT_VIEW.md`](DRAFT_VIEW.md). New extrude/revolve drafts and revolve editors
 > now open on the model with the preview, a background press on that preview is
 > a no-op (DRAFT_VIEW D11), and the profile row is a real model pick (`pick` /
-> `done`) with click-to-toggle, Shift-add, Enter/Escape/Delete, an all-region
-> wash, a hovered-face emphasis and a ghosted preview. Marquee is still open. The axis row
-> still switches to the sketch (S10/M17); a transitional `pick in sketch` foot
-> action keeps the precise sketch surface available.
+> `done`) with click-to-toggle, Shift-add, box/lasso, Enter/Escape/Delete, an
+> all-region wash, a hovered-face emphasis and a ghosted preview. The axis row is
+> also a model point pick. The foot `pick in sketch` bridge still opens the sketch
+> stage for precise region/axis picks; for a draft/editor the §3.2a rows are
+> authoritative and S10/M17 govern that bridge only.
 
 A sketch-consuming feature draft moves to the model stage. The source sketch is a
 read-only overlay on its plane; the preview is the subject. The profile and axis
@@ -314,9 +315,10 @@ the one meaning of "leave".
 
 For the landed preview forms this supersedes the **stage-background** cell of
 M4/M17: an extrude/revolve draft or editor keeps the form on a background press
-(the canvas is the orbit surface). The axis row and the transitional foot
-`pick in sketch` action still switch to the sketch, so S10/M17 still govern that
-temporary stage. Delete S10's draft use once the model axis pick lands.
+(the canvas is the orbit surface). The transitional foot `pick in sketch`
+action still switches to the sketch, so S10/M17 govern that bridge; the model
+draft itself is governed by the table above. Delete the bridge and S10's draft
+use once the model picker covers precise picks.
 
 ### 3.3 Global keyboard
 
