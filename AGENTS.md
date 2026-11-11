@@ -628,7 +628,9 @@ docs/
   (`Viewport.setProfilePick`, `regionAtPoint`). While picking, all regions are
   washed (selected highlighter, the rest quiet, voids fainter), the face under
   the cursor is emphasized, the model form offers `all` / `voids`, and the preview
-  dims so the plane is readable. The axis row still switches to the sketch; a
+  dims so the plane is readable. The model tool row shows `profiles · click a
+  region` and a quiet `done` while picking. The axis row still switches to the
+  sketch; a
   transitional `pick in sketch` foot action keeps that precise surface
   available for every draft/editor. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row

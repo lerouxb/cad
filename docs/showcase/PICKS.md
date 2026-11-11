@@ -139,8 +139,8 @@ stays on the sketch/existing-feature path). Still open: box/lasso. Then:
 - entering the pick ghosts the preview body and makes the region fills targets
   (landed);
 - the model tool row shows the draft input family (`profiles` / `axis`) and a
-  quiet `done`, instead of the ordinary selection filters (the note reads
-  `profiles · click a region`; the quiet `done` is still open);
+  quiet `done`, instead of the ordinary selection filters (landed: the note
+  reads `profiles · click a region` and the row has `done`);
 - the same list, Shift-add and empty-pick behaviour apply, and the stage does
   not switch (landed for clicks); `all` / `voids` are in the model form while
   picking, and box/lasso are still open.

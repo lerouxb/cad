@@ -115,9 +115,11 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     cursor.
   - Reuse the axis candidate pick in 3D; show the infinite axis and the
     profile-side/angle error in the model.
-  - [ ] Add the draft input state to the model tool options row: the ordinary
-    tools, the `profiles · click a region` note and the `look at sketch` preset
-    are in; the quiet `done` and on-geometry height/angle handles remain.
+  - [x] Add the draft input state to the model tool options row: the ordinary
+    tools are read-only, the note reads `profiles · click a region` while
+    picking, and the row has the quiet `done`. The `look at sketch` preset and
+    the foot stage bridge are in.
+  - [ ] On-geometry height/angle handles remain.
   - Update `MODES.md` S10/M17 and the D8 background rule when it lands; do not
     leave both contracts active. Tests: model preview on entry, region
     add/remove + list, 3D axis pick, cancel-to-sketch, background no-op,
