@@ -108,6 +108,8 @@ export interface SketchOverlayData {
     construction?: boolean;
     /** A fixed X/Y reference axis: quiet and never a profile edge. */
     reference?: boolean;
+    /** An axis-pick candidate: a sketch line or an X/Y reference. */
+    candidate?: boolean;
   }>;
   points: ReadonlyArray<{
     position: readonly [number, number];
@@ -126,6 +128,11 @@ export interface SketchOverlayData {
   }>;
   /** Draw the faint plane quad that marks the draft's sketch plane. */
   planeQuad?: boolean;
+  /** The chosen revolve axis, drawn as an infinite highlighter+ink line. */
+  axis?: {
+    at: readonly [number, number];
+    direction: readonly [number, number];
+  };
 }
 
 export type { BodyPick };
@@ -337,6 +344,10 @@ export class Viewport {
     this.canvas.dataset.sketchReferenceCurves = String(
       overlay?.curves.filter((curve) => curve.reference).length ?? 0,
     );
+    this.canvas.dataset.sketchAxisCandidates = String(
+      overlay?.curves.filter((curve) => curve.candidate).length ?? 0,
+    );
+    this.canvas.dataset.draftAxis = overlay?.axis ? "on" : "off";
     this.canvas.dataset.draftPlane = overlay?.planeQuad ? "on" : "off";
     this.canvas.dataset.sketchFills = String(overlay?.fills?.length ?? 0);
     // The drawing sits on its plane in world depth, so the body occludes it.
@@ -2105,6 +2116,50 @@ export class Viewport {
       this.sketch.add(mesh);
     }
 
+    if (overlay.axis) {
+      let extent = 0;
+      const visit = (
+        points: ReadonlyArray<readonly [number, number]>,
+      ): void => {
+        for (const [x, y] of points) {
+          extent = Math.max(extent, Math.abs(x), Math.abs(y));
+        }
+      };
+      for (const fill of overlay.fills ?? []) {
+        visit(fill.outer);
+        for (const hole of fill.holes ?? []) visit(hole);
+      }
+      for (const curve of overlay.curves) visit(curve.points);
+      for (const point of overlay.points) visit([point.position]);
+      const span = Math.max(30, extent * 1.15) * 1.6;
+      const [ax, ay] = overlay.axis.at;
+      const [dx, dy] = overlay.axis.direction;
+      const length = Math.hypot(dx, dy) || 1;
+      const from: [number, number] = [
+        ax - (dx / length) * span,
+        ay - (dy / length) * span,
+      ];
+      const to: [number, number] = [
+        ax + (dx / length) * span,
+        ay + (dy / length) * span,
+      ];
+      const positions = [from[0], from[1], 0, to[0], to[1], 0];
+      const makeAxisLine = (
+        material: LineMaterial,
+        order: number,
+      ): void => {
+        const geometry = new LineGeometry();
+        geometry.setPositions(positions);
+        frameGeometry(geometry);
+        const line = new Line2(geometry, material);
+        if (material.dashed) line.computeLineDistances();
+        line.renderOrder = order;
+        this.sketch.add(line);
+      };
+      makeAxisLine(lineMaterial(highlighter, 8, 0.38), 22);
+      makeAxisLine(lineMaterial(ink, 1.7, 0.95, true), 22);
+    }
+
     for (const curve of overlay.curves) {
       if (curve.points.length < 2) continue;
       const positions = curve.points.flatMap(([x, y]) => [x, y, 0]);
@@ -2118,7 +2173,12 @@ export class Viewport {
         this.sketch.add(line);
         return line;
       };
-      if (curve.reference) {
+      if (curve.candidate) {
+        // An axis candidate reads as a selected line: wider highlighter block
+        // under the ink, so a construction line and an axis stand out alike.
+        makeLine(lineMaterial(highlighter, 11, 0.5), 20);
+        makeLine(lineMaterial(ink, 1.8, 0.95), 21);
+      } else if (curve.reference) {
         makeLine(lineMaterial(dim, 1, 0.55, true), 20);
       } else if (curve.construction) {
         makeLine(lineMaterial(dim, 1.2, 0.85, true), 20);

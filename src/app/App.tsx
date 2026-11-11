@@ -1021,6 +1021,10 @@ export function App() {
     // clipped to the drawn extent so the ±1000 mm construction axes never
     // dominate the model view. They are a view aid, not profile geometry.
     const draftOpen = extrudeDraft !== null || revolveDraft !== null;
+    const draftAxis =
+      draftOpen && revolveDraft?.axis && revolveSketch
+        ? resolveRevolveAxis(revolveSketch, revolveDraft.axis)
+        : null;
     const pushDraftReferences = (): void => {
       if (!draftOpen) return;
       let extent = 0;
@@ -1036,6 +1040,7 @@ export function App() {
           [span, 0],
         ],
         reference: true,
+        ...(revolveAxisPicking ? { candidate: true } : {}),
       });
       curves.push({
         points: [
@@ -1043,6 +1048,7 @@ export function App() {
           [0, span],
         ],
         reference: true,
+        ...(revolveAxisPicking ? { candidate: true } : {}),
       });
     };
     const pushUserCurves = (): void => {
@@ -1054,6 +1060,7 @@ export function App() {
             curves.push({
               points: [a, b],
               ...(curve.construction ? { construction: true } : {}),
+              ...(revolveAxisPicking ? { candidate: true } : {}),
             });
           }
         } else if (curve.type === "circle") {
@@ -1172,6 +1179,7 @@ export function App() {
         fills,
         ...(frame ? { frame } : {}),
         ...(draftOpen ? { planeQuad: true } : {}),
+        ...(draftAxis ? { axis: draftAxis } : {}),
       };
     }
 
@@ -1182,6 +1190,7 @@ export function App() {
       points: userPointOverlays(),
       ...(frame ? { frame } : {}),
       ...(draftOpen ? { planeQuad: true } : {}),
+      ...(draftAxis ? { axis: draftAxis } : {}),
     };
   }, [
     mode,
@@ -1194,8 +1203,10 @@ export function App() {
     datumDraft,
     extrudeDraft,
     revolveDraft,
+    revolveSketch,
     draftProfilePicking,
     draftProfileHover,
+    revolveAxisPicking,
     editorOpen,
     regions,
     activeRegionIds,

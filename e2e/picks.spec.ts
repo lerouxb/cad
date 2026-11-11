@@ -341,15 +341,22 @@ test("picks the revolve axis on the model", async ({ app: page }) => {
   await page.getByTestId("revolve-axis-pick").click();
   await expect(page.getByTestId("revolve-axis")).toContainText("pick one");
   await fitView(page);
+  const canvas = page.locator("canvas.viewport-canvas");
+  // Every user line and both X/Y references are candidates in the model.
+  await expect(canvas).toHaveAttribute(
+    "data-sketch-axis-candidates",
+    /[1-9]/,
+  );
+  await expect(canvas).toHaveAttribute("data-draft-axis", "off");
   await page.getByTestId("draft-look-at-sketch").click();
   await waitForCameraSettled(page);
 
-  const canvas = page.locator("canvas.viewport-canvas");
   const box = (await canvas.boundingBox())!;
   // Above the origin on the Y reference; the X reference is far away.
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.35);
   await expect(page.getByTestId("revolve-axis")).toContainText("Y axis");
   await expect(canvas).toHaveAttribute("data-axis-pick", "off");
+  await expect(canvas).toHaveAttribute("data-draft-axis", "on");
 
   const full = 6000 * Math.PI;
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
