@@ -126,7 +126,8 @@ plane is not a special flat world; it is a plane with a frame.
 - **It shows the regions, not the annotations.** Region fills/outlines, sketch
   curves and the X/Y references are in the overlay. Dimensions, constraint marks,
   the grid and the sketch's own selection popover are not; they belong to
-  authoring.
+  authoring. *Landed:* the fixed X/Y references are clipped to the drawn extent,
+  so the ±1000 mm construction axes never dominate the model view.
 - **A faint plane quad** marks the sketch plane while the draft is open. It is a
   view aid, not document data, and it disappears with the draft.
 

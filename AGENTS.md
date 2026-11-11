@@ -624,7 +624,9 @@ docs/
   profile/axis row is the stage switch for precise picking. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
   are disabled and their shortcuts are inert; the row is a read-only readout until the
-  model pick mode lands (`NEXT_STEPS` item 8). The popover footer is a
+  model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's
+  fixed X/Y references as quiet dashed lines clipped to the drawn extent, so the
+  ±1000 mm construction axes never dominate the model view. The popover footer is a
   summary + quiet `cancel` + primary `apply`; `cancel` restores the feature as it was
   when the popover opened. A **new extrude is a UI-only draft** (`extrudeDraft`) started
   from the selected sketch step: it is not written to the document and its `extrude`

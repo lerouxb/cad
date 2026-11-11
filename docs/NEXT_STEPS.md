@@ -81,9 +81,13 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     available in the sketch stage. The direction is derived from the resolved
     plane frame (`Viewport.frameDraft`) and frames once per draft/editor, not on
     a value drag. E2E covers a right-face sketch draft.
-  - Draw the source sketch as a read-only draft overlay on its resolved frame:
-    regions, edges, construction and X/Y references; no dimensions, constraint
-    marks, grid or sketch selection.
+  - [x] Draw the source sketch as a read-only draft overlay on its resolved
+    frame: selected regions, user edges and construction, plus the fixed X/Y
+    references clipped to the drawn extent. No dimensions, constraint marks,
+    grid or sketch selection.
+  - [ ] In profile mode, show **all** regions (material/void/selected) so the
+    unused part of the sketch is visible while picking; today a selected
+    profile shows only the used loops.
   - [x] While a preview owns the canvas, the ordinary model pick tools
     (select/box/lasso/measure) and the filter row are disabled, and their
     shortcuts are inert. This is the read-only interim; the draft input state
