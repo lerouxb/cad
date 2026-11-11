@@ -88,6 +88,15 @@ export interface ViewportOptions {
   ) => void;
   /** The sketch-plane point under the cursor while the profile pick is armed. */
   onProfileHover?: (point: readonly [number, number] | null) => void;
+  /**
+   * A box/lasso gesture while the profile pick is armed, already projected to
+   * local sketch coordinates. An empty polygon is not delivered.
+   */
+  onProfileMarquee?: (
+    points: ReadonlyArray<readonly [number, number]>,
+    additive: boolean,
+    tool: "box" | "lasso",
+  ) => void;
 }
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
@@ -177,6 +186,11 @@ export class Viewport {
   private readonly onProfileHover?: (
     point: readonly [number, number] | null,
   ) => void;
+  private readonly onProfileMarquee?: (
+    points: ReadonlyArray<readonly [number, number]>,
+    additive: boolean,
+    tool: "box" | "lasso",
+  ) => void;
   /** undefined = off; null = the default XY plane. */
   private profilePickFrame: PlaneFrame | null | undefined = undefined;
   private resizeObserver: ResizeObserver;
@@ -222,6 +236,7 @@ export class Viewport {
     this.onMarquee = options.onMarquee;
     this.onProfilePick = options.onProfilePick;
     this.onProfileHover = options.onProfileHover;
+    this.onProfileMarquee = options.onProfileMarquee;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -1019,7 +1034,7 @@ export class Viewport {
   private onPointerDown = (event: PointerEvent): void => {
     if (!this.active || event.button !== 0) return;
     if (this.pickTool !== "select") {
-      if (!this.mesh) return;
+      if (!this.mesh && this.profilePickFrame === undefined) return;
       // A press starts a marquee. If it never moves, pointer-up falls through
       // to a normal pick (see onPointerUp), so a marquee tool can refine its
       // own selection without switching tools.
@@ -1090,6 +1105,15 @@ export class Viewport {
         // face/edge away without switching tools.
         this.cancelMarquee();
         this.commitClickPick(event);
+        return;
+      }
+      if (this.profilePickFrame !== undefined) {
+        const points = this.profileMarqueePoints();
+        const additive = marquee.additive;
+        this.cancelMarquee();
+        if (points && points.length >= 3) {
+          this.onProfileMarquee?.(points, additive, marquee.tool);
+        }
         return;
       }
       const { picks, additive } = this.marqueeResult();
@@ -1208,12 +1232,24 @@ export class Viewport {
     clientX: number,
     clientY: number,
   ): [number, number] | null {
+    const rect = this.canvas.getBoundingClientRect();
+    return this.profilePointAtLocal(
+      clientX - rect.left,
+      clientY - rect.top,
+    );
+  }
+
+  /** Local canvas coordinates → the same point on the sketch plane. */
+  private profilePointAtLocal(
+    localX: number,
+    localY: number,
+  ): [number, number] | null {
     if (this.profilePickFrame === undefined) return null;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     const ndc = new THREE.Vector2(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
+      (localX / rect.width) * 2 - 1,
+      -(localY / rect.height) * 2 + 1,
     );
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -1254,6 +1290,34 @@ export class Viewport {
         ),
       ),
     ];
+  }
+
+  /** The in-progress marquee as a local sketch-plane polygon. */
+  private profileMarqueePoints():
+    | Array<[number, number]>
+    | null {
+    const marquee = this.marquee;
+    if (!marquee || marquee.points.length === 0) return null;
+    const project = (point: ScreenPoint): [number, number] | null =>
+      this.profilePointAtLocal(point.x, point.y);
+    if (marquee.tool === "box") {
+      const box = boxBetween(
+        marquee.points[0]!,
+        marquee.points[1] ?? marquee.points[0]!,
+      );
+      const corners: ScreenPoint[] = [
+        { x: box.minX, y: box.minY },
+        { x: box.maxX, y: box.minY },
+        { x: box.maxX, y: box.maxY },
+        { x: box.minX, y: box.maxY },
+      ];
+      const points = corners.map(project);
+      if (points.some((point) => point === null)) return null;
+      return points as Array<[number, number]>;
+    }
+    const points = marquee.points.map(project);
+    if (points.some((point) => point === null)) return null;
+    return points as Array<[number, number]>;
   }
 
   /** Advance the Select Other chip to the next overlapping candidate. */

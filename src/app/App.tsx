@@ -177,7 +177,12 @@ import {
   updateConstraintValue,
 } from "../core/sketch/geometry";
 import { formatGridStep, type GridStep } from "../core/sketch/grid";
-import { regionAtPoint, regionsFromSketch } from "../core/sketch/loops";
+import {
+  regionAtPoint,
+  regionsFullyInsidePolygon,
+  regionsFromSketch,
+  regionsIntersectingPolygon,
+} from "../core/sketch/loops";
 import { frozenSupportPoints } from "../core/sketch/drag";
 import {
   initSolver,
@@ -749,6 +754,13 @@ export function App() {
   >(() => {});
   const handleProfileHoverRef = useRef<
     (point: readonly [number, number] | null) => void
+  >(() => {});
+  const handleProfileMarqueeRef = useRef<
+    (
+      points: ReadonlyArray<readonly [number, number]>,
+      additive: boolean,
+      tool: "box" | "lasso",
+    ) => void
   >(() => {});
   const cancelBlendRef = useRef<() => void>(() => {});
   const blendDraftOpenRef = useRef(false);
@@ -4411,6 +4423,9 @@ export function App() {
       onProfileHover: (point) => {
         handleProfileHoverRef.current(point);
       },
+      onProfileMarquee: (points, additive, tool) => {
+        handleProfileMarqueeRef.current(points, additive, tool);
+      },
     });
     viewportRef.current = viewport;
 
@@ -5546,6 +5561,35 @@ export function App() {
     commitRegions([...next]);
   };
 
+  /**
+   * A box/lasso in the model profile pick, projected to sketch coordinates by
+   * the viewport. Box is window (fully inside), lasso is crossing; the same
+   * replace / Shift-toggle rules as the sketch region marquee apply.
+   */
+  const handleDraftProfileMarquee = (
+    points: ReadonlyArray<readonly [number, number]>,
+    additive: boolean,
+    tool: "box" | "lasso",
+  ): void => {
+    if (!draftProfilePicking || points.length < 3) return;
+    const sourceRegions = revolveDraft
+      ? rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions
+      : regions;
+    const matched =
+      tool === "box"
+        ? regionsFullyInsidePolygon(sourceRegions, points)
+        : regionsIntersectingPolygon(sourceRegions, points);
+    handleMarqueeSelectRegions(
+      matched.map((region) => region.id),
+      additive,
+    );
+  };
+
+  // The viewport is created once; keep this callback current too.
+  useEffect(() => {
+    handleProfileMarqueeRef.current = handleDraftProfileMarquee;
+  });
+
   const handleMarqueeSelectEntities = (
     ids: string[],
     additive: boolean,
@@ -6394,13 +6438,18 @@ export function App() {
 
       if (meta || event.altKey) return;
       const key = event.key.toLowerCase();
-      // While an extrude/revolve preview owns the canvas, the selection and
-      // measure shortcuts are inert: a stray key must not cancel the draft or
-      // arm a tool behind it (DRAFT_VIEW D10).
+      // While an extrude/revolve preview owns the canvas, measure is inert and
+      // the selection shortcuts are inert until the profile pick is armed. The
+      // pick's own click/box/lasso modes stay available (DRAFT_VIEW D10).
+      if (mode === "model" && draftStageOpen && key === "m") {
+        event.preventDefault();
+        return;
+      }
       if (
         mode === "model" &&
         draftStageOpen &&
-        (key === "v" || key === "b" || key === "g" || key === "m")
+        !draftProfilePicking &&
+        (key === "v" || key === "b" || key === "g")
       ) {
         event.preventDefault();
         return;
@@ -6419,7 +6468,7 @@ export function App() {
           if (mode === "sketch") {
             changeTool(selectionTool as SketchTool);
           } else {
-            cancelOpenOperationRef.current();
+            if (!draftProfilePicking) cancelOpenOperationRef.current();
             setModelTool(selectionTool as ModelPickTool);
           }
           break;
@@ -7137,16 +7186,16 @@ export function App() {
                   // refined by a Shift-click (even without switching), and the
                   // old clear-on-select lost the whole set.
                   onClick={() => {
-                    cancelOpenOperationRef.current();
+                    if (!draftProfilePicking) cancelOpenOperationRef.current();
                     endMeasure();
                     setModelTool("select");
                     setSelectOther(null);
                   }}
                   testId="model-tool-select"
-                  disabled={draftStageOpen}
+                  disabled={draftStageOpen && !draftProfilePicking}
                   title={
-                    draftStageOpen
-                      ? "The draft preview owns the canvas; cancel the form to select"
+                    draftStageOpen && !draftProfilePicking
+                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
                       : undefined
                   }
                 />
@@ -7155,15 +7204,15 @@ export function App() {
                   shortcut="b"
                   active={modelTool === "box"}
                   onClick={() => {
-                    cancelOpenOperationRef.current();
+                    if (!draftProfilePicking) cancelOpenOperationRef.current();
                     endMeasure();
                     setModelTool("box");
                   }}
                   testId="model-tool-box"
-                  disabled={draftStageOpen}
+                  disabled={draftStageOpen && !draftProfilePicking}
                   title={
-                    draftStageOpen
-                      ? "The draft preview owns the canvas; cancel the form to select"
+                    draftStageOpen && !draftProfilePicking
+                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
                       : undefined
                   }
                 />
@@ -7172,15 +7221,15 @@ export function App() {
                   shortcut="g"
                   active={modelTool === "lasso"}
                   onClick={() => {
-                    cancelOpenOperationRef.current();
+                    if (!draftProfilePicking) cancelOpenOperationRef.current();
                     endMeasure();
                     setModelTool("lasso");
                   }}
                   testId="model-tool-lasso"
-                  disabled={draftStageOpen}
+                  disabled={draftStageOpen && !draftProfilePicking}
                   title={
-                    draftStageOpen
-                      ? "The draft preview owns the canvas; cancel the form to select"
+                    draftStageOpen && !draftProfilePicking
+                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
                       : undefined
                   }
                 />

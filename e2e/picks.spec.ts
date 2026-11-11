@@ -251,8 +251,40 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
 
-  // Escape exits the pick first and only cancels on the second press.
+  // Box and lasso select regions in bulk on the sketch plane. The box is a
+  // window: the void disk is fully inside it. The lasso encloses the hole, so
+  // it touches both the plate (a point in the material) and the void.
   await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("model-tool-box").click();
+  const halfX = box.height * 0.1;
+  const halfY = box.height * 0.1;
+  await page.mouse.move(center.x - halfX, center.y - halfY);
+  await page.mouse.down();
+  await page.mouse.move(center.x + halfX, center.y + halfY, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("extrude-profile-list")).toContainText("201.1");
+
+  await page.getByTestId("model-tool-lasso").click();
+  const lassoX = box.height * 0.2;
+  const lassoY = box.height * 0.2;
+  await page.mouse.move(center.x - lassoX, center.y - lassoY);
+  await page.mouse.down();
+  for (const [dx, dy] of [
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+  ] as const) {
+    await page.mouse.move(center.x + dx * lassoX, center.y + dy * lassoY, {
+      steps: 4,
+    });
+  }
+  await page.mouse.up();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
+  await page.getByTestId("model-tool-select").click();
+
+  // Escape exits the pick first and only cancels on the second press.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
