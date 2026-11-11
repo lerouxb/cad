@@ -89,11 +89,11 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   picking's first slice (row `pick`/`done`, click projection, toggle/Shift-add,
   Enter/Escape/Delete), the overlay references/plane quad, framing and presets
   have landed. Still app UX work tracked in `NEXT_STEPS` item 8: profile hover,
-  all-region fills, box/lasso region picks, the model `All / Voids / Auto`
-  helper, model picking for an existing extrude editor, the 3D axis pick, the
-  quiet `done` in the model tool row, on-geometry height/angle handles and the
-  x-ray pick state. The `pick in sketch` foot action is a transitional bridge,
-  not the target design. No dependency gap.
+  box/lasso region picks, the model `All / Voids / Auto` helper, model picking
+  for an existing extrude editor, the 3D axis pick, the quiet `done` in the
+  model tool row and on-geometry height/angle handles. The `pick in sketch`
+  foot action is a transitional bridge, not the target design. No dependency
+  gap.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.
 - **Multi-body, assemblies, patterns, mirrors, drafts, lofts/sweeps, splines,

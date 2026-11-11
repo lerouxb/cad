@@ -140,10 +140,12 @@ plane is not a special flat world; it is a plane with a frame.
 > draft. A click is projected onto the resolved plane (`Viewport.setProfilePick`
 > + `regionAtPoint`), plain toggles and Shift adds; an empty click is a no-op;
 > Enter is `done`; Escape exits the pick first; Delete clears the set. The
-> ordinary model tools stay disabled. Still open: hover, all-region fills,
-> box/lasso, `All / Voids / Auto`, and model picking for an existing extrude
-> editor (revolve editors pick live). A transitional `pick in sketch` foot
-> action keeps the precise sketch surface available.
+> ordinary model tools stay disabled. While picking, every face is washed
+> (selected highlighter, other faces quiet, voids fainter) and the preview
+> ghosts so the plane is readable. Still open: hover, box/lasso,
+> `All / Voids / Auto`, and model picking for an existing extrude editor
+> (revolve editors pick live). A transitional `pick in sketch` foot action
+> keeps the precise sketch surface available.
 
 Profiles are **a model pick mode**, not a stage switch. The form's row changes
 from `profile 2 selected  pick in sketch` to `profile 2 selected  pick` (and
@@ -211,7 +213,9 @@ The draft is still a normal feature preview:
 - In a pick mode, profiles and the axis are overlaid in the sketch's own
   language: selected profiles are a highlighter wash with an ink boundary;
   construction is dashed; reference axes are quiet. The preview ghosts so the
-  plane is readable.
+  plane is readable. *Landed:* all faces are washed (selected highlighter, other
+  faces quiet, voids fainter) and the dimmed preview is the ghost; region hover
+  is still open.
 - The operation follows [`BOOLEANS.md`](BOOLEANS.md): `join` adds highlighter
   material, `cut` removes cut red, `intersect` keeps the overlap normal and
   ghosts the rest, and `new body` keeps the result-body preview.
