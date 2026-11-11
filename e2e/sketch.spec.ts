@@ -1338,7 +1338,7 @@ test("box-selects profile regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await page.getByTestId("tool-box").click();
   await dragSketch(page, [-45, -25], [45, 25]);
   await expect(page.getByTestId("region-panel")).toContainText("2 of 2 regions");
@@ -1364,7 +1364,7 @@ test("lasso-selects profile regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await page.getByTestId("tool-lasso").click();
   await lassoSketch(page, [
     [-50, -30],
@@ -1417,7 +1417,7 @@ test("splits a circle crossed by a line into selectable halves", async ({
 
   await expect(page.locator("[data-region-id]")).toHaveCount(2);
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await page.getByTestId("tool-select").click();
   // Top half, clear of the axes and the chord.
   await clickSketch(page, 10, 10);
@@ -1451,7 +1451,7 @@ test("splits crossing diagonals into four selectable regions", async ({ app: pag
   await expect(page.locator("[data-region-id]")).toHaveCount(4);
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await page.getByTestId("tool-select").click();
   await clickSketch(page, 20, -15);
   await expect(page.getByTestId("region-panel")).toContainText("1 of 4 regions");
@@ -1480,7 +1480,7 @@ test("trims a split segment and rebuilds the profile", async ({ app: page }) => 
   await expect(page.locator("[data-region-id]")).toHaveCount(2);
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await page.getByTestId("tool-select").click();
   await clickSketch(page, 20, 10);
   await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");

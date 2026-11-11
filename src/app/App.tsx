@@ -948,7 +948,9 @@ export function App() {
     const draftPicking =
       draftProfilePicking &&
       mode === "model" &&
-      (extrudeDraft !== null || revolveDraft !== null);
+      (extrudeDraft !== null ||
+        revolveDraft !== null ||
+        (editorOpen && activeFeature?.type === "extrude"));
 
     // A draft shows the sketch's fixed X/Y references as quiet dashed lines,
     // clipped to the drawn extent so the ±1000 mm construction axes never
@@ -1129,6 +1131,7 @@ export function App() {
     revolveDraft,
     draftProfilePicking,
     draftProfileHover,
+    editorOpen,
     regions,
     activeRegionIds,
   ]);
@@ -3469,9 +3472,13 @@ export function App() {
   };
 
   const selectExtrudeProfiles = (): void => {
-    // A new draft's model row toggles the region pick; an existing feature
-    // still uses the sketch stage (its regions are the feature's parameters).
-    if (extrudeDraft && mode === "model") {
+    // In the model, a new draft and an existing feature's editor both pick
+    // regions on the canvas. Only the sketch stage keeps the precise switch.
+    if (
+      mode === "model" &&
+      (extrudeDraft !== null ||
+        (editorOpen && activeFeature?.type === "extrude"))
+    ) {
       toggleDraftProfilePick();
       return;
     }
@@ -4030,6 +4037,18 @@ export function App() {
       updateRevolveDraft((draft) => ({
         ...draft,
         regions: toggle(draft.regions),
+      }));
+      return;
+    }
+    if (editorOpen && activeExtrude) {
+      updateActiveExtrude((feature) => ({
+        ...feature,
+        // A legacy feature with an empty list means "auto largest material".
+        // Materialise that effective set before toggling so the first model
+        // click adds to what the user sees, not to an implicit empty list.
+        regions: toggle(
+          feature.regions.length > 0 ? feature.regions : activeRegionIds,
+        ),
       }));
     }
   };
@@ -8242,6 +8261,14 @@ export function App() {
               hasBase={hasBaseForForm}
               onSelectProfiles={selectExtrudeProfiles}
               onRemoveProfile={removeExtrudeProfile}
+              modelProfilePick
+              profilePicking={draftProfilePicking}
+              profileAssist={{
+                regionCount: regions.length,
+                hasVoids,
+                onAll: selectAllRegions,
+                onVoids: selectAllVoids,
+              }}
             />
           ) : null}
 

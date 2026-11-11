@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { collectErrors, resetExample, test } from "./support/app";
+import { collectErrors, resetExample, test, volume } from "./support/app";
 import {
   fitView,
   pickRightFace,
@@ -8,6 +8,10 @@ import {
 } from "./support/model";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { sketchOnPickedFace } from "./support/workflow";
+import {
+  examplePlateVolume,
+  exampleSolidPlateVolume,
+} from "../src/core/doc/exampleMetrics";
 
 /** The unit vector from the orbit target to the camera. */
 async function cameraDirection(page: Page): Promise<[number, number, number]> {
@@ -248,6 +252,38 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(0);
   await expect(page.getByTestId("tool-select")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("picks regions on an existing extrude editor", async ({ app: page }) => {
+  const errors = collectErrors(page);
+  const plate = examplePlateVolume();
+  const solid = exampleSolidPlateVolume();
+  await page.getByTestId("timeline-extrude").click();
+  await expect(page.getByTestId("feature-popover")).toBeVisible();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await fitView(page);
+
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("done");
+  // Look normal to the plane so the canvas centre ray hits the sketch origin
+  // (the hole) rather than a point beyond the offset body centre.
+  await page.getByTestId("draft-look-at-sketch").click();
+  await waitForCameraSettled(page);
+  const canvas = page.locator("canvas.viewport-canvas");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+  // The centre is the hole void; adding it fills the hole in the existing
+  // feature and the preview rebuilds live.
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
+  await expect.poll(() => volume(page)).toBeCloseTo(solid, -1);
+
+  // Cancel restores the regions as they were when the editor opened.
+  await page.getByTestId("feature-popover-cancel").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(plate, -1);
+  await expect(page.getByTestId("feature-popover")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

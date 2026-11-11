@@ -148,7 +148,7 @@ test("selecting a step opens its editor instead of footer commands", async ({
   await expect(detail.getByTestId("extrude-profiles")).toHaveCount(0);
 
   // Profiles are picked from the same form that edits the feature.
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   await page.getByTestId("feature-popover-cancel").click();
   await expect(page.getByTestId("tool-select")).toBeHidden();

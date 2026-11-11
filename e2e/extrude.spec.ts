@@ -144,7 +144,7 @@ test("selects and fuses multiple sketch regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await expect(page.getByTestId("region-panel")).toBeVisible();
   await clickSketch(page, -25, -10);
   await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
@@ -315,7 +315,7 @@ test("cancel restores the previous extrude and discards a draft", async ({
 
   // Cancel also leaves profile-selection mode and returns to the model.
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   await page.getByTestId("feature-popover-cancel").click();
   await expect(page.getByTestId("tool-select")).toBeHidden();
