@@ -626,7 +626,9 @@ docs/
   are disabled and their shortcuts are inert; the row is a read-only readout until the
   model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's
   fixed X/Y references as quiet dashed lines clipped to the drawn extent, so the
-  ±1000 mm construction axes never dominate the model view. The popover footer is a
+  ±1000 mm construction axes never dominate the model view. A faint plane quad padded
+  to that extent marks the draft plane under the fills (`data-draft-plane`); it is
+  view-only and disappears with the draft. The popover footer is a
   summary + quiet `cancel` + primary `apply`; `cancel` restores the feature as it was
   when the popover opened. A **new extrude is a UI-only draft** (`extrudeDraft`) started
   from the selected sketch step: it is not written to the document and its `extrude`

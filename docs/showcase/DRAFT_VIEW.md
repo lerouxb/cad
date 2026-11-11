@@ -129,7 +129,9 @@ plane is not a special flat world; it is a plane with a frame.
   authoring. *Landed:* the fixed X/Y references are clipped to the drawn extent,
   so the ±1000 mm construction axes never dominate the model view.
 - **A faint plane quad** marks the sketch plane while the draft is open. It is a
-  view aid, not document data, and it disappears with the draft.
+  view aid, not document data, and it disappears with the draft. *Landed:* the
+  quad is padded to the drawn extent and drawn under the region fills
+  (`data-draft-plane`).
 
 ## 5. Picking profiles in the model
 

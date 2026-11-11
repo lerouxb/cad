@@ -85,6 +85,8 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     frame: selected regions, user edges and construction, plus the fixed X/Y
     references clipped to the drawn extent. No dimensions, constraint marks,
     grid or sketch selection.
+  - [x] A faint plane quad marks the draft's sketch plane (padded to the drawn
+    extent); it is view-only and disappears with the draft.
   - [ ] In profile mode, show **all** regions (material/void/selected) so the
     unused part of the sketch is visible while picking; today a selected
     profile shows only the used loops.
