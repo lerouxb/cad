@@ -125,6 +125,10 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
     "data-sketch-reference-curves",
     "2",
   );
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-draft-plane",
+    "on",
+  );
 
   // The preview owns the canvas, so the ordinary pick tools are a read-only
   // row. Their shortcuts are inert too: `m` must not open measure behind the
@@ -151,6 +155,11 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   await page.getByTestId("popover-select-profiles").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  // The plane aid is a model-view draft decoration, not sketch state.
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-draft-plane",
+    "off",
+  );
   await page.getByTestId("draft-view-3d").click();
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
   await expect(page.getByTestId("model-tool-select")).toBeDisabled();

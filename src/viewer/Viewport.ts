@@ -98,6 +98,8 @@ export interface SketchOverlayData {
     outer: ReadonlyArray<readonly [number, number]>;
     holes?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
   }>;
+  /** Draw the faint plane quad that marks the draft's sketch plane. */
+  planeQuad?: boolean;
 }
 
 export type { BodyPick };
@@ -292,6 +294,7 @@ export class Viewport {
     this.canvas.dataset.sketchReferenceCurves = String(
       overlay?.curves.filter((curve) => curve.reference).length ?? 0,
     );
+    this.canvas.dataset.draftPlane = overlay?.planeQuad ? "on" : "off";
     this.canvas.dataset.sketchFills = String(overlay?.fills?.length ?? 0);
     // The drawing sits on its plane in world depth, so the body occludes it.
     this.canvas.dataset.sketchDepth = overlay ? "depth" : "";
@@ -1809,6 +1812,73 @@ export class Viewport {
       this.sketchLineMaterials.add(material);
       return material;
     };
+
+    if (overlay.planeQuad) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      const visit = (
+        points: ReadonlyArray<readonly [number, number]>,
+      ): void => {
+        for (const [x, y] of points) {
+          minX = Math.min(minX, x);
+          minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+      };
+      for (const fill of overlay.fills ?? []) {
+        visit(fill.outer);
+        for (const hole of fill.holes ?? []) visit(hole);
+      }
+      for (const curve of overlay.curves) visit(curve.points);
+      for (const point of overlay.points) visit([point.position]);
+      if (Number.isFinite(minX)) {
+        const pad = Math.max(6, Math.max(maxX - minX, maxY - minY) * 0.08);
+        minX -= pad;
+        minY -= pad;
+        maxX += pad;
+        maxY += pad;
+        const corners: Array<[number, number]> = [
+          [minX, minY],
+          [maxX, minY],
+          [maxX, maxY],
+          [minX, maxY],
+        ];
+        const shape = new THREE.Shape(
+          corners.map(([x, y]) => new THREE.Vector2(x, y)),
+        );
+        const fillMesh = new THREE.Mesh(
+          frameGeometry(new THREE.ShapeGeometry(shape)),
+          new THREE.MeshBasicMaterial({
+            color: highlighter,
+            transparent: true,
+            opacity: 0.055,
+            depthTest: true,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+            side: THREE.DoubleSide,
+          }),
+        );
+        fillMesh.renderOrder = 18;
+        fillMesh.raycast = () => {};
+        this.sketch.add(fillMesh);
+
+        const outlineGeometry = new LineGeometry();
+        outlineGeometry.setPositions(
+          [...corners, corners[0]!].flatMap(([x, y]) => [x, y, 0]),
+        );
+        frameGeometry(outlineGeometry);
+        const outlineMaterial = lineMaterial(dim, 1, 0.4, true);
+        const outline = new Line2(outlineGeometry, outlineMaterial);
+        outline.computeLineDistances();
+        outline.renderOrder = 18;
+        this.sketch.add(outline);
+      }
+    }
 
     for (const fill of overlay.fills ?? []) {
       const ring = (

@@ -1018,7 +1018,13 @@ export function App() {
         for (const hole of holes) pushCurve(hole);
       }
       pushDraftReferences();
-      return { curves, points: [], fills, ...(frame ? { frame } : {}) };
+      return {
+        curves,
+        points: [],
+        fills,
+        ...(frame ? { frame } : {}),
+        ...(draftOpen ? { planeQuad: true } : {}),
+      };
     }
 
     for (const curve of activeSketchFeature.sketch.curves) {
@@ -1073,6 +1079,7 @@ export function App() {
           : [];
       }),
       ...(frame ? { frame } : {}),
+      ...(draftOpen ? { planeQuad: true } : {}),
     };
   }, [
     mode,
