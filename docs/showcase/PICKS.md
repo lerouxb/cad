@@ -100,10 +100,16 @@ list is the detail.
 
 ## 4. Sketch regions: profiles
 
-- The profile row is `profile  2 selected  select` (model mode) or
-  `profile  2 selected  pick in sketch` (sketch mode).
-- `select` switches to the sketch stage and makes region fills the primary pick
-  targets. The form stays open; the stage is the form's pick surface.
+- The profile row is `profile  2 selected  pick` / `done` for a new extrude
+  draft or a revolve draft/editor, and `profile  2 selected  pick in sketch` in
+  the sketch stage. An existing **extrude** editor still reads `select` in model
+  mode.
+- `pick` enters the model region pick (click to toggle, Shift adds; Escape
+  exits the pick first, Enter is `done`). `select` (existing extrude editor)
+  switches to the sketch stage and makes region fills the primary pick targets.
+  The form stays open; the stage is the form's pick surface. A transitional
+  `pick in sketch` foot action switches a model draft to the precise sketch
+  surface until the model picker covers all of this.
 - Click a region to toggle it; Shift adds; box/lasso selects regions in bulk.
   The same `All / Voids / Auto` panel appears when there is more than one region.
   `Auto` is the explicit largest-material helper, never an invisible default.
@@ -115,16 +121,20 @@ list is the detail.
   `done` returns to the form/model, not apply.
 - Empty profiles: `0 selected`, primary disabled, hint `pick at least one
   profile`.
-- An empty sketch click clears the profile set and keeps the draft (MODES D7),
-  unlike a model form's background click. Profile pixels are the form's input
-  surface; losing the whole draft on a deselect is surprising.
+- An empty **sketch-stage** click clears the profile set and keeps the draft
+  (MODES D7); an empty **model pick** is a no-op and keeps the set. Losing the
+  whole draft on a deselect is surprising.
 
-### 4a. Draft view (proposed, 2026-11-10)
+### 4a. Draft view (in progress, 2026-11-10)
 
-[`DRAFT_VIEW.md`](DRAFT_VIEW.md) proposes that an extrude/revolve draft opens on
-the **model** stage, with the source sketch on its plane. The profile row then
-uses `profile N selected  pick` in both stages (no `pick in sketch`), and the
-pick surface is the sketch's region fills rendered in the model view:
+[`DRAFT_VIEW.md`](DRAFT_VIEW.md) moves an extrude/revolve draft to the **model**
+stage, with the source sketch on its plane. The profile row uses
+`profile N selected  pick` / `done` and the pick surface is the sketch's region
+fills rendered in the model view. **Landed:** the row, the click projection
+(`setProfilePick`), region hit testing (`regionAtPoint`), toggle/Shift-add,
+Enter/Escape/Delete and the empty-pick no-op. Still open: hover, all-region
+fills, box/lasso, `All / Voids / Auto` and model picking for an existing extrude
+editor. Then:
 
 - entering the pick ghosts the preview body and makes the region fills targets;
 - the model tool row shows the draft input family (`profiles` / `axis`) and a
@@ -205,7 +215,7 @@ The form reads top to bottom in one order:
 | P3 | One list per multi input; `Kind N` + mono detail + `remove`. | Consistent, scannable, removable without the stage. |
 | P4 | Model inputs are **always live**; plain click toggles; Shift adds; no pick button. | The stage is already the model; a button would be a mode for nothing. |
 | P5 | A model form **forces its filter** (`faces`/`edges`) and restores `all`; one family at a time. | A face click must never clear an edge set, and vice versa. |
-| P6 | Profiles use a **stage switch** (`select` / `pick in sketch`); the form stays open. | Regions are in the sketch stage; the form is not. |
+| P6 | Profiles use a **model pick** (`pick` / `done`) for drafts; an existing extrude editor keeps the sketch **stage switch** (`select` / `pick in sketch`). | The draft's subject is the solid; an editor's geometry lives in the sketch. |
 | P7 | A single candidate uses **row + `pick`**, never a chip wall; Escape exits the pick first. | An axis/support is one decision, not a list of guesses. |
 | P8 | Empty input = `0 selected` + reason + disabled primary; **no auto-pick**. | An input is a decision, not a default. |
 | P9 | **Seed from selection; edit from stored inputs; source change clears.** | The list is the truth at every entry point. |

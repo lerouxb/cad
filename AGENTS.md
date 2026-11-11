@@ -621,8 +621,13 @@ docs/
   (`Viewport.frameDraft`, derived from the plane frame so an inclined face is readable),
   once per draft/editor — value drags never re-frame. `look at sketch` in the model
   foot turns the camera normal to the plane but stays in the model; `fit` returns to
-  the same oblique drafting view while the draft is open. The form's
-  profile/axis row is the stage switch for precise picking. While that preview owns the
+  the same oblique drafting view while the draft is open. The form's profile row is a
+  real model pick for a new extrude draft and a revolve draft/editor: `pick` / `done`,
+  a click projected onto the resolved plane, plain toggle, Shift add, empty click a
+  no-op, Enter `done`, Escape exits the pick first, Delete clears the set
+  (`Viewport.setProfilePick`, `regionAtPoint`). An existing **extrude** editor and the
+  axis row still switch to the sketch; a transitional `pick in sketch` foot action
+  keeps that precise surface available. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
   are disabled and their shortcuts are inert; the row is a read-only readout until the
   model pick mode lands (`NEXT_STEPS` item 8). The draft overlay also draws the sketch's
@@ -754,8 +759,11 @@ docs/
   in editor state. The e2e regression draws 56.2499 and compares the label and readout.
 - **Active-extrude overlay is the used profile, not the whole sketch.** In model mode,
   `modelSketchOverlay` draws and shades only the region loops the active extrude uses
-  (outer + holes, hole left open). Construction/unused curves and points are hidden until
-  profile-selection mode, where all regions are visible.
+  (outer + holes, hole left open). For an ordinary feature step, construction/unused
+  curves and points are hidden until profile-selection mode, where all regions are
+  visible. An **open draft** is the exception: it draws all user edges/construction
+  (plus points), the fixed X/Y references and the selected fills, because the source
+  sketch is the input being judged.
 - **Dimension label placement is document state.** Linear labels store `offset` + `along`
   (fraction between the anchors); radial labels store `angle` + `distance` (leader length
   beyond the circle). Schema v4 adds these optional fields; do not reset them on unrelated

@@ -89,25 +89,29 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     grid or sketch selection.
   - [x] A faint plane quad marks the draft's sketch plane (padded to the drawn
     extent); it is view-only and disappears with the draft.
-  - [ ] In profile mode, show **all** regions (material/void/selected) so the
-    unused part of the sketch is visible while picking; today a selected
-    profile shows only the used loops.
   - [x] While a preview owns the canvas, the ordinary model pick tools
     (select/box/lasso/measure) and the filter row are disabled, and their
     shortcuts are inert. This is the read-only interim; the draft input state
     (`profiles` + `done`) waits for the model pick.
-  - Render **all** regions in profile mode (material/void/selected classes) and
-    x-ray the overlay while a pick is active; solid preview while tuning values.
-  - Add the model profile pick mode: ray-plane intersection against the sketch
-    frame, point-in-region, region ids and the same `All / Voids / Auto`.
+  - [x] Model profile pick, first slice: the form row is `pick`/`done`,
+    `onProfilePick` projects a click onto the resolved plane, `regionAtPoint`
+    resolves the face, plain toggles and Shift adds. Escape exits the pick
+    first, Enter is `done`, Delete clears the set, and the empty click is a
+    no-op. A transitional `pick in sketch` foot action keeps the precise sketch
+    surface available until the rest of the picker lands.
+  - [ ] Model profile pick, remaining: hover highlight, all-region fills while
+    picking (material/void/selected), box/lasso region picks, the
+    `All / Voids / Auto` helper in the model form, and model picking for an
+    existing **extrude** editor (revolve editors already pick live).
+  - [ ] In profile mode, show **all** regions (material/void/selected classes)
+    so unused regions are visible while picking (user edges/construction are
+    already drawn), and x-ray the overlay while a pick is active; solid preview
+    while tuning values.
   - Reuse the axis candidate pick in 3D; show the infinite axis and the
     profile-side/angle error in the model.
-  - [ ] Add the draft input state to the model tool options row (the ordinary
-    tools and the `look at sketch` preset are already in) and the on-geometry
-    height/angle handles.
-  - [ ] Remaining exit rules: Escape exits a pick first then cancels; Enter is
-    `done` while picking; Delete clears the profile set; apply selects the new
-    step; cancel restores the seed sketch or the existing editor baseline.
+  - [ ] Add the draft input state to the model tool options row: the ordinary
+    tools, the `profiles · click a region` note and the `look at sketch` preset
+    are in; the quiet `done` and on-geometry height/angle handles remain.
   - Update `MODES.md` S10/M17 and the D8 background rule when it lands; do not
     leave both contracts active. Tests: model preview on entry, region
     add/remove + list, 3D axis pick, cancel-to-sketch, background no-op,

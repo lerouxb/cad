@@ -290,10 +290,12 @@ Notes:
 
 > Status: **in progress**, 2026-11-10. The design is
 > [`DRAFT_VIEW.md`](DRAFT_VIEW.md). New extrude/revolve drafts and revolve editors
-> now open on the model with the preview, and a background press on that preview is
-> a no-op (DRAFT_VIEW D11). The profile/axis rows still switch to the sketch stage
-> (S10/M17) until the model pick mode lands; the model pick rows below are the
-> target, not current behaviour.
+> now open on the model with the preview, a background press on that preview is
+> a no-op (DRAFT_VIEW D11), and the profile row is a real model pick (`pick` /
+> `done`) with click-to-toggle, Shift-add, Enter/Escape/Delete. Hover, all-region
+> fills and marquee are still open. The axis row still switches to the sketch
+> (S10/M17); a transitional `pick in sketch` foot action keeps the precise
+> sketch surface available.
 
 A sketch-consuming feature draft moves to the model stage. The source sketch is a
 read-only overlay on its plane; the preview is the subject. The profile and axis
@@ -302,7 +304,7 @@ picks happen in the model, not by switching to the sketch stage.
 | State | Enter | Escape | Stage background | Timeline | Delete |
 | --- | --- | --- | --- | --- | --- |
 | Draft · model · no pick | apply if valid | cancel (restore origin) | preview: no-op; pick surface: input | cancel, then `nav` | — |
-| Draft · model · profile pick | `done` → preview | exit pick, keep draft | input (toggle a region); an empty click clears hover, keeps the draft | cancel, then `nav` | clear profiles, keep draft |
+| Draft · model · profile pick | `done` → preview | exit pick, keep draft | input (toggle a region); an empty click keeps the draft | cancel, then `nav` | clear profiles, keep draft |
 | Draft · model · axis pick | `done` → preview | exit pick, keep draft | input (pick a candidate); a non-candidate is blocked | cancel, then `nav` | — |
 
 The deliberate difference from D8 is the background click: the draft's canvas is
@@ -312,9 +314,9 @@ the one meaning of "leave".
 
 For the landed preview forms this supersedes the **stage-background** cell of
 M4/M17: an extrude/revolve draft or editor keeps the form on a background press
-(the canvas is the orbit surface). The profile/axis row still switches to the
-sketch, so S10/M17 still govern that temporary stage. Update M4/M17 and delete
-S10's draft use once the model profile/axis pick lands.
+(the canvas is the orbit surface). The axis row and the transitional foot
+`pick in sketch` action still switch to the sketch, so S10/M17 still govern that
+temporary stage. Delete S10's draft use once the model axis pick lands.
 
 ### 3.3 Global keyboard
 

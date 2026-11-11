@@ -10,10 +10,10 @@
 > preview language) and [`REVOLVE.md`](REVOLVE.md) (the axis).
 >
 > **Landed so far:** drafts open on the model with the preview, the source sketch
-> overlay, the view-only sketch round trip, a background no-op, and the
-> plane-aware oblique camera (§2.4). Profile/axis picking still switches to the
-> sketch stage; the model pick modes, plane quad, on-geometry handles and the
-> x-ray pick state remain.
+> overlay, the view-only sketch round trip, a background no-op, the plane-aware
+> oblique camera (§2.4) and the model profile click pick (§5, first slice).
+> The axis pick, profile hover/all-region rendering, plane quad details in pick
+> mode, on-geometry handles and the x-ray pick state remain.
 
 ## The one line
 
@@ -136,10 +136,14 @@ plane is not a special flat world; it is a plane with a frame.
 
 ## 5. Picking profiles in the model
 
-> **Interim:** until this pick mode lands, an open preview disables the ordinary
-> model select/box/lasso/measure tools and the filter row (their shortcuts are
-> inert). The form's profile/axis rows switch to the sketch stage for precise
-> picking. Do not let a marquee or a face pick run behind the preview.
+> **Landed (first slice):** the form's profile row is `pick` / `done` in a model
+> draft. A click is projected onto the resolved plane (`Viewport.setProfilePick`
+> + `regionAtPoint`), plain toggles and Shift adds; an empty click is a no-op;
+> Enter is `done`; Escape exits the pick first; Delete clears the set. The
+> ordinary model tools stay disabled. Still open: hover, all-region fills,
+> box/lasso, `All / Voids / Auto`, and model picking for an existing extrude
+> editor (revolve editors pick live). A transitional `pick in sketch` foot
+> action keeps the precise sketch surface available.
 
 Profiles are **a model pick mode**, not a stage switch. The form's row changes
 from `profile 2 selected  pick in sketch` to `profile 2 selected  pick` (and
