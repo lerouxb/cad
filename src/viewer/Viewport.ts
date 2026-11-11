@@ -77,6 +77,15 @@ export interface ViewportOptions {
    * list means the gesture selected nothing and must not change the selection.
    */
   onMarquee?: (picks: readonly BodyPick[], additive: boolean) => void;
+  /**
+   * A click while the draft profile pick is armed: the pointer projected onto
+   * the sketch plane in local sketch coordinates, or null when the ray is
+   * parallel to it. The ordinary body pick is not delivered in this mode.
+   */
+  onProfilePick?: (
+    point: readonly [number, number] | null,
+    additive: boolean,
+  ) => void;
 }
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
@@ -153,6 +162,12 @@ export class Viewport {
     additive: boolean,
     info?: PickInfo,
   ) => void;
+  private readonly onProfilePick?: (
+    point: readonly [number, number] | null,
+    additive: boolean,
+  ) => void;
+  /** undefined = off; null = the default XY plane. */
+  private profilePickFrame: PlaneFrame | null | undefined = undefined;
   private resizeObserver: ResizeObserver;
   private disposed = false;
   private framed = false;
@@ -194,6 +209,7 @@ export class Viewport {
     this.canvas.dataset.highlightColor = this.highlightColor;
     this.onPick = options.onPick;
     this.onMarquee = options.onMarquee;
+    this.onProfilePick = options.onProfilePick;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -1019,6 +1035,12 @@ export class Viewport {
       this.updateMarquee(this.localPoint(event));
       return;
     }
+    if (this.profilePickFrame !== undefined) {
+      // Region hover is a later slice; never show a body face/edge behind the
+      // draft while the profile pick owns the canvas.
+      this.setHover(null);
+      return;
+    }
     if (event.buttons !== 0) {
       this.setHover(null);
       return;
@@ -1068,11 +1090,25 @@ export class Viewport {
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
       return;
     }
+    if (this.profilePickFrame !== undefined) {
+      this.onProfilePick?.(
+        this.profilePointAt(event.clientX, event.clientY),
+        event.shiftKey,
+      );
+      return;
+    }
     this.commitClickPick(event);
   };
 
   /** A single click pick, with Select Other cycling for overlapping hits. */
   private commitClickPick(event: PointerEvent): void {
+    if (this.profilePickFrame !== undefined) {
+      this.onProfilePick?.(
+        this.profilePointAt(event.clientX, event.clientY),
+        event.shiftKey,
+      );
+      return;
+    }
     const { candidates, ...info } = this.pickCandidatesAt(event);
     const sameOverlap =
       !event.shiftKey &&
@@ -1137,6 +1173,71 @@ export class Viewport {
     // The previous hover may be a kind the new filter excludes.
     this.setHover(null);
     this.dirty = true;
+  }
+
+  /**
+   * Arm or clear the draft profile pick. While armed, a click resolves onto
+   * the sketch plane and is delivered through `onProfilePick` instead of the
+   * ordinary body pick; `frame` null means the default XY plane.
+   */
+  setProfilePick(enabled: boolean, frame?: PlaneFrame | null): void {
+    this.profilePickFrame = enabled ? frame ?? null : undefined;
+    this.canvas.dataset.profilePick = enabled ? "on" : "off";
+    this.setHover(null);
+    this.dirty = true;
+  }
+
+  /** A client point projected onto the sketch plane, in local coordinates. */
+  private profilePointAt(
+    clientX: number,
+    clientY: number,
+  ): [number, number] | null {
+    if (this.profilePickFrame === undefined) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const frame = this.profilePickFrame;
+    const normal = new THREE.Vector3(
+      frame ? frame.normal[0] : 0,
+      frame ? frame.normal[1] : 0,
+      frame ? frame.normal[2] : 1,
+    );
+    const origin = new THREE.Vector3(
+      frame ? frame.origin[0] : 0,
+      frame ? frame.origin[1] : 0,
+      frame ? frame.origin[2] : 0,
+    );
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      normal,
+      origin,
+    );
+    const hit = this.raycaster.ray.intersectPlane(
+      plane,
+      new THREE.Vector3(),
+    );
+    if (!hit) return null;
+    const local = hit.sub(origin);
+    return [
+      local.dot(
+        new THREE.Vector3(
+          frame ? frame.xAxis[0] : 1,
+          frame ? frame.xAxis[1] : 0,
+          frame ? frame.xAxis[2] : 0,
+        ),
+      ),
+      local.dot(
+        new THREE.Vector3(
+          frame ? frame.yAxis[0] : 0,
+          frame ? frame.yAxis[1] : 1,
+          frame ? frame.yAxis[2] : 0,
+        ),
+      ),
+    ];
   }
 
   /** Advance the Select Other chip to the next overlapping candidate. */

@@ -13,14 +13,11 @@ import { expect, type Page } from "@playwright/test";
 async function ensureSketchStage(page: Page): Promise<void> {
   const canvas = page.locator("svg.sketch-canvas");
   if (await canvas.isVisible()) return;
-  const extrude = page.getByTestId("popover-select-profiles");
-  if ((await extrude.count()) > 0 && (await extrude.isVisible())) {
-    await extrude.click();
-  } else {
-    const revolve = page.getByTestId("revolve-select-profiles");
-    if ((await revolve.count()) > 0 && (await revolve.isVisible())) {
-      await revolve.click();
-    }
+  // A draft opens on the model. Its form row is the region pick there, so the
+  // precise sketch surface is the foot's `pick in sketch` action.
+  const pickInSketch = page.getByTestId("draft-pick-in-sketch");
+  if ((await pickInSketch.count()) > 0 && (await pickInSketch.isVisible())) {
+    await pickInSketch.click();
   }
   await expect(canvas).toBeVisible();
 }

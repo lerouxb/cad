@@ -45,9 +45,7 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
 
   await step.click();
   await expect(page.getByTestId("revolve-popover")).toBeVisible();
-  await expect(page.getByTestId("revolve-select-profiles")).toHaveText(
-    "select",
-  );
+  await expect(page.getByTestId("revolve-select-profiles")).toHaveText("pick");
   await page.getByTestId("revolve-angle-180").click();
   await expect(page.getByTestId("revolve-angle")).toHaveValue("180");
   await expect

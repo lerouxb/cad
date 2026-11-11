@@ -152,7 +152,7 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
   await expect(page.getByTestId("model-tool-select")).toBeDisabled();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("draft-pick-in-sketch").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   // The plane aid is a model-view draft decoration, not sketch state.
@@ -167,6 +167,63 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
   await page.getByTestId("extrude-cancel").click();
+  await expect(page.getByTestId("tool-select")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("picks and clears draft profiles on the model", async ({ app: page }) => {
+  const errors = collectErrors(page);
+  await enterSketch(page);
+  await page.getByTestId("new-extrude").click();
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await expect(page.getByTestId("extrude-apply")).toBeDisabled();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await fitView(page);
+
+  const canvas = page.locator("canvas.viewport-canvas");
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("done");
+  await expect(canvas).toHaveAttribute("data-profile-pick", "on");
+  const box = (await canvas.boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  // The default plate is centred on its hole, so the canvas centre resolves to
+  // the void profile. A plain click toggles it in.
+  await page.mouse.click(center.x, center.y);
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("extrude-profile-list")).toContainText(
+    "Profile 1",
+  );
+  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+
+  // Shift adds rather than toggling, so the same profile stays selected.
+  await page.keyboard.down("Shift");
+  await page.mouse.click(center.x, center.y);
+  await page.keyboard.up("Shift");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+
+  // Delete clears the profile set and keeps the form open.
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("0 selected");
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await expect(page.getByTestId("extrude-apply")).toBeDisabled();
+
+  // Enter is `done` while picking, not apply.
+  await page.mouse.click(center.x, center.y);
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await expect(canvas).toHaveAttribute("data-profile-pick", "off");
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+
+  // Escape exits the pick first and only cancels on the second press.
+  await page.getByTestId("popover-select-profiles").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(0);
   await expect(page.getByTestId("tool-select")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -261,10 +318,8 @@ test("a revolve form lists profiles and Escape exits the axis pick first", async
   await expect(
     page.getByTestId("revolve-profile-list").locator(".selection-item"),
   ).toHaveCount(1);
-  // A new draft opens on the model, so the row offers the sketch switch.
-  await expect(page.getByTestId("revolve-select-profiles")).toHaveText(
-    "select",
-  );
+  // A new draft opens on the model, so the row offers the model pick.
+  await expect(page.getByTestId("revolve-select-profiles")).toHaveText("pick");
 
   await page.getByTestId("revolve-axis-pick").click();
   await expect(page.getByTestId("revolve-axis-pick")).toHaveAttribute(

@@ -25,6 +25,9 @@ interface FeaturePopoverProps {
   onEnd: (end: ExtrudeFeature["end"]) => void;
   onSelectProfiles: () => void;
   onRemoveProfile: (index: number) => void;
+  /** A new draft can pick regions on the model; the row then reads pick/done. */
+  modelProfilePick?: boolean;
+  profilePicking?: boolean;
   /** Popover chrome. Drafts use the same form with different wording/test ids. */
   kicker?: string;
   title?: string;
@@ -60,6 +63,8 @@ export function FeaturePopover({
   onEnd,
   onSelectProfiles,
   onRemoveProfile,
+  modelProfilePick = false,
+  profilePicking = false,
   kicker = "extrude feature",
   title,
   testId = "feature-popover",
@@ -122,7 +127,14 @@ export function FeaturePopover({
         value={countLabel(profileCount)}
         valueTestId="extrude-profiles"
         action={{
-          label: mode === "sketch" ? "pick in sketch" : "select",
+          label:
+            mode === "sketch"
+              ? "pick in sketch"
+              : modelProfilePick
+                ? profilePicking
+                  ? "done"
+                  : "pick"
+                : "select",
           onClick: onSelectProfiles,
           testId: "popover-select-profiles",
         }}

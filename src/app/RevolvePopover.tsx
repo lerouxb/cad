@@ -25,6 +25,9 @@ interface RevolvePopoverProps {
   onMove: (position: PopoverPosition) => void;
   onSelectProfiles: () => void;
   onRemoveProfile: (index: number) => void;
+  /** A model draft can pick regions on the model; the row then reads pick/done. */
+  modelProfilePick?: boolean;
+  profilePicking?: boolean;
   onPickAxis: () => void;
   onAngle: (value: number) => void;
   onAngleEnd: () => void;
@@ -60,6 +63,8 @@ export function RevolvePopover({
   onMove,
   onSelectProfiles,
   onRemoveProfile,
+  modelProfilePick = false,
+  profilePicking = false,
   onPickAxis,
   onAngle,
   onAngleEnd,
@@ -129,7 +134,14 @@ export function RevolvePopover({
         value={countLabel(profileCount)}
         valueTestId="revolve-profiles"
         action={{
-          label: mode === "sketch" ? "pick in sketch" : "select",
+          label:
+            mode === "sketch"
+              ? "pick in sketch"
+              : modelProfilePick
+                ? profilePicking
+                  ? "done"
+                  : "pick"
+                : "select",
           onClick: onSelectProfiles,
           testId: "revolve-select-profiles",
           active: false,

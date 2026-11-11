@@ -177,7 +177,7 @@ import {
   updateConstraintValue,
 } from "../core/sketch/geometry";
 import { formatGridStep, type GridStep } from "../core/sketch/grid";
-import { regionsFromSketch } from "../core/sketch/loops";
+import { regionAtPoint, regionsFromSketch } from "../core/sketch/loops";
 import { frozenSupportPoints } from "../core/sketch/drag";
 import {
   initSolver,
@@ -546,6 +546,8 @@ export function App() {
   const [revolveBaseline, setRevolveBaseline] =
     useState<RevolveFeature | null>(null);
   const [revolveAxisPicking, setRevolveAxisPicking] = useState(false);
+  /** A new draft's model profile pick (DRAFT_VIEW §5). */
+  const [draftProfilePicking, setDraftProfilePicking] = useState(false);
   const [datumDraft, setDatumDraft] = useState<DatumPlaneDraft | null>(null);
   const extrudeHeight = activeExtrude?.height ?? 12;
   const storedRegionIds = revolveDraft
@@ -737,6 +739,9 @@ export function App() {
   >(() => {});
   const handleMarqueeRef = useRef<
     (picks: readonly BodyPick[], additive: boolean) => void
+  >(() => {});
+  const handleProfilePickRef = useRef<
+    (point: readonly [number, number] | null, additive: boolean) => void
   >(() => {});
   const cancelBlendRef = useRef<() => void>(() => {});
   const blendDraftOpenRef = useRef(false);
@@ -962,6 +967,60 @@ export function App() {
         reference: true,
       });
     };
+    const pushUserCurves = (): void => {
+      for (const curve of activeSketchFeature.sketch.curves) {
+        if (curve.type === "line") {
+          const a = points[curve.a];
+          const b = points[curve.b];
+          if (a && b) {
+            curves.push({
+              points: [a, b],
+              ...(curve.construction ? { construction: true } : {}),
+            });
+          }
+        } else if (curve.type === "circle") {
+          const center = points[curve.center];
+          const radius = geometry.radii[curve.id] ?? curve.radius;
+          if (!center) continue;
+          const samples: Array<[number, number]> = [];
+          for (let index = 0; index <= 64; index++) {
+            const angle = (index / 64) * Math.PI * 2;
+            samples.push([
+              center[0] + Math.cos(angle) * radius,
+              center[1] + Math.sin(angle) * radius,
+            ]);
+          }
+          curves.push({
+            points: samples,
+            ...(curve.construction ? { construction: true } : {}),
+          });
+        } else {
+          const arc = arcGeometry(curve, points);
+          if (!arc) continue;
+          curves.push({
+            points: Array.from({ length: 33 }, (_, index) =>
+              arcPointAt(arc, index / 32),
+            ),
+            ...(curve.construction ? { construction: true } : {}),
+          });
+        }
+      }
+    };
+    const userPointOverlays = (): Array<{
+      position: Vec2;
+      construction?: boolean;
+    }> =>
+      activeSketchFeature.sketch.points.flatMap((point) => {
+        const position = points[point.id];
+        return position
+          ? [
+              {
+                position,
+                ...(point.construction ? { construction: true } : {}),
+              },
+            ]
+          : [];
+      });
     if (usedProfiles) {
       const seen = new Set<string>();
       const closeRing = (
@@ -1017,67 +1076,22 @@ export function App() {
         pushCurve(outer);
         for (const hole of holes) pushCurve(hole);
       }
+      if (draftOpen) pushUserCurves();
       pushDraftReferences();
       return {
         curves,
-        points: [],
+        points: draftOpen ? userPointOverlays() : [],
         fills,
         ...(frame ? { frame } : {}),
         ...(draftOpen ? { planeQuad: true } : {}),
       };
     }
 
-    for (const curve of activeSketchFeature.sketch.curves) {
-      if (curve.type === "line") {
-        const a = points[curve.a];
-        const b = points[curve.b];
-        if (a && b) {
-          curves.push({
-            points: [a, b],
-            ...(curve.construction ? { construction: true } : {}),
-          });
-        }
-      } else if (curve.type === "circle") {
-        const center = points[curve.center];
-        const radius = geometry.radii[curve.id] ?? curve.radius;
-        if (!center) continue;
-        const samples: Array<[number, number]> = [];
-        for (let index = 0; index <= 64; index++) {
-          const angle = (index / 64) * Math.PI * 2;
-          samples.push([
-            center[0] + Math.cos(angle) * radius,
-            center[1] + Math.sin(angle) * radius,
-          ]);
-        }
-        curves.push({
-          points: samples,
-          ...(curve.construction ? { construction: true } : {}),
-        });
-      } else {
-        const arc = arcGeometry(curve, points);
-        if (!arc) continue;
-        curves.push({
-          points: Array.from({ length: 33 }, (_, index) =>
-            arcPointAt(arc, index / 32),
-          ),
-          ...(curve.construction ? { construction: true } : {}),
-        });
-      }
-    }
+    pushUserCurves();
     pushDraftReferences();
     return {
       curves,
-      points: activeSketchFeature.sketch.points.flatMap((point) => {
-        const position = points[point.id];
-        return position
-          ? [
-              {
-                position,
-                ...(point.construction ? { construction: true } : {}),
-              },
-            ]
-          : [];
-      }),
+      points: userPointOverlays(),
       ...(frame ? { frame } : {}),
       ...(draftOpen ? { planeQuad: true } : {}),
     };
@@ -1093,6 +1107,19 @@ export function App() {
     extrudeDraft,
     revolveDraft,
   ]);
+
+  // Profile picking is a model-stage draft mode: the viewport maps clicks onto
+  // the resolved plane. Leaving the model/draft clears the flag at the cancel,
+  // apply and stage-switch sites (no setState in this effect).
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    if (!draftProfilePicking || mode !== "model" || !draftStageOpen) {
+      viewport.setProfilePick(false);
+      return;
+    }
+    viewport.setProfilePick(true, modelSketchOverlay?.frame ?? null);
+  }, [draftProfilePicking, mode, draftStageOpen, modelSketchOverlay]);
   const activeVoidCount = useMemo(
     () => activeRegions.filter((region) => region.kind === "void").length,
     [activeRegions],
@@ -1874,6 +1901,7 @@ export function App() {
     setRevolveDraft(null);
     setRevolveBaseline(null);
     setRevolveAxisPicking(false);
+    setDraftProfilePicking(false);
   };
 
   /** Filters and Select Other are ephemeral; a new/loaded document starts clean. */
@@ -3382,7 +3410,38 @@ export function App() {
     finishSketch();
   };
 
+  /**
+   * Model profile picking for a new draft (DRAFT_VIEW §5). The form's profile
+   * row is `pick` in the model and `done` while picking; the sketch stage keeps
+   * its precise region marquee behind `pick in sketch`.
+   */
+  const toggleDraftProfilePick = (): void => {
+    if (draftProfilePicking) {
+      setDraftProfilePicking(false);
+      return;
+    }
+    setDraftProfilePicking(true);
+    setRevolveAxisPicking(false);
+    setModelTool("select");
+    setSelection([]);
+    setSelectedConstraintId(null);
+    setProfileSelection([]);
+    setBodyPick(null);
+    setEdgeSelection([]);
+    setFaceSelection([]);
+    setSelectOther(null);
+    viewportRef.current?.clearPick();
+    viewportRef.current?.setFaceSelection([]);
+  };
+
   const selectExtrudeProfiles = (): void => {
+    // A new draft's model row toggles the region pick; an existing feature
+    // still uses the sketch stage (its regions are the feature's parameters).
+    if (extrudeDraft && mode === "model") {
+      toggleDraftProfilePick();
+      return;
+    }
+    setDraftProfilePicking(false);
     setSelectedConstraintId(null);
     setProfileSelection([]);
     if (extrudeDraft) {
@@ -3456,6 +3515,7 @@ export function App() {
   ): void => {
     dismissEditor();
     setExtrudeDraft(null);
+    setDraftProfilePicking(false);
     setCreationAnchorId(atStart ? null : anchorId);
     setCreationAtStart(atStart);
     setDatumDraft({
@@ -3764,6 +3824,7 @@ export function App() {
       operation: hasBody ? "join" : "new",
       end: "blind",
     });
+    setDraftProfilePicking(false);
     // The draft opens on the model: the sketch is the input, the solid is the
     // subject. The form's profile row can switch to the sketch when the user
     // wants to add/remove profiles until the model pick mode lands.
@@ -3812,6 +3873,7 @@ export function App() {
     }));
     commit({ doc, solved: current.solved, solvedFor: current.solvedFor });
     setExtrudeDraft(null);
+    setDraftProfilePicking(false);
     setActiveFeatureId(result.feature.id);
     setMode("model");
     setSelection([]);
@@ -3820,6 +3882,7 @@ export function App() {
   const cancelExtrudeDraft = (): void => {
     const draft = extrudeDraft;
     setExtrudeDraft(null);
+    setDraftProfilePicking(false);
     setSelection([]);
     // A new draft originated in the seed sketch; cancelling returns there.
     if (draft) {
@@ -3854,6 +3917,7 @@ export function App() {
       anchorId: activeFeatureId,
     });
     setRevolveAxisPicking(false);
+    setDraftProfilePicking(false);
     setProfileSelection([]);
     setSelection([]);
     setSelectedConstraintId(null);
@@ -3900,12 +3964,54 @@ export function App() {
     }
   };
 
+  /**
+   * A click projected onto the draft sketch plane. Plain toggles the face under
+   * the cursor; Shift only adds. An empty area (or a parallel ray) is a no-op so
+   * an orbit-like click never cancels the draft.
+   */
+  const handleDraftProfilePick = (
+    point: readonly [number, number] | null,
+    additive: boolean,
+  ): void => {
+    if (!draftProfilePicking || !point) return;
+    const sourceRegions = revolveDraft
+      ? rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions
+      : regions;
+    const region = regionAtPoint(sourceRegions, [point[0], point[1]]);
+    if (!region) return;
+    const toggle = (ids: readonly string[]): string[] => {
+      if (ids.includes(region.id)) {
+        return additive ? [...ids] : ids.filter((id) => id !== region.id);
+      }
+      return [...ids, region.id];
+    };
+    if (extrudeDraft) {
+      updateExtrudeDraft((draft) => ({
+        ...draft,
+        regions: toggle(draft.regions),
+      }));
+      return;
+    }
+    if (revolveDraft) {
+      updateRevolveDraft((draft) => ({
+        ...draft,
+        regions: toggle(draft.regions),
+      }));
+    }
+  };
+
+  // The viewport is created once; keep the profile-pick callback current.
+  useEffect(() => {
+    handleProfilePickRef.current = handleDraftProfilePick;
+  });
+
   const cancelRevolveEditor = (history = true): void => {
     const baseline = revolveBaseline;
     const draft = revolveDraft;
     setRevolveDraft(null);
     setRevolveBaseline(null);
     setRevolveAxisPicking(false);
+    setDraftProfilePicking(false);
     if (draft?.mode === "edit" && baseline) {
       const current = getState();
       const doc = updateRevolveFeature(current.doc, baseline.id, (feature) => ({
@@ -3953,6 +4059,7 @@ export function App() {
       anchorId: null,
     });
     setRevolveAxisPicking(false);
+    setDraftProfilePicking(false);
     setActiveFeatureId(feature.id);
     setMode("model");
     setModelTool("select");
@@ -3995,6 +4102,7 @@ export function App() {
     setRevolveDraft(null);
     setRevolveBaseline(null);
     setRevolveAxisPicking(false);
+    setDraftProfilePicking(false);
     setSelection([]);
     setProfileSelection([]);
     setMode("model");
@@ -4223,6 +4331,9 @@ export function App() {
       },
       onMarquee: (picks, additive) => {
         handleMarqueeRef.current(picks, additive);
+      },
+      onProfilePick: (point, additive) => {
+        handleProfilePickRef.current(point, additive);
       },
     });
     viewportRef.current = viewport;
@@ -5260,6 +5371,11 @@ export function App() {
   };
 
   const selectRevolveProfiles = (): void => {
+    if (revolveDraft && mode === "model") {
+      toggleDraftProfilePick();
+      return;
+    }
+    setDraftProfilePicking(false);
     setRevolveAxisPicking(false);
     setMode("sketch");
     setTool("select");
@@ -5271,6 +5387,7 @@ export function App() {
   };
 
   const beginRevolveAxisPick = (): void => {
+    setDraftProfilePicking(false);
     setRevolveAxisPicking(true);
     setMode("sketch");
     setTool("select");
@@ -5967,10 +6084,18 @@ export function App() {
             setRevolveAxisPicking(false);
             return;
           }
+          if (draftProfilePicking) {
+            setDraftProfilePicking(false);
+            return;
+          }
           cancelRevolveEditor();
           return;
         }
         if (extrudeDraft) {
+          if (draftProfilePicking) {
+            setDraftProfilePicking(false);
+            return;
+          }
           cancelExtrudeDraft();
           return;
         }
@@ -6094,6 +6219,14 @@ export function App() {
           }
           return;
         }
+        if (
+          draftProfilePicking &&
+          (revolveDraft !== null || extrudeDraft !== null)
+        ) {
+          // Enter is `done` while picking, not apply.
+          setDraftProfilePicking(false);
+          return;
+        }
         if (revolveDraft) {
           if (!revolvePreviewError) commitRevolveDraft();
           return;
@@ -6130,6 +6263,16 @@ export function App() {
       }
 
       if (event.key === "Delete" || event.key === "Backspace") {
+        if (mode === "model" && draftProfilePicking) {
+          // Clear the draft's profile set without closing the form (M17).
+          event.preventDefault();
+          if (extrudeDraft) {
+            updateExtrudeDraft((draft) => ({ ...draft, regions: [] }));
+          } else if (revolveDraft) {
+            updateRevolveDraft((draft) => ({ ...draft, regions: [] }));
+          }
+          return;
+        }
         if (
           mode === "sketch" &&
           (selectedConstraintId || profileSelection.length > 0) &&
@@ -6293,6 +6436,23 @@ export function App() {
     viewportRef.current?.clearPick();
     viewportRef.current?.setFaceSelection([]);
     setZoomPreset("fit");
+    setFitToken((token) => token + 1);
+  };
+
+  /** Transitional precise-picking surface while the model pick grows. */
+  const showDraftInSketch = (): void => {
+    setDraftProfilePicking(false);
+    setMode("sketch");
+    setTool("select");
+    setSelection([]);
+    setSelectedConstraintId(null);
+    setCancelToken((token) => token + 1);
+    setBodyPick(null);
+    setEdgeSelection([]);
+    setFaceSelection([]);
+    setSelectOther(null);
+    viewportRef.current?.clearPick();
+    viewportRef.current?.setFaceSelection([]);
     setFitToken((token) => token + 1);
   };
 
@@ -6960,7 +7120,11 @@ export function App() {
                   }
                 />
                 {draftStageOpen ? (
-                  <span className="tool-note">preview · orbit to inspect</span>
+                  <span className="tool-note">
+                    {draftProfilePicking
+                      ? "profiles · click a region"
+                      : "preview · orbit to inspect"}
+                  </span>
                 ) : null}
               </div>
               <ToolOptionsRow
@@ -7563,14 +7727,24 @@ export function App() {
                       the fit button next to it. */}
                   <span className="stage-divider" aria-hidden="true" />
                   {draftStageOpen ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={lookAtDraftSketch}
-                      data-testid="draft-look-at-sketch"
-                    >
-                      look at sketch
-                    </button>
+                    <>
+                      <button
+                        className="text-action"
+                        type="button"
+                        onClick={showDraftInSketch}
+                        data-testid="draft-pick-in-sketch"
+                      >
+                        pick in sketch
+                      </button>
+                      <button
+                        className="text-action"
+                        type="button"
+                        onClick={lookAtDraftSketch}
+                        data-testid="draft-look-at-sketch"
+                      >
+                        look at sketch
+                      </button>
+                    </>
                   ) : null}
                   <button
                     className="text-action"
@@ -7779,6 +7953,8 @@ export function App() {
               }
               onSelectProfiles={selectExtrudeProfiles}
               onRemoveProfile={removeExtrudeProfile}
+              modelProfilePick
+              profilePicking={draftProfilePicking}
               kicker="new feature"
               title={`Extrude ${activeSketchFeature?.name ?? ""}`.trim()}
               testId="extrude-draft-popover"
@@ -7819,6 +7995,8 @@ export function App() {
                 onMove={setPopoverPosition}
                 onSelectProfiles={selectRevolveProfiles}
                 onRemoveProfile={removeRevolveProfile}
+                modelProfilePick
+                profilePicking={draftProfilePicking}
                 onPickAxis={beginRevolveAxisPick}
                 onAngle={(angle) =>
                   updateRevolveDraft(
