@@ -143,8 +143,10 @@ plane is not a special flat world; it is a plane with a frame.
 > ordinary model tools stay disabled. While picking, every face is washed
 > (selected highlighter, other faces quiet, voids fainter) and the preview
 > ghosts so the plane is readable and the face under the cursor is emphasized.
-> Still open: box/lasso, `All / Voids / Auto`, and model picking for an existing
-> extrude editor (revolve editors pick live). A transitional `pick in sketch` foot action
+> The model form also offers `all` / `voids` while picking. Still open:
+> box/lasso and model picking for an existing extrude editor (revolve editors
+> pick live); `Auto` stays on the sketch/existing-feature path because a new
+> feature requires an explicit profile. A transitional `pick in sketch` foot action
 > keeps the precise sketch surface available.
 
 Profiles are **a model pick mode**, not a stage switch. The form's row changes
@@ -167,8 +169,9 @@ from `profile 2 selected  pick in sketch` to `profile 2 selected  pick` (and
 - **Deselecting all profiles does not cancel the draft.** Like the sketch-stage
   profile selection (MODES D7), it leaves the form open with an explanation.
 - A void profile is selectable as a void, not silently folded into its parent.
-  The same `All / Voids / Auto` helper is available when there is more than one
-  region.
+  The same `All / Voids` helper is available in the model form when there is
+  more than one region; `Auto` is only meaningful when an empty list falls back
+  to the largest material, which a new feature does not allow.
 
 Why a pick mode rather than always-live fills?
 

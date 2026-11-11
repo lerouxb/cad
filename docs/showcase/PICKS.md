@@ -134,8 +134,9 @@ fills rendered in the model view. **Landed:** the row, the click projection
 (`setProfilePick`), region hit testing (`regionAtPoint`), toggle/Shift-add,
 Enter/Escape/Delete, the empty-pick no-op, an all-region wash (selected
 highlighter, other faces quiet, voids fainter), a hovered-face emphasis and a
-ghosted preview. Still open: box/lasso, `All / Voids / Auto` and model picking
-for an existing extrude editor. Then:
+ghosted preview. The model form offers `all` / `voids` while picking (`auto`
+stays on the sketch/existing-feature path). Still open: box/lasso and model
+picking for an existing extrude editor. Then:
 
 - entering the pick ghosts the preview body and makes the region fills targets
   (landed);
@@ -143,8 +144,8 @@ for an existing extrude editor. Then:
   quiet `done`, instead of the ordinary selection filters (the note reads
   `profiles · click a region`; the quiet `done` is still open);
 - the same list, Shift-add and empty-pick behaviour apply, and the stage does
-  not switch (landed for clicks); `All / Voids / Auto` and box/lasso are still
-  open.
+  not switch (landed for clicks); `all` / `voids` are in the model form while
+  picking, and box/lasso are still open.
 
 This is an in-progress change to the pattern table, not the final app. The single
 candidate (axis/support) is unchanged: it is still a row + `pick`; only its
