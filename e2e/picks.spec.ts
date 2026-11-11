@@ -326,6 +326,41 @@ test("picks regions on an existing extrude editor", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
+test("picks the revolve axis on the model", async ({ app: page }) => {
+  const errors = collectErrors(page);
+  await page.getByTestId("clear-document").click();
+  await page.getByTestId("insert-gap-start").click();
+  await page.getByTestId("insert-sketch").click();
+  await page.getByTestId("new-sketch").click();
+  await page.getByTestId("tool-rect").click();
+  await dragSketch(page, [10, -10], [20, 10]);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("tool-select").click();
+  await clickSketch(page, 15, 5);
+  await page.getByTestId("profile-revolve").click();
+  await page.getByTestId("revolve-axis-pick").click();
+  await expect(page.getByTestId("revolve-axis")).toContainText("pick one");
+  await fitView(page);
+  await page.getByTestId("draft-look-at-sketch").click();
+  await waitForCameraSettled(page);
+
+  const canvas = page.locator("canvas.viewport-canvas");
+  const box = (await canvas.boundingBox())!;
+  // Above the origin on the Y reference; the X reference is far away.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.35);
+  await expect(page.getByTestId("revolve-axis")).toContainText("Y axis");
+  await expect(canvas).toHaveAttribute("data-axis-pick", "off");
+
+  const full = 6000 * Math.PI;
+  await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
+  await page.getByTestId("revolve-apply").click();
+  await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(
+    "data-status",
+    "ok",
+  );
+  expect(errors).toEqual([]);
+});
+
 test("a face sketch draft frames the view on its plane", async ({
   app: page,
 }) => {
@@ -424,7 +459,12 @@ test("a revolve form lists profiles and Escape exits the axis pick first", async
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("[data-axis-candidate]").first()).toBeAttached();
+  // The axis pick is a model point mode now; the axis row stays the readout.
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-axis-pick",
+    "on",
+  );
+  await expect(page.getByTestId("draft-profile-done")).toBeVisible();
 
   // First Escape leaves the form in place and only exits the pick.
   await page.keyboard.press("Escape");

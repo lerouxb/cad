@@ -457,6 +457,59 @@ function revolveAxisForPick(
   return curve ? { kind: "line", curveId: entityId } : null;
 }
 
+function pointToSegmentDistance(
+  point: readonly [number, number],
+  a: readonly [number, number],
+  b: readonly [number, number],
+): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  const t =
+    lengthSq === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            1,
+            ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSq,
+          ),
+        );
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
+}
+
+/**
+ * The model axis pick: the nearest sketch line or X/Y reference within a small
+ * plane-local tolerance. A line must be clicked on its drawn segment, not its
+ * infinite extension; the X/Y references are the drawn axes.
+ */
+function revolveAxisAtPoint(
+  sketch: Sketch,
+  point: readonly [number, number],
+): RevolveAxis | null {
+  const points = sketchGeometry(sketch).points;
+  let best: { axis: RevolveAxis; distance: number } | null = null;
+  for (const curve of sketch.curves) {
+    if (curve.type !== "line" || curve.reference === true) continue;
+    const a = points[curve.a];
+    const b = points[curve.b];
+    if (!a || !b) continue;
+    const distance = pointToSegmentDistance(point, a, b);
+    if (!best || distance < best.distance) {
+      best = { axis: { kind: "line", curveId: curve.id }, distance };
+    }
+  }
+  const toX = Math.abs(point[1]);
+  if (!best || toX < best.distance) {
+    best = { axis: { kind: "reference", axis: "x" }, distance: toX };
+  }
+  const toY = Math.abs(point[0]);
+  if (!best || toY < best.distance) {
+    best = { axis: { kind: "reference", axis: "y" }, distance: toY };
+  }
+  return best && best.distance <= 2.5 ? best.axis : null;
+}
+
 function resolveRevolveAxis(
   sketch: Sketch,
   axis: RevolveAxis,
@@ -1153,7 +1206,9 @@ export function App() {
     if (!canvas) return;
     canvas.dataset.profileHover =
       draftProfilePicking && mode === "model" ? draftProfileHover ?? "" : "";
-  }, [draftProfileHover, draftProfilePicking, mode]);
+    canvas.dataset.axisPick =
+      revolveAxisPicking && mode === "model" ? "on" : "off";
+  }, [draftProfileHover, draftProfilePicking, revolveAxisPicking, mode]);
 
   // Profile picking is a model-stage draft mode: the viewport maps clicks onto
   // the resolved plane. Leaving the model/draft clears the flag at the cancel,
@@ -1161,12 +1216,22 @@ export function App() {
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    if (!draftProfilePicking || mode !== "model" || !draftStageOpen) {
+    if (
+      (!draftProfilePicking && !revolveAxisPicking) ||
+      mode !== "model" ||
+      !draftStageOpen
+    ) {
       viewport.setProfilePick(false);
       return;
     }
     viewport.setProfilePick(true, modelSketchOverlay?.frame ?? null);
-  }, [draftProfilePicking, mode, draftStageOpen, modelSketchOverlay]);
+  }, [
+    draftProfilePicking,
+    revolveAxisPicking,
+    mode,
+    draftStageOpen,
+    modelSketchOverlay,
+  ]);
   const activeVoidCount = useMemo(
     () => activeRegions.filter((region) => region.kind === "void").length,
     [activeRegions],
@@ -3483,6 +3548,12 @@ export function App() {
     viewportRef.current?.setFaceSelection([]);
   };
 
+  const exitDraftPointPick = (): void => {
+    setDraftProfilePicking(false);
+    setDraftProfileHover(null);
+    setRevolveAxisPicking(false);
+  };
+
   const selectExtrudeProfiles = (): void => {
     // In the model, a new draft and an existing feature's editor both pick
     // regions on the canvas. Only the sketch stage keeps the precise switch.
@@ -4026,7 +4097,15 @@ export function App() {
     point: readonly [number, number] | null,
     additive: boolean,
   ): void => {
-    if (!draftProfilePicking || !point) return;
+    if (!point) return;
+    if (revolveAxisPicking && revolveDraft && revolveSketch) {
+      const axis = revolveAxisAtPoint(revolveSketch, point);
+      if (!axis) return;
+      updateRevolveDraft((draft) => ({ ...draft, axis }));
+      setRevolveAxisPicking(false);
+      return;
+    }
+    if (!draftProfilePicking) return;
     const sourceRegions = revolveDraft
       ? rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions
       : regions;
@@ -4072,6 +4151,10 @@ export function App() {
   const handleDraftProfileHover = (
     point: readonly [number, number] | null,
   ): void => {
+    if (revolveAxisPicking) {
+      setDraftProfileHover(null);
+      return;
+    }
     if (!draftProfilePicking || !point) {
       setDraftProfileHover(null);
       return;
@@ -5480,13 +5563,21 @@ export function App() {
   const beginRevolveAxisPick = (): void => {
     setDraftProfilePicking(false);
     setRevolveAxisPicking(true);
-    setMode("sketch");
+    // The axis pick is a model mode: the candidates are drawn on the sketch
+    // plane. The foot `pick in sketch` bridge still opens the sketch candidate
+    // overlay for precise line picks.
+    setMode("model");
+    setModelTool("select");
     setTool("select");
     setSelection([]);
     setSelectedConstraintId(null);
     setProfileSelection([]);
-    setCancelToken((token) => token + 1);
-    setFitToken((token) => token + 1);
+    setBodyPick(null);
+    setEdgeSelection([]);
+    setFaceSelection([]);
+    setSelectOther(null);
+    viewportRef.current?.clearPick();
+    viewportRef.current?.setFaceSelection([]);
   };
 
   const profileEditing =
@@ -6339,6 +6430,11 @@ export function App() {
           }
           return;
         }
+        if (revolveAxisPicking) {
+          // Enter is `done` while picking, not apply.
+          setRevolveAxisPicking(false);
+          return;
+        }
         if (
           draftProfilePicking &&
           (revolveDraft !== null || extrudeDraft !== null)
@@ -6448,8 +6544,10 @@ export function App() {
       if (
         mode === "model" &&
         draftStageOpen &&
-        !draftProfilePicking &&
-        (key === "v" || key === "b" || key === "g")
+        ((revolveAxisPicking && (key === "b" || key === "g")) ||
+          (!draftProfilePicking &&
+            !revolveAxisPicking &&
+            (key === "v" || key === "b" || key === "g")))
       ) {
         event.preventDefault();
         return;
@@ -6468,7 +6566,9 @@ export function App() {
           if (mode === "sketch") {
             changeTool(selectionTool as SketchTool);
           } else {
-            if (!draftProfilePicking) cancelOpenOperationRef.current();
+            if (!draftProfilePicking && !revolveAxisPicking) {
+              cancelOpenOperationRef.current();
+            }
             setModelTool(selectionTool as ModelPickTool);
           }
           break;
@@ -7186,16 +7286,24 @@ export function App() {
                   // refined by a Shift-click (even without switching), and the
                   // old clear-on-select lost the whole set.
                   onClick={() => {
-                    if (!draftProfilePicking) cancelOpenOperationRef.current();
+                    if (!draftProfilePicking && !revolveAxisPicking) {
+                      cancelOpenOperationRef.current();
+                    }
                     endMeasure();
                     setModelTool("select");
                     setSelectOther(null);
                   }}
                   testId="model-tool-select"
-                  disabled={draftStageOpen && !draftProfilePicking}
+                  disabled={
+                    draftStageOpen &&
+                    !draftProfilePicking &&
+                    !revolveAxisPicking
+                  }
                   title={
-                    draftStageOpen && !draftProfilePicking
-                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
+                    draftStageOpen &&
+                    !draftProfilePicking &&
+                    !revolveAxisPicking
+                      ? "The draft preview owns the canvas; enter the profile/axis pick or cancel the form"
                       : undefined
                   }
                 />
@@ -7248,16 +7356,18 @@ export function App() {
                 />
                 {draftStageOpen ? (
                   <span className="tool-note">
-                    {draftProfilePicking
-                      ? "profiles · click a region"
-                      : "preview · orbit to inspect"}
+                    {revolveAxisPicking
+                      ? "axis · pick a line"
+                      : draftProfilePicking
+                        ? "profiles · click a region"
+                        : "preview · orbit to inspect"}
                   </span>
                 ) : null}
-                {draftProfilePicking ? (
+                {draftProfilePicking || revolveAxisPicking ? (
                   <button
                     className="text-action"
                     type="button"
-                    onClick={toggleDraftProfilePick}
+                    onClick={exitDraftPointPick}
                     data-testid="draft-profile-done"
                   >
                     done
