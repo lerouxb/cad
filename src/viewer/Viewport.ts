@@ -106,6 +106,10 @@ export interface SketchOverlayData {
   fills?: ReadonlyArray<{
     outer: ReadonlyArray<readonly [number, number]>;
     holes?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
+    /** A selected draft profile, versus the quiet all-region pick wash. */
+    selected?: boolean;
+    /** Void profiles stay fainter until selected. */
+    kind?: "material" | "void";
   }>;
   /** Draw the faint plane quad that marks the draft's sketch plane. */
   planeQuad?: boolean;
@@ -2001,10 +2005,11 @@ export class Viewport {
         if (loop.length >= 3) shape.holes.push(new THREE.Path(loop));
       }
       const geometry = frameGeometry(new THREE.ShapeGeometry(shape));
+      const washed = fill.selected === false;
       const material = new THREE.MeshBasicMaterial({
         color: highlighter,
         transparent: true,
-        opacity: 0.18,
+        opacity: washed ? (fill.kind === "void" ? 0.035 : 0.08) : 0.18,
         depthTest: true,
         depthWrite: false,
         polygonOffset: true,

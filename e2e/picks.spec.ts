@@ -181,9 +181,14 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await fitView(page);
 
   const canvas = page.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-sketch-fills", "0");
   await page.getByTestId("popover-select-profiles").click();
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("done");
   await expect(canvas).toHaveAttribute("data-profile-pick", "on");
+  // Every face is washed while picking (the plate and its void disk) and the
+  // preview ghosts so the fills are readable.
+  await expect(canvas).toHaveAttribute("data-sketch-fills", "2");
+  await expect(canvas).toHaveAttribute("data-body-dimmed", "on");
   const box = (await canvas.boundingBox())!;
   const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
@@ -214,6 +219,8 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
   await expect(canvas).toHaveAttribute("data-profile-pick", "off");
+  await expect(canvas).toHaveAttribute("data-body-dimmed", "off");
+  await expect(canvas).toHaveAttribute("data-sketch-fills", "1");
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 

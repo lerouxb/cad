@@ -938,6 +938,10 @@ export function App() {
         activeRegions.length > 0) ||
       ((extrudeDraft !== null || revolveDraft !== null) &&
         activeRegions.length > 0);
+    const draftPicking =
+      draftProfilePicking &&
+      mode === "model" &&
+      (extrudeDraft !== null || revolveDraft !== null);
 
     // A draft shows the sketch's fixed X/Y references as quiet dashed lines,
     // clipped to the drawn extent so the ±1000 mm construction axes never
@@ -1021,7 +1025,7 @@ export function App() {
             ]
           : [];
       });
-    if (usedProfiles) {
+    if (usedProfiles || draftPicking) {
       const seen = new Set<string>();
       const closeRing = (
         source: ReadonlyArray<Vec2>,
@@ -1061,8 +1065,14 @@ export function App() {
       const fills: Array<{
         outer: Array<[number, number]>;
         holes: Array<Array<[number, number]>>;
+        selected: boolean;
+        kind: "material" | "void";
       }> = [];
-      for (const region of activeRegions) {
+      // While picking, every face is visible: the selected ones stay the
+      // highlighter, the rest are a quiet wash, voids fainter still. An
+      // ordinary feature step shows only the profiles it uses.
+      const fillRegions = draftPicking ? regions : activeRegions;
+      for (const region of fillRegions) {
         const outer = loopPoints(region.outer);
         const holes = region.holes.map(loopPoints);
         if (outer.length >= 3) {
@@ -1071,6 +1081,8 @@ export function App() {
             holes: holes
               .filter((hole) => hole.length >= 3)
               .map(closeRing),
+            selected: draftPicking ? activeRegionIds.includes(region.id) : true,
+            kind: region.kind,
           });
         }
         pushCurve(outer);
@@ -1106,6 +1118,9 @@ export function App() {
     datumDraft,
     extrudeDraft,
     revolveDraft,
+    draftProfilePicking,
+    regions,
+    activeRegionIds,
   ]);
 
   // Profile picking is a model-stage draft mode: the viewport maps clicks onto
@@ -6641,8 +6656,9 @@ export function App() {
     const viewport = viewportRef.current;
     if (!viewport) return;
     viewport.setSupportPreview(supportPreviewFrame);
-    viewport.setDimmed(supportPreviewActive);
-  }, [supportPreviewFrame, supportPreviewActive]);
+    // A profile pick ghosts the preview so the whole region wash is readable.
+    viewport.setDimmed(supportPreviewActive || draftProfilePicking);
+  }, [supportPreviewFrame, supportPreviewActive, draftProfilePicking]);
 
   const datumDraftOptions = useMemo(() => {
     // A new plane is inserted at the cursor, so only earlier datums exist for
