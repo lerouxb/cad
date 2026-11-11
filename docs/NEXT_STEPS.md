@@ -80,7 +80,8 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     view) rather than only fitting the body; keep the normal sketch camera
     available in the sketch stage. The direction is derived from the resolved
     plane frame (`Viewport.frameDraft`) and frames once per draft/editor, not on
-    a value drag. E2E covers a right-face sketch draft.
+    a value drag. `look at sketch` turns the camera normal and `fit` returns to
+    the drafting view. E2E covers a right-face sketch draft.
   - [x] Draw the source sketch as a read-only draft overlay on its resolved
     frame: selected regions, user edges and construction, plus the fixed X/Y
     references clipped to the drawn extent. No dimensions, constraint marks,

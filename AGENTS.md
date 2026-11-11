@@ -620,7 +620,8 @@ docs/
   with the preview; the camera frames the resolved sketch plane and preview obliquely
   (`Viewport.frameDraft`, derived from the plane frame so an inclined face is readable),
   once per draft/editor — value drags never re-frame. `look at sketch` in the model
-  foot turns the camera normal to the plane but stays in the model; the form's
+  foot turns the camera normal to the plane but stays in the model; `fit` returns to
+  the same oblique drafting view while the draft is open. The form's
   profile/axis row is the stage switch for precise picking. While that preview owns the
   canvas, the ordinary model pick tools (select/box/lasso/measure) and the filter row
   are disabled and their shortcuts are inert; the row is a read-only readout until the

@@ -99,7 +99,8 @@ possible:
   preview layer. It is not a scene swap, a route change, or a second renderer.
 - `look at sketch` in the stage foot is a **view preset**, not a stage switch.
   It is available while the draft is open so the user can inspect the profile
-  exactly, then turn back to the solid.
+  exactly, then turn back to the solid. *Landed:* the preset is normal to the
+  plane, and `fit` returns to the same oblique drafting view.
 - The sketch camera stays orthographic and normal in v1 because drawing and
   snapping are precise there. The *long-run* direction is an orbitable sketch
   stage: the camera may leave the normal, but the geometry stays on the plane.
