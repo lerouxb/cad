@@ -145,9 +145,9 @@ plane is not a special flat world; it is a plane with a frame.
 > ghosts so the plane is readable and the face under the cursor is emphasized.
 > The model form also offers `all` / `voids` while picking, the model tool row
 > shows `profiles · click a region` with a quiet `done`, and an existing extrude
-> editor picks live. Still open: box/lasso; `Auto` stays on the
-> sketch/existing-feature path because a new feature requires an explicit
-> profile. A transitional `pick in sketch` foot action
+> editor picks live, and box/lasso select regions in bulk on the plane. `Auto`
+> stays on the sketch/existing-feature path because a new feature requires an
+> explicit profile. A transitional `pick in sketch` foot action
 > keeps the precise sketch surface available.
 
 Profiles are **a model pick mode**, not a stage switch. The form's row changes
@@ -159,8 +159,8 @@ from `profile 2 selected  pick in sketch` to `profile 2 selected  pick` (and
   stage uses. The preview body ghosts (a low-opacity result) so the plane and the
   fills can be seen.
 - A plain click toggles a region. Shift adds. Box and lasso select regions in
-  bulk on the plane. An empty click in profile mode does **not** cancel the
-  draft; it clears the transient hover/pick and stays.
+  bulk on the plane (window/crossing, replace/Shift-toggle). An empty click in
+  profile mode does **not** cancel the draft; it keeps the current set.
 - The model tool row shows the draft's input state (`profiles`) and a quiet
   `done`; it is read-only for ordinary selection families. The form's `pick` /
   `done` is the same switch.

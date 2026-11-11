@@ -86,14 +86,13 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 - **Adjacent non-parallel selected faces.** A move-face set needs a combined
   vertex solve; independent per-face sweeps are wrong.
 - **Draft view: the rest of the model picker and controls.** Model profile
-  picking's first slice (row `pick`/`done`, click projection, toggle/Shift-add,
-  Enter/Escape/Delete), the overlay references/plane quad, framing and presets
-  have landed. Still app UX work tracked in `NEXT_STEPS` item 8: box/lasso region
-  picks (the model form has `all` / `voids`; `auto` stays on the
-  sketch/existing-feature path), the 3D axis pick and on-geometry height/angle
-  handles. The `pick in sketch`
-  foot action is a transitional bridge, not the target design. No dependency
-  gap.
+  picking's first slice (row `pick`/`done`, click projection,
+  toggle/Shift-add, box/lasso, Enter/Escape/Delete), the overlay references/plane quad, framing and presets
+  have landed. Still app UX work tracked in `NEXT_STEPS` item 8: the 3D axis
+  pick and on-geometry height/angle handles (`auto` stays on the
+  sketch/existing-feature path because a new feature requires an explicit
+  profile). The `pick in sketch` foot action is a transitional bridge, not the
+  target design. No dependency gap.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.
 - **Multi-body, assemblies, patterns, mirrors, drafts, lofts/sweeps, splines,

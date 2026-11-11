@@ -130,20 +130,19 @@ list is the detail.
 stage, with the source sketch on its plane. The profile row uses
 `profile N selected  pick` / `done` and the pick surface is the sketch's region
 fills rendered in the model view. **Landed:** the row, the click projection
-(`setProfilePick`), region hit testing (`regionAtPoint`), toggle/Shift-add,
-Enter/Escape/Delete, the empty-pick no-op, an all-region wash (selected
-highlighter, other faces quiet, voids fainter), a hovered-face emphasis and a
-ghosted preview. The model form offers `all` / `voids` while picking (`auto`
-stays on the sketch/existing-feature path). Still open: box/lasso. Then:
+(`setProfilePick`), region hit testing (`regionAtPoint`), toggle/Shift-add, box/lasso bulk
+selection, Enter/Escape/Delete, the empty-pick no-op, an all-region wash
+(selected highlighter, other faces quiet, voids fainter), a hovered-face
+emphasis and a ghosted preview. The model form offers `all` / `voids` while
+picking (`auto` stays on the sketch/existing-feature path). Then:
 
 - entering the pick ghosts the preview body and makes the region fills targets
   (landed);
 - the model tool row shows the draft input family (`profiles` / `axis`) and a
   quiet `done`, instead of the ordinary selection filters (landed: the note
   reads `profiles · click a region` and the row has `done`);
-- the same list, Shift-add and empty-pick behaviour apply, and the stage does
-  not switch (landed for clicks); `all` / `voids` are in the model form while
-  picking, and box/lasso are still open.
+- the same list, Shift-add, box/lasso and empty-pick behaviour apply, and the
+  stage does not switch; `all` / `voids` are in the model form while picking.
 
 This is an in-progress change to the pattern table, not the final app. The single
 candidate (axis/support) is unchanged: it is still a row + `pick`; only its

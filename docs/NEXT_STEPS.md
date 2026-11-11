@@ -89,10 +89,10 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     grid or sketch selection.
   - [x] A faint plane quad marks the draft's sketch plane (padded to the drawn
     extent); it is view-only and disappears with the draft.
-  - [x] While a preview owns the canvas, the ordinary model pick tools
-    (select/box/lasso/measure) and the filter row are disabled, and their
-    shortcuts are inert. This is the read-only interim; the draft input state
-    (`profiles` + `done`) waits for the model pick.
+  - [x] While a preview owns the canvas, the ordinary model tools and the
+    filter row are disabled, and their shortcuts are inert. Once the profile
+    pick is armed, select/box/lasso are its click/window/crossing cursors
+    (measure stays disabled) and the row shows the quiet `done`.
   - [x] Model profile pick, first slice: the form row is `pick`/`done`,
     `onProfilePick` projects a click onto the resolved plane, `regionAtPoint`
     resolves the face, plain toggles and Shift adds. Escape exits the pick
@@ -107,7 +107,9 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - [x] Model profile pick works on an existing **extrude** editor too: the
     first click materialises a legacy empty `regions` list from the effective
     auto selection, then toggles, and cancel restores the baseline.
-  - [ ] Model profile pick, remaining: box/lasso region picks.
+  - [x] Model profile pick supports box (window) and lasso (crossing) on the
+    plane: the viewport projects the marquee to local coordinates and the same
+    replace / Shift-toggle rules as the sketch region marquee apply.
   - [x] In profile mode, show **all** regions (selected highlighter, other
     faces quiet, voids fainter), draw the user edges/construction, and ghost the
     preview while a pick is active so the plane is readable; the preview is

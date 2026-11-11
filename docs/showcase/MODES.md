@@ -304,7 +304,7 @@ picks happen in the model, not by switching to the sketch stage.
 | State | Enter | Escape | Stage background | Timeline | Delete |
 | --- | --- | --- | --- | --- | --- |
 | Draft · model · no pick | apply if valid | cancel (restore origin) | preview: no-op; pick surface: input | cancel, then `nav` | — |
-| Draft · model · profile pick | `done` → preview | exit pick, keep draft | input (toggle a region); an empty click keeps the draft | cancel, then `nav` | clear profiles, keep draft |
+| Draft · model · profile pick | `done` → preview | exit pick, keep draft | input (toggle a region; box/lasso in bulk); an empty click keeps the draft | cancel, then `nav` | clear profiles, keep draft |
 | Draft · model · axis pick | `done` → preview | exit pick, keep draft | input (pick a candidate); a non-candidate is blocked | cancel, then `nav` | — |
 
 The deliberate difference from D8 is the background click: the draft's canvas is
