@@ -62,8 +62,9 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
 - [ ] **8. Open feature drafts on the model** — no kernel, document or schema
   change; the existing preview/rebuild is the engine. **Partial:** the default
   model entry, model fit, selected-profile fill, view-only stage round trip,
-  preview background rule and plane-aware oblique framing landed (`552af78`,
-  `45ceadc`, `8967f0d`).
+  preview background rule, plane-aware oblique framing, draft overlay
+  references/plane quad, normal-view preset and draft-aware Fit landed
+  (`552af78`, `45ceadc`, `8967f0d`).
   - [x] View-only stage return (`view 3D`) from the sketch, and a model-side
     `look at sketch` **camera preset** (normal to the plane, still in the
     model). The draft form and profile list stay open and the model overlay
