@@ -8,6 +8,7 @@ import {
 } from "./create";
 import {
   pointInPolygon,
+  regionAtPoint,
   regionsFromSketch,
   regionsFullyInside,
   regionsFullyInsidePolygon,
@@ -275,8 +276,29 @@ describe("sketch regions", () => {
     expect(island.area).toBeCloseTo(200, 4);
   });
 
-  it("gives regions stable ids", () => {
-    const rectangle = addRectangle(emptySketch(), [0, 0], [60, 40]);
+  it("resolves the face under a point across every nesting depth", () => {
+    const outer = addRectangle(emptySketch(), [0, 0], [100, 60]);
+    const withHole = addRectangle(outer, [10, 10], [90, 50]);
+    const withIsland = addRectangle(withHole, [40, 25], [60, 35]);
+    const regions = regionsFromSketch(withIsland);
+
+    // Empty space, the plate, the negative ring and the island.
+    expect(regionAtPoint(regions, [200, 200])).toBeNull();
+    expect(regionAtPoint(regions, [5, 5])?.depth).toBe(0);
+    expect(regionAtPoint(regions, [20, 20])?.depth).toBe(1);
+    expect(regionAtPoint(regions, [50, 30])?.depth).toBe(2);
+  });
+
+  it("resolves a circular hole to the void profile, not its parent", () => {
+    const rectangle = addRectangle(emptySketch(), [0, 0], [100, 60]);
+    const withHole = addCircle(rectangle, { point: [50, 30] }, 10);
+    const regions = regionsFromSketch(withHole);
+
+    expect(regionAtPoint(regions, [20, 20])?.kind).toBe("material");
+    expect(regionAtPoint(regions, [50, 30])?.kind).toBe("void");
+  });
+
+  it("gives regions stable ids", () => {    const rectangle = addRectangle(emptySketch(), [0, 0], [60, 40]);
     const first = regionsFromSketch(rectangle)[0]!;
     const second = regionsFromSketch(rectangle)[0]!;
     expect(first.id).toBe(second.id);

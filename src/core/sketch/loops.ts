@@ -554,6 +554,20 @@ export function regionsIntersectingPolygon(
   return regions.filter((region) => regionIntersectsPolygon(region, polygon));
 }
 
+/**
+ * The face under a sketch-plane point, or null on empty space. Regions arrive
+ * largest first; a point inside a hole belongs to the nested region, not to the
+ * containing one, so the hole test is part of the hit.
+ */
+export function regionAtPoint(
+  regions: readonly SketchRegion[],
+  point: Vec2,
+): SketchRegion | null {
+  return (
+    regions.find((region) => regionFilledContains(region, point)) ?? null
+  );
+}
+
 function regionIntersectsPolygon(
   region: SketchRegion,
   polygon: readonly Vec2[],
