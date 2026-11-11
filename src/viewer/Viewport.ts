@@ -259,6 +259,8 @@ export class Viewport {
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 10_000);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(110, -150, 95);
+    this.canvas.dataset.cameraFov = String(this.camera.fov);
+    this.canvas.dataset.cameraUp = "0,0,1";
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -349,6 +351,9 @@ export class Viewport {
     );
     this.canvas.dataset.draftAxis = overlay?.axis ? "on" : "off";
     this.canvas.dataset.draftPlane = overlay?.planeQuad ? "on" : "off";
+    this.canvas.dataset.sketchFrame = overlay?.frame
+      ? JSON.stringify(overlay.frame)
+      : "identity";
     this.canvas.dataset.sketchFills = String(overlay?.fills?.length ?? 0);
     // The drawing sits on its plane in world depth, so the body occludes it.
     this.canvas.dataset.sketchDepth = overlay ? "depth" : "";
@@ -968,6 +973,9 @@ export class Viewport {
   }
 
   frameAll(): void {
+    // Fit always returns to the modeling convention, even after a normal-view
+    // preset used the plane's Y as camera up.
+    this.camera.up.set(0, 0, 1);
     this.frameContents(new THREE.Vector3(0.9, -1.15, 0.75));
   }
 
@@ -982,6 +990,8 @@ export class Viewport {
       this.frameAll();
       return;
     }
+    // The modeling convention is Z-up; an oblique view has no pole problem.
+    this.camera.up.set(0, 0, 1);
     const direction = new THREE.Vector3(...frame.xAxis)
       .multiplyScalar(0.9)
       .addScaledVector(new THREE.Vector3(...frame.yAxis), -1.15)
@@ -994,6 +1004,13 @@ export class Viewport {
    * scene (DRAFT_VIEW §3). `null` means the default XY plane.
    */
   frameDraftNormal(frame?: PlaneFrame | null): void {
+    // Use the plane's own +Y as screen-up. Looking along Z with up Z is a
+    // gimbal pole and rolls the view unpredictably; the frame's Y is
+    // perpendicular to the normal by construction, so it is always safe and
+    // keeps the sketch's Y up on screen.
+    this.camera.up.set(
+      ...(frame ? frame.yAxis : ([0, 1, 0] as const)),
+    );
     this.frameContents(
       frame
         ? new THREE.Vector3(...frame.normal)
@@ -2294,6 +2311,10 @@ export class Viewport {
         ...this.camera.position.toArray(),
         ...this.controls.target.toArray(),
       ]
+        .map((value) => value.toFixed(3))
+        .join(",");
+      this.canvas.dataset.cameraUp = this.camera.up
+        .toArray()
         .map((value) => value.toFixed(3))
         .join(",");
       this.renderer.render(this.scene, this.camera);

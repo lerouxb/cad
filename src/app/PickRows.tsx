@@ -102,13 +102,15 @@ export interface ProfileAssist {
   hasVoids: boolean;
   onAll: () => void;
   onVoids: () => void;
+  /** An existing feature can clear back to the auto/largest fallback. */
+  onAuto?: () => void;
 }
 
 /**
  * Bulk region helpers under the profile list. Shown only when there is more
  * than one face, and only while the model pick is armed so the wash shows the
- * result. Auto stays on the sketch/existing-feature path: a new feature
- * requires an explicit profile.
+ * result. Auto is only offered for an existing feature, whose empty list means
+ * the auto/largest fallback; a new feature requires an explicit profile.
  */
 export function ProfileAssistRow({
   assist,
@@ -138,6 +140,16 @@ export function ProfileAssistRow({
             data-testid={`${testPrefix}-all-voids`}
           >
             voids
+          </button>
+        ) : null}
+        {assist.onAuto ? (
+          <button
+            className="sc-chip"
+            type="button"
+            onClick={assist.onAuto}
+            data-testid={`${testPrefix}-auto-region`}
+          >
+            auto
           </button>
         ) : null}
       </span>

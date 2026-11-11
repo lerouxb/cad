@@ -201,26 +201,28 @@ test("an outside click cancels an inline dimension editor", async ({
   ).toHaveCount(0);
 });
 
-test("an empty sketch click keeps a new extrude draft", async ({ app: page }) => {
+test("an empty model pick keeps a new extrude draft", async ({ app: page }) => {
   await enterSketch(page);
   await page.getByTestId("new-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
 
-  // Pick the plate's material region, away from the hole and the axes.
+  // Pick the plate's material region, away from the hole and the axes. The
+  // sketch helper arms the model profile pick and projects the point.
   await clickSketch(page, -22, 5);
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
 
-  // A far background point, clear of the draft popover that sits top-left.
-  await page.mouse.click(1000, 520);
+  // An empty model pick is a no-op: it does not clear the set or cancel.
+  const canvas = page.locator("canvas.viewport-canvas");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.95, box.y + box.height * 0.05);
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await expect(page.getByTestId("extrude-apply")).toBeDisabled();
-
-  // Backspace is the same kind of removal: it clears the selected profiles,
-  // not the sketch geometry the draft is being built from.
-  await clickSketch(page, -22, 5);
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await page.keyboard.press("Backspace");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+
+  // Delete clears the profile set, not the sketch geometry the draft is built
+  // from, and keeps the form open.
+  await page.keyboard.press("Delete");
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
   await expect(page.locator("[data-geometry-id]").first()).toBeAttached();

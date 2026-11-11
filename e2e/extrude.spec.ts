@@ -144,20 +144,20 @@ test("selects and fuses multiple sketch regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await expect(page.getByTestId("region-panel")).toBeVisible();
-  await clickSketch(page, -25, -10);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("extrude-profile-assist")).toBeVisible();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(30 * 40 * 12, -1);
 
-  await page.getByTestId("all-regions").click();
-  await expect(page.getByTestId("region-panel")).toContainText("2 of 2 regions");
+  await page.getByTestId("extrude-all-regions").click();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(2 * 30 * 40 * 12, -1);
 
-  await page.getByTestId("auto-region").click();
-  await expect(page.getByTestId("region-panel")).toContainText("auto");
+  // Auto clears back to the largest material region.
+  await page.getByTestId("extrude-auto-region").click();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(30 * 40 * 12, -1);
-  await page.getByTestId("finish-sketch").click();
+  await page.getByTestId("feature-popover-apply").click();
 
   expect(errors).toEqual([]);
 });
@@ -313,12 +313,20 @@ test("cancel restores the previous extrude and discards a draft", async ({
   await expect(activeStepMeta(page)).toContainText("12 mm");
   await expect(activeStepMeta(page)).toContainText("one side");
 
-  // Cancel also leaves profile-selection mode and returns to the model.
+  // Cancel also leaves the model profile pick and closes the editor.
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await expect(page.getByTestId("tool-select")).toBeVisible();
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-profile-pick",
+    "on",
+  );
   await page.getByTestId("feature-popover-cancel").click();
-  await expect(page.getByTestId("tool-select")).toBeHidden();
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-profile-pick",
+    "off",
+  );
+  await expect(page.getByTestId("feature-popover")).toHaveCount(0);
+  await expect(page.getByTestId("model-tool-select")).toBeEnabled();
 
   // Cancelling a draft never creates a feature.
   await page.getByTestId("timeline-sketch").click();

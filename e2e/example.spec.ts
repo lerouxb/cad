@@ -147,11 +147,20 @@ test("selecting a step opens its editor instead of footer commands", async ({
   await expect(page.getByTestId("edit-feature")).toHaveCount(0);
   await expect(detail.getByTestId("extrude-profiles")).toHaveCount(0);
 
-  // Profiles are picked from the same form that edits the feature.
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await expect(page.getByTestId("tool-select")).toBeVisible();
+  // Profiles are picked from the same form that edits the feature, and the
+  // pick stays in the model with the preview visible.
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-profile-pick",
+    "on",
+  );
   await page.getByTestId("feature-popover-cancel").click();
-  await expect(page.getByTestId("tool-select")).toBeHidden();
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-profile-pick",
+    "off",
+  );
+  await expect(page.getByTestId("feature-popover")).toHaveCount(0);
+  await expect(page.getByTestId("model-tool-select")).toBeEnabled();
 
   // A datum step opens its own editor the same way.
   const datum = page
@@ -670,13 +679,13 @@ test("a polygon crossing the example keeps every profile selectable", async ({
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 10 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
-  // The central hole is still a selectable void profile through the arrangement.
+  // The central hole is still a selectable void profile through the
+  // arrangement; the model pick adds it to the seeded base region.
   await clickSketch(page, 0, 5);
-  await expect(page.getByTestId("region-panel")).toContainText(
-    "1 of 10 regions · void",
-  );
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
+  await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
   await page.getByTestId("extrude-apply").click();
 
@@ -730,12 +739,14 @@ test("selects narrow profile slivers when a diamond crosses the example", async 
   await page.getByTestId("new-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await clickSketch(page, -35, -7.5);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 10 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
+  // Replace the sliver with the central void, so the join only fills the hole.
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("0 selected");
   await clickSketch(page, 0, 5);
-  await expect(page.getByTestId("region-panel")).toContainText(
-    "1 of 10 regions · void",
-  );
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
   await page.getByTestId("extrude-apply").click();
   await expect
     .poll(() => volume(page))

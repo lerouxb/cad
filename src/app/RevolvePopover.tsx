@@ -20,7 +20,6 @@ interface RevolvePopoverProps {
   axisCandidates: readonly SketchCurve[];
   axisPicking: boolean;
   /** The stage the form is currently picking on. */
-  mode: "model" | "sketch";
   angles: number;
   direction: "ccw" | "cw";
   operation: ExtrudeOperation;
@@ -61,7 +60,6 @@ export function RevolvePopover({
   axis,
   axisCandidates,
   axisPicking,
-  mode,
   angles,
   direction,
   operation,
@@ -145,14 +143,11 @@ export function RevolvePopover({
         value={countLabel(profileCount)}
         valueTestId="revolve-profiles"
         action={{
-          label:
-            mode === "sketch"
-              ? "pick in sketch"
-              : modelProfilePick
-                ? profilePicking
-                  ? "done"
-                  : "pick"
-                : "select",
+          label: modelProfilePick
+            ? profilePicking
+              ? "done"
+              : "pick"
+            : "select",
           onClick: onSelectProfiles,
           testId: "revolve-select-profiles",
           active: false,
@@ -162,7 +157,9 @@ export function RevolvePopover({
         rows={profiles.map((profile, index) => ({
           id: profile.id,
           label: `Profile ${index + 1}`,
-          detail: `${formatArea(profile.area)} mm²`,
+          detail: `${formatArea(profile.area)} mm²${
+            profile.kind === "void" ? " · void" : ""
+          }`,
         }))}
         onRemove={onRemoveProfile}
         removeTestId="revolve-remove-profile"

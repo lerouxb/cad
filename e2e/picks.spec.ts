@@ -112,7 +112,7 @@ test("an extrude form lists its profiles and removes one", async ({
   expect(errors).toEqual([]);
 });
 
-test("a new extrude draft opens in the model and can look at the sketch", async ({
+test("a new extrude draft opens and picks in the model", async ({
   app: page,
 }) => {
   const errors = collectErrors(page);
@@ -152,23 +152,22 @@ test("a new extrude draft opens in the model and can look at the sketch", async 
   await page.getByTestId("draft-look-at-sketch").click();
   await waitForCameraSettled(page);
   // The preset stays on the model; the form is still open and the tools stay
-  // locked. The form's own row is the stage switch.
+  // locked. The profile row itself enters the model pick — there is no stage
+  // switch back to the sketch.
+  const canvas = page.locator("canvas.viewport-canvas");
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
   await expect(page.getByTestId("model-tool-select")).toBeDisabled();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await expect(page.getByTestId("tool-select")).toBeVisible();
-  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  // The plane aid is a model-view draft decoration, not sketch state.
-  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
-    "data-draft-plane",
-    "off",
-  );
-  await page.getByTestId("draft-view-3d").click();
-  await expect(page.getByTestId("model-tool-select")).toBeVisible();
-  await expect(page.getByTestId("model-tool-select")).toBeDisabled();
-  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("done");
+  await expect(canvas).toHaveAttribute("data-profile-pick", "on");
+  await expect(page.getByTestId("model-tool-select")).toBeEnabled();
+  await expect(page.getByTestId("draft-pick-in-sketch")).toHaveCount(0);
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await page.getByTestId("popover-select-profiles").click();
+  await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
+  await expect(page.getByTestId("model-tool-select")).toBeVisible();
+  await expect(page.getByTestId("model-tool-select")).toBeDisabled();
 
   await page.getByTestId("extrude-cancel").click();
   await expect(page.getByTestId("tool-select")).toBeVisible();
@@ -314,8 +313,17 @@ test("picks regions on an existing extrude editor", async ({ app: page }) => {
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 
-  // The centre is the hole void; adding it fills the hole in the existing
-  // feature and the preview rebuilds live.
+  // The first plain click replaces the derived auto set with the hole void.
+  // All then includes the plate, filling the hole in the existing feature and
+  // rebuilding the preview live.
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect.poll(() => volume(page)).toBeCloseTo(Math.PI * 8 * 8 * 12, -1);
+  // All takes the material plate; Shift on the centre void adds it back.
+  await page.getByTestId("extrude-all-regions").click();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await page.keyboard.down("Shift");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.up("Shift");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(solid, -1);
 

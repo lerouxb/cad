@@ -14,6 +14,7 @@ import {
   enterSketch,
   readProfileRect,
 } from "./support/sketch";
+import { waitForCameraSettled } from "./support/model";
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
@@ -980,10 +981,13 @@ test("clicking outside a selection clears it before selecting a profile", async 
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(1);
 
-  // An empty grid click clears the profile but keeps the draft (D7); only its
-  // own footer cancel leaves the operation.
+  // An empty model pick is a no-op and keeps the selected profile; Delete is
+  // the explicit clear. Only the footer cancel leaves the operation.
   await clickSketch(page, 40, 10);
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(1);
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await page.keyboard.press("Delete");
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
   await page.getByTestId("extrude-cancel").click();
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(0);
@@ -1338,16 +1342,20 @@ test("box-selects profile regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await page.getByTestId("tool-box").click();
+  await page.getByTestId("popover-select-profiles").click();
+  // The box is an axis-aligned screen box; look normal so the projected
+  // sketch rectangle is not skewed by the oblique drafting view.
+  await page.getByTestId("draft-look-at-sketch").click();
+  await waitForCameraSettled(page);
+  await page.getByTestId("model-tool-box").click();
   await dragSketch(page, [-45, -25], [45, 25]);
-  await expect(page.getByTestId("region-panel")).toContainText("2 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(2 * 30 * 40 * 12, -1);
 
   // Replacing the selection with a box around one profile.
-  await page.getByTestId("tool-box").click();
+  await page.getByTestId("model-tool-box").click();
   await dragSketch(page, [-45, -25], [-9, 25]);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(30 * 40 * 12, -1);
   expect(errors).toEqual([]);
 });
@@ -1364,37 +1372,37 @@ test("lasso-selects profile regions", async ({ app: page }) => {
   await page.keyboard.press("Escape");
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await page.getByTestId("tool-lasso").click();
+  await page.getByTestId("popover-select-profiles").click();
+  await page.getByTestId("model-tool-lasso").click();
   await lassoSketch(page, [
     [-50, -30],
     [50, -30],
     [50, 30],
     [-50, 30],
   ]);
-  await expect(page.getByTestId("region-panel")).toContainText("2 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(2 * 30 * 40 * 12, -1);
 
   // A lasso that only touches the right profile's top-right corner selects it.
-  await page.getByTestId("tool-lasso").click();
+  await page.getByTestId("model-tool-lasso").click();
   await lassoSketch(page, [
     [35, 15],
     [45, 15],
     [45, 25],
     [35, 25],
   ]);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(30 * 40 * 12, -1);
 
   // An empty lasso is a no-op; it must not fall back to the largest profile.
-  await page.getByTestId("tool-lasso").click();
+  await page.getByTestId("model-tool-lasso").click();
   await lassoSketch(page, [
     [-5, 30],
     [5, 30],
     [5, 40],
     [-5, 40],
   ]);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   expect(errors).toEqual([]);
 });
 
@@ -1417,11 +1425,10 @@ test("splits a circle crossed by a line into selectable halves", async ({
 
   await expect(page.locator("[data-region-id]")).toHaveCount(2);
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await page.getByTestId("tool-select").click();
+  await page.getByTestId("popover-select-profiles").click();
   // Top half, clear of the axes and the chord.
   await clickSketch(page, 10, 10);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
   const halfCylinder = (Math.PI * 20 * 20 * 12) / 2;
   await expect.poll(() => volume(page)).toBeCloseTo(halfCylinder, -1);
@@ -1451,10 +1458,9 @@ test("splits crossing diagonals into four selectable regions", async ({ app: pag
   await expect(page.locator("[data-region-id]")).toHaveCount(4);
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await page.getByTestId("tool-select").click();
+  await page.getByTestId("popover-select-profiles").click();
   await clickSketch(page, 20, -15);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 4 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
   // Each triangle is half of an 80x40 half-rectangle.
   await expect.poll(() => volume(page)).toBeCloseTo((80 * 40 * 12) / 4, -1);
@@ -1480,10 +1486,9 @@ test("trims a split segment and rebuilds the profile", async ({ app: page }) => 
   await expect(page.locator("[data-region-id]")).toHaveCount(2);
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("draft-pick-in-sketch").click();
-  await page.getByTestId("tool-select").click();
+  await page.getByTestId("popover-select-profiles").click();
   await clickSketch(page, 20, 10);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect.poll(() => volume(page)).toBeCloseTo(40 * 40 * 12, -1);
 
   await page.getByTestId("timeline-sketch").click();

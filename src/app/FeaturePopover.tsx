@@ -17,7 +17,6 @@ interface FeaturePopoverProps {
   sketches: readonly SketchFeature[];
   /** The regions currently selected, in the order they are listed. */
   profiles: readonly SketchRegion[];
-  mode: "model" | "sketch";
   position: PopoverPosition;
   onMove: (position: PopoverPosition) => void;
   onCancel: () => void;
@@ -59,7 +58,6 @@ export function FeaturePopover({
   feature,
   sketches,
   profiles,
-  mode,
   position,
   onMove,
   onCancel,
@@ -139,14 +137,11 @@ export function FeaturePopover({
         value={countLabel(profileCount)}
         valueTestId="extrude-profiles"
         action={{
-          label:
-            mode === "sketch"
-              ? "pick in sketch"
-              : modelProfilePick
-                ? profilePicking
-                  ? "done"
-                  : "pick"
-                : "select",
+          label: modelProfilePick
+            ? profilePicking
+              ? "done"
+              : "pick"
+            : "select",
           onClick: onSelectProfiles,
           testId: "popover-select-profiles",
         }}
@@ -155,7 +150,9 @@ export function FeaturePopover({
         rows={profiles.map((profile, index) => ({
           id: profile.id,
           label: `Profile ${index + 1}`,
-          detail: `${formatArea(profile.area)} mm²`,
+          detail: `${formatArea(profile.area)} mm²${
+            profile.kind === "void" ? " · void" : ""
+          }`,
         }))}
         onRemove={onRemoveProfile}
         removeTestId="extrude-remove-profile"

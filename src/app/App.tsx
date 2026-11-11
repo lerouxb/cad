@@ -1583,6 +1583,7 @@ export function App() {
       datumDraft !== null ||
       editorOpen ||
       extrudeDraft !== null ||
+      revolveDraft !== null ||
       blendDraft !== null ||
       shellDraft !== null ||
       offsetDraft !== null ||
@@ -1623,6 +1624,7 @@ export function App() {
     offsetDraft,
     projectDraft,
     rebuild,
+    revolveDraft,
     shellDraft,
     sketchGesture,
     solidFeatures.length,
@@ -3548,9 +3550,8 @@ export function App() {
   };
 
   /**
-   * Model profile picking for a new draft (DRAFT_VIEW §5). The form's profile
-   * row is `pick` in the model and `done` while picking; the sketch stage keeps
-   * its precise region marquee behind `pick in sketch`.
+   * Model profile picking for a draft/editor (DRAFT_VIEW §5). The profile row
+   * is `pick`/`done`; it never switches to the sketch stage.
    */
   const toggleDraftProfilePick = (): void => {
     if (draftProfilePicking) {
@@ -3580,36 +3581,15 @@ export function App() {
   };
 
   const selectExtrudeProfiles = (): void => {
-    // In the model, a new draft and an existing feature's editor both pick
-    // regions on the canvas. Only the sketch stage keeps the precise switch.
+    // The profile input is always the model pick. It never leaves the preview
+    // for the sketch stage (Fusion-style region picking in 3D).
     if (
-      mode === "model" &&
-      (extrudeDraft !== null ||
-        (editorOpen && activeFeature?.type === "extrude"))
+      extrudeDraft !== null ||
+      (editorOpen && activeFeature?.type === "extrude")
     ) {
+      setMode("model");
       toggleDraftProfilePick();
-      return;
     }
-    setDraftProfilePicking(false);
-    setSelectedConstraintId(null);
-    setProfileSelection([]);
-    if (extrudeDraft) {
-      setMode("sketch");
-      setTool("select");
-      setSelection([]);
-      setCancelToken((token) => token + 1);
-      setFitToken((token) => token + 1);
-      return;
-    }
-    if (!editorOpen && activeFeature?.type === "extrude") {
-      openExtrudeEditor(activeFeature);
-    }
-    setEditorOpen(true);
-    setMode("sketch");
-    setTool("select");
-    setSelection([]);
-    setCancelToken((token) => token + 1);
-    setFitToken((token) => token + 1);
   };
 
   const resolvedDatumFrame = useCallback(
@@ -4150,15 +4130,20 @@ export function App() {
       return;
     }
     if (editorOpen && activeExtrude) {
-      updateActiveExtrude((feature) => ({
-        ...feature,
+      updateActiveExtrude((feature) => {
         // A legacy feature with an empty list means "auto largest material".
-        // Materialise that effective set before toggling so the first model
-        // click adds to what the user sees, not to an implicit empty list.
-        regions: toggle(
-          feature.regions.length > 0 ? feature.regions : activeRegionIds,
-        ),
-      }));
+        // The first plain click replaces that derived set (it was not an
+        // explicit choice); later clicks toggle the explicit list.
+        if (feature.regions.length === 0 && !additive) {
+          return { ...feature, regions: [region.id] };
+        }
+        return {
+          ...feature,
+          regions: toggle(
+            feature.regions.length > 0 ? feature.regions : activeRegionIds,
+          ),
+        };
+      });
     }
   };
 
@@ -5563,19 +5548,10 @@ export function App() {
   };
 
   const selectRevolveProfiles = (): void => {
-    if (revolveDraft && mode === "model") {
+    if (revolveDraft) {
+      setMode("model");
       toggleDraftProfilePick();
-      return;
     }
-    setDraftProfilePicking(false);
-    setRevolveAxisPicking(false);
-    setMode("sketch");
-    setTool("select");
-    setSelection([]);
-    setSelectedConstraintId(null);
-    setProfileSelection([]);
-    setCancelToken((token) => token + 1);
-    setFitToken((token) => token + 1);
   };
 
   const beginRevolveAxisPick = (): void => {
@@ -5662,7 +5638,13 @@ export function App() {
       commitRegions(regionIds);
       return;
     }
-    const next = new Set(storedRegionIds ?? []);
+    // An existing feature's empty stored list is the auto fallback; a Shift
+    // marquee adds to what is visible, not to an implicit empty set.
+    const next = new Set(
+      storedRegionIds && storedRegionIds.length > 0
+        ? storedRegionIds
+        : activeRegionIds,
+    );
     for (const id of regionIds) {
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -6504,6 +6486,9 @@ export function App() {
             updateExtrudeDraft((draft) => ({ ...draft, regions: [] }));
           } else if (revolveDraft) {
             updateRevolveDraft((draft) => ({ ...draft, regions: [] }));
+          } else if (editorOpen && activeExtrude) {
+            // An existing feature's empty list is its auto/largest fallback.
+            updateActiveExtrude((feature) => ({ ...feature, regions: [] }));
           }
           return;
         }
@@ -6663,42 +6648,6 @@ export function App() {
     activeFeature,
     modelSketchOverlay,
   ]);
-
-  /** View-only stage switch for an open feature draft. */
-  const showDraftInModel = (): void => {
-    setMode("model");
-    setModelTool("select");
-    setTool("select");
-    setSelection([]);
-    setSelectedConstraintId(null);
-    setCancelToken((token) => token + 1);
-    setBodyPick(null);
-    setEdgeSelection([]);
-    setFaceSelection([]);
-    setSelectOther(null);
-    viewportRef.current?.clearPick();
-    viewportRef.current?.setFaceSelection([]);
-    setZoomPreset("fit");
-    setFitToken((token) => token + 1);
-  };
-
-  /** Transitional precise-picking surface while the model pick grows. */
-  const showDraftInSketch = (): void => {
-    setDraftProfilePicking(false);
-    setDraftProfileHover(null);
-    setMode("sketch");
-    setTool("select");
-    setSelection([]);
-    setSelectedConstraintId(null);
-    setCancelToken((token) => token + 1);
-    setBodyPick(null);
-    setEdgeSelection([]);
-    setFaceSelection([]);
-    setSelectOther(null);
-    viewportRef.current?.clearPick();
-    viewportRef.current?.setFaceSelection([]);
-    setFitToken((token) => token + 1);
-  };
 
   /** `look at sketch` is a view preset: stay on the model, look normal. */
   const lookAtDraftSketch = (): void => {
@@ -7992,24 +7941,14 @@ export function App() {
                       the fit button next to it. */}
                   <span className="stage-divider" aria-hidden="true" />
                   {draftStageOpen ? (
-                    <>
-                      <button
-                        className="text-action"
-                        type="button"
-                        onClick={showDraftInSketch}
-                        data-testid="draft-pick-in-sketch"
-                      >
-                        pick in sketch
-                      </button>
-                      <button
-                        className="text-action"
-                        type="button"
-                        onClick={lookAtDraftSketch}
-                        data-testid="draft-look-at-sketch"
-                      >
-                        look at sketch
-                      </button>
-                    </>
+                    <button
+                      className="text-action"
+                      type="button"
+                      onClick={lookAtDraftSketch}
+                      data-testid="draft-look-at-sketch"
+                    >
+                      look at sketch
+                    </button>
                   ) : null}
                   <button
                     className="text-action"
@@ -8022,16 +7961,6 @@ export function App() {
                 </>
               ) : (
                 <>
-                  {draftStageOpen ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={showDraftInModel}
-                      data-testid="draft-view-3d"
-                    >
-                      view 3D
-                    </button>
-                  ) : null}
                   <label className="grid-control">
                     <span className="stage-meta">grid</span>
                     <input
@@ -8184,7 +8113,6 @@ export function App() {
               feature={draftFeature}
               sketches={activeSketchFeature ? [activeSketchFeature] : []}
               profiles={activeRegions}
-              mode={mode}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onCancel={cancelExtrudeDraft}
@@ -8256,7 +8184,6 @@ export function App() {
                 axis={revolveDraft.axis}
                 axisCandidates={revolveAxisCandidates}
                 axisPicking={revolveAxisPicking}
-                mode={mode}
                 angles={revolveDraft.angle}
                 direction={revolveDraft.direction}
                 operation={revolveDraft.operation}
@@ -8438,7 +8365,6 @@ export function App() {
               feature={activeFeature}
               sketches={sourceSketches}
               profiles={activeRegions}
-              mode={mode}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onCancel={cancelFeatureEditor}
@@ -8459,6 +8385,7 @@ export function App() {
                 hasVoids,
                 onAll: selectAllRegions,
                 onVoids: selectAllVoids,
+                onAuto: autoSelectRegion,
               }}
             />
           ) : null}
