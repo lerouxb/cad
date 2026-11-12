@@ -594,7 +594,18 @@ function revolveEndPreview(
   angle: number,
   direction: "ccw" | "cw",
   frame: PlaneFrame | undefined,
-): { loops: Vec3[][]; arc: Vec3[] } | null {
+): {
+  loops: Vec3[][];
+  arc: Vec3[];
+  handle: {
+    center: Vec3;
+    axis: Vec3;
+    radius: number;
+    startDirection: Vec3;
+    angle: number;
+    direction: "ccw" | "cw";
+  };
+} | null {
   if (!(angle > 0) || angle >= 360) return null;
   const origin = sketchToWorld(frame, axisLocal.at);
   const axis = normalize3(sketchDirectionToWorld(frame, axisLocal.direction));
@@ -660,7 +671,18 @@ function revolveEndPreview(
     ];
     arc.push(rotateAboutAxis(point, center, axis, (sweep * index) / steps));
   }
-  return { loops, arc };
+  return {
+    loops,
+    arc,
+    handle: {
+      center,
+      axis,
+      radius,
+      startDirection,
+      angle,
+      direction,
+    },
+  };
 }
 
 function resolveRevolveAxis(
@@ -974,6 +996,8 @@ export function App() {
   >(() => {});
   const extrudeHandleHeightRef = useRef<(height: number) => void>(() => {});
   const extrudeHandleEndRef = useRef<() => void>(() => {});
+  const angleHandleAngleRef = useRef<(angle: number) => void>(() => {});
+  const angleHandleEndRef = useRef<() => void>(() => {});
   const cancelBlendRef = useRef<() => void>(() => {});
   const blendDraftOpenRef = useRef(false);
   const shellDraftOpenRef = useRef(false);
@@ -1185,7 +1209,11 @@ export function App() {
         ? resolveRevolveAxis(revolveSketch, revolveDraft.axis)
         : null;
     const revolveEnd =
-      revolveDraft && draftAxis && revolveSelectedRegions.length > 0
+      revolveDraft &&
+      draftAxis &&
+      revolveSelectedRegions.length > 0 &&
+      !draftProfilePicking &&
+      !revolveAxisPicking
         ? revolveEndPreview(
             revolveSelectedRegions,
             draftAxis,
@@ -4447,6 +4475,25 @@ export function App() {
     handleProfileHoverRef.current = handleDraftProfileHover;
   });
 
+  /** The angle arc knob: reuse the angle merge key and end on pointer-up. */
+  const applyRevolveAngleHandle = (angle: number): void => {
+    updateRevolveDraft(
+      (draft) => ({
+        ...draft,
+        angle,
+        direction: angle >= 360 ? "ccw" : draft.direction,
+      }),
+      "revolve-angle",
+    );
+  };
+  const endRevolveAngleHandle = (): void => {
+    endMerge();
+  };
+  useEffect(() => {
+    angleHandleAngleRef.current = applyRevolveAngleHandle;
+    angleHandleEndRef.current = endRevolveAngleHandle;
+  });
+
   const cancelRevolveEditor = (history = true): void => {
     const baseline = revolveBaseline;
     const draft = revolveDraft;
@@ -4788,6 +4835,12 @@ export function App() {
       },
       onExtrudeHandleEnd: () => {
         extrudeHandleEndRef.current();
+      },
+      onAngleHandleAngle: (angle) => {
+        angleHandleAngleRef.current(angle);
+      },
+      onAngleHandleEnd: () => {
+        angleHandleEndRef.current();
       },
     });
     viewportRef.current = viewport;

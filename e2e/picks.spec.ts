@@ -443,8 +443,42 @@ test("picks the revolve axis on the model", async ({ app: page }) => {
   await page.getByTestId("revolve-angle-90").click();
   await expect(canvas).toHaveAttribute("data-revolve-end", "on");
   await expect.poll(() => volume(page)).toBeCloseTo(full / 4, -1);
+
+  // Drag the arc knob to the opposite side of the axis: 180°.
+  await expect(canvas).toHaveAttribute("data-angle-handle", "on");
+  await expect
+    .poll(async () => (await canvas.getAttribute("data-angle-handle-tip")) ?? "")
+    .not.toBe("");
+  const parse = (raw: string | null): { x: number; y: number } => {
+    const [x, y] = (raw ?? "").split(",").map(Number);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new Error(`Invalid screen point: ${raw}`);
+    }
+    return { x: x!, y: y! };
+  };
+  const knob = parse(await canvas.getAttribute("data-angle-handle-tip"));
+  const opposite = parse(
+    await canvas.getAttribute("data-angle-handle-opposite"),
+  );
+  await page.mouse.move(knob.x, knob.y);
+  await page.mouse.down();
+  await page.mouse.move(opposite.x, opposite.y, { steps: 12 });
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      Number(await page.getByTestId("revolve-angle").inputValue()),
+    )
+    .toBeGreaterThan(160);
+  await expect
+    .poll(async () =>
+      Number(await page.getByTestId("revolve-angle").inputValue()),
+    )
+    .toBeLessThan(200);
+  await expect.poll(() => volume(page)).toBeCloseTo(full / 2, -1);
+
   await page.getByTestId("revolve-angle-360").click();
   await expect(canvas).toHaveAttribute("data-revolve-end", "off");
+  await expect(canvas).toHaveAttribute("data-angle-handle", "off");
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
   await page.getByTestId("revolve-apply").click();
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(

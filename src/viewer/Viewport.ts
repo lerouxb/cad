@@ -100,6 +100,9 @@ export interface ViewportOptions {
   /** The on-geometry height arrow is being dragged. */
   onExtrudeHandleHeight?: (height: number) => void;
   onExtrudeHandleEnd?: () => void;
+  /** The angle-arc knob is being dragged. */
+  onAngleHandleAngle?: (angle: number) => void;
+  onAngleHandleEnd?: () => void;
 }
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
@@ -142,6 +145,7 @@ export interface SketchOverlayData {
   revolveEnd?: {
     loops: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
     arc: ReadonlyArray<readonly [number, number, number]>;
+    handle: AngleHandle;
   };
 }
 
@@ -152,6 +156,16 @@ export interface ExtrudeHandle {
   origin: Vec3;
   direction: Vec3;
   height: number;
+}
+
+/** The draggable knob at the end of a partial revolve's angle arc. */
+export interface AngleHandle {
+  center: Vec3;
+  axis: Vec3;
+  radius: number;
+  startDirection: Vec3;
+  angle: number;
+  direction: "ccw" | "cw";
 }
 
 /** The model selection gesture: click, window box, or freehand lasso. */
@@ -220,6 +234,11 @@ export class Viewport {
   private extrudeHandle: ExtrudeHandle | null = null;
   private readonly extrudeHandleGroup = new THREE.Group();
   private extrudeHandleDrag: { pointerId: number } | null = null;
+  private readonly onAngleHandleAngle?: (angle: number) => void;
+  private readonly onAngleHandleEnd?: () => void;
+  private angleHandle: AngleHandle | null = null;
+  private readonly angleHandleGroup = new THREE.Group();
+  private angleHandleDrag: { pointerId: number } | null = null;
   /** undefined = off; null = the default XY plane. */
   private profilePickFrame: PlaneFrame | null | undefined = undefined;
   private resizeObserver: ResizeObserver;
@@ -268,6 +287,8 @@ export class Viewport {
     this.onProfileMarquee = options.onProfileMarquee;
     this.onExtrudeHandleHeight = options.onExtrudeHandleHeight;
     this.onExtrudeHandleEnd = options.onExtrudeHandleEnd;
+    this.onAngleHandleAngle = options.onAngleHandleAngle;
+    this.onAngleHandleEnd = options.onAngleHandleEnd;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -285,6 +306,14 @@ export class Viewport {
     this.camera.position.set(110, -150, 95);
     this.canvas.dataset.cameraFov = String(this.camera.fov);
     this.canvas.dataset.cameraUp = "0,0,1";
+    this.canvas.dataset.extrudeHandle = "off";
+    this.canvas.dataset.extrudeHandleHeight = "";
+    this.canvas.dataset.extrudeHandleTip = "";
+    this.canvas.dataset.extrudeHandleBase = "";
+    this.canvas.dataset.angleHandle = "off";
+    this.canvas.dataset.angleHandleTip = "";
+    this.canvas.dataset.angleHandleStart = "";
+    this.canvas.dataset.angleHandleOpposite = "";
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -310,6 +339,7 @@ export class Viewport {
     this.scene.add(this.offsetHintGroup);
     this.scene.add(this.diffGroup);
     this.scene.add(this.extrudeHandleGroup);
+    this.scene.add(this.angleHandleGroup);
     this.addEnvironment();
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -479,6 +509,7 @@ export class Viewport {
       this.canvas.dataset.extrudeHandleBase = "";
     }
     this.clearGroup(this.extrudeHandleGroup);
+    this.clearGroup(this.angleHandleGroup);
     if (!handle) {
       this.dirty = true;
       return;
@@ -522,6 +553,125 @@ export class Viewport {
     this.extrudeHandleGroup.add(shaft, knob, base);
     this.updateExtrudeHandleTip();
     this.dirty = true;
+  }
+
+  /** The draggable knob at the end of a partial revolve's angle arc. */
+  setAngleHandle(handle: AngleHandle | null): void {
+    if (this.disposed) return;
+    this.angleHandle = handle;
+    this.canvas.dataset.angleHandle = handle ? "on" : "off";
+    this.clearGroup(this.angleHandleGroup);
+    if (!handle) {
+      this.canvas.dataset.angleHandleTip = "";
+      this.canvas.dataset.angleHandleStart = "";
+      this.canvas.dataset.angleHandleOpposite = "";
+      this.dirty = true;
+      return;
+    }
+    const axis = new THREE.Vector3(...handle.axis).normalize();
+    const start = new THREE.Vector3(...handle.startDirection).normalize();
+    const sweep =
+      (handle.angle * Math.PI) / 180 * (handle.direction === "cw" ? -1 : 1);
+    const endDirection = start
+      .clone()
+      .applyAxisAngle(axis, sweep)
+      .normalize();
+    const end = new THREE.Vector3(...handle.center).addScaledVector(
+      endDirection,
+      handle.radius,
+    );
+    const material = new THREE.MeshBasicMaterial({
+      color: this.highlightColor,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(1.7, 16, 12),
+      material,
+    );
+    knob.position.copy(end);
+    knob.renderOrder = 11;
+    knob.raycast = () => {};
+    this.angleHandleGroup.add(knob);
+    this.updateAngleHandlePoints();
+    this.dirty = true;
+  }
+
+  private updateAngleHandlePoints(): void {
+    if (!this.angleHandle) return;
+    const handle = this.angleHandle;
+    const axis = new THREE.Vector3(...handle.axis).normalize();
+    const start = new THREE.Vector3(...handle.startDirection).normalize();
+    const center = new THREE.Vector3(...handle.center);
+    const startPoint = center.clone().addScaledVector(start, handle.radius);
+    const opposite = center.clone().addScaledVector(start, -handle.radius);
+    const sweep =
+      (handle.angle * Math.PI) / 180 * (handle.direction === "cw" ? -1 : 1);
+    const endDirection = start.clone().applyAxisAngle(axis, sweep).normalize();
+    const end = center.clone().addScaledVector(endDirection, handle.radius);
+    const tip = this.worldToClient(end);
+    const startScreen = this.worldToClient(startPoint);
+    const oppositeScreen = this.worldToClient(opposite);
+    this.canvas.dataset.angleHandleTip = tip
+      ? `${tip.x.toFixed(1)},${tip.y.toFixed(1)}`
+      : "";
+    this.canvas.dataset.angleHandleStart = startScreen
+      ? `${startScreen.x.toFixed(1)},${startScreen.y.toFixed(1)}`
+      : "";
+    this.canvas.dataset.angleHandleOpposite = oppositeScreen
+      ? `${oppositeScreen.x.toFixed(1)},${oppositeScreen.y.toFixed(1)}`
+      : "";
+  }
+
+  private hitAngleHandle(event: PointerEvent): boolean {
+    const raw = this.canvas.dataset.angleHandleTip;
+    if (!raw) return false;
+    const [x, y] = raw.split(",").map(Number);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    return Math.hypot(event.clientX - x!, event.clientY - y!) <= 20;
+  }
+
+  private angleHandleAngleAt(event: PointerEvent): number | null {
+    if (!this.angleHandle) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const ndc = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const axis = new THREE.Vector3(...this.angleHandle.axis).normalize();
+    const center = new THREE.Vector3(...this.angleHandle.center);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      axis,
+      center,
+    );
+    const hit = this.raycaster.ray.intersectPlane(
+      plane,
+      new THREE.Vector3(),
+    );
+    if (!hit) return null;
+    const v = hit.sub(center);
+    v.addScaledVector(axis, -v.dot(axis)).normalize();
+    const start = new THREE.Vector3(
+      ...this.angleHandle.startDirection,
+    ).normalize();
+    const raw = Math.atan2(
+      new THREE.Vector3().crossVectors(start, v).dot(axis),
+      start.dot(v),
+    );
+    const traveled =
+      this.angleHandle.direction === "ccw"
+        ? raw < 0
+          ? raw + Math.PI * 2
+          : raw
+        : raw > 0
+          ? Math.PI * 2 - raw
+          : -raw;
+    return Math.max(1, Math.min(360, (traveled * 180) / Math.PI));
   }
 
   private extrudeHandleTip(): THREE.Vector3 | null {
@@ -1227,6 +1377,18 @@ export class Viewport {
   private onPointerDown = (event: PointerEvent): void => {
     if (!this.active || event.button !== 0) return;
     if (
+      this.angleHandle &&
+      this.pickTool === "select" &&
+      this.hitAngleHandle(event)
+    ) {
+      this.angleHandleDrag = { pointerId: event.pointerId };
+      this.pointerStart = null;
+      this.controls.enabled = false;
+      this.canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (
       this.extrudeHandle &&
       this.pickTool === "select" &&
       this.hitExtrudeHandle(event)
@@ -1263,6 +1425,12 @@ export class Viewport {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (!this.active || this.disposed) return;
+    if (this.angleHandleDrag) {
+      if (event.pointerId !== this.angleHandleDrag.pointerId) return;
+      const angle = this.angleHandleAngleAt(event);
+      if (angle !== null) this.onAngleHandleAngle?.(angle);
+      return;
+    }
     if (this.extrudeHandleDrag) {
       if (event.pointerId !== this.extrudeHandleDrag.pointerId) return;
       const height = this.extrudeHandleHeightAt(event);
@@ -1291,6 +1459,13 @@ export class Viewport {
 
   private onPointerUp = (event: PointerEvent): void => {
     if (!this.active || this.disposed) return;
+    if (this.angleHandleDrag) {
+      if (event.pointerId !== this.angleHandleDrag.pointerId) return;
+      this.angleHandleDrag = null;
+      this.controls.enabled = this.pickTool === "select";
+      this.onAngleHandleEnd?.();
+      return;
+    }
     if (this.extrudeHandleDrag) {
       if (event.pointerId !== this.extrudeHandleDrag.pointerId) return;
       this.extrudeHandleDrag = null;
@@ -1394,6 +1569,11 @@ export class Viewport {
   }
 
   private onPointerCancel = (): void => {
+    if (this.angleHandleDrag) {
+      this.angleHandleDrag = null;
+      this.controls.enabled = this.pickTool === "select";
+      this.onAngleHandleEnd?.();
+    }
     if (this.extrudeHandleDrag) {
       this.extrudeHandleDrag = null;
       this.controls.enabled = this.pickTool === "select";
@@ -2166,6 +2346,7 @@ export class Viewport {
   private rebuildSketchOverlay(): void {
     this.clearSketchOverlay();
     const overlay = this.sketchOverlay;
+    this.setAngleHandle(overlay?.revolveEnd?.handle ?? null);
     if (!overlay) return;
     const highlighter = this.highlightColor;
     const ink = this.theme === "day" ? "#141412" : "#f2efe3";
@@ -2548,6 +2729,7 @@ export class Viewport {
         .map((value) => value.toFixed(3))
         .join(",");
       this.updateExtrudeHandleTip();
+      this.updateAngleHandlePoints();
       this.renderer.render(this.scene, this.camera);
     });
   }
