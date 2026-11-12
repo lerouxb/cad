@@ -13,7 +13,7 @@ import {
   type EdgeGroup,
   type EdgeRef,
 } from "../core/kernel/protocol";
-import type { PlaneFrame } from "../core/types";
+import type { PlaneFrame, Vec3 } from "../core/types";
 import type { OffsetHint } from "./offsetHint";
 import {
   boxBetween,
@@ -97,6 +97,9 @@ export interface ViewportOptions {
     additive: boolean,
     tool: "box" | "lasso",
   ) => void;
+  /** The on-geometry height arrow is being dragged. */
+  onExtrudeHandleHeight?: (height: number) => void;
+  onExtrudeHandleEnd?: () => void;
 }
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
@@ -110,6 +113,8 @@ export interface SketchOverlayData {
     reference?: boolean;
     /** An axis-pick candidate: a sketch line or an X/Y reference. */
     candidate?: boolean;
+    /** The axis candidate under the cursor. */
+    hover?: boolean;
   }>;
   points: ReadonlyArray<{
     position: readonly [number, number];
@@ -133,9 +138,21 @@ export interface SketchOverlayData {
     at: readonly [number, number];
     direction: readonly [number, number];
   };
+  /** A partial revolve's end profile and angle arc, in world coordinates. */
+  revolveEnd?: {
+    loops: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
+    arc: ReadonlyArray<readonly [number, number, number]>;
+  };
 }
 
 export type { BodyPick };
+
+/** The draggable distance arrow for a blind, one-sided extrude. */
+export interface ExtrudeHandle {
+  origin: Vec3;
+  direction: Vec3;
+  height: number;
+}
 
 /** The model selection gesture: click, window box, or freehand lasso. */
 export type ModelPickTool = "select" | "box" | "lasso";
@@ -198,6 +215,11 @@ export class Viewport {
     additive: boolean,
     tool: "box" | "lasso",
   ) => void;
+  private readonly onExtrudeHandleHeight?: (height: number) => void;
+  private readonly onExtrudeHandleEnd?: () => void;
+  private extrudeHandle: ExtrudeHandle | null = null;
+  private readonly extrudeHandleGroup = new THREE.Group();
+  private extrudeHandleDrag: { pointerId: number } | null = null;
   /** undefined = off; null = the default XY plane. */
   private profilePickFrame: PlaneFrame | null | undefined = undefined;
   private resizeObserver: ResizeObserver;
@@ -244,6 +266,8 @@ export class Viewport {
     this.onProfilePick = options.onProfilePick;
     this.onProfileHover = options.onProfileHover;
     this.onProfileMarquee = options.onProfileMarquee;
+    this.onExtrudeHandleHeight = options.onExtrudeHandleHeight;
+    this.onExtrudeHandleEnd = options.onExtrudeHandleEnd;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -285,6 +309,7 @@ export class Viewport {
     this.scene.add(this.ghostGroup);
     this.scene.add(this.offsetHintGroup);
     this.scene.add(this.diffGroup);
+    this.scene.add(this.extrudeHandleGroup);
     this.addEnvironment();
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -314,6 +339,7 @@ export class Viewport {
     // effect below does not run.
     this.setDiff(this.diff);
     this.setOffsetHint(this.offsetHint);
+    this.setExtrudeHandle(this.extrudeHandle);
     this.dirty = true;
   }
 
@@ -350,6 +376,7 @@ export class Viewport {
       overlay?.curves.filter((curve) => curve.candidate).length ?? 0,
     );
     this.canvas.dataset.draftAxis = overlay?.axis ? "on" : "off";
+    this.canvas.dataset.revolveEnd = overlay?.revolveEnd ? "on" : "off";
     this.canvas.dataset.draftPlane = overlay?.planeQuad ? "on" : "off";
     this.canvas.dataset.sketchFrame = overlay?.frame
       ? JSON.stringify(overlay.frame)
@@ -437,6 +464,143 @@ export class Viewport {
     this.canvas.dataset.bodyDimmed = dimmed ? "on" : "off";
     this.applyBodyTheme();
     this.dirty = true;
+  }
+
+  /** The draggable height arrow for a blind, one-sided extrude. */
+  setExtrudeHandle(handle: ExtrudeHandle | null): void {
+    if (this.disposed) return;
+    this.extrudeHandle = handle;
+    this.canvas.dataset.extrudeHandle = handle ? "on" : "off";
+    this.canvas.dataset.extrudeHandleHeight = handle
+      ? handle.height.toFixed(3)
+      : "";
+    if (!handle) {
+      this.canvas.dataset.extrudeHandleTip = "";
+      this.canvas.dataset.extrudeHandleBase = "";
+    }
+    this.clearGroup(this.extrudeHandleGroup);
+    if (!handle) {
+      this.dirty = true;
+      return;
+    }
+    const direction = new THREE.Vector3(...handle.direction).normalize();
+    const origin = new THREE.Vector3(...handle.origin);
+    const height = Math.max(0.1, handle.height);
+    const tip = origin.clone().addScaledVector(direction, height);
+    const material = new THREE.MeshBasicMaterial({
+      color: this.highlightColor,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, height, 10),
+      material,
+    );
+    shaft.position.copy(origin).addScaledVector(direction, height / 2);
+    shaft.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction,
+    );
+    shaft.renderOrder = 10;
+    shaft.raycast = () => {};
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(1.7, 16, 12),
+      material,
+    );
+    knob.position.copy(tip);
+    knob.renderOrder = 11;
+    knob.raycast = () => {};
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 12, 8),
+      material,
+    );
+    base.position.copy(origin);
+    base.renderOrder = 10;
+    base.raycast = () => {};
+    this.extrudeHandleGroup.add(shaft, knob, base);
+    this.updateExtrudeHandleTip();
+    this.dirty = true;
+  }
+
+  private extrudeHandleTip(): THREE.Vector3 | null {
+    if (!this.extrudeHandle) return null;
+    return new THREE.Vector3(...this.extrudeHandle.origin).addScaledVector(
+      new THREE.Vector3(...this.extrudeHandle.direction).normalize(),
+      Math.max(0.1, this.extrudeHandle.height),
+    );
+  }
+
+  private worldToClient(point: THREE.Vector3): ScreenPoint | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    this.camera.updateMatrixWorld();
+    const ndc = point.clone().project(this.camera);
+    return {
+      x: rect.left + ((ndc.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - ndc.y) / 2) * rect.height,
+    };
+  }
+
+  private updateExtrudeHandleTip(): void {
+    const tip = this.extrudeHandleTip();
+    if (!tip) {
+      this.canvas.dataset.extrudeHandleTip = "";
+      this.canvas.dataset.extrudeHandleBase = "";
+      return;
+    }
+    const screen = this.worldToClient(tip);
+    this.canvas.dataset.extrudeHandleTip = screen
+      ? `${screen.x.toFixed(1)},${screen.y.toFixed(1)}`
+      : "";
+    const base = this.extrudeHandle
+      ? this.worldToClient(
+          new THREE.Vector3(...this.extrudeHandle.origin),
+        )
+      : null;
+    this.canvas.dataset.extrudeHandleBase = base
+      ? `${base.x.toFixed(1)},${base.y.toFixed(1)}`
+      : "";
+  }
+
+  private hitExtrudeHandle(event: PointerEvent): boolean {
+    const tip = this.extrudeHandleTip();
+    if (!tip) return false;
+    const screen = this.worldToClient(tip);
+    if (!screen) return false;
+    return (
+      Math.hypot(
+        event.clientX - screen.x,
+        event.clientY - screen.y,
+      ) <= 20
+    );
+  }
+
+  private extrudeHandleHeightAt(event: PointerEvent): number | null {
+    if (!this.extrudeHandle) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const ndc = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const ray = this.raycaster.ray;
+    const origin = new THREE.Vector3(...this.extrudeHandle.origin);
+    const direction = new THREE.Vector3(
+      ...this.extrudeHandle.direction,
+    ).normalize();
+    const w = ray.origin.clone().sub(origin);
+    const b = ray.direction.dot(direction);
+    const d = ray.direction.dot(w);
+    const e = direction.dot(w);
+    const denominator = 1 - b * b;
+    if (Math.abs(denominator) < 1e-6) return null;
+    const t = (b * e - d) / denominator;
+    const along = e + t * b;
+    return Math.max(0.1, Math.min(1000, along));
   }
 
   /** Preview the plane a new sketch will use, without touching datum planes. */
@@ -1054,6 +1218,7 @@ export class Viewport {
     this.clearGroup(this.ghostGroup);
     this.clearGroup(this.offsetHintGroup);
     this.clearGroup(this.diffGroup);
+    this.clearGroup(this.extrudeHandleGroup);
     this.clearSketchOverlay();
     this.clearEnvironment();
     this.renderer.dispose();
@@ -1061,6 +1226,18 @@ export class Viewport {
 
   private onPointerDown = (event: PointerEvent): void => {
     if (!this.active || event.button !== 0) return;
+    if (
+      this.extrudeHandle &&
+      this.pickTool === "select" &&
+      this.hitExtrudeHandle(event)
+    ) {
+      this.extrudeHandleDrag = { pointerId: event.pointerId };
+      this.pointerStart = null;
+      this.controls.enabled = false;
+      this.canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
     if (this.pickTool !== "select") {
       if (!this.mesh && this.profilePickFrame === undefined) return;
       // A press starts a marquee. If it never moves, pointer-up falls through
@@ -1086,6 +1263,12 @@ export class Viewport {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (!this.active || this.disposed) return;
+    if (this.extrudeHandleDrag) {
+      if (event.pointerId !== this.extrudeHandleDrag.pointerId) return;
+      const height = this.extrudeHandleHeightAt(event);
+      if (height !== null) this.onExtrudeHandleHeight?.(height);
+      return;
+    }
     if (this.marquee) {
       this.updateMarquee(this.localPoint(event));
       return;
@@ -1108,6 +1291,13 @@ export class Viewport {
 
   private onPointerUp = (event: PointerEvent): void => {
     if (!this.active || this.disposed) return;
+    if (this.extrudeHandleDrag) {
+      if (event.pointerId !== this.extrudeHandleDrag.pointerId) return;
+      this.extrudeHandleDrag = null;
+      this.controls.enabled = this.pickTool === "select";
+      this.onExtrudeHandleEnd?.();
+      return;
+    }
     if (this.suppressClick) {
       this.suppressClick = false;
       this.pointerStart = null;
@@ -1204,6 +1394,11 @@ export class Viewport {
   }
 
   private onPointerCancel = (): void => {
+    if (this.extrudeHandleDrag) {
+      this.extrudeHandleDrag = null;
+      this.controls.enabled = this.pickTool === "select";
+      this.onExtrudeHandleEnd?.();
+    }
     this.pointerStart = null;
     this.suppressClick = false;
     this.cancelMarquee();
@@ -2177,6 +2372,33 @@ export class Viewport {
       makeAxisLine(lineMaterial(ink, 1.7, 0.95, true), 22);
     }
 
+    if (overlay.revolveEnd) {
+      const addWorldLine = (
+        points: ReadonlyArray<readonly [number, number, number]>,
+        width: number,
+        opacity: number,
+        inkWidth: number,
+        inkOpacity: number,
+      ): void => {
+        if (points.length < 2) return;
+        const positions = points.flatMap(([x, y, z]) => [x, y, z]);
+        const make = (material: LineMaterial, order: number): void => {
+          const geometry = new LineGeometry();
+          geometry.setPositions(positions);
+          const line = new Line2(geometry, material);
+          if (material.dashed) line.computeLineDistances();
+          line.renderOrder = order;
+          this.sketch.add(line);
+        };
+        make(lineMaterial(highlighter, width, opacity), 23);
+        make(lineMaterial(ink, inkWidth, inkOpacity, true), 24);
+      };
+      for (const loop of overlay.revolveEnd.loops) {
+        addWorldLine(loop, 5, 0.16, 1.1, 0.5);
+      }
+      addWorldLine(overlay.revolveEnd.arc, 8, 0.3, 1.4, 0.8);
+    }
+
     for (const curve of overlay.curves) {
       if (curve.points.length < 2) continue;
       const positions = curve.points.flatMap(([x, y]) => [x, y, 0]);
@@ -2193,8 +2415,16 @@ export class Viewport {
       if (curve.candidate) {
         // An axis candidate reads as a selected line: wider highlighter block
         // under the ink, so a construction line and an axis stand out alike.
-        makeLine(lineMaterial(highlighter, 11, 0.5), 20);
-        makeLine(lineMaterial(ink, 1.8, 0.95), 21);
+        // The hovered candidate gets a stronger wash.
+        makeLine(
+          lineMaterial(
+            highlighter,
+            curve.hover ? 15 : 11,
+            curve.hover ? 0.7 : 0.5,
+          ),
+          20,
+        );
+        makeLine(lineMaterial(ink, curve.hover ? 2.2 : 1.8, 0.95), 21);
       } else if (curve.reference) {
         makeLine(lineMaterial(dim, 1, 0.55, true), 20);
       } else if (curve.construction) {
@@ -2317,6 +2547,7 @@ export class Viewport {
         .toArray()
         .map((value) => value.toFixed(3))
         .join(",");
+      this.updateExtrudeHandleTip();
       this.renderer.render(this.scene, this.camera);
     });
   }

@@ -6,7 +6,12 @@ import {
   scanVisibleEdges,
   waitForCameraSettled,
 } from "./support/model";
-import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
+import {
+  clickSketch,
+  dragSketch,
+  enterSketch,
+  sketchPoint,
+} from "./support/sketch";
 import { sketchOnPickedFace } from "./support/workflow";
 import {
   examplePlateVolume,
@@ -238,6 +243,7 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
   await expect(canvas).toHaveAttribute("data-profile-pick", "off");
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "on");
   await expect(canvas).toHaveAttribute("data-body-dimmed", "off");
   await expect(canvas).toHaveAttribute("data-sketch-fills", "1");
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
@@ -293,6 +299,61 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
+test("drags the on-geometry extrude height arrow", async ({ app: page }) => {
+  const errors = collectErrors(page);
+  await enterSketch(page);
+  await clickSketch(page, -20, 10);
+  await page.getByTestId("profile-extrude").click();
+  await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+
+  const canvas = page.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "on");
+  await waitForCameraSettled(page);
+  const initial = Number(
+    await canvas.getAttribute("data-extrude-handle-height"),
+  );
+  expect(initial).toBeCloseTo(12, 5);
+  await expect
+    .poll(async () => (await canvas.getAttribute("data-extrude-handle-tip")) ?? "")
+    .not.toBe("");
+  const parse = (raw: string | null): { x: number; y: number } => {
+    const [x, y] = (raw ?? "").split(",").map(Number);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new Error(`Invalid screen point: ${raw}`);
+    }
+    return { x: x!, y: y! };
+  };
+  const tip = parse(await canvas.getAttribute("data-extrude-handle-tip"));
+  const base = parse(await canvas.getAttribute("data-extrude-handle-base"));
+  const dx = tip.x - base.x;
+  const dy = tip.y - base.y;
+  const length = Math.hypot(dx, dy);
+  const target = {
+    x: base.x + dx * ((length + 90) / length),
+    y: base.y + dy * ((length + 90) / length),
+  };
+  await page.mouse.move(tip.x, tip.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 10 });
+  await page.mouse.up();
+
+  await expect
+    .poll(async () =>
+      Number(await canvas.getAttribute("data-extrude-handle-height")),
+    )
+    .toBeGreaterThan(initial);
+  await expect
+    .poll(async () => Number(await page.getByTestId("extrude-height").inputValue()))
+    .toBeGreaterThan(initial);
+
+  // A symmetric extrude has no single distance, so the arrow goes away.
+  await page.getByTestId("extrude-symmetric").click();
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "off");
+  await page.getByTestId("extrude-cancel").click();
+  expect(errors).toEqual([]);
+});
+
 test("picks regions on an existing extrude editor", async ({ app: page }) => {
   const errors = collectErrors(page);
   const plate = examplePlateVolume();
@@ -301,15 +362,17 @@ test("picks regions on an existing extrude editor", async ({ app: page }) => {
   await expect(page.getByTestId("feature-popover")).toBeVisible();
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("pick");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  const canvas = page.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "on");
   await fitView(page);
 
   await page.getByTestId("popover-select-profiles").click();
   await expect(page.getByTestId("popover-select-profiles")).toHaveText("done");
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "off");
   // Look normal to the plane so the canvas centre ray hits the sketch origin
   // (the hole) rather than a point beyond the offset body centre.
   await page.getByTestId("draft-look-at-sketch").click();
   await waitForCameraSettled(page);
-  const canvas = page.locator("canvas.viewport-canvas");
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 
@@ -350,6 +413,7 @@ test("picks the revolve axis on the model", async ({ app: page }) => {
   await expect(page.getByTestId("revolve-axis")).toContainText("pick one");
   await fitView(page);
   const canvas = page.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-extrude-handle", "off");
   // Every user line and both X/Y references are candidates in the model.
   await expect(canvas).toHaveAttribute(
     "data-sketch-axis-candidates",
@@ -359,14 +423,28 @@ test("picks the revolve axis on the model", async ({ app: page }) => {
   await page.getByTestId("draft-look-at-sketch").click();
   await waitForCameraSettled(page);
 
-  const box = (await canvas.boundingBox())!;
-  // Above the origin on the Y reference; the X reference is far away.
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.35);
+  // Above the origin on the Y reference; the X reference is far away. The
+  // hovered candidate is emphasized and published for the test.
+  const hover = await sketchPoint(page, 0, 5);
+  await page.mouse.move(hover.x, hover.y);
+  await expect(canvas).toHaveAttribute("data-axis-hover", "ref:y");
+  const away = await sketchPoint(page, 5, 12);
+  await page.mouse.move(away.x, away.y);
+  await expect(canvas).toHaveAttribute("data-axis-hover", "");
+  await page.mouse.move(hover.x, hover.y);
+  await page.mouse.click(hover.x, hover.y);
   await expect(page.getByTestId("revolve-axis")).toContainText("Y axis");
   await expect(canvas).toHaveAttribute("data-axis-pick", "off");
   await expect(canvas).toHaveAttribute("data-draft-axis", "on");
 
+  // A partial angle draws the end profile and angle arc; 360 hides them.
   const full = 6000 * Math.PI;
+  await expect(canvas).toHaveAttribute("data-revolve-end", "off");
+  await page.getByTestId("revolve-angle-90").click();
+  await expect(canvas).toHaveAttribute("data-revolve-end", "on");
+  await expect.poll(() => volume(page)).toBeCloseTo(full / 4, -1);
+  await page.getByTestId("revolve-angle-360").click();
+  await expect(canvas).toHaveAttribute("data-revolve-end", "off");
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
   await page.getByTestId("revolve-apply").click();
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(

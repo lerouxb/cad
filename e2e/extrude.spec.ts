@@ -226,14 +226,14 @@ test("new extrude picks profiles from the selected sketch", async ({ app: page }
   await page.getByTestId("new-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
-  await expect(page.getByTestId("region-panel")).toContainText("select profiles");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("0 selected");
 
   await clickSketch(page, -18, 0);
-  await expect(page.getByTestId("region-panel")).toContainText("1 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await page.keyboard.down("Shift");
   await clickSketch(page, 18, 0);
   await page.keyboard.up("Shift");
-  await expect(page.getByTestId("region-panel")).toContainText("2 of 2 regions");
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
 
   await page.getByTestId("extrude-operation-cut").click();

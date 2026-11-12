@@ -596,7 +596,7 @@ test("the example reuses one sketch for independent extruded regions", async ({
     "data-active-extrude",
     "",
   );
-  await expect(page.getByTestId("region-panel")).toHaveCount(0);
+  await expect(page.getByTestId("extrude-profiles")).toHaveCount(0);
 
   await page.getByTestId("tool-select").click();
   await clickSketch(page, 10, 10);
@@ -626,9 +626,8 @@ test("selects a hole as its own extrusion profile", async ({ app: page }) => {
 
   // Inside the hole but clear of its rim and the construction diagonal.
   await clickSketch(page, 0, 5);
-  await expect(page.getByTestId("region-panel")).toContainText(
-    "1 of 2 regions · void",
-  );
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
 
   await page.getByTestId("extrude-apply").click();

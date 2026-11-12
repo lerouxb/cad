@@ -11,11 +11,7 @@ import {
 } from "react";
 import { formatEditable, formatLength } from "../core/format";
 import type { ProfileLoop, Vec2 } from "../core/types";
-import {
-  regionsFullyInside,
-  regionsIntersectingPolygon,
-  type SketchRegion,
-} from "../core/sketch/loops";
+import type { SketchRegion } from "../core/sketch/loops";
 import type { SketchPalette } from "../app/theme";
 import type { DraftVertex } from "../core/sketch/create";
 import {
@@ -101,12 +97,10 @@ export interface SketchCanvasProps {
   /** The regions currently used by the (single) extrude. */
   selectedRegions: ReadonlySet<string>;
   /** Profile mode gives region fills priority over points/curves. */
-  profileSelection?: boolean;
   /** When false, region fills are decoration; there is no extrude owner to edit. */
   regionsSelectable?: boolean;
   onSelectRegion: (regionId: string, additive: boolean) => void;
   /** Profile mode: region ids inside the marquee. */
-  onMarqueeSelectRegions: (regionIds: string[], additive: boolean) => void;
   /** Normal select: geometry/dimension ids inside the marquee. */
   onMarqueeSelectEntities: (ids: string[], additive: boolean) => void;
   tool: SketchTool;
@@ -201,10 +195,8 @@ export function SketchCanvas({
   regions,
   bodyReference = [],
   selectedRegions,
-  profileSelection = false,
   regionsSelectable = true,
   onSelectRegion,
-  onMarqueeSelectRegions,
   onMarqueeSelectEntities,
   tool,
   selectionFilter = "all",
@@ -1597,23 +1589,16 @@ export function SketchCanvas({
       lassoRef.current = [];
       setLassoPoints([]);
       if (path.length >= 3) {
-        if (profileSelection) {
-          const ids = regionsIntersectingPolygon(regions, path).map(
-            (region) => region.id,
-          );
-          onMarqueeSelectRegions(ids, event.shiftKey);
-        } else {
-          onMarqueeSelectEntities(
-            marqueeSketchSelection(
-              sketch,
-              points,
-              radii,
-              { kind: "lasso", points: path } satisfies SketchMarquee,
-              selectionFilter,
-            ),
-            event.shiftKey,
-          );
-        }
+        onMarqueeSelectEntities(
+          marqueeSketchSelection(
+            sketch,
+            points,
+            radii,
+            { kind: "lasso", points: path } satisfies SketchMarquee,
+            selectionFilter,
+          ),
+          event.shiftKey,
+        );
       }
     }
 
@@ -1627,21 +1612,16 @@ export function SketchCanvas({
       };
       setBoxStart(null);
       setBoxEnd(null);
-      if (profileSelection) {
-        const ids = regionsFullyInside(regions, box).map((region) => region.id);
-        onMarqueeSelectRegions(ids, event.shiftKey);
-      } else {
-        onMarqueeSelectEntities(
-          marqueeSketchSelection(
-            sketch,
-            points,
-            radii,
-            { kind: "box", ...box } satisfies SketchMarquee,
-            selectionFilter,
-          ),
-          event.shiftKey,
-        );
-      }
+      onMarqueeSelectEntities(
+        marqueeSketchSelection(
+          sketch,
+          points,
+          radii,
+          { kind: "box", ...box } satisfies SketchMarquee,
+          selectionFilter,
+        ),
+        event.shiftKey,
+      );
     }
 
     if (rectVariant !== "3-point" && rectStart) {
@@ -3136,28 +3116,6 @@ export function SketchCanvas({
         />
       ) : null}
 
-      {profileSelection && tool === "select" && regionsSelectableNow
-        ? regions.map((region) => {
-            const d = regionPathData(region);
-            if (!d) return null;
-            return (
-              <path
-                key={`profile-hit-${region.id}`}
-                d={d}
-                fill="transparent"
-                fillRule="evenodd"
-                pointerEvents="fill"
-                data-region-hit={region.id}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  onSelectRegion(region.id, additiveSelection(event));
-                  startPan(event);
-                }}
-              />
-            );
-          })
-        : null}
 
       {hover && tool !== "select" ? (
         <circle

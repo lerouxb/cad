@@ -182,6 +182,7 @@ import {
   regionsFullyInsidePolygon,
   regionsFromSketch,
   regionsIntersectingPolygon,
+  type SketchRegion,
 } from "../core/sketch/loops";
 import { frozenSupportPoints } from "../core/sketch/drag";
 import {
@@ -219,6 +220,7 @@ import {
   Viewport,
   type BodyPick,
   type ModelPickFilter,
+  type ExtrudeHandle,
   type ModelPickTool,
   type PickInfo,
   type SketchOverlayData,
@@ -483,6 +485,11 @@ function pointToSegmentDistance(
  * plane-local tolerance. A line must be clicked on its drawn segment, not its
  * infinite extension; the X/Y references are the drawn axes.
  */
+function revolveAxisKey(axis: RevolveAxis | null): string {
+  if (!axis) return "";
+  return axis.kind === "line" ? `line:${axis.curveId}` : `ref:${axis.axis}`;
+}
+
 function revolveAxisAtPoint(
   sketch: Sketch,
   point: readonly [number, number],
@@ -508,6 +515,152 @@ function revolveAxisAtPoint(
     best = { axis: { kind: "reference", axis: "y" }, distance: toY };
   }
   return best && best.distance <= 2.5 ? best.axis : null;
+}
+
+
+/** Local sketch point -> world, using the resolved plane frame. */
+function sketchToWorld(frame: PlaneFrame | undefined, point: Vec2): Vec3 {
+  if (!frame) return [point[0], point[1], 0];
+  return [
+    frame.origin[0] + point[0] * frame.xAxis[0] + point[1] * frame.yAxis[0],
+    frame.origin[1] + point[0] * frame.xAxis[1] + point[1] * frame.yAxis[1],
+    frame.origin[2] + point[0] * frame.xAxis[2] + point[1] * frame.yAxis[2],
+  ];
+}
+
+function sketchDirectionToWorld(
+  frame: PlaneFrame | undefined,
+  direction: Vec2,
+): Vec3 {
+  if (!frame) return [direction[0], direction[1], 0];
+  return [
+    direction[0] * frame.xAxis[0] + direction[1] * frame.yAxis[0],
+    direction[0] * frame.xAxis[1] + direction[1] * frame.yAxis[1],
+    direction[0] * frame.xAxis[2] + direction[1] * frame.yAxis[2],
+  ];
+}
+
+function normalize3(vector: Vec3): Vec3 {
+  const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+  return [vector[0] / length, vector[1] / length, vector[2] / length];
+}
+
+function rotateAboutAxis(
+  point: Vec3,
+  origin: Vec3,
+  direction: Vec3,
+  angle: number,
+): Vec3 {
+  const u = normalize3(direction);
+  const v: Vec3 = [
+    point[0] - origin[0],
+    point[1] - origin[1],
+    point[2] - origin[2],
+  ];
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const cross: Vec3 = [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  return [
+    origin[0] + v[0] * cos + cross[0] * sin + u[0] * dot * (1 - cos),
+    origin[1] + v[1] * cos + cross[1] * sin + u[1] * dot * (1 - cos),
+    origin[2] + v[2] * cos + cross[2] * sin + u[2] * dot * (1 - cos),
+  ];
+}
+
+function loopSample(loop: ProfileLoop): Vec2[] {
+  if (loop.kind !== "circle") return loop.points;
+  return Array.from({ length: 65 }, (_, index) => {
+    const angle = (index / 64) * Math.PI * 2;
+    return [
+      loop.center[0] + Math.cos(angle) * loop.radius,
+      loop.center[1] + Math.sin(angle) * loop.radius,
+    ] as Vec2;
+  });
+}
+
+/**
+ * The end profile and angle arc for a partial revolve. The source profile is
+ * rotated around the in-plane axis in world space; the arc sits in the plane
+ * perpendicular to the axis at the profile's axial position.
+ */
+function revolveEndPreview(
+  regions: readonly SketchRegion[],
+  axisLocal: { at: Vec2; direction: Vec2 },
+  angle: number,
+  direction: "ccw" | "cw",
+  frame: PlaneFrame | undefined,
+): { loops: Vec3[][]; arc: Vec3[] } | null {
+  if (!(angle > 0) || angle >= 360) return null;
+  const origin = sketchToWorld(frame, axisLocal.at);
+  const axis = normalize3(sketchDirectionToWorld(frame, axisLocal.direction));
+  const sweep = (angle * Math.PI) / 180 * (direction === "cw" ? -1 : 1);
+  const loops: Vec3[][] = [];
+  const worldPoints: Vec3[] = [];
+  for (const region of regions) {
+    for (const loop of [region.outer, ...region.holes]) {
+      const world = loopSample(loop).map((point) =>
+        sketchToWorld(frame, point),
+      );
+      worldPoints.push(...world);
+      loops.push(world.map((point) => rotateAboutAxis(point, origin, axis, sweep)));
+    }
+  }
+  if (worldPoints.length === 0) return null;
+  const centroid: Vec3 = [
+    worldPoints.reduce((sum, point) => sum + point[0], 0) / worldPoints.length,
+    worldPoints.reduce((sum, point) => sum + point[1], 0) / worldPoints.length,
+    worldPoints.reduce((sum, point) => sum + point[2], 0) / worldPoints.length,
+  ];
+  const along =
+    (centroid[0] - origin[0]) * axis[0] +
+    (centroid[1] - origin[1]) * axis[1] +
+    (centroid[2] - origin[2]) * axis[2];
+  const center: Vec3 = [
+    origin[0] + axis[0] * along,
+    origin[1] + axis[1] * along,
+    origin[2] + axis[2] * along,
+  ];
+  let radius = 0;
+  let start: Vec3 = [center[0] + 1, center[1], center[2]];
+  for (const point of worldPoints) {
+    const offset: Vec3 = [
+      point[0] - center[0],
+      point[1] - center[1],
+      point[2] - center[2],
+    ];
+    const projected: Vec3 = [
+      offset[0] - axis[0] * (offset[0] * axis[0] + offset[1] * axis[1] + offset[2] * axis[2]),
+      offset[1] - axis[1] * (offset[0] * axis[0] + offset[1] * axis[1] + offset[2] * axis[2]),
+      offset[2] - axis[2] * (offset[0] * axis[0] + offset[1] * axis[1] + offset[2] * axis[2]),
+    ];
+    const length = Math.hypot(projected[0], projected[1], projected[2]);
+    if (length > radius) {
+      radius = length;
+      start = [center[0] + projected[0], center[1] + projected[1], center[2] + projected[2]];
+    }
+  }
+  radius = Math.max(6, radius * 1.2);
+  const startDirection = normalize3([
+    start[0] - center[0],
+    start[1] - center[1],
+    start[2] - center[2],
+  ]);
+  const arc: Vec3[] = [];
+  const steps = 48;
+  for (let index = 0; index <= steps; index += 1) {
+    const point: Vec3 = [
+      center[0] + startDirection[0] * radius,
+      center[1] + startDirection[1] * radius,
+      center[2] + startDirection[2] * radius,
+    ];
+    arc.push(rotateAboutAxis(point, center, axis, (sweep * index) / steps));
+  }
+  return { loops, arc };
 }
 
 function resolveRevolveAxis(
@@ -608,6 +761,10 @@ export function App() {
   const [draftProfilePicking, setDraftProfilePicking] = useState(false);
   /** The draft region under the cursor while that pick is armed. */
   const [draftProfileHover, setDraftProfileHover] = useState<string | null>(
+    null,
+  );
+  /** The axis candidate under the cursor while the axis pick is armed. */
+  const [draftAxisHover, setDraftAxisHover] = useState<RevolveAxis | null>(
     null,
   );
   const [datumDraft, setDatumDraft] = useState<DatumPlaneDraft | null>(null);
@@ -815,6 +972,8 @@ export function App() {
       tool: "box" | "lasso",
     ) => void
   >(() => {});
+  const extrudeHandleHeightRef = useRef<(height: number) => void>(() => {});
+  const extrudeHandleEndRef = useRef<() => void>(() => {});
   const cancelBlendRef = useRef<() => void>(() => {});
   const blendDraftOpenRef = useRef(false);
   const shellDraftOpenRef = useRef(false);
@@ -1025,6 +1184,16 @@ export function App() {
       draftOpen && revolveDraft?.axis && revolveSketch
         ? resolveRevolveAxis(revolveSketch, revolveDraft.axis)
         : null;
+    const revolveEnd =
+      revolveDraft && draftAxis && revolveSelectedRegions.length > 0
+        ? revolveEndPreview(
+            revolveSelectedRegions,
+            draftAxis,
+            revolveDraft.angle,
+            revolveDraft.direction,
+            frame,
+          )
+        : null;
     const pushDraftReferences = (): void => {
       if (!draftOpen) return;
       let extent = 0;
@@ -1041,6 +1210,10 @@ export function App() {
         ],
         reference: true,
         ...(revolveAxisPicking ? { candidate: true } : {}),
+        ...(draftAxisHover?.kind === "reference" &&
+        draftAxisHover.axis === "x"
+          ? { hover: true }
+          : {}),
       });
       curves.push({
         points: [
@@ -1049,6 +1222,10 @@ export function App() {
         ],
         reference: true,
         ...(revolveAxisPicking ? { candidate: true } : {}),
+        ...(draftAxisHover?.kind === "reference" &&
+        draftAxisHover.axis === "y"
+          ? { hover: true }
+          : {}),
       });
     };
     const pushUserCurves = (): void => {
@@ -1061,6 +1238,10 @@ export function App() {
               points: [a, b],
               ...(curve.construction ? { construction: true } : {}),
               ...(revolveAxisPicking ? { candidate: true } : {}),
+              ...(draftAxisHover?.kind === "line" &&
+              draftAxisHover.curveId === curve.id
+                ? { hover: true }
+                : {}),
             });
           }
         } else if (curve.type === "circle") {
@@ -1180,6 +1361,7 @@ export function App() {
         ...(frame ? { frame } : {}),
         ...(draftOpen ? { planeQuad: true } : {}),
         ...(draftAxis ? { axis: draftAxis } : {}),
+        ...(revolveEnd ? { revolveEnd } : {}),
       };
     }
 
@@ -1191,6 +1373,7 @@ export function App() {
       ...(frame ? { frame } : {}),
       ...(draftOpen ? { planeQuad: true } : {}),
       ...(draftAxis ? { axis: draftAxis } : {}),
+      ...(revolveEnd ? { revolveEnd } : {}),
     };
   }, [
     mode,
@@ -1204,8 +1387,10 @@ export function App() {
     extrudeDraft,
     revolveDraft,
     revolveSketch,
+    revolveSelectedRegions,
     draftProfilePicking,
     draftProfileHover,
+    draftAxisHover,
     revolveAxisPicking,
     editorOpen,
     regions,
@@ -1219,7 +1404,17 @@ export function App() {
       draftProfilePicking && mode === "model" ? draftProfileHover ?? "" : "";
     canvas.dataset.axisPick =
       revolveAxisPicking && mode === "model" ? "on" : "off";
-  }, [draftProfileHover, draftProfilePicking, revolveAxisPicking, mode]);
+    canvas.dataset.axisHover =
+      revolveAxisPicking && mode === "model"
+        ? revolveAxisKey(draftAxisHover)
+        : "";
+  }, [
+    draftProfileHover,
+    draftProfilePicking,
+    draftAxisHover,
+    revolveAxisPicking,
+    mode,
+  ]);
 
   // Profile picking is a model-stage draft mode: the viewport maps clicks onto
   // the resolved plane. Leaving the model/draft clears the flag at the cancel,
@@ -1243,10 +1438,66 @@ export function App() {
     draftStageOpen,
     modelSketchOverlay,
   ]);
-  const activeVoidCount = useMemo(
-    () => activeRegions.filter((region) => region.kind === "void").length,
-    [activeRegions],
-  );
+  /**
+   * The on-geometry height arrow. It is only unambiguous for a blind,
+   * one-sided extrude: symmetric/through-all have no single distance, and a
+   * profile pick owns the canvas.
+   */
+  const extrudeHandleData = useMemo<ExtrudeHandle | null>(() => {
+    const feature =
+      extrudeDraft ??
+      (editorOpen && activeFeature?.type === "extrude"
+        ? activeFeature
+        : null);
+    if (
+      mode !== "model" ||
+      !draftStageOpen ||
+      !feature ||
+      feature.symmetric ||
+      feature.end !== "blind" ||
+      activeRegions.length === 0 ||
+      draftProfilePicking ||
+      revolveAxisPicking
+    ) {
+      return null;
+    }
+    const frame = modelSketchOverlay?.frame;
+    const outer = activeRegions[0]!.outer;
+    const anchor: Vec2 =
+      outer.kind === "circle" ? outer.center : outer.points[0] ?? [0, 0];
+    const origin: Vec3 = frame
+      ? [
+          frame.origin[0] +
+            anchor[0] * frame.xAxis[0] +
+            anchor[1] * frame.yAxis[0],
+          frame.origin[1] +
+            anchor[0] * frame.xAxis[1] +
+            anchor[1] * frame.yAxis[1],
+          frame.origin[2] +
+            anchor[0] * frame.xAxis[2] +
+            anchor[1] * frame.yAxis[2],
+        ]
+      : [anchor[0], anchor[1], 0];
+    return {
+      origin,
+      direction: frame ? frame.normal : [0, 0, 1],
+      height: feature.height,
+    };
+  }, [
+    mode,
+    draftStageOpen,
+    extrudeDraft,
+    editorOpen,
+    activeFeature,
+    activeRegions,
+    draftProfilePicking,
+    revolveAxisPicking,
+    modelSketchOverlay,
+  ]);
+  useEffect(() => {
+    viewportRef.current?.setExtrudeHandle(extrudeHandleData);
+  }, [extrudeHandleData]);
+
   const hasVoids = useMemo(
     () => regions.some((region) => region.kind === "void"),
     [regions],
@@ -3577,6 +3828,7 @@ export function App() {
   const exitDraftPointPick = (): void => {
     setDraftProfilePicking(false);
     setDraftProfileHover(null);
+    setDraftAxisHover(null);
     setRevolveAxisPicking(false);
   };
 
@@ -3979,6 +4231,22 @@ export function App() {
     setExtrudeDraft((draft) => (draft ? update(draft) : draft));
   };
 
+  /** The height arrow: drafts are UI-only, editors commit live with a merge. */
+  const applyExtrudeHandleHeight = (height: number): void => {
+    if (extrudeDraft) {
+      updateExtrudeDraft((draft) => ({ ...draft, height }));
+      return;
+    }
+    if (editorOpen && activeExtrude) handleExtrudeHeight(height);
+  };
+  const endExtrudeHandle = (): void => {
+    if (!extrudeDraft) endMerge();
+  };
+  useEffect(() => {
+    extrudeHandleHeightRef.current = applyExtrudeHandleHeight;
+    extrudeHandleEndRef.current = endExtrudeHandle;
+  });
+
   const commitExtrudeDraft = (): void => {
     const draft = extrudeDraft;
     // A profile is the one thing a new extrude cannot infer. Do not create the
@@ -4101,6 +4369,7 @@ export function App() {
       if (!axis) return;
       updateRevolveDraft((draft) => ({ ...draft, axis }));
       setRevolveAxisPicking(false);
+      setDraftAxisHover(null);
       return;
     }
     if (!draftProfilePicking) return;
@@ -4154,10 +4423,12 @@ export function App() {
   const handleDraftProfileHover = (
     point: readonly [number, number] | null,
   ): void => {
-    if (revolveAxisPicking) {
+    if (revolveAxisPicking && revolveDraft && revolveSketch && point) {
+      setDraftAxisHover(revolveAxisAtPoint(revolveSketch, point));
       setDraftProfileHover(null);
       return;
     }
+    setDraftAxisHover(null);
     if (!draftProfilePicking || !point) {
       setDraftProfileHover(null);
       return;
@@ -4511,6 +4782,12 @@ export function App() {
       },
       onProfileMarquee: (points, additive, tool) => {
         handleProfileMarqueeRef.current(points, additive, tool);
+      },
+      onExtrudeHandleHeight: (height) => {
+        extrudeHandleHeightRef.current(height);
+      },
+      onExtrudeHandleEnd: () => {
+        extrudeHandleEndRef.current();
       },
     });
     viewportRef.current = viewport;
@@ -5556,6 +5833,7 @@ export function App() {
 
   const beginRevolveAxisPick = (): void => {
     setDraftProfilePicking(false);
+    setDraftAxisHover(null);
     setRevolveAxisPicking(true);
     // The axis pick is a model mode: the candidates are drawn on the sketch
     // plane. The foot `pick in sketch` bridge still opens the sketch candidate
@@ -6698,19 +6976,8 @@ export function App() {
               ? "Fully constrained"
               : `${shown?.dof ?? "?"} DOF`;
 
-  const profileMode =
-    mode === "sketch" &&
-    !revolveAxisPicking &&
-    (activeFeature?.type === "extrude" ||
-      extrudeDraft !== null ||
-      revolveDraft !== null);
-  const hint = extrudeDraft
-    ? extrudeDraft.regions.length === 0
-      ? "Pick at least one filled region for the new extrude; Shift adds. Set distance, direction and operation in the popover."
-      : "Click filled regions to add or remove profiles; Shift adds. Extrude in the popover creates the feature."
-    : profileMode
-      ? "Click filled regions to choose this extrude's profiles; Shift adds. Height, operation, direction and end are in the feature popover. Enter or Done returns to the model."
-      : tool === "dimension"
+  const hint =
+    tool === "dimension"
         ? "Click two points, a line, or a circle, then click to place the dimension. Drag a placed label to move it; double-click a value to edit it."
         : tool === "line"
           ? "Click to add points · Enter or double-click finishes the line · Esc cancels."
@@ -7636,19 +7903,13 @@ export function App() {
                   regions={regions}
                   bodyReference={bodyReferenceEdges}
                   selectedRegions={selectedRegions}
-                  profileSelection={profileMode}
                   regionsSelectable={
-                    !revolveAxisPicking &&
-                    (activeExtrude !== null ||
-                      extrudeDraft !== null ||
-                      revolveDraft !== null ||
-                      (mode === "sketch" && tool === "select"))
+                    !revolveAxisPicking && tool === "select"
                   }
                   onSelectRegion={handleSelectRegion}
-                  onMarqueeSelectRegions={handleMarqueeSelectRegions}
                   onMarqueeSelectEntities={handleMarqueeSelectEntities}
                   tool={tool}
-                  selectionFilter={profileMode ? "all" : sketchFilter}
+                  selectionFilter={sketchFilter}
                   dimensionMode="distance"
                   radiusDimensions={false}
                   cancelToken={cancelToken}
@@ -7713,8 +7974,7 @@ export function App() {
               </div>
             ) : null}
 
-            {!profileMode &&
-            !revolveDraft &&
+            {!revolveDraft &&
             mode === "sketch" &&
             selectedProfileRegions.length > 0 ? (
               <ProfilePopover
@@ -7804,60 +8064,6 @@ export function App() {
                   onMove={setPopoverPosition}
                 />
               )
-            ) : null}
-
-            {(activeExtrude || extrudeDraft) && regions.length > 1 ? (
-              <div className="region-panel" data-testid="region-panel">
-                <span>
-                  {extrudeDraft
-                    ? extrudeDraft.regions.length === 0
-                      ? "select profiles"
-                      : `${activeRegionIds.length} of ${regions.length} regions${
-                          activeVoidCount > 0
-                            ? activeVoidCount === activeRegionIds.length
-                              ? " · void"
-                              : " · includes void"
-                            : ""
-                        }`
-                    : !regionSelection.auto
-                      ? `${activeRegionIds.length} of ${regions.length} regions${
-                          activeVoidCount > 0
-                            ? activeVoidCount === activeRegionIds.length
-                              ? " · void"
-                              : " · includes void"
-                            : ""
-                        }`
-                      : "auto: largest material"}
-                </span>
-                <button
-                  className="constraint-chip"
-                  type="button"
-                  onClick={selectAllRegions}
-                  data-testid="all-regions"
-                >
-                  All
-                </button>
-                {hasVoids ? (
-                  <button
-                    className="constraint-chip"
-                    type="button"
-                    onClick={selectAllVoids}
-                    data-testid="all-voids"
-                  >
-                    Voids
-                  </button>
-                ) : null}
-                {!extrudeDraft && !regionSelection.auto ? (
-                  <button
-                    className="constraint-chip"
-                    type="button"
-                    onClick={autoSelectRegion}
-                    data-testid="auto-region"
-                  >
-                    Auto
-                  </button>
-                ) : null}
-              </div>
             ) : null}
 
             <div className="sketch-hint">{hint}</div>
