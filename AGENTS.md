@@ -639,9 +639,13 @@ docs/
   (`revolveAxisAtPoint`: nearest sketch line / X/Y reference), and its
   candidates get the highlighter block + ink (`data-sketch-axis-candidates`) and
   the chosen axis is an infinite dashed highlighter+ink line
-  (`data-draft-axis`). The profile and axis picks never leave the model for the
-  sketch stage; the sketch region panel/profile mode is legacy and unreachable from a
-  draft. `look at sketch` is a camera preset that uses the plane's +Y as camera up (a
+  (`data-draft-axis`), and a partial angle draws the end profile/arc
+  (`data-revolve-end`). The profile and axis picks never leave the model for the
+  sketch stage; the sketch region panel/profile mode and its marquee are removed.
+  A blind, one-sided extrude also shows a draggable height arrow
+  (`Viewport.setExtrudeHandle`, `data-extrude-handle`): drafts update UI-only,
+  editors commit live and `endMerge` on pointer-up; symmetric/through-all and a
+  pick mode hide it. `look at sketch` is a camera preset that uses the plane's +Y as camera up (a
   Z-up normal view is a gimbal pole); `fit`/`frameAll` restores the Z-up convention. While
   that preview owns the canvas, the ordinary tools and filter row are disabled until the
   profile/axis pick is armed; measure and the filter row stay disabled and their

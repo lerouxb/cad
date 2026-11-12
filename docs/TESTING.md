@@ -89,8 +89,9 @@ persists, add it to `resetExample`, not to the individual spec.
    `data-bodies`/`data-shells`/`data-valid`; the stage publishes `data-picked-face`,
    `data-hover-kind`,
    `data-hover-edge-length`,
-   `data-hover-edge-ref`, `data-camera`, `data-camera-up` and
-   `data-sketch-frame`; the mesh publishes bounds/volume/faces.
+   `data-hover-edge-ref`, `data-camera`, `data-camera-up`,
+   `data-sketch-frame`, `data-extrude-handle*`, `data-revolve-end` and
+   `data-axis-hover`; the mesh publishes bounds/volume/faces.
    A test that clicks a pixel and then guesses what got selected is a future
    flake. Click, read the readout, compare the stable ref.
 4. **A still camera is a precondition.** `fitView()` and every orbit in a test

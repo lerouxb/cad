@@ -89,13 +89,12 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   picking (row `pick`/`done`, click/box/lasso, toggle/Shift-add,
   Enter/Escape/Delete, hover, all-region wash, ghosted preview), the overlay
   references/plane quad, framing/presets, the in-plane model axis pick,
-  candidate emphasis and the infinite axis line have landed. Still app UX work
-  tracked in `NEXT_STEPS` item 8: axis candidate hover, the partial-angle
-  preview, a 3D axis on a model edge (waits for datum axes), and on-geometry
-  height/angle handles. `auto` is offered for an existing feature, not a new one
-  (an explicit profile is required). The legacy sketch-stage region panel and
-  `profileMode` are unreachable from a draft and should be removed. No
-  dependency gap.
+  candidate hover/emphasis, the infinite axis line, the partial-angle end
+  profile/arc preview and the draggable height arrow have landed; the legacy
+  sketch region panel/`profileMode` is removed. Still app UX work tracked in
+  `NEXT_STEPS` item 8: a draggable angle arc and a 3D axis on a model edge
+  (waits for datum axes). `auto` is offered for an existing feature, not a new
+  one (an explicit profile is required). No dependency gap.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.
 - **Multi-body, assemblies, patterns, mirrors, drafts, lofts/sweeps, splines,

@@ -121,16 +121,23 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     canvas exposes `data-sketch-axis-candidates`.
   - [x] The chosen axis is an infinite dashed highlighter+ink line through the
     sketch plane (`data-draft-axis`), so the profile side is obvious.
-  - [ ] Axis polish: candidate hover, the partial-angle end-profile/arc preview
-    and a 3D axis on a model edge (waits for datum axes). Keep the
+  - [x] Axis candidate hover: the candidate under the cursor gets a stronger
+    highlighter wash (`data-axis-hover`).
+  - [x] Partial-angle preview: a partial revolve draws the end profile as a
+    ghost and an angle arc around the axis (`data-revolve-end`); 360 hides them.
+  - [ ] Axis polish: a 3D axis on a model edge (waits for datum axes). Keep the
     profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
     tools are read-only, the note reads `profiles · click a region` while
     picking, and the row has the quiet `done`. The `look at sketch` preset is
     in.
-  - [ ] On-geometry height/angle handles remain.
-  - [ ] Remove the legacy sketch-stage region panel / `profileMode` code: the
-    model pick is now the only route, so nothing reaches it.
+  - [x] On-geometry height arrow: a draggable highlighter arrow for a blind,
+    one-sided extrude (`data-extrude-handle`), live for drafts and editors;
+    symmetric/through-all and a pick mode hide it.
+  - [ ] Draggable angle arc: the partial-angle arc is drawn but not draggable;
+    reuse the height-handle gesture to set the angle.
+  - [x] Removed the legacy sketch-stage region panel / `profileMode` and the
+    sketch region marquee; the model pick is the only route.
   - Update `MODES.md` S10/M17 and the D8 background rule when it lands; do not
     leave both contracts active. Tests: model preview on entry, region
     add/remove + list, 3D axis pick, cancel-to-sketch, background no-op,

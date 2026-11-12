@@ -9,11 +9,12 @@
 > (selection families and feature chips), [`BOOLEANS.md`](BOOLEANS.md) (the
 > preview language) and [`REVOLVE.md`](REVOLVE.md) (the axis).
 >
-> **Landed so far:** drafts open on the model with the preview, the source sketch
-> overlay, the view-only sketch round trip, a background no-op, the plane-aware
-> oblique camera (§2.4) and the model profile click pick (§5, first slice).
-> The axis pick, profile hover/all-region rendering, plane quad details in pick
-> mode, on-geometry handles and the x-ray pick state remain.
+> **Landed:** drafts open on the model with the preview; profile picks are
+> click/box/lasso with hover, an all-region wash, a ghosted preview and
+> `all`/`voids`; the axis is a model point pick with hover, candidate emphasis,
+> an infinite line and the partial-angle end-profile/arc preview; the height
+> arrow is draggable. Remaining: a draggable angle arc and a 3D axis on a model
+> edge.
 
 ## The one line
 
@@ -195,9 +196,8 @@ in 3D on the sketch plane.
   decoration. Clicking a candidate sets the axis and returns to the form.
   *Landed:* the model click resolves the nearest line segment / X/Y reference
   within a small local tolerance (`revolveAxisAtPoint`), and candidates are
-  drawn with the highlighter block + ink. The chosen axis is an infinite dashed
-  highlighter+ink line; candidate hover and the partial-angle preview are still
-  open.
+  drawn with the highlighter block + ink and the hovered candidate is stronger.
+  The chosen axis is an infinite dashed highlighter+ink line.
 - **No silent default.** A new revolve opens with no axis; the primary is
   disabled and the hint says to pick one. The study's live scene starts after
   that pick so the preview is visible.
@@ -210,7 +210,8 @@ in 3D on the sketch plane.
   cut red with an inline error; the primary is disabled. No profile re-target and
   no silent X/Y fallback.
 - **A partial angle draws the end profile** as a ghost and the angle arc around
-  the axis. A full 360° has no end faces and no direction control.
+  the axis. A full 360° has no end faces and no direction control. *Landed:*
+  the ghost loop and arc are world-space overlays (`data-revolve-end`).
 - **v1 keeps the axis in the sketch plane.** A model edge as a 3D axis is a
   natural extension of the same pick surface, not a v1 promise; it needs a
   datum-axis model.
@@ -231,7 +232,10 @@ The draft is still a normal feature preview:
   ghosts the rest, and `new body` keeps the result-body preview.
 - A **distance arrow** on the profile and an **angle arc** around the axis are
   the on-geometry controls. Dragging them changes the same value as the
-  `MeasureField`; the field remains the exact input.
+  `MeasureField`; the field remains the exact input. *Landed:* the height arrow
+  is draggable for a blind one-sided extrude (`data-extrude-handle`), live for
+  drafts and editors; symmetric/through-all and a pick mode hide it. The angle
+  arc is a preview, not draggable yet.
 - The preview ghosts while a pick mode is active, so the plane is readable, and
   returns to solid when the pick ends.
 - A failed preview keeps the last good body visible, names the failure in the
@@ -346,9 +350,8 @@ place a sketch can be seen.
 click/box/lasso model mode with the all-region wash and ghosted preview; the
 axis is a model point pick with candidate emphasis and an infinite axis line.
 `look at sketch` is a camera preset, and `fit` restores the oblique drafting
-view. Remaining: axis candidate hover, the partial-angle end-profile/arc
-preview, on-geometry height/angle handles, a 3D axis on a model edge, and
-removing the now-unreachable sketch-stage region panel/`profileMode` code.
+view. The legacy sketch region panel/`profileMode` is removed. Remaining: a
+draggable angle arc and a 3D axis on a model edge.
 
 The original implementation path was deliberately small:
 
