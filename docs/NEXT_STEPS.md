@@ -59,19 +59,20 @@ progress**: extrude/revolve drafts open on the model stage with the source
 sketch laid on its plane and the preview as the subject. It is independent of
 the offset queue; schedule the remaining model-pick work as a UX pass.
 
-- [ ] **8. Open feature drafts on the model** — no kernel, document or schema
-  change; the existing preview/rebuild is the engine. **Partial:** the default
-  model entry, model fit, selected-profile fill, view-only stage round trip,
-  preview background rule, plane-aware oblique framing, draft overlay
-  references/plane quad, normal-view preset and draft-aware Fit landed
-  (`552af78`, `45ceadc`, `8967f0d`).
+- [x] **8. Open feature drafts on the model** — no kernel, document or schema
+  change; the existing preview/rebuild is the engine. Drafts are model-only
+  with model profile/axis picks, the preview background rule, plane-aware
+  oblique framing/`look at sketch`, the overlay references/plane quad, the
+  all-region wash, hover, box/lasso, the height arrow and the angle-arc knob.
+  Only a 3D axis on a model edge remains (recorded in `LIMITATIONS.md`; it waits
+  for datum axes).
   - [x] `look at sketch` is a **camera preset** (normal to the plane, still in
     the model). Drafts are model-only: the profile/axis rows never switch back
     to the sketch stage. The preset uses the plane's +Y as camera up so a Z-up
     normal view does not roll; `fit` restores the Z-up convention.
   - [x] New extrude/revolve drafts and existing revolve editors open on the
-    model with an initial fit; the profile/axis picks work in the model, with
-    the foot bridge kept for precise sketch picks.
+    model with an initial fit; the profile/axis picks work in the model and never
+    switch to the sketch stage.
   - [x] A background press on an extrude/revolve preview is a no-op (the canvas
     is the orbit surface); footer cancel, Escape and the timeline are the exits.
     Ordinary face/edge picking is suspended while the preview owns the canvas
@@ -114,8 +115,7 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     cursor.
   - [x] Reuse the axis candidate pick in the model: the axis row arms a model
     point pick, resolves the nearest sketch line / X/Y reference within a
-    plane-local tolerance, and sets the axis without leaving the model. The
-    sketch candidate overlay remains behind the foot bridge for precise picks.
+    plane-local tolerance, and sets the axis without leaving the model.
   - [x] Axis candidates are drawn in the model while the pick is armed: every
     user line and both X/Y references get the highlighter block + ink; the
     canvas exposes `data-sketch-axis-candidates`.
@@ -124,7 +124,9 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - [x] Axis candidate hover: the candidate under the cursor gets a stronger
     highlighter wash (`data-axis-hover`).
   - [x] Partial-angle preview: a partial revolve draws the end profile as a
-    ghost and an angle arc around the axis (`data-revolve-end`); 360 hides them.
+    ghost and an angle arc around the axis (`data-revolve-end`); the arc's knob
+    is draggable and sets the same angle as the field (`data-angle-handle`);
+    360 hides the preview and the knob.
   - [ ] Axis polish: a 3D axis on a model edge (waits for datum axes). Keep the
     profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
@@ -134,14 +136,12 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - [x] On-geometry height arrow: a draggable highlighter arrow for a blind,
     one-sided extrude (`data-extrude-handle`), live for drafts and editors;
     symmetric/through-all and a pick mode hide it.
-  - [ ] Draggable angle arc: the partial-angle arc is drawn but not draggable;
-    reuse the height-handle gesture to set the angle.
   - [x] Removed the legacy sketch-stage region panel / `profileMode` and the
     sketch region marquee; the model pick is the only route.
-  - Update `MODES.md` S10/M17 and the D8 background rule when it lands; do not
-    leave both contracts active. Tests: model preview on entry, region
-    add/remove + list, 3D axis pick, cancel-to-sketch, background no-op,
-    invalid/lost axis.
+  - [x] `MODES.md` S10/S11/M17 and the D8 background rule are updated; the
+    model rows are authoritative and the legacy sketch rows are marked
+    unreachable. Tests cover model preview entry, region add/remove + list, the
+    3D axis pick, a background no-op and an invalid/lost axis.
 
 ## Candidates (not ordered)
 
@@ -154,7 +154,6 @@ Move it under **Now** when it becomes the next priority.
   move to `support · face 1 · planar · pick`.
 - PICKS P14: lost face/edge inputs get an explicit lost marker with
   `reselect` / `revert` (the revolve axis already has this).
-- Revolve: start-profile ghost and angle-arc preview.
 - Section Analysis: view-only overlay vs history/visibility decision.
 - Constraint marks: keep the screen-space checks in the e2e suite when adding
   a new mark shape (`vector-effect` on each stroked child, not the group).
@@ -182,6 +181,10 @@ UX slice is blocked.
 
 ## Done
 
+- 2026-11-12 — model-only draft picks: profile hover/box/lasso, axis
+  hover/candidates/infinite axis, the partial-angle end profile and draggable
+  angle arc, the draggable height arrow, and the legacy sketch region-panel
+  removal.
 - 2026-11-11 — model drafts choose `join` only when a body exists (extrude or
   revolve) and disable `join` on a new feature with no base.
 - 2026-11-11 — dimension double-click sole-selection regression (`7c7185d`).

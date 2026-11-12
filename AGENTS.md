@@ -645,7 +645,8 @@ docs/
   A blind, one-sided extrude also shows a draggable height arrow
   (`Viewport.setExtrudeHandle`, `data-extrude-handle`): drafts update UI-only,
   editors commit live and `endMerge` on pointer-up; symmetric/through-all and a
-  pick mode hide it. `look at sketch` is a camera preset that uses the plane's +Y as camera up (a
+  pick mode hide it. The partial-angle arc has the same knob pattern
+  (`data-angle-handle`), reusing the `revolve-angle` merge key and `endMerge`. `look at sketch` is a camera preset that uses the plane's +Y as camera up (a
   Z-up normal view is a gimbal pole); `fit`/`frameAll` restores the Z-up convention. While
   that preview owns the canvas, the ordinary tools and filter row are disabled until the
   profile/axis pick is armed; measure and the filter row stay disabled and their

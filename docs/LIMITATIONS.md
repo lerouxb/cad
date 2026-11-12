@@ -92,8 +92,7 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   candidate hover/emphasis, the infinite axis line, the partial-angle end
   profile/arc preview and the draggable height arrow have landed; the legacy
   sketch region panel/`profileMode` is removed. Still app UX work tracked in
-  `NEXT_STEPS` item 8: a draggable angle arc and a 3D axis on a model edge
-  (waits for datum axes). `auto` is offered for an existing feature, not a new
+  `NEXT_STEPS` item 8: a 3D axis on a model edge (waits for datum axes). `auto` is offered for an existing feature, not a new
   one (an explicit profile is required). No dependency gap.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.

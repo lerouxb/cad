@@ -282,8 +282,9 @@ Implemented (2026-11-10):
   and a `Profile N` list; the axis is `axis · line N · construction · pick`, not a chip
   wall. The axis pick highlights the candidate sketch lines and X/Y references in the
   model, the hovered candidate is emphasized, and a model click sets the axis. A
-  partial angle draws the end profile ghost and an angle arc around the axis.
-  Escape exits the pick first; the next Escape cancels.
+  partial angle draws the end profile ghost and an angle arc around the axis; the
+  arc's knob is draggable and sets the same angle as the field. Escape exits the
+  pick first; the next Escape cancels.
 - The shared `MeasureField` angle, ccw/cw for partial angles, and the four-way
   new body / join / cut / intersect row follow. Preview uses the same added/removed/ghost
   boolean-difference language as extrude and offset.

@@ -13,7 +13,7 @@
 > click/box/lasso with hover, an all-region wash, a ghosted preview and
 > `all`/`voids`; the axis is a model point pick with hover, candidate emphasis,
 > an infinite line and the partial-angle end-profile/arc preview; the height
-> arrow is draggable. Remaining: a draggable angle arc and a 3D axis on a model
+> arrow and the angle-arc knob are draggable. Remaining: a 3D axis on a model
 > edge.
 
 ## The one line
@@ -235,7 +235,8 @@ The draft is still a normal feature preview:
   `MeasureField`; the field remains the exact input. *Landed:* the height arrow
   is draggable for a blind one-sided extrude (`data-extrude-handle`), live for
   drafts and editors; symmetric/through-all and a pick mode hide it. The angle
-  arc is a preview, not draggable yet.
+  arc's knob is also draggable (`data-angle-handle`) and sets the same angle as
+  the field; 360 hides it.
 - The preview ghosts while a pick mode is active, so the plane is readable, and
   returns to solid when the pick ends.
 - A failed preview keeps the last good body visible, names the failure in the
@@ -350,8 +351,8 @@ place a sketch can be seen.
 click/box/lasso model mode with the all-region wash and ghosted preview; the
 axis is a model point pick with candidate emphasis and an infinite axis line.
 `look at sketch` is a camera preset, and `fit` restores the oblique drafting
-view. The legacy sketch region panel/`profileMode` is removed. Remaining: a
-draggable angle arc and a 3D axis on a model edge.
+view. The legacy sketch region panel/`profileMode` is removed. Remaining: a 3D
+axis on a model edge.
 
 The original implementation path was deliberately small:
 
