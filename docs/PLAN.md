@@ -921,7 +921,8 @@ its own design pass before scope is fixed.
 
 ### Other M8 work
 
-- [ ] Visibility toggles: show/hide sketches, bodies, constraints, construction,
+- [x] Sketch-chip visibility and profile selection in the normal 3D view, including multi-region input to extrude and revolve.
+- [ ] Visibility toggles: show/hide bodies, constraints, construction,
       dimensions; isolate; opacity. This is a coherent surface of its own — design it
       before bolting it onto the timeline/panel (deferred design pass).
 

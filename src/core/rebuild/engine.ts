@@ -159,7 +159,7 @@ export function featureCacheKey(feature: Feature, upstreamKey: string): string {
 
 /** Presentation-only fields must not invalidate the geometry cache. */
 function cacheContent(feature: Feature): unknown {
-  if (!isDatumPlaneFeature(feature) || feature.hidden !== true) return feature;
+  if ((feature.type !== "sketch" && !isDatumPlaneFeature(feature)) || feature.hidden !== true) return feature;
   const { hidden: _hidden, ...rest } = feature;
   return rest;
 }

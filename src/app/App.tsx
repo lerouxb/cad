@@ -596,6 +596,55 @@ function rotateAboutAxis(
   ];
 }
 
+function sketchDrawingCurves(sketch: Sketch, geometry: ReturnType<typeof sketchGeometry>,
+  revolveAxisPicking = false, draftAxisHover: RevolveAxis | null = null) {
+  const curves: Array<SketchOverlayData["curves"][number]> = [];
+  const points = geometry.points;
+  for (const curve of sketch.curves) {
+    if (curve.type === "line") {
+      const a = points[curve.a];
+      const b = points[curve.b];
+      if (a && b) {
+        curves.push({
+          points: [a, b],
+          ...(curve.construction ? { construction: true } : {}),
+          ...(revolveAxisPicking ? { candidate: true } : {}),
+          ...(draftAxisHover?.kind === "line" &&
+          draftAxisHover.curveId === curve.id
+            ? { hover: true }
+            : {}),
+        });
+      }
+    } else if (curve.type === "circle") {
+      const center = points[curve.center];
+      const radius = geometry.radii[curve.id] ?? curve.radius;
+      if (!center) continue;
+      const samples: Array<[number, number]> = [];
+      for (let index = 0; index <= 64; index++) {
+        const angle = (index / 64) * Math.PI * 2;
+        samples.push([
+          center[0] + Math.cos(angle) * radius,
+          center[1] + Math.sin(angle) * radius,
+        ]);
+      }
+      curves.push({
+        points: samples,
+        ...(curve.construction ? { construction: true } : {}),
+      });
+    } else {
+      const arc = arcGeometry(curve, points);
+      if (!arc) continue;
+      curves.push({
+        points: Array.from({ length: 33 }, (_, index) =>
+          arcPointAt(arc, index / 32),
+        ),
+        ...(curve.construction ? { construction: true } : {}),
+      });
+    }
+  }
+  return curves;
+}
+
 function loopSample(loop: ProfileLoop): Vec2[] {
   if (loop.kind !== "circle") return loop.points;
   return Array.from({ length: 65 }, (_, index) => {
@@ -839,6 +888,8 @@ export function App() {
   );
   const [selection, setSelection] = useState<string[]>([]);
   /** The profile family: filled regions selected in ordinary sketch editing. */
+  const [modelProfileSource, setModelProfileSource] = useState<string | null>(null);
+  const modelDraftOrigin = useRef<{ cursor: string | null } | null>(null);
   const [profileSelection, setProfileSelection] = useState<string[]>([]);
   /** A constraint selected through its mark; ephemeral, like geometry selection. */
   const [selectedConstraintId, setSelectedConstraintId] = useState<
@@ -1233,7 +1284,8 @@ export function App() {
       (supportOpen && !supportEditId) ||
       datumDraft !== null ||
       !activeSketchFeature ||
-      activeSketchFeature.suppressed
+      activeSketchFeature.suppressed ||
+      (activeSketchFeature.hidden && !draftStageOpen && !supportOpen)
     ) {
       return null;
     }
@@ -1317,50 +1369,8 @@ export function App() {
           : {}),
       });
     };
-    const pushUserCurves = (): void => {
-      for (const curve of activeSketchFeature.sketch.curves) {
-        if (curve.type === "line") {
-          const a = points[curve.a];
-          const b = points[curve.b];
-          if (a && b) {
-            curves.push({
-              points: [a, b],
-              ...(curve.construction ? { construction: true } : {}),
-              ...(revolveAxisPicking ? { candidate: true } : {}),
-              ...(draftAxisHover?.kind === "line" &&
-              draftAxisHover.curveId === curve.id
-                ? { hover: true }
-                : {}),
-            });
-          }
-        } else if (curve.type === "circle") {
-          const center = points[curve.center];
-          const radius = geometry.radii[curve.id] ?? curve.radius;
-          if (!center) continue;
-          const samples: Array<[number, number]> = [];
-          for (let index = 0; index <= 64; index++) {
-            const angle = (index / 64) * Math.PI * 2;
-            samples.push([
-              center[0] + Math.cos(angle) * radius,
-              center[1] + Math.sin(angle) * radius,
-            ]);
-          }
-          curves.push({
-            points: samples,
-            ...(curve.construction ? { construction: true } : {}),
-          });
-        } else {
-          const arc = arcGeometry(curve, points);
-          if (!arc) continue;
-          curves.push({
-            points: Array.from({ length: 33 }, (_, index) =>
-              arcPointAt(arc, index / 32),
-            ),
-            ...(curve.construction ? { construction: true } : {}),
-          });
-        }
-      }
-    };
+    const pushUserCurves = () =>
+      curves.push(...sketchDrawingCurves(activeSketchFeature.sketch, geometry, revolveAxisPicking, draftAxisHover));
     const userPointOverlays = (): Array<{
       position: Vec2;
       construction?: boolean;
@@ -1391,18 +1401,6 @@ export function App() {
         }
         return closed;
       };
-      const loopPoints = (loop: ProfileLoop): Vec2[] => {
-        if (loop.kind === "circle") {
-          return Array.from({ length: 65 }, (_, index) => {
-            const angle = (index / 64) * Math.PI * 2;
-            return [
-              loop.center[0] + Math.cos(angle) * loop.radius,
-              loop.center[1] + Math.sin(angle) * loop.radius,
-            ];
-          });
-        }
-        return loop.points;
-      };
       const pushCurve = (source: ReadonlyArray<Vec2>): void => {
         if (source.length < 2) return;
         const closed = closeRing(source);
@@ -1425,8 +1423,8 @@ export function App() {
       // ordinary feature step shows only the profiles it uses.
       const fillRegions = draftPicking ? regions : activeRegions;
       for (const region of fillRegions) {
-        const outer = loopPoints(region.outer);
-        const holes = region.holes.map(loopPoints);
+        const outer = loopSample(region.outer);
+        const holes = region.holes.map(loopSample);
         if (outer.length >= 3) {
           fills.push({
             outer: closeRing(outer),
@@ -3234,6 +3232,25 @@ export function App() {
         ? info
         : null,
     );
+    if (pick?.kind === "profile" && pick.sketchId && pick.regionId) {
+      const source = pick.sketchId, region = pick.regionId;
+      if (additive && (edgeSelection.length || faceSelection.length || (profileSelection.length && source !== modelProfileSource))) return;
+      setModelProfileSource(source);
+      setProfileSelection(previous => additive && source === modelProfileSource
+        ? previous.includes(region) ? previous.filter(id => id !== region) : [...previous, region]
+        : [region]);
+      setBodyPick(null);
+      setFaceSelection([]);
+      setEdgeSelection([]);
+      viewportRef.current?.setFaceSelection([]);
+      viewportRef.current?.setEdgeSelection([]);
+      return;
+    }
+    if (profileSelection.length && modelProfileSource) {
+      if (additive) return;
+      setProfileSelection([]);
+      setModelProfileSource(null);
+    }
     setSupportDatumId(
       pick?.kind === "datum" ? pick.datumId ?? null : null,
     );
@@ -3690,6 +3707,17 @@ export function App() {
       return;
     }
     updateActiveExtrude((feature) => ({ ...feature, end }));
+  };
+
+  const toggleSketchVisibility = (feature: SketchFeature): void => {
+    const current = getState();
+    const next = updateFeature(current.doc, feature.id, f => ({ ...f, hidden: !feature.hidden }));
+    commit({ ...current, doc: next });
+    if (modelProfileSource === feature.id) {
+      setModelProfileSource(null);
+      setProfileSelection([]);
+    }
+    setSelectOther(null);
   };
 
   const handleToggleDatumVisibility = (feature: Feature): void => {
@@ -4376,10 +4404,12 @@ export function App() {
     return true;
   };
 
-  const beginExtrudeDraft = (regions: readonly string[] = []): void => {
+  const beginExtrudeDraft = (regions: readonly string[] = [], modelSource?: SketchFeature): void => {
+    modelDraftOrigin.current = modelSource ? { cursor: activeFeatureId } : null;
     setSelectedConstraintId(null);
     setProfileSelection([]);
-    const { current, sketchFeature: source } = resolveCurrent();
+    const { current, sketchFeature } = resolveCurrent();
+    const source = modelSource ?? sketchFeature;
     if (!source) return;
     cancelOpenOperationRef.current();
     setDatumDraft(null);
@@ -4467,20 +4497,27 @@ export function App() {
     setDraftProfilePicking(false);
     setSelection([]);
     // A new draft originated in the seed sketch; cancelling returns there.
-    if (draft) {
+    if (draft && modelDraftOrigin.current) {
+      setActiveFeatureId(modelDraftOrigin.current.cursor);
+      modelDraftOrigin.current = null;
+      setMode("model");
+    } else if (draft) {
       setMode("sketch");
       setTool("select");
       setFitToken((token) => token + 1);
     }
   };
 
-  const beginRevolveDraft = (regions: string[]): void => {
-    const source = activeSketchFeature;
+  const beginRevolveDraft = (regions: string[], modelSource?: SketchFeature): void => {
+    modelDraftOrigin.current = modelSource ? { cursor: activeFeatureId } : null;
+    const source = modelSource ?? activeSketchFeature;
     if (!source) return;
     setCancelToken((token) => token + 1);
     // A new revolve is inserted after its sketch, so the prefix through that
     // sketch is its base. A join with no base is disabled in the form.
-    const hasBody = hasBaseForForm;
+    const hasBody = modelSource ? doc.features.slice(0, doc.features.indexOf(modelSource)).some(
+      feature => !feature.suppressed && (feature.type === "extrude" || feature.type === "revolve")
+    ) : hasBaseForForm;
     setSupportOpen(false);
     setDatumDraft(null);
     setHistoryNotice(null);
@@ -4493,7 +4530,7 @@ export function App() {
       angle: 360,
       direction: "ccw",
       operation: hasBody ? "join" : "new",
-      anchorId: activeFeatureId,
+      anchorId: modelSource?.id ?? activeFeatureId,
     });
     setRevolveAxisPicking(false);
     setDraftProfilePicking(regions.length === 0);
@@ -4683,6 +4720,10 @@ export function App() {
         else replace(state);
       }
       setActiveFeatureId(baseline.id);
+      setMode("model");
+    } else if (draft?.mode === "new" && modelDraftOrigin.current) {
+      setActiveFeatureId(modelDraftOrigin.current.cursor);
+      modelDraftOrigin.current = null;
       setMode("model");
     } else if (draft?.mode === "new") {
       // A new revolve came from the seed sketch; leave the user back there.
@@ -5622,8 +5663,8 @@ export function App() {
   }, [measureOpen, measureTargets, activeCacheKey]);
 
   useEffect(() => {
-    viewportRef.current?.setPickFilter(supportOpen ? "support" : modelFilter);
-  }, [modelFilter, supportOpen]);
+    viewportRef.current?.setPickFilter(supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
+  }, [modelFilter, modelTool, supportOpen]);
 
   useEffect(() => {
     viewportRef.current?.setPickTool(modelTool);
@@ -7345,6 +7386,34 @@ export function App() {
     viewportRef.current?.setSketchOverlay(overlay);
   }, [modelSketchOverlay, supportEditId, supportOpen, supportPreviewFrame]);
 
+  const canPickModelProfiles = mode === "model" && !supportOpen && !datumDraft && !draftStageOpen &&
+    !blendDraft && !shellDraft && !offsetDraft && !projectDraft && !measureOpen && !exportOpen;
+  const visibleSketches = useMemo(() => {
+    if (mode !== "model" || !rebuild) return [];
+    return buildDoc.features.flatMap(feature => {
+      if (feature.type !== "sketch" || feature.hidden || feature.suppressed) return [];
+      const result = rebuild.sketchById.get(feature.id);
+      if (!result || (modelSketchOverlay && activeSketchFeature?.id === feature.id && !canPickModelProfiles)) return [];
+      const geometry = sketchGeometry(result.sketch);
+      return [{
+        sketchId: feature.id,
+        frame: result.frame,
+        curves: sketchDrawingCurves(result.sketch, geometry),
+        points: result.sketch.points.filter(p => p.standalone).map(p => ({ position: geometry.points[p.id]! })),
+        fills: result.regions.map(region => ({
+          regionId: region.id, outer: loopSample(region.outer), holes: region.holes.map(loopSample),
+          selected: canPickModelProfiles && feature.id === modelProfileSource && profileSelection.includes(region.id),
+        })),
+      }];
+    });
+  }, [activeSketchFeature?.id, buildDoc, canPickModelProfiles, mode, modelProfileSource, modelSketchOverlay, profileSelection, rebuild]);
+  useEffect(() => {
+    viewportRef.current?.setVisibleSketches(visibleSketches, canPickModelProfiles);
+  }, [visibleSketches, canPickModelProfiles]);
+  const modelSource = buildDoc.features.find(f => f.id === modelProfileSource);
+  const modelRegions = modelProfileSource ? rebuild?.sketchById.get(modelProfileSource)?.regions ?? [] : [];
+  const chosenModelRegions = modelRegions.filter(region => profileSelection.includes(region.id));
+
   const datumDraftOptions = useMemo(() => {
     // A new plane is inserted at the cursor, so only earlier datums exist for
     // it to use as a base. Editing one keeps its own position.
@@ -7842,8 +7911,8 @@ export function App() {
               </div>
               <ToolOptionsRow
                 kicker="filter"
-                options={["all", "edges", "faces"]}
-                value={supportOpen ? "all" : modelFilter}
+                options={canPickModelProfiles && modelTool === "select" ? ["all", "edges", "faces", "profiles"] : ["all", "edges", "faces"]}
+                value={supportOpen || (modelFilter === "profiles" && modelTool !== "select") ? "all" : modelFilter}
                 onChange={(value) => {
                   setModelFilter(value as ModelPickFilter);
                   setSelectOther(null);
@@ -8471,6 +8540,16 @@ export function App() {
             </div>
           </div>
 
+          {canPickModelProfiles && modelSource?.type === "sketch" && !modelSource.hidden && chosenModelRegions.length > 0 && (
+            <ProfilePopover regions={chosenModelRegions} position={popoverPosition} onMove={setPopoverPosition}
+              hasMaterial={modelRegions.some(r => r.kind === "material")} hasVoids={modelRegions.some(r => r.kind === "void")}
+              onAll={() => setProfileSelection(modelRegions.filter(r => r.kind === "material").map(r => r.id))}
+              onVoids={() => setProfileSelection(modelRegions.filter(r => r.kind === "void").map(r => r.id))}
+              onAuto={() => setProfileSelection(selectExtrudeRegions(modelRegions, []).ids)}
+              onClear={() => setProfileSelection([])}
+              onExtrude={() => beginExtrudeDraft(chosenModelRegions.map(r => r.id), modelSource)}
+              onRevolve={() => beginRevolveDraft(chosenModelRegions.map(r => r.id), modelSource)} />
+          )}
           {supportOpen ? (
             <SupportPopover
               editing={Boolean(supportEditId)}
@@ -8918,7 +8997,7 @@ export function App() {
                       : feature.suppressed
                         ? " is-suppressed"
                         : "";
-              const hiddenClass = isDatumPlaneFeature(feature) && feature.hidden ? " is-hidden" : "";
+              const hiddenClass = (isDatumPlaneFeature(feature) || isSketchFeature(feature)) && feature.hidden ? " is-hidden" : "";
               const testId =
                 feature.id === primarySketchId
                   ? "timeline-sketch"
@@ -8962,7 +9041,7 @@ export function App() {
                     data-feature-id={feature.id}
                     data-feature-type={feature.type}
                     data-status={status}
-                    data-hidden={isDatumPlaneFeature(feature) && feature.hidden ? "true" : undefined}
+                    data-hidden={(isDatumPlaneFeature(feature) || isSketchFeature(feature)) && feature.hidden ? "true" : undefined}
                     title={
                       paused
                         ? "Paused: select this step to build through it"
@@ -9053,17 +9132,18 @@ export function App() {
                         <span className="body-op">{output.op}</span>
                         <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
                         <span className="body-name">{output.name}</span>
-                        {isDatumPlaneFeature(feature) ? (
+                        {(isDatumPlaneFeature(feature) || isSketchFeature(feature)) ? (
                           <button
                             className={`chip-eye${feature.hidden ? " is-hidden" : ""}`}
                             type="button"
-                            title={feature.hidden ? "Show plane" : "Hide plane"}
-                            aria-label={feature.hidden ? "Show plane" : "Hide plane"}
+                            title={`${feature.hidden ? "Show" : "Hide"} ${feature.type === "sketch" ? "sketch" : "plane"}`}
+                            aria-label={`${feature.hidden ? "Show" : "Hide"} ${feature.type === "sketch" ? "sketch" : "plane"}`}
                             aria-pressed={feature.hidden === true}
-                            data-testid="toggle-datum-visibility"
+                            data-testid={`toggle-${feature.type}-visibility`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              handleToggleDatumVisibility(feature);
+                              if (feature.type === "sketch") toggleSketchVisibility(feature);
+                              else handleToggleDatumVisibility(feature);
                             }}
                             onDoubleClick={(event) => event.stopPropagation()}
                           >

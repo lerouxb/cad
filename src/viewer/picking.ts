@@ -9,7 +9,9 @@ import { edgeRefKey } from "../core/kernel/protocol";
 
 /** Ephemeral body selection. Never persisted in the document. */
 export interface BodyPick {
-  kind: "face" | "edge" | "datum";
+  kind: "face" | "edge" | "datum" | "profile";
+  sketchId?: string;
+  regionId?: string;
   /** Stable id derived from the brepjs origin/hash, not an array index. */
   id: string;
   faceId?: number;

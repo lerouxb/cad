@@ -32,6 +32,8 @@ export function migrateDoc(raw: unknown): Doc | null {
   const version = raw.schemaVersion;
 
   // v18 adds optional timeline groups. Older files open with every step ungrouped.
+  // v19 adds sketch visibility. An absent hidden flag means visible.
+  if (version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -191,7 +193,7 @@ export function validateDoc(raw: unknown): Doc | null {
   }
 
   const groups: NonNullable<Doc["groups"]> = [];
-  if (raw.groups !== undefined && raw.schemaVersion === CURRENT_SCHEMA_VERSION) {
+  if (raw.groups !== undefined && typeof raw.schemaVersion === "number" && raw.schemaVersion >= 18) {
     if (!Array.isArray(raw.groups)) return null;
     const groupIds = new Set<string>(), assigned = new Set<string>();
     for (const group of raw.groups) {
@@ -237,6 +239,7 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "sketch",
+      ...(raw.hidden === true ? { hidden: true } : {}),
       name,
       support,
       sketch,

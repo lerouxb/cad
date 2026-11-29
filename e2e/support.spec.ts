@@ -825,3 +825,32 @@ test("previews a redefined sketch support, cancels, applies and undoes it", asyn
   await expect(page.getByTestId("timeline-sketch")).toContainText("XY");
   await expect.poll(() => meshBounds(page)).toBe(partBounds);
 });
+
+test("selects visible sketch profiles in model context and starts a feature from their owner", async ({ app: page }) => {
+  const sketch = page.locator('[data-feature-type="sketch"]').filter({ hasText: "Mounting holes" });
+  const id = (await sketch.getAttribute("data-feature-id"))!;
+  const eye = sketch.getByTestId("toggle-sketch-visibility");
+  const canvas = page.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-visible-sketches", new RegExp(id));
+  await eye.click();
+  await expect(canvas).not.toHaveAttribute("data-visible-sketches", new RegExp(id));
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
+  await eye.click();
+  await fitView(page);
+  await page.getByTestId("model-filter-profiles").click();
+  const hole = await modelScreenPoint(page, [18, 0, EXAMPLE_PLATE.thickness]);
+  await page.mouse.click(hole.x, hole.y);
+  await expect(page.getByTestId("profile-popover")).toContainText("28.3");
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+  const second = await modelScreenPoint(page, [-18, 0, EXAMPLE_PLATE.thickness]);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up("Shift");
+  await expect(page.getByTestId("profile-popover")).toContainText("2 profiles");
+  await page.getByTestId("profile-extrude").click();
+  await expect(page.getByTestId("extrude-profile-list")).toHaveAttribute("data-count", "2");
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-sketch", id);
+  await page.getByTestId("extrude-cancel").click();
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+  await expect(canvas).toBeVisible();
+});

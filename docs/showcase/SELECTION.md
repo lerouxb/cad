@@ -415,3 +415,12 @@ Remaining / open:
   future regions filter is O1.
 - Kernel/OCCT is not involved. New e2e covers profile → extrude, marquee +
   Backspace, mixed geometry/dimension delete and the face action set.
+
+
+### Sketch profiles in the model view
+
+Visible sketches in the displayed prefix draw on their support planes. A click
+selects a profile without changing the history cursor. Shift selects more regions
+from the same sketch. Use the Profiles click filter or Select Other when a face
+shares the plane. Extrude and Revolve use the selected sketch as their source.
+The sketch chip’s eye toggles visibility and survives save/reopen.

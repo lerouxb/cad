@@ -45,7 +45,7 @@ import {
 type ViewportTheme = "day" | "night";
 
 /** What the model cursor may pick. Bodies wait for the multi-body work. */
-export type ModelPickFilter = "all" | "edges" | "faces";
+export type ModelPickFilter = "all" | "edges" | "faces" | "profiles";
 
 /** The overlapping picks under the cursor, for the Select Other chip. */
 export interface PickInfo {
@@ -107,6 +107,8 @@ export interface ViewportOptions {
 
 /** A sketch rendered on its plane in the model view. Plain data, no three.js. */
 export interface SketchOverlayData {
+  /** Resting sketch in the model workspace. */
+  sketchId?: string;
   /** Local sketch plane -> world. Omitted for the default XY plane. */
   frame?: PlaneFrame;
   curves: ReadonlyArray<{
@@ -125,6 +127,7 @@ export interface SketchOverlayData {
   }>;
   /** Filled profile loops used by the active extrude, with holes. */
   fills?: ReadonlyArray<{
+    regionId?: string;
     outer: ReadonlyArray<readonly [number, number]>;
     holes?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
     /** A selected draft profile, versus the quiet all-region pick wash. */
@@ -189,6 +192,9 @@ export class Viewport {
   private supportPreviewGroup = new THREE.Group();
   private supportPreviewFrame: PlaneFrame | null = null;
   private dimmed = false;
+  private visibleSketches: readonly SketchOverlayData[] = [];
+  private profileMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private modelProfilesPickable = false;
   private sketchOverlay: SketchOverlayData | null = null;
   private readonly sketchLineMaterials = new Set<LineMaterial>();
   /** Screen-space hover/selection edge materials, rebuilt with the pick. */
@@ -395,6 +401,14 @@ export class Viewport {
    * the body (depthTest false), like Fusion's sketch preview, so the sketch
    * plane and the one-sided/symmetric direction are readable.
    */
+  setVisibleSketches(sketches: readonly SketchOverlayData[], pickable: boolean): void {
+    this.visibleSketches = sketches;
+    this.modelProfilesPickable = pickable;
+    this.canvas.dataset.visibleSketches = sketches.map(sketch => sketch.sketchId).join(" ");
+    this.rebuildSketchOverlay();
+    this.dirty = true;
+  }
+
   setSketchOverlay(overlay: SketchOverlayData | null): void {
     if (this.disposed) return;
     this.sketchOverlay = overlay;
@@ -1755,7 +1769,6 @@ export class Viewport {
     blocked: boolean;
   } {
     const none = { candidates: [], x: 0, y: 0, blocked: false };
-    if (!this.mesh || !this.solid || !this.edges) return none;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return none;
     const x = event.clientX - rect.left;
@@ -1781,15 +1794,14 @@ export class Viewport {
     const threshold = Math.max(0.35, pixelSize * 8);
     this.raycaster.params.Line.threshold = threshold;
 
-    const faceHit = this.raycaster.intersectObject(this.solid, false)[0] ?? null;
+    const faceHit = this.solid ? this.raycaster.intersectObject(this.solid, false)[0] : null;
     const datumHit =
       this.raycaster.intersectObjects(this.datums.children, false)[0] ?? null;
     // Several edges can be inside the ray's line threshold at a corner. Pick
     // the one visually nearest the cursor, with the stable ref key as the
     // tie-break, so the same pixel always resolves to the same edge instead of
     // depending on ray-distance ordering (hover and click must agree).
-    const edgeHits = this.raycaster
-      .intersectObject(this.edges, false)
+    const edgeHits = (this.edges ? this.raycaster.intersectObject(this.edges, false) : [])
       .filter((hit) => !faceHit || hit.distance <= faceHit.distance + threshold)
       .map((hit) => {
         const group = edgeGroupForVertex(
@@ -1844,6 +1856,18 @@ export class Viewport {
       if (this.pickFilter !== "support" && edgePickValue) hits.push(edgePickValue);
       if (datumPickValue) hits.push(datumPickValue);
       if (facePickValue) hits.push(facePickValue);
+    }
+    if (this.pickFilter === "profiles") hits.length = 0;
+    if (this.modelProfilesPickable && (this.pickFilter === "all" || this.pickFilter === "profiles")) {
+      const profiles = this.raycaster.intersectObjects(this.profileMeshes, false);
+      const visible = profiles.filter(hit => !faceHit || hit.distance <= faceHit.distance + 0.005);
+      const front: BodyPick[] = [];
+      for (const hit of visible) {
+        const pick: BodyPick = hit.object.userData.profile;
+        if (!faceHit || hit.distance < faceHit.distance - 0.005) front.push(pick);
+        else hits.push(pick); // A coplanar face and its sketch are both available to Select Other.
+      }
+      hits.unshift(...front);
     }
     // Dedupe by id without reordering the depth priority.
     const candidates = hits.filter(
@@ -1945,6 +1969,7 @@ export class Viewport {
     const box =
       marquee.tool === "box" ? boxBetween(points[0]!, points[1]!) : null;
     const picks = new Map<string, BodyPick>();
+    if (this.pickFilter === "profiles") return none;
     if (this.pickFilter === "faces") {
       for (const group of this.mesh.faceGroups) {
         if (!group.ref) continue;
@@ -2066,6 +2091,9 @@ export class Viewport {
 
   private setHover(pick: BodyPick | null): void {
     if ((this.hoverPick?.id ?? null) === (pick?.id ?? null)) return;
+    for (const mesh of this.profileMeshes) {
+      mesh.material.opacity = mesh.userData.selected ? 0.18 : mesh.userData.profile.id === pick?.id ? 0.13 : 0.018;
+    }
     this.hoverPick = pick;
     this.clearGroup(this.hoverGroup);
     if (pick) this.addOverlay(this.hoverGroup, pick, false);
@@ -2122,6 +2150,7 @@ export class Viewport {
     pick: BodyPick,
     selected: boolean,
   ): void {
+    if (pick.kind === "profile") return;
     if (pick.kind === "datum") {
       const datum = pick.datumId ? this.datumByFeature.get(pick.datumId) : null;
       if (!datum) return;
@@ -2344,7 +2373,12 @@ export class Viewport {
     this.clearSketchOverlay();
     const overlay = this.sketchOverlay;
     this.setAngleHandle(overlay?.revolveEnd?.handle ?? null);
-    if (!overlay) return;
+    this.profileMeshes = [];
+    for (const sketch of this.visibleSketches) this.drawSketchOverlay(sketch);
+    if (overlay) this.drawSketchOverlay(overlay);
+  }
+
+  private drawSketchOverlay(overlay: SketchOverlayData): void {
     const highlighter = this.highlightColor;
     const ink = this.theme === "day" ? "#141412" : "#f2efe3";
     const dim = this.theme === "day" ? "#87847a" : "#807d72";
@@ -2502,6 +2536,14 @@ export class Viewport {
         side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(geometry, material);
+      if (overlay.sketchId && fill.regionId) {
+        const pick: BodyPick = { kind: "profile", sketchId: overlay.sketchId, regionId: fill.regionId,
+          id: JSON.stringify([overlay.sketchId, fill.regionId]) };
+        mesh.userData.profile = pick;
+        mesh.userData.selected = Boolean(fill.selected);
+        material.opacity = fill.selected ? 0.18 : this.hoverPick?.id === pick.id ? 0.13 : 0.018;
+        this.profileMeshes.push(mesh);
+      }
       mesh.renderOrder = 19;
       this.sketch.add(mesh);
     }
@@ -2605,6 +2647,8 @@ export class Viewport {
         makeLine(lineMaterial(ink, curve.hover ? 2.2 : 1.8, 0.95), 21);
       } else if (curve.reference) {
         makeLine(lineMaterial(dim, 1, 0.55, true), 20);
+      } else if (overlay.sketchId) {
+        makeLine(lineMaterial(ink, 1.2, curve.construction ? 0.42 : 0.75, curve.construction), 20);
       } else if (curve.construction) {
         makeLine(lineMaterial(dim, 1.2, 0.85, true), 20);
       } else {
