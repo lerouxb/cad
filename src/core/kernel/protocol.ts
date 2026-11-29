@@ -131,7 +131,7 @@ export interface FaceGroup {
 }
 
 export interface EdgeGroup {
-  /** Start vertex index in `edgePositions` (2 vertices per segment). */
+  /** Start and count use line segments (two XYZ vertices per segment). */
   start: number;
   count: number;
   edgeId: number;

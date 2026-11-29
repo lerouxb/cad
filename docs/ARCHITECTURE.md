@@ -530,6 +530,9 @@ the failed feature must not be reused if a retry succeeds.
   dropped on reload.
 - **Staleness.** Every rebuild carries a generation number. Results with an old
   generation are discarded. Edits while a rebuild is in flight must not corrupt the view.
+- **Edge ink.** The worker extracts boundary polylines from the face
+  triangulation used for shading. This keeps the ink on curved surfaces as
+  the camera moves. Picking and highlighting use the same polylines.
 - **Failures are per-feature.** A broken feature is skipped, downstream features still
   run against the last good solid, and the feature tree shows an error. This matches how
   Fusion behaves and is much better than a global failure.

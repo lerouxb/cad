@@ -2200,9 +2200,8 @@ export class Viewport {
     if (positions.length < 6) return;
 
     // WebGL ignores LineBasicMaterial.linewidth. Use Line2's screen-space
-    // quads. The selected edge is the same pair as a sketch line: a soft
-    // highlighter block under an ink centerline. Hover is the block alone, over
-    // the body ink that is already there.
+    // quads for the wash and its ink centerline. Both layers follow the same
+    // tessellated edge and respect occlusion by nearer faces.
     const addLine = (
       color: string | number,
       width: number,
@@ -2236,12 +2235,8 @@ export class Viewport {
       group.add(overlay);
     };
 
-    if (selected) {
-      addLine(this.highlightColor, 9, 0.5, 5);
-      addLine(this.edgeColor(), 1.7, 1, 6);
-    } else {
-      addLine(this.highlightColor, 5, 0.7, 5);
-    }
+    addLine(this.highlightColor, selected ? 9 : 5, selected ? 0.5 : 0.3, 5);
+    addLine(this.edgeColor(), selected ? 1.7 : 1.4, 1, 6);
   }
 
   private clearGroup(group: THREE.Group): void {

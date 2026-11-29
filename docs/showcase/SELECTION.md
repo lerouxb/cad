@@ -400,8 +400,8 @@ Implemented (2026-11-08):
 - **Selection uses the pair in both stages.** `SketchCanvas.tsx` draws the soft
   marker at ~12 px under the ~1.6 px ink curve, with a ~5 px hover glow at 0.7.
   `Viewport.addOverlay` draws a selected model edge as a ~9 px block at 0.5 under
-  a ~1.7 px ink centerline, and hover as the ~5 px block at 0.7; it never uses a
-  single opaque marker line.
+  a ~1.7 px ink centerline. Hover uses a ~5 px block at 0.3 with its own
+  ~1.4 px ink stroke. Both follow the shaded surface boundary and respect occlusion.
 
 Remaining / open:
 

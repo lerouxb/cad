@@ -82,7 +82,7 @@ import {
   type Solid,
   type ValidSolid,
 } from "brepjs";
-import { OcctKernel } from "occt-wasm";
+import { OcctKernel, type ShapeHandle } from "occt-wasm";
 import type { PlaneFrame, Vec3 } from "../core/types";
 import type {
   BodyDiff,
@@ -2869,7 +2869,11 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
   clearMeshCache();
   const mesh = shape(solid).mesh({ tolerance: 0.05 });
   const data = toBufferGeometryData(mesh);
-  const edgeMesh = shape(solid).meshEdges({ tolerance: 0.05 });
+  // Use the very same polygon as the shaded face. An independently sampled
+  // chord can pass behind a convex face and disappear in the depth test.
+  if (!rawKernel || !kernelAdapter) throw new Error("The kernel is not ready.");
+  const handle = kernelAdapter.shapeId(solid.wrapped) as ShapeHandle;
+  const wireframe = rawKernel.wireframe(handle, { source: "triangulation", deflection: 0.05 });
   const volume = unwrap(measureVolume(solid));
   let minX = Infinity;
   let minY = Infinity;
@@ -2910,47 +2914,27 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
     ),
   );
 
-  // Drop periodic/seam edges (no ref) and the edge between two same-domain
-  // faces that now share one ref. Normalise the kept groups to segment units
-  // so the viewer's heuristics stay unambiguous.
-  const totalSegments = Math.floor(edgeMesh.lines.length / 6);
-  const originalMaxEnd = edgeMesh.edgeGroups.length
-    ? Math.max(...edgeMesh.edgeGroups.map((group) => group.start + group.count))
-    : 0;
-  const originalUnit: "segment" | "vertex" =
-    edgeMesh.edgeGroups.length > 0 && originalMaxEnd > totalSegments
-      ? "vertex"
-      : "segment";
   const edgePositions: number[] = [];
-  const edgeGroups: typeof edgeMesh.edgeGroups = [];
-  let segmentStart = 0;
-  for (const group of edgeMesh.edgeGroups) {
-    const ref = edgeRefs.get(group.edgeId);
-    const seam =
-      !ref ||
-      (ref.faces[0].source === ref.faces[1].source &&
-        ref.faces[0].role === ref.faces[1].role);
-    if (seam) continue;
-    const range =
-      originalUnit === "segment"
-        ? { start: group.start * 2, count: group.count * 2 }
-        : { start: group.start, count: group.count };
-    for (let index = range.start; index < range.start + range.count; index += 1) {
+  const edgeGroups: BodyMesh["edgeGroups"] = [];
+  const { points, edgeGroups: groups } = wireframe;
+  // OCCT gives each polyline's float offset, float count and edge hash.
+  for (let i = 0; i < groups.length; i += 3) {
+    const first = groups[i]!;
+    const end = first + groups[i + 1]!;
+    const edgeId = groups[i + 2]!;
+    const ref = edgeRefs.get(edgeId);
+    if (!ref) continue;
+    const [a, b] = ref.faces;
+    if (a.source === b.source && a.role === b.role) continue;
+    const start = edgePositions.length / 6;
+    for (let j = first + 3; j < end; j += 3) {
       edgePositions.push(
-        edgeMesh.lines[index * 3]!,
-        edgeMesh.lines[index * 3 + 1]!,
-        edgeMesh.lines[index * 3 + 2]!,
+        points[j - 3]!, points[j - 2]!, points[j - 1]!,
+        points[j]!, points[j + 1]!, points[j + 2]!,
       );
     }
-    const count =
-      originalUnit === "segment" ? group.count : Math.floor(group.count / 2);
-    edgeGroups.push({
-      ...group,
-      start: segmentStart,
-      count,
-      ...(ref ? { ref } : {}),
-    });
-    segmentStart += count;
+    const count = edgePositions.length / 6 - start;
+    if (count > 0) edgeGroups.push({ start, count, edgeId, ref });
   }
   return {
     positions: data.position,
