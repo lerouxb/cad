@@ -4370,10 +4370,10 @@ export function App() {
     }
   };
 
-  const beginRevolveDraft = (): void => {
+  const beginRevolveDraft = (regions: string[]): void => {
     const source = activeSketchFeature;
-    const ids = [...profileSelection];
-    if (!source || ids.length === 0) return;
+    if (!source) return;
+    setCancelToken((token) => token + 1);
     // A new revolve is inserted after its sketch, so the prefix through that
     // sketch is its base. A join with no base is disabled in the form.
     const hasBody = hasBaseForForm;
@@ -4384,7 +4384,7 @@ export function App() {
       mode: "new",
       featureId: null,
       sketchId: source.id,
-      regions: ids,
+      regions,
       axis: null,
       angle: 360,
       direction: "ccw",
@@ -4392,7 +4392,7 @@ export function App() {
       anchorId: activeFeatureId,
     });
     setRevolveAxisPicking(false);
-    setDraftProfilePicking(false);
+    setDraftProfilePicking(regions.length === 0);
     setProfileSelection([]);
     setSelection([]);
     setSelectedConstraintId(null);
@@ -8092,7 +8092,7 @@ export function App() {
                 onVoids={selectAllProfileVoids}
                 onAuto={autoSelectProfileRegions}
                 onExtrude={extrudeSelectedProfiles}
-                onRevolve={beginRevolveDraft}
+                onRevolve={() => beginRevolveDraft([...profileSelection])}
                 onClear={() => setProfileSelection([])}
                 position={popoverPosition}
                 onMove={setPopoverPosition}
@@ -8965,7 +8965,8 @@ export function App() {
                       </span>
                       {feature.id === activeFeatureId &&
                         (isSketchFeature(feature)
-                          ? !extrudeDraft && (
+                          ? !extrudeDraft && !revolveDraft && (
+                            <>
                               <button
                                 className="step-output-action"
                                 type="button"
@@ -8978,6 +8979,19 @@ export function App() {
                               >
                                 extrude
                               </button>
+                              <button
+                                className="step-output-action"
+                                type="button"
+                                data-testid="new-revolve"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  beginRevolveDraft([]);
+                                }}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                              >
+                                revolve
+                              </button>
+                            </>
                             )
                           : activeSketchFeature && (
                               <button

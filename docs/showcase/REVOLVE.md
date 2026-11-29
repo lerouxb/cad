@@ -267,7 +267,7 @@ revolve(face, { axis?: Vec3; at?: Vec3; angle?: number })
 | O7 | A profile with a hole and the axis through the hole? | Revolving the material on one side; validate. | Open |
 | O8 | Full 360 seam handling on a touching profile? | Test the kernel; seams are normal, not a failure. | Implemented/tested: the 360° tube e2e covers a profile touching the axis |
 | O9 | Can a revolve axis be a datum axis outside the sketch plane? | Out of scope until datum axes; needs a 3D axis. | Deferred |
-| O10 | Should the sketch step detail also offer `revolve`, or only the profile popover? | Both, like extrude's sketch-step entry. | Proposed |
+| O10 | Should the sketch step detail also offer `revolve`, or only the profile popover? | Both. The sketch step opens an empty model profile pick. | Implemented |
 | O11 | What is the step type/name? | `revolve`, `Revolve 1`, output `+`/`→ body`. | Proposed |
 | O12 | Lost axis: reselect only, or also convert to X/Y? | Reselect only; never silently retarget. The row says `lost · line removed` and `pick` reselects; a deleted sketch line cannot be reverted from the form. | Implemented (reselect) |
 
@@ -303,7 +303,5 @@ Still open:
 
 - a 3D axis outside the sketch plane (needs datum axes);
 - O7 (revolving a profile with a hole when the axis passes through the hole);
-- O10 (a `revolve` entry on the sketch step detail; only the profile popover starts it
-  today because a new revolve needs at least one profile);
 - O12 `revert`: a lost axis can be re-picked, but the deleted sketch line cannot be
   restored from the form.

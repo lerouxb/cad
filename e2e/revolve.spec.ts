@@ -66,6 +66,30 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a sketch step starts revolve with an empty live profile pick", async ({ app: page }) => {
+  await newSketch(page);
+  await page.getByTestId("tool-rect").click();
+  await dragSketch(page, [10, -10], [20, 10]);
+  await page.keyboard.press("Escape");
+  const start = page.getByTestId("new-revolve");
+  await start.click();
+  await expect(page.getByTestId("revolve-select-profiles")).toHaveText("done");
+  await expect(page.getByTestId("revolve-apply")).toBeDisabled();
+  await page.getByTestId("revolve-cancel").click();
+  await expect(page.locator("svg.sketch-canvas")).toBeVisible();
+  await expect(page.locator('[data-feature-type="revolve"]')).toHaveCount(0);
+
+  await start.click();
+  await clickSketch(page, 15, 5);
+  await expect(page.getByTestId("revolve-profiles")).toHaveText("1 selected");
+  await expect(page.getByTestId("revolve-apply")).toBeDisabled();
+  await page.getByTestId("revolve-axis-pick").click();
+  await clickSketch(page, 0, 5);
+  await page.getByTestId("revolve-apply").click();
+  await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).toBeCloseTo(6000 * Math.PI, -1);
+});
+
 test("rejects a profile that crosses the axis", async ({ app: page }) => {
   const errors = collectErrors(page);
   await newSketch(page);
