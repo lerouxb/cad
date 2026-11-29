@@ -3,6 +3,7 @@ import { InputRow } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface SupportPopoverProps {
+  editing?: boolean;
   position: PopoverPosition;
   onMove: (position: PopoverPosition) => void;
   onCancel: () => void;
@@ -31,6 +32,7 @@ interface SupportPopoverProps {
  * that silently uses XY. Existing datum planes are listed alongside world planes.
  */
 export function SupportPopover({
+  editing = false,
   position,
   onMove,
   onCancel,
@@ -66,8 +68,8 @@ export function SupportPopover({
     : picking ? "Click a planar face on the model or choose a plane here." : undefined;
   return (
     <StagePopover
-      kicker="new feature"
-      title="Sketch"
+      kicker={editing ? "sketch support" : "new feature"}
+      title={editing ? "Change support" : "Sketch"}
       testId="support-popover"
       position={position}
       onMove={onMove}
@@ -75,7 +77,7 @@ export function SupportPopover({
       summary={summary}
       cancel={{ label: "cancel", onClick: onCancel, testId: "support-cancel" }}
       primary={{
-        label: "sketch",
+        label: editing ? "apply" : "sketch",
         onClick: onApply,
         testId: "new-sketch",
         disabled: face && !faceSupported,

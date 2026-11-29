@@ -932,6 +932,7 @@ export function App() {
       (activeFeature?.type === "extrude" ||
         activeFeature?.type === "revolve"));
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportEditId, setSupportEditId] = useState<string | null>(null);
   const [supportPicking, setSupportPicking] = useState(false);
   const [supportPlane, setSupportPlane] = useState<WorldPlane>("XY");
   const [supportDatumId, setSupportDatumId] = useState<string | null>(null);
@@ -1227,7 +1228,7 @@ export function App() {
   const modelSketchOverlay = useMemo<SketchOverlayData | null>(() => {
     if (
       mode !== "model" ||
-      supportOpen ||
+      (supportOpen && !supportEditId) ||
       datumDraft !== null ||
       !activeSketchFeature ||
       activeSketchFeature.suppressed
@@ -1468,6 +1469,7 @@ export function App() {
     activeRegions,
     geometry,
     activeSketchBuild,
+    supportEditId,
     supportOpen,
     datumDraft,
     extrudeDraft,
@@ -4115,6 +4117,7 @@ export function App() {
   ): void => {
     dismissEditor();
     setDatumDraft(null);
+    setSupportEditId(null);
     setSupportPlane("XY");
     setSupportDatumId(
       bodyPick?.kind === "datum" ? bodyPick.datumId ?? null : null,
@@ -4134,6 +4137,19 @@ export function App() {
     setSupportOpen(true);
     setFileMenuOpen(false);
     setTimelineMenu(null);
+  };
+
+  const editSketchSupport = (feature: SketchFeature): void => {
+    moveCursor(feature);
+    openInsertSketch(feature.id);
+    setSupportEditId(feature.id);
+    const support = feature.support;
+    setSupportPlane(support.kind === "world" ? support.plane : "XY");
+    setSupportDatumId(support.kind === "datum" ? support.featureId : null);
+    setBodyPick(support.kind === "face" ? faceBodyPick(support.ref) : null);
+    const normal = support.kind === "face" && support.ref.hint.normal;
+    setSupportFaceFlipped(Boolean(support.kind === "face" && normal &&
+      normal.reduce((sum, value, i) => sum + value * support.frame.normal[i]!, 0) < 0));
   };
 
   const openInsertPlane = (
@@ -4289,6 +4305,33 @@ export function App() {
               frame: datumFrame,
             } as const)
           : ({ kind: "world", plane: supportPlane } as const);
+    if (supportEditId) {
+      const index = current.doc.features.findIndex(feature => feature.id === supportEditId);
+      const feature = current.doc.features[index];
+      if (feature?.type !== "sketch") return false;
+      const source = support.kind === "face" ? support.ref.source
+        : support.kind === "datum" ? support.featureId : null;
+      if (source && !current.doc.features.slice(0, index).some(step => step.id === source && !step.suppressed)) {
+        setHistoryNotice("Choose a support earlier in this sketch’s history.");
+        return false;
+      }
+      const oldSupport = feature.support;
+      const sameFace = oldSupport.kind === "face" && support.kind === "face" &&
+        faceRefKey(oldSupport.ref) === faceRefKey(support.ref);
+      const boundary = oldSupport.kind === "face" && !sameFace
+        ? feature.projections?.find(p => p.kind === "faceBoundary" && faceRefKey(p.source) === faceRefKey(oldSupport.ref))
+        : undefined;
+      // A constrained boundary remains an explicit projection with its original IDs.
+      const removeBoundary = boundary && !projectionHasDependents(feature.sketch, boundary.id);
+      const updated = { ...feature, support, ...(removeBoundary ? {
+        sketch: applyProjectionGeometry(feature.sketch, boundary.id, boundary.label, []) ?? feature.sketch,
+        projections: feature.projections?.filter(p => p.id !== boundary.id),
+      } : {}) };
+      const next = updateFeature(current.doc, feature.id, () => updated);
+      commit({ doc: next, solved: null, solvedFor: null });
+      clearActiveFeature(false);
+      return true;
+    }
     // The projected boundary arrives from the kernel's exact face wire via the
     // live-reference effect below; do not materialize a mesh approximation here
     // or its first exact update would look like a topology change.
@@ -5575,9 +5618,6 @@ export function App() {
     viewportRef.current?.setPickTool(modelTool);
   }, [modelTool]);
 
-  useEffect(() => {
-    viewportRef.current?.setSketchOverlay(modelSketchOverlay);
-  }, [modelSketchOverlay]);
 
   // On an extrude step, the feature it created is the subject of the stage.
   // The sketch overlay still shows the profile it consumed.
@@ -6699,6 +6739,7 @@ export function App() {
             setSupportPicking(false);
             return;
           }
+          if (supportEditId) { clearActiveFeature(false); return; }
           setSupportOpen(false);
           setCreationAnchorId(null);
           setCreationAtStart(false);
@@ -7282,6 +7323,13 @@ export function App() {
     // A profile pick ghosts the preview so the whole region wash is readable.
     viewport.setDimmed(supportPreviewActive || draftProfilePicking);
   }, [supportPreviewFrame, supportPreviewActive, draftProfilePicking]);
+
+  useEffect(() => {
+    const overlay = supportOpen && supportEditId
+      ? (supportPreviewFrame && modelSketchOverlay ? { ...modelSketchOverlay, frame: supportPreviewFrame } : null)
+      : modelSketchOverlay;
+    viewportRef.current?.setSketchOverlay(overlay);
+  }, [modelSketchOverlay, supportEditId, supportOpen, supportPreviewFrame]);
 
   const datumDraftOptions = useMemo(() => {
     // A new plane is inserted at the cursor, so only earlier datums exist for
@@ -8411,9 +8459,11 @@ export function App() {
 
           {supportOpen ? (
             <SupportPopover
+              editing={Boolean(supportEditId)}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onCancel={() => {
+                if (supportEditId) { clearActiveFeature(false); return; }
                 setSupportOpen(false);
                 setCreationAnchorId(null);
               }}
@@ -8438,7 +8488,7 @@ export function App() {
                 setSupportPlane(plane);
                 chooseSupportPlane(null);
               }}
-              datums={datumPlaneFeatures(buildDoc).map((feature) => ({
+              datums={datumPlaneFeatures(buildDoc).filter(feature => !feature.suppressed).map((feature) => ({
                 id: feature.id,
                 name: feature.name,
                 detail: datumDefinitionLabel(feature.definition),
@@ -9089,6 +9139,10 @@ export function App() {
                 (timelineMenu.kind === "actions" ? (
                   <>
                     <div className="insert-menu-head">{menuFeature.name}</div>
+                    {menuFeature.type === "sketch" && !menuFeature.suppressed && (
+                      <button type="button" className="grid-option" data-testid="change-sketch-support"
+                        onClick={() => editSketchSupport(menuFeature)}>change support…</button>
+                    )}
                     <button
                       type="button"
                       className="grid-option"

@@ -798,3 +798,30 @@ test("keeps a face sketch attached when its source body changes", async ({
   await expect(page.locator("[data-projection-id]").first()).toBeAttached();
   expect(errors).toEqual([]);
 });
+
+test("previews a redefined sketch support, cancels, applies and undoes it", async ({ app: page }) => {
+  const partBounds = await meshBounds(page);
+  const initialVolume = await volume(page);
+  const change = async () => {
+    await page.getByTestId("timeline-sketch").getByTestId("step-menu-trigger").click();
+    await page.getByTestId("change-sketch-support").click();
+    await expect(page.getByTestId("support-value")).toHaveText("XY");
+    await page.getByTestId("support-pick").click();
+    await expect(page.getByTestId("support-datum")).toHaveCount(0);
+    await page.getByTestId("support-xz").click();
+    const canvas = page.locator("canvas.viewport-canvas");
+    await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
+    await expect(canvas).toHaveAttribute("data-sketch-frame", /"normal":\[0,-1,0\]/);
+  };
+  await change();
+  await page.getByTestId("support-cancel").click();
+  await expect.poll(() => meshBounds(page)).toBe(partBounds);
+  await change();
+  await page.getByTestId("new-sketch").click();
+  await expect(page.getByTestId("timeline-sketch")).toContainText("XZ");
+  await expect.poll(() => meshBounds(page)).not.toBe(partBounds);
+  await expect.poll(() => volume(page)).toBeCloseTo(initialVolume, 2);
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("timeline-sketch")).toContainText("XY");
+  await expect.poll(() => meshBounds(page)).toBe(partBounds);
+});

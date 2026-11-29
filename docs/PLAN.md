@@ -438,7 +438,7 @@ on fillet, chamfer, shell and offset-face features.
 **Status** — In progress
 
 World, datum and face-supported sketches rebuild and recover lost supports.
-Editing the support of a healthy sketch and extruding to an object or the next face remain open.
+Healthy sketches can change support. Extruding to an object or the next face remains open.
 
 A sketch support is resolved from references, then given a stable frame. Datum planes
 come first: they cover "sketch in thin air" and share the resolution/recovery machinery
@@ -524,8 +524,8 @@ with face sketches.
 - [x] Handle flipped face normals and sketches created on the "back" of a face. Face
       frames preserve their original side when a live normal flips (up to sign), and the
       support popover has a `flip side` action for a face before creating the sketch.
-- [ ] Redefine/edit a sketch's support after creation, through the same support picker,
-      keeping the cached frame until the new support resolves
+- [x] Change an existing sketch’s support from its step menu. Preview the local
+      geometry on the candidate plane and apply as one undoable edit.
 - [ ] Extrude to-object / to-next end condition, resolved through `TopoRef`
 - [x] Project arbitrary body **faces and edges** into a sketch with the `project` tool
       (the support boundary above is automatic): picks drive a `ProjectPopover`, the

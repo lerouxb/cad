@@ -162,6 +162,10 @@ with the sketch candidate overlay still available behind the foot bridge.
     The row shows the face role and area or the datum name and definition.
     Planar faces offer Flip side. A curved face explains why Sketch is disabled
     and leaves the picker available. An empty canvas click preserves the choice.
+- A sketch step’s **Change support…** action opens the same row with its current
+  support. Candidate faces and datums come from earlier history. The sketch drawing
+  previews on the chosen plane. Apply rebuilds the part in one undo entry, and
+  Cancel discards the candidate.
 - The candidates are highlighted; clicking one sets the row and returns to the
   form. A click on a non-candidate is blocked, not a cancel.
 - Escape exits the pick **first** and keeps the form; the next Escape cancels the
