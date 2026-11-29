@@ -432,3 +432,27 @@ test("switches and persists the appearance theme", async ({ app: page }) => {
     "rgb(251, 251, 249)",
   );
 });
+
+test("opens and saves a v16 radio with all five grille cuts", async ({ app: page }) => {
+  await loadExample(page, "cathedral-radio");
+  await expect(page.getByTestId("doc-name")).toHaveText("Cathedral radio");
+  const cabinetVolume = (52 * 38 + Math.PI * 26 ** 2 / 2) * 18
+    + 58 * 24 * 4 - 52 * 18 * 2 + 2 * Math.PI * 4.5 ** 2 * 4;
+  const slotVolume = 18 * (5 * (2 * 25 + 2 * 29 + 33) + 5 * Math.PI * 2.5 ** 2);
+  await expect.poll(() => volume(page)).toBeCloseTo(cabinetVolume - slotVolume, -1);
+
+  // In this saved file the five-slot sketch is scaled by 1.00123. The
+  // old solver/arrangement disagreed on one of its five boundary hashes.
+  const expected = cabinetVolume - slotVolume * 1.00123 ** 2;
+  const input = page.getByTestId("file-open-input");
+  await input.setInputFiles("src/core/sketch/__fixtures__/five-slot-grille-v16.cad.json");
+  await expect.poll(() => volume(page)).toBeCloseTo(expected, 0);
+  await page.getByTestId("file-menu").click();
+  const downloading = page.waitForEvent("download");
+  await page.getByTestId("download-doc").click();
+  const file = await (await downloading).path();
+  if (!file) throw new Error("The .cad download has no path");
+  await resetExample(page);
+  await input.setInputFiles({ name: "Grille.cad", mimeType: "application/json", buffer: readFileSync(file) });
+  await expect.poll(() => volume(page)).toBeCloseTo(expected, 0);
+});

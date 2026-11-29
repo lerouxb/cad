@@ -35,6 +35,8 @@ export interface PlanarArrangement {
   /** A split copy of the sketch: points and line/arc curves only. */
   sketch: Sketch;
   pieces: PlanarPiece[];
+  /** Pre-v17 names for whole curves whose rounded endpoint once looked split. */
+  legacyPieceIds: Map<string, string>;
   bySource: Map<string, PlanarPiece[]>;
   /** Every node position, keyed by point id. */
   nodes: Map<string, Vec2>;
@@ -234,6 +236,7 @@ export function planarArrangement(sketch: Sketch): PlanarArrangement {
     nodes.set(pointId, point);
   }
 
+  const legacyPieceIds = new Map<string, string>();
   const splitCurves: Sketch["curves"] = [];
   const pieces: PlanarPiece[] = [];
   const bySource = new Map<string, PlanarPiece[]>();
@@ -246,7 +249,12 @@ export function planarArrangement(sketch: Sketch): PlanarArrangement {
       const to = resolved[i + 1]!;
       if (distance(from.point, to.point) < GEOM_EPS) continue;
 
-      const unsplit = resolved.length === 2 && from.t === 0 && to.t === 1;
+      // Both endpoints are seeded. Two distinct nodes therefore mean a whole
+      // curve, even if an intersection rounded just inside its endpoint.
+      const unsplit = resolved.length === 2;
+      if (unsplit && (from.t !== 0 || to.t !== 1)) {
+        legacyPieceIds.set(record.curve.id, `${record.curve.id}~0`);
+      }
       const id = unsplit ? record.curve.id : `${record.curve.id}~${i}`;
       if (record.kind === "line") {
         splitCurves.push({
@@ -328,6 +336,7 @@ export function planarArrangement(sketch: Sketch): PlanarArrangement {
     },
     pieces,
     bySource,
+    legacyPieceIds,
     nodes,
     records: new Map(records.map((record) => [record.curve.id, record])),
     splitCircleIds,

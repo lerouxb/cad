@@ -183,6 +183,7 @@ import { formatGridStep, type GridStep } from "../core/sketch/grid";
 import {
   regionAtPoint,
   regionsFullyInsidePolygon,
+  canonicalRegionIds,
   regionsFromSketch,
   regionsIntersectingPolygon,
   type SketchRegion,
@@ -1161,7 +1162,7 @@ export function App() {
   const regions = activeSketchBuild?.regions ?? localRegions;
   const regionSelection = useMemo(() => {
     if (revolveDraft) {
-      const wanted = new Set(revolveDraft.regions);
+      const wanted = new Set(canonicalRegionIds(regions, revolveDraft.regions));
       const selected = regions.filter((region) => wanted.has(region.id));
       return {
         ids: selected.map((region) => region.id),
@@ -1209,8 +1210,9 @@ export function App() {
   );
   const revolveSelectedRegions = useMemo(() => {
     if (!revolveDraft) return [];
-    const wanted = new Set(revolveDraft.regions);
-    return (rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions)
+    const source = rebuild?.sketchById.get(revolveDraft.sketchId)?.regions ?? regions;
+    const wanted = new Set(canonicalRegionIds(source, revolveDraft.regions));
+    return source
       .filter((region) => wanted.has(region.id));
   }, [rebuild, regions, revolveDraft]);
   const revolveDraftError = useMemo(() => {
@@ -4472,7 +4474,8 @@ export function App() {
       : regions;
     const region = regionAtPoint(sourceRegions, [point[0], point[1]]);
     if (!region) return;
-    const toggle = (ids: readonly string[]): string[] => {
+    const toggle = (stored: readonly string[]): string[] => {
+      const ids = canonicalRegionIds(sourceRegions, stored);
       if (ids.includes(region.id)) {
         return additive ? [...ids] : ids.filter((id) => id !== region.id);
       }

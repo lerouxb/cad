@@ -32,6 +32,7 @@ export interface SketchProfile {
  */
 export interface SketchRegion {
   id: string;
+  legacyId?: string;
   outer: ProfileLoop;
   holes: ProfileLoop[];
   /** The line/arc loop, when the outer boundary is not a circle. */
@@ -453,7 +454,11 @@ export function regionsFromSketch(sketch: Sketch): SketchRegion[] {
       ...candidate.curves,
       ...children.flatMap((child) => child.curves),
     ].sort();
+    const legacyIds = curveIds.some(id => arrangement.legacyPieceIds.has(id))
+      ? curveIds.map(id => arrangement.legacyPieceIds.get(id) ?? id).sort()
+      : null;
     regions.push({
+      ...(legacyIds ? { legacyId: `reg-${hashKey(legacyIds.join("|"))}` } : {}),
       id: `reg-${hashKey(curveIds.join("|"))}`,
       outer: candidate.outer,
       holes: children.map((child) => child.outer),
@@ -709,4 +714,10 @@ export function pointInPolygon(point: Vec2, polygon: readonly Vec2[]): boolean {
     if (crosses) inside = !inside;
   }
   return inside;
+}
+
+/** Translate known historical hashes, leaving genuinely missing inputs for diagnostics. */
+export function canonicalRegionIds(regions: readonly SketchRegion[], ids: readonly string[]): string[] {
+  const aliases = new Map(regions.filter(region => region.legacyId).map(region => [region.legacyId, region.id]));
+  return ids.map(id => aliases.get(id) ?? id);
 }

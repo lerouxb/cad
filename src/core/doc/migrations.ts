@@ -18,6 +18,8 @@ import {
   type WorldPlane,
 } from "./types";
 
+import { canonicalRegionIds, regionsFromSketch, type SketchRegion } from "../sketch/loops";
+
 type UnknownRecord = Record<string, unknown>;
 
 /**
@@ -62,9 +64,25 @@ export function migrateDoc(raw: unknown): Doc | null {
     version === 12 ||
     version === 13 ||
     version === 14 ||
-    version === 15
+    version === 15 ||
+    version === 16
   ) {
-    return validateDoc(raw);
+    const doc = validateDoc(raw);
+    if (!doc) return null;
+    // v17 gives a whole curve its source ID even at a rounded intersection.
+    // Recover old hashes while the saved, pre-solve sketch is still available.
+    const regionsBySketch = new Map<string, SketchRegion[]>();
+    const sketches = new Map(doc.features.filter(isSketchFeature).map(feature => [feature.id, feature.sketch]));
+    for (const feature of doc.features) {
+      if (!(isExtrudeFeature(feature) || isRevolveFeature(feature)) || !feature.regions.length) continue;
+      let regions = regionsBySketch.get(feature.sketchId);
+      if (!regions) {
+        regions = regionsFromSketch(sketches.get(feature.sketchId)!);
+        regionsBySketch.set(feature.sketchId, regions);
+      }
+      feature.regions = canonicalRegionIds(regions, feature.regions);
+    }
+    return doc;
   }
   if (version === 0 || (version === undefined && "sketch" in raw)) {
     return migrateLegacy(raw);

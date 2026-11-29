@@ -1,6 +1,6 @@
 import type { ExtrudeParams, ProfileRegion } from "../kernel/protocol";
 import { ensureCounterClockwise, signedArea } from "../sketch/geometry";
-import type { SketchRegion } from "../sketch/loops";
+import { canonicalRegionIds, type SketchRegion } from "../sketch/loops";
 import type { PlaneFrame, ProfileLoop, ProfileSegment } from "../types";
 
 export interface ExtrudeRegionSelection {
@@ -24,7 +24,7 @@ export function selectExtrudeRegions(
   all: readonly SketchRegion[],
   stored: readonly string[],
 ): ExtrudeRegionSelection {
-  const wanted = new Set(stored);
+  const wanted = new Set(canonicalRegionIds(all, stored));
   const valid = all.filter((region) => wanted.has(region.id));
   if (valid.length > 0) {
     return {
