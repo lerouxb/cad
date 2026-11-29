@@ -748,9 +748,15 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
 - [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
-- [ ] Body appearance (mockup 08): **document data** attached to the body-creating
-      feature; only that step owns it. Later join/cut keep the same body/look; the chip
-      popover edits it; it round-trips in `.cad` and is an undoable edit.
+- [ ] **Body appearance.** Open the appearance editor from the creating step’s body
+      chip. Pick a material type (for example metal, plastic or wood), a colour and
+      a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
+      its look, or apply as one undoable edit. Later joins and cuts keep the appearance.
+      [Body appearance study](mockups/08-body.html)
+- [ ] **Surface textures.** Try brushed aluminium and wood grain as directional
+      examples. Let the user set texture scale and orientation. Save the appearance
+      in the `.cad` file so reopening the part restores the same look. Appearance
+      edits reuse the existing solid geometry.
 
 **Acceptance criterion** — you can fillet the four vertical edges of a plate, then change the plate
 size and the fillets survive. The printer export page reports real checks and produces
@@ -892,6 +898,9 @@ follow-the-merge recovery depend on stable body identity.
       their name only; lost bodies show ink, a dotted rule and `!` with reselect/open
       sketch, and recovery **offers follow-the-merge** (never automatic). Body ids must be
       namespacable later as `componentId/bodyId`.
+- [ ] Assign appearances independently by stable body ID. Try a brass gear on a steel
+      shaft. Changing the gear’s finish must affect only the gear. A copied or split
+      body starts with the source appearance and can then be edited independently.
 - [ ] **Body identity through booleans.** A join/cut references (`→`) an existing body;
       Combine/Split Body (above) create, consume and split body identities, and downstream
       references surface a lost body visibly. A join whose result is disjoint must surface
@@ -934,6 +943,8 @@ its own design pass before scope is fixed.
 
 - [ ] Component / occurrence layer: insert parts, including STEP bodies, as components
       with stable instance identity; assemblies can contain assemblies
+- [ ] Preserve each part’s body appearances when inserting it into an assembly.
+      Repeated instances initially share the source part’s materials and textures.
 - [ ] Once rotary joints exist, drive a gear-train assembly by turning one shaft.
       Use the gear relationships from M6 to turn its mating gears at the expected ratios.
 - [ ] Rigid Group: fix a set of components together
