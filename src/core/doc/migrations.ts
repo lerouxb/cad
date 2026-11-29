@@ -31,6 +31,8 @@ export function migrateDoc(raw: unknown): Doc | null {
   if (!isRecord(raw)) return null;
   const version = raw.schemaVersion;
 
+  // v18 adds optional timeline groups. Older files open with every step ungrouped.
+  if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -188,7 +190,30 @@ export function validateDoc(raw: unknown): Doc | null {
     }
   }
 
+  const groups: NonNullable<Doc["groups"]> = [];
+  if (raw.groups !== undefined && raw.schemaVersion === CURRENT_SCHEMA_VERSION) {
+    if (!Array.isArray(raw.groups)) return null;
+    const groupIds = new Set<string>(), assigned = new Set<string>();
+    for (const group of raw.groups) {
+      if (!isRecord(group) || typeof group.id !== "string" || !group.id || groupIds.has(group.id) ||
+          typeof group.name !== "string" || !group.name.trim() ||
+          !Array.isArray(group.members) || group.members.length < 2) return null;
+      let previous: number | undefined;
+      const members: string[] = [];
+      for (const member of group.members) {
+        if (typeof member !== "string" || assigned.has(member)) return null;
+        const index = indexById.get(member);
+        if (index === undefined || (previous !== undefined && index !== previous + 1)) return null;
+        members.push(member);
+        assigned.add(member);
+        previous = index;
+      }
+      groupIds.add(group.id);
+      groups.push({ id: group.id, name: group.name, members });
+    }
+  }
   return {
+    ...(groups.length ? { groups } : {}),
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id,
     name,

@@ -1,3 +1,4 @@
+import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 import { emptySketch } from "../sketch/create";
@@ -291,7 +292,7 @@ function insertFeature(
     if (dependency >= 0) index = Math.max(index, dependency + 1);
   }
   features.splice(Math.max(0, Math.min(features.length, index)), 0, feature);
-  return { ...doc, features };
+  return insertIntoGroup(doc, features, index);
 }
 
 function planeRefDependencies(ref: PlaneRef): string[] {
@@ -408,7 +409,7 @@ export function addExtrudeFeature(
     end: options.end ?? base.end,
   };
   return {
-    doc: { ...doc, features: [...doc.features, feature] },
+    doc: insertFeature(doc, feature, null, [sketchId]),
     feature,
   };
 }
@@ -633,7 +634,7 @@ export function moveFeature(
   const error = orderError(features, doc.features);
   if (error) return { error };
   if (target === from) return { doc };
-  return { doc: { ...doc, features } };
+  return moveGroupedStep(doc, features, featureId, target);
 }
 
 /**
@@ -681,6 +682,9 @@ export function deleteFeature(
     doc: {
       ...doc,
       features: doc.features.filter((feature) => !removed.has(feature.id)),
+      ...(doc.groups && { groups: doc.groups.map(group => ({
+        ...group, members: group.members.filter(id => !removed.has(id)),
+      })).filter(group => group.members.length > 1) }),
     },
     removedIds: [...removed],
   };

@@ -791,7 +791,7 @@ added, removed and discarded material without repainting the result body.
 
 ## M6 — More shape
 
-**Status** — Planned
+**Status** — In progress
 
 Sketch layout operations, multi-body modeling and timeline groups are separate
 parts of this milestone. Step grouping can ship on the current single-body model.
@@ -877,7 +877,8 @@ follow-the-merge recovery depend on stable body identity.
       references surface a lost body visibly. A join whose result is disjoint must surface
       (not become a second body); detecting that reliably needs the multi-body/Combine
       work because OCCT can return a touching fuse as a compound.
-- [ ] **Groups.** Named, collapsible groups of related history steps; a bracket across the
+- [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)
+- [ ] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
       always allowed (if the cursor is inside, it moves to the end with no active step,
       as on a background click). A drawing dropped onto an adjacent step groups it.
@@ -1045,7 +1046,6 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 - **Visibility toggles:** show/hide sketches, bodies, constraints, construction,
   dimensions; isolate/opacity as one coherent surface.
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
-- **Timeline groups:** decide which group data is persisted and how group metadata follows undo. Cursor and disclosure behavior are specified in the timeline contract.
 - **Projection grammar:** projection feature, sketch import or view transform.
 - **Disjoint join:** `BOOLEANS.md` leaves it open; M6 says the result must surface rather
   than become a second body. Decide when multi-body/Combine lands.

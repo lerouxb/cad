@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 17;
+export const CURRENT_SCHEMA_VERSION = 18;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -170,6 +170,12 @@ export type Feature =
   | ShellFeature
   | OffsetFaceFeature;
 
+export interface TimelineGroup {
+  id: string;
+  name: string;
+  members: string[];
+}
+
 /**
  * The whole persisted part. Plain JSON only: no kernel handles, no solver
  * output, no class instances. It must survive JSON.stringify -> JSON.parse.
@@ -179,6 +185,7 @@ export interface Doc {
   id: string;
   name: string;
   features: Feature[];
+  groups?: TimelineGroup[];
 }
 
 export function isSketchFeature(feature: Feature): feature is SketchFeature {

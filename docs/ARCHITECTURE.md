@@ -885,3 +885,6 @@ in. Unsupported geometry and kernel features are
 collected in PLAN M9 with current
 workarounds and the upstream SolveSpace/OCCT work each would need.
 
+
+Timeline groups store consecutive step IDs alongside the feature list. The history
+cursor and disclosure state belong to the view. See [ADR 0007](decisions/0007-timeline-groups.md).

@@ -6355,7 +6355,7 @@ export function App() {
   const clearDocument = (): void => {
     endMeasure();
     const current = getState();
-    const next: Doc = { ...current.doc, features: [] };
+    const next: Doc = { ...current.doc, features: [], groups: [] };
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
     faceBoundaryPending.current.clear();
