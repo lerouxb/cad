@@ -58,7 +58,7 @@ export function useTimelineDrag(
           const doc = current();
           const from = doc.features.findIndex((f) => f.id === press!.id);
           const sourceGroup = stepGroup(doc, press.id);
-          let hint = "";
+          let hint: string;
           if (gap.dataset.liftGroup) {
             action = "lift";
             reason = sourceGroup?.id === gap.dataset.liftGroup ? "" : "Choose your group.";
