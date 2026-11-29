@@ -11,6 +11,7 @@ interface SolidBlendPopoverProps {
   max: number;
   edges: readonly EdgeRef[];
   isDraft: boolean;
+  error?: string;
   position: PopoverPosition;
   onMove: (position: PopoverPosition) => void;
   onValue: (value: number) => void;
@@ -31,6 +32,7 @@ export function SolidBlendPopover({
   max,
   edges,
   isDraft,
+  error,
   position,
   onMove,
   onValue,
@@ -66,7 +68,7 @@ export function SolidBlendPopover({
         label: isDraft ? kind : "apply",
         onClick: onApply,
         testId: `${prefix}-apply`,
-        disabled: edgeCount === 0 || !(value > 0),
+        disabled: edgeCount === 0 || !(value > 0) || Boolean(error),
       }}
     >
       <InputRow
@@ -99,6 +101,7 @@ export function SolidBlendPopover({
         sliderTestId={`${prefix}-${valueLabel}-slider`}
         ariaLabel={`${title} ${valueLabel} in millimetres`}
       />
+      {error && <p className="feature-error" role="status" data-testid={`${prefix}-error`}>{error}</p>}
     </StagePopover>
   );
 }

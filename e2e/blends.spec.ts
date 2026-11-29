@@ -132,6 +132,9 @@ test("an impossible fillet radius is a visible error and recovers", async ({
     "7",
   );
 
+  await expect(page.getByTestId("fillet-feature-error")).toContainText("Try a smaller radius");
+  await expect(page.getByTestId("fillet-feature-apply")).toBeDisabled();
+
   // Recovering the radius rebuilds the fillet without another apply.
   await page.getByTestId("fillet-feature-radius").fill("2");
   await expect(step).toHaveAttribute("data-status", "ok");
@@ -142,6 +145,7 @@ test("an impossible fillet radius is a visible error and recovers", async ({
     "data-faces",
     "11",
   );
+  await expect(page.getByTestId("fillet-feature-error")).toHaveCount(0);
   await page.getByTestId("fillet-feature-apply").click();
   expect(errors).toEqual([]);
 });

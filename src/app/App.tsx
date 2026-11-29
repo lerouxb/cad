@@ -2064,6 +2064,11 @@ export function App() {
     }
     return states;
   }, [doc.features, rebuild, activeWorkerStatuses]);
+  const blendError = blendDraft?.mode === "edit" && blendDraft.featureId
+    ? featureStates.get(blendDraft.featureId)?.messages[0]
+    : activeWorkerStatuses.find(status =>
+        blendDraft && status.featureId === `${blendDraft.kind}-draft` && status.status === "error"
+      )?.message;
   const workerDiagnostics = useMemo(
     () =>
       activeWorkerStatuses
@@ -3517,7 +3522,7 @@ export function App() {
 
   const applyBlendDraft = (): void => {
     const draft = blendDraft;
-    if (!draft || draft.edges.length === 0 || !(draft.value > 0)) return;
+    if (!draft || blendError || draft.edges.length === 0 || !(draft.value > 0)) return;
     const current = getState();
     if (draft.mode === "new") {
       const result =
@@ -8575,6 +8580,7 @@ export function App() {
               max={blendValueMax}
               edges={blendDraft.edges}
               isDraft={blendDraft.mode === "new"}
+              error={blendError}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onValue={updateBlendValue}

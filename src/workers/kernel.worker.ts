@@ -74,7 +74,6 @@ import {
   withScope,
   type ClosedWire,
   type Edge,
-  type EvolutionResult,
   type Face,
   type Matrix4x4,
   type PlanarWire,
@@ -376,14 +375,8 @@ function measureTargets(
         length: linear.length,
         centerOfMass: linear.centerOfMass,
       };
-      if (getCurveType(edge) === "CIRCLE") {
-        const radius = circumradius(
-          curvePointAt(edge, 0),
-          curvePointAt(edge, 1 / 3),
-          curvePointAt(edge, 2 / 3),
-        );
-        if (radius !== null) result.radius = radius;
-      }
+      const radius = circularEdgeRadius(edge);
+      if (radius !== null) result.radius = radius;
       return result;
     }
 
@@ -445,6 +438,11 @@ function angleBetween(a: Vec3, b: Vec3): number {
   const dot =
     Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / lengths;
   return (Math.acos(Math.min(1, Math.max(0, dot))) * 180) / Math.PI;
+}
+
+function circularEdgeRadius(edge: Edge): number | null {
+  if (getCurveType(edge) !== "CIRCLE") return null;
+  return circumradius(curvePointAt(edge, 0), curvePointAt(edge, 1 / 3), curvePointAt(edge, 2 / 3));
 }
 
 function circumradius(a: Vec3, b: Vec3, c: Vec3): number | null {
@@ -1152,21 +1150,26 @@ function buildEdgeBlendFeature(
       resolved.push(edge);
     }
 
-    const result: EvolutionResult<ValidSolid> = unwrap(
-      feature.kind === "fillet"
-        ? filletWithEvolution(
-            // `Solid` is the runtime-valid result of the worker's own
-            // builders; the ValidSolid brand is compile-time only.
-            base as ValidSolid,
-            resolved.map((entry) => entry.edge),
-            size,
-          )
-        : chamferWithEvolution(
-            base as ValidSolid,
-            resolved.map((entry) => entry.edge),
-            size,
-          ),
-    );
+    const edges = resolved.map((entry) => entry.edge);
+    const outcome = feature.kind === "fillet"
+      ? filletWithEvolution(base as ValidSolid, edges, size)
+      : chamferWithEvolution(base as ValidSolid, edges, size);
+    if (!outcome.ok) {
+      const { code, message } = outcome.error;
+      if (code === "CHAMFER_FAILED") {
+        const matchingArc = edges.some((edge) => {
+          const radius = circularEdgeRadius(edge);
+          return radius !== null && Math.abs(radius - size) < 1e-6;
+        });
+        const detail = matchingArc ? " A selected arc has the same radius." : "";
+        throw new Error(`The ${size} mm chamfer could not be built.${detail} Try a smaller distance or change the selected edges.`);
+      }
+      if (code === "FILLET_FAILED") {
+        throw new Error(`The ${size} mm fillet could not be built. Try a smaller radius or change the selected edges.`);
+      }
+      throw new Error(message);
+    }
+    const result = outcome.value;
     // OCCT reports an empty evolution for both fillets and chamfers, so
     // `updateRoles` cannot carry the face roles across. Re-derive them from
     // geometry: the adjacent faces are trimmed but keep their surface and
@@ -2408,7 +2411,7 @@ function resolveEdgeOnSolid(
   if ("broken" in a || "broken" in b) {
     return {
       broken:
-        "The selected edge no longer exists on the current body; reselect it or remove the fillet.",
+        "The selected edge no longer exists on this body. Remove it from the selection and pick a replacement.",
     };
   }
   const candidates: Edge[] = [];
@@ -2422,7 +2425,7 @@ function resolveEdgeOnSolid(
   if (candidates.length === 0) {
     return {
       broken:
-        "The selected edge no longer exists on the current body; reselect it or remove the fillet.",
+        "The selected edge no longer exists on this body. Remove it from the selection and pick a replacement.",
     };
   }
   if (candidates.length === 1) {
