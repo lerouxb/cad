@@ -85,7 +85,7 @@ test("the dimensioned example drives an exact solid", async ({ app: page }) => {
   await expect(health).toHaveAttribute("data-bodies", "1");
   await expect(health).toHaveAttribute("data-shells", "1");
   await expect(health).toHaveAttribute("data-valid", "true");
-  await expect(health).toContainText("1 body · 1 shell · watertight");
+  await expect(health).toContainText("1 body · 1 shell · valid B-rep");
 
   await enterSketch(page);
   await expect(page.getByTestId("dof")).toContainText("Fully constrained");

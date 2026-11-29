@@ -82,10 +82,10 @@ test("exports the current body as STL and STEP", async ({ app: page }) => {
   const exportPage = page.getByTestId("export-page");
   await expect(exportPage).toBeVisible();
   await expect(page.getByTestId("export-page-body")).toHaveText(
-    "1 body · watertight",
+    "1 body · 1 shell",
   );
   await expect(page.getByTestId("export-page-checks")).toContainText(
-    "1 shell · no open edges · outward normals",
+    "valid B-rep",
   );
   await expect(page.getByTestId("export-page-checks")).toHaveAttribute(
     "data-valid",

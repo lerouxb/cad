@@ -8214,7 +8214,7 @@ export function App() {
                   {shownMesh.stats.bodies === 1 ? "y" : "ies"} ·{" "}
                   {shownMesh.stats.shells} shell
                   {shownMesh.stats.shells === 1 ? "" : "s"} ·{" "}
-                  {shownMesh.stats.valid ? "watertight" : "invalid"}
+                  {shownMesh.stats.valid ? "valid B-rep" : "invalid B-rep"}
                 </span>
               ) : null}
               {shownMesh ? (

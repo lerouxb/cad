@@ -57,7 +57,7 @@ test("shells the plate with the top face open", async ({ app: page }) => {
   await expect(health).toHaveAttribute("data-bodies", "1");
   await expect(health).toHaveAttribute("data-shells", "1");
   await expect(health).toHaveAttribute("data-valid", "true");
-  await expect(health).toContainText("watertight");
+  await expect(health).toContainText("valid B-rep");
   // The step highlight is the inner/rim faces the shell generated.
   await expect
     .poll(async () =>

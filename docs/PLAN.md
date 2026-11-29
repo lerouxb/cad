@@ -693,7 +693,7 @@ follows; deleting a base face produces a visible, recoverable error.
       area/perimeter, edge length/circular radius, two-target minimum distance and face/
       line angle). The popover is the readout; drawing the measurements *on* the model as
       annotations (mockup 03) is still open.
-- [x] Body health line: `1 body · 1 shell · watertight`, alongside the volume and
+- [x] Body health line: `1 body · 1 shell · valid B-rep`, alongside the volume and
       triangle readouts (mockup 03/05). The worker reports `bodies`, `shells` and BRepCheck
       `valid`; the foot's `body-health` readout exposes them. No raw open-edge count: seam
       edges would be misreported (see AGENTS).
@@ -706,8 +706,7 @@ follows; deleting a base face produces a visible, recoverable error.
       units/scale/triangles/file size, fixed build-volume fit, and STL/STEP actions.
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
-- [ ] Match the export check wording to the measured properties. The watertight,
-      no-open-edges and outward-normals copy currently shares one validity flag.
+- [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
 - [ ] Body appearance (mockup 08): **document data** attached to the body-creating
       feature; only that step owns it. Later join/cut keep the same body/look; the chip
       popover edits it; it round-trips in `.cad` and is an undoable edit.

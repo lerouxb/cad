@@ -93,7 +93,7 @@ export function ExportPopover({
       <div className="feature-row">
         <span className="detail-key">body</span>
         <span className="detail-value" data-testid="export-page-body">
-          {bodyCount} · {healthy ? "watertight" : "invalid"}
+          {bodyCount} · {shellCount}
         </span>
       </div>
       <div className="feature-row">
@@ -137,8 +137,7 @@ export function ExportPopover({
           data-testid="export-page-checks"
           data-valid={stats.valid}
         >
-          {shellCount} ·{" "}
-          {healthy ? "no open edges · outward normals" : "check open edges and normals"}
+          {healthy ? "valid B-rep" : "invalid B-rep"}
         </span>
         {error ? (
           <span className="export-check is-warn" data-testid="export-page-error">
