@@ -3,7 +3,7 @@ import { EXAMPLES } from "../src/core/doc/examples";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
-import { collectErrors, resetExample, test, volume } from "./support/app";
+import { collectErrors, loadExample, resetExample, test, volume } from "./support/app";
 
 /** Pappus: a full revolution of a profile is 2π · area · centroid distance. */
 function revolvedVolume(doc: Doc): number {
@@ -31,6 +31,11 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  // The five capsule cutouts pass through the cabinet. Only the 4 mm of each
+  // tuning knob proud of its face contributes material.
+  "cathedral-radio": (52 * 38 + Math.PI * 26 ** 2 / 2) * 18
+    + 58 * 24 * 4 - 52 * 18 * 2 + 2 * Math.PI * 4.5 ** 2 * 4
+    - 18 * (5 * (2 * 25 + 2 * 29 + 33) + 5 * Math.PI * 2.5 ** 2),
   "revolve-tube": Math.PI * (20 ** 2 - 10 ** 2) * 20,
   "revolve-half": (Math.PI * (20 ** 2 - 10 ** 2) * 20) / 2,
   "revolve-cone": (Math.PI * 10 ** 2 * 10) / 3,
@@ -55,9 +60,7 @@ for (const example of EXAMPLES) {
   }) => {
     const errors = collectErrors(page);
     const doc = example.create();
-    await page.getByTestId("load-example").click();
-    await expect(page.getByTestId("example-menu")).toBeVisible();
-    await page.getByTestId(`example-${example.id}`).click();
+    await loadExample(page, example.id);
 
     await expect(page.getByTestId("example-menu")).toHaveCount(0);
     await expect(page.getByTestId("doc-name")).toHaveText(doc.name);
@@ -70,11 +73,24 @@ for (const example of EXAMPLES) {
       example.id === "revolve-stepped-shaft"
         ? revolvedVolume(doc)
         : EXPECTED_VOLUME[example.id];
+    if (example.id === "spoked-flywheel") {
+      // Each window removes its sketch area through the 5 mm web. The
+      // final broached keyway removes a further small sliver from the hub.
+      const windows = doc.features[2];
+      if (windows?.type !== "sketch") throw new Error("Missing window sketch");
+      const areas = regionsFromSketch(windows.sketch).map(region => region.area);
+      expect(areas).toHaveLength(5);
+      const beforeKey = revolvedVolume(doc) - 5 * areas.reduce((a, b) => a + b, 0);
+      await expect.poll(() => volume(page)).toBeLessThan(beforeKey);
+      await expect.poll(() => volume(page)).toBeGreaterThan(beforeKey - 3 * 2.5 * 16);
+    }
     if (expected !== undefined) {
       await expect.poll(() => volume(page)).toBeCloseTo(expected, -1);
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
+    await expect(page.getByTestId("body-health")).toContainText("1 body · 1 shell · valid B-rep");
+    await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

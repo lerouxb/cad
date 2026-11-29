@@ -85,7 +85,9 @@ is an editable sketcher driving an exact solid:
   extrude from the same sketch, a suppressed mounting-holes cut, a suppressed four-edge
   "Rounded plate" fillet and an alternative suppressed "Beveled plate" chamfer so the
   base body, picking coordinates and volume goldens stay stable). `core/doc/examples.ts`
-  is the example registry behind the header `example` menu: default plate, revolve
+  is the example registry behind the header `example` menu. Four editable workshop
+  parts (radio, chair, flywheel and bishop) lead the menu alongside the default plate.
+  Geometry studies include revolve
   tube/half/cone, a multi-shoulder stepped shaft with an arc groove, D-shaped partial
   boss, blind-hole plate, chamfered plate, top-edge fillet plate, shelled tray and the
   rounded/beveled variants. Each example is plain

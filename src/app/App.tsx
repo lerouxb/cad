@@ -14,7 +14,9 @@ import { copyDocument, createBlankDocument } from "../core/doc/create";
 import { createExampleDocument } from "../core/doc/example";
 import {
   DEFAULT_EXAMPLE_ID,
-  EXAMPLES,
+  WORKSHOP_PARTS,
+  GEOMETRY_STUDIES,
+  type ExampleDefinition,
   createExampleDocumentById,
 } from "../core/doc/examples";
 import {
@@ -6361,6 +6363,20 @@ export function App() {
     scrollTimelineToEnd();
   };
 
+  const exampleMenuItem = (example: ExampleDefinition) => (
+    <button
+      key={example.id}
+      className="example-item"
+      type="button"
+      role="menuitem"
+      onClick={() => loadExample(example.id)}
+      data-testid={`example-${example.id}`}
+    >
+      <span className="example-name">{example.label}</span>
+      <span className="example-note">{example.description}</span>
+    </button>
+  );
+
   const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
     endMeasure();
     setExampleMenuOpen(false);
@@ -7497,19 +7513,11 @@ export function App() {
                 aria-label="Examples"
                 data-testid="example-menu"
               >
-                {EXAMPLES.map((example) => (
-                  <button
-                    key={example.id}
-                    className="example-item"
-                    type="button"
-                    role="menuitem"
-                    onClick={() => loadExample(example.id)}
-                    data-testid={`example-${example.id}`}
-                  >
-                    <span className="example-name">{example.label}</span>
-                    <span className="example-note">{example.description}</span>
-                  </button>
-                ))}
+                {WORKSHOP_PARTS.map(exampleMenuItem)}
+                <details className="example-studies">
+                  <summary className="text-action">Geometry studies</summary>
+                  {GEOMETRY_STUDIES.map(exampleMenuItem)}
+                </details>
               </div>
             ) : null}
           </div>

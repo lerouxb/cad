@@ -91,7 +91,10 @@ selection/dimension inspector; there is no permanent sidebar.
   with a summary + `cancel`/`apply` footer, click to edit, double-click to rename, and
   per-feature status/diagnostics. **New sketch** is added from the timeline `+ sketch`
   support popover; **extrude** on the selected sketch starts a draft with no profile
-  selected and only creates the history feature when applied. The built-in example
+  selected and only creates the history feature when applied. The header’s **example** menu
+  opens a cathedral radio, cantilever chair, spoked flywheel or chess bishop. Open a part
+  and walk its timeline to see how it was made. **Geometry studies** holds the individual
+  operation examples. The default plate
   includes a second **Mounting holes** sketch
   with a suppressed through-all cut, plus a suppressed **Center pin** extrude that reuses
   the original sketch's hole region — unsuppress either to see the holes or the cylinder.

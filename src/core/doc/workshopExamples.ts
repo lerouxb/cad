@@ -1,0 +1,261 @@
+import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
+import { regionsFromSketch } from "../sketch/loops";
+import type { Sketch } from "../sketch/types";
+import type { Vec2 } from "../types";
+import { createExtrudeFeature, createRevolveFeature, createSketchFeature } from "./create";
+import { CURRENT_SCHEMA_VERSION, type Doc, type ExtrudeFeature, type WorldPlane } from "./types";
+
+type Segment = Vec2 | { via: Vec2; to: Vec2 };
+
+/** Trace a closed outline in sketch coordinates, keeping curved edges exact. */
+function outline(start: Vec2, segments: Segment[], sketch = emptySketch()): Sketch {
+  let previous = start;
+  for (const segment of segments) {
+    if ("via" in segment) {
+      sketch = addArc(sketch, { point: previous }, { point: segment.to }, segment.via);
+      previous = segment.to;
+    } else {
+      sketch = addPolyline(sketch, [{ point: previous }, { point: segment }], false);
+      previous = segment;
+    }
+  }
+  if (previous[0] !== start[0] || previous[1] !== start[1]) {
+    sketch = addPolyline(sketch, [{ point: previous }, { point: start }], false);
+  }
+  return sketch;
+}
+
+function materialRegions(sketch: Sketch): string[] {
+  return regionsFromSketch(sketch)
+    .filter((region) => region.kind === "material")
+    .map((region) => region.id);
+}
+
+function pad(
+  sketch: Sketch,
+  plane: WorldPlane,
+  profileName: string,
+  stepName: string,
+  height: number,
+  options: Partial<Pick<ExtrudeFeature, "operation" | "symmetric" | "end">> = {},
+) {
+  const profile = createSketchFeature(sketch, {
+    name: profileName,
+    support: { kind: "world", plane },
+  });
+  return [
+    profile,
+    {
+      ...createExtrudeFeature(profile.id, { name: stepName, height }),
+      regions: materialRegions(sketch),
+      ...options,
+    },
+  ] as const;
+}
+
+function turn(sketch: Sketch, profileName: string, stepName: string) {
+  const profile = createSketchFeature(sketch, {
+    name: profileName,
+    support: { kind: "world", plane: "XZ" },
+  });
+  return [
+    profile,
+    {
+      ...createRevolveFeature(profile.id, {
+        name: stepName,
+        axis: { kind: "reference", axis: "y" },
+      }),
+      regions: materialRegions(sketch),
+    },
+  ] as const;
+}
+
+export function cathedralRadio(): Doc {
+  const cabinet = outline([-26, 2], [[26, 2], [26, 40], { via: [0, 66], to: [-26, 40] }]);
+  let grille = emptySketch();
+  for (const x of [-16, -8, 0, 8, 16]) {
+    const crown = 57 - Math.abs(x) / 2;
+    const r = 2.5;
+    grille = outline(
+      [x + r, 24],
+      [
+        [x + r, crown],
+        { via: [x, crown + r], to: [x - r, crown] },
+        [x - r, 24],
+        { via: [x, 24 - r], to: [x + r, 24] },
+      ],
+      grille,
+    );
+  }
+  const plinth = outline(
+    [-29, -21],
+    [
+      [29, -21],
+      [29, 3],
+      [-29, 3],
+    ],
+  );
+  let knobs = addCircle(emptySketch(), { point: [-15, 13] }, 4.5);
+  knobs = addCircle(knobs, { point: [15, 13] }, 4.5);
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-cathedral-radio",
+    name: "Cathedral radio",
+    features: [
+      ...pad(cabinet, "XZ", "Arched cabinet", "Cabinet depth", 18),
+      ...pad(plinth, "XY", "Footprint", "Stepped plinth", 4, { operation: "join" }),
+      ...pad(grille, "XZ", "Five organ pipes", "Pierce the grille", 18, {
+        operation: "cut",
+        end: "throughAll",
+      }),
+      ...pad(knobs, "XZ", "Twin dials", "Tuning knobs", 22, { operation: "join" }),
+    ],
+  };
+}
+
+export function cantileverChair(): Doc {
+  // Concentric pairs of bends leave a 3 mm ribbon from the runner to the seat.
+  const k = Math.SQRT1_2;
+  const side = outline(
+    [18, 0],
+    [
+      [-12, 0],
+      { via: [-12 - 9 * k, 9 - 9 * k], to: [-21, 9] },
+      [-21, 17],
+      { via: [-13 - 8 * k, 17 + 8 * k], to: [-13, 25] },
+      [11, 25],
+      { via: [14.5, 26], to: [16, 29] },
+      [21, 50],
+      [24, 49.3],
+      [19, 28.3],
+      { via: [16, 23.5], to: [11, 22] },
+      [-13, 22],
+      { via: [-13 - 5 * k, 17 + 5 * k], to: [-18, 17] },
+      [-18, 9],
+      { via: [-12 - 6 * k, 9 - 6 * k], to: [-12, 3] },
+      [18, 3],
+    ],
+  );
+  const handle = outline(
+    [-7, 41],
+    [[7, 41], { via: [9, 43], to: [7, 45] }, [-7, 45], { via: [-9, 43], to: [-7, 41] }],
+  );
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-ribbon-chair",
+    name: "Cantilever chair",
+    features: [
+      ...pad(side, "XZ", "Bent ribbon", "Seat width", 33, { symmetric: true }),
+      ...pad(handle, "YZ", "Carry slot", "Pierce the backrest", 3, {
+        operation: "cut",
+        end: "throughAll",
+      }),
+    ],
+  };
+}
+
+function polar(radius: number, degrees: number): Vec2 {
+  const angle = (degrees * Math.PI) / 180;
+  return [radius * Math.cos(angle), radius * Math.sin(angle)];
+}
+
+export function flywheel(): Doc {
+  // A single turned section establishes the heavy rim, thin web and bored hub.
+  const blank = outline(
+    [4, -8],
+    [
+      [10, -8],
+      [10, -2.5],
+      [28, -2.5],
+      [28, -6],
+      [33, -6],
+      [35, -4],
+      [35, 4],
+      [33, 6],
+      [28, 6],
+      [28, 2.5],
+      [10, 2.5],
+      [10, 8],
+      [4, 8],
+    ],
+  );
+  let windows = emptySketch();
+  for (let i = 0; i < 5; i++) {
+    const a = i * 72;
+    windows = outline(
+      polar(12, a),
+      [
+        polar(25, a + 13),
+        polar(27, a + 35),
+        polar(25, a + 57),
+        polar(12, a + 44),
+        polar(11, a + 22),
+      ],
+      windows,
+    );
+  }
+  const key = outline(
+    [-1.5, 3],
+    [
+      [1.5, 3],
+      [1.5, 5.5],
+      [-1.5, 5.5],
+    ],
+  );
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-spoked-flywheel",
+    name: "Spoked flywheel",
+    features: [
+      ...turn(blank, "Rim and hub section", "Turn the blank"),
+      ...pad(windows, "XY", "Five swept windows", "Open the spokes", 5, {
+        operation: "cut",
+        end: "throughAll",
+      }),
+      ...pad(key, "XY", "Keyway", "Broach the bore", 16, { operation: "cut", end: "throughAll" }),
+    ],
+  };
+}
+
+export function bishop(): Doc {
+  const section = outline(
+    [0, 0],
+    [
+      [14, 0],
+      [15, 2],
+      [15, 4],
+      { via: [14, 6], to: [11, 7] },
+      [11, 9],
+      [12, 10],
+      [12, 12],
+      [10, 13],
+      { via: [6.2, 23], to: [5.8, 33] },
+      [9, 34.5],
+      [9, 36.5],
+      [6.2, 38],
+      { via: [9, 44], to: [6.8, 51] },
+      [2, 57],
+      { via: [2.4, 59], to: [0, 61] },
+    ],
+  );
+  const mitre = outline(
+    [-2, 43],
+    [
+      [0.2, 42],
+      [12, 59],
+      [9.8, 60],
+    ],
+  );
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-mitre-bishop",
+    name: "Mitre bishop",
+    features: [
+      ...turn(section, "Foot, collar and crown", "Turn the bishop"),
+      ...pad(mitre, "XZ", "Diagonal notch", "Slit the mitre", 20, {
+        operation: "cut",
+        end: "throughAll",
+      }),
+    ],
+  };
+}

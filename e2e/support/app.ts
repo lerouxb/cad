@@ -86,7 +86,9 @@ export async function loadExample(
   id: string = "plate",
 ): Promise<void> {
   await page.getByTestId("load-example").click();
-  await page.getByTestId(`example-${id}`).click();
+  const item = page.getByTestId(`example-${id}`);
+  if (!(await item.isVisible())) await page.getByText("Geometry studies", { exact: true }).click();
+  await item.click();
 }
 
 /** Set a range input the way a user would, through React's onChange. */

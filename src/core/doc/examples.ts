@@ -19,7 +19,13 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
+import { bishop, cantileverChair, cathedralRadio, flywheel } from "./workshopExamples";
+
 export type ExampleId =
+  | "cathedral-radio"
+  | "cantilever-chair"
+  | "spoked-flywheel"
+  | "mitre-bishop"
   | "plate"
   | "revolve-tube"
   | "revolve-half"
@@ -279,13 +285,20 @@ function blindHoleDocument(): Doc {
   };
 }
 
-export const EXAMPLES: readonly ExampleDefinition[] = [
+export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
+  { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
+  { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
+  { id: "spoked-flywheel", label: "Spoked flywheel", description: "Five swept spokes connect a keyed hub to a turned rim", create: flywheel },
+  { id: "mitre-bishop", label: "Mitre bishop", description: "Turn a chess piece, then slit its crown on the diagonal", create: bishop },
   {
     id: "plate",
     label: "Plate",
     description: "The default dimensioned plate with a central through hole",
     create: createExampleDocument,
   },
+];
+
+export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
   {
     id: "revolve-tube",
     label: "Revolve tube",
@@ -452,6 +465,8 @@ export const EXAMPLES: readonly ExampleDefinition[] = [
       ),
   },
 ];
+
+export const EXAMPLES = [...WORKSHOP_PARTS, ...GEOMETRY_STUDIES];
 
 export function createExampleDocumentById(id: string): Doc {
   const example =

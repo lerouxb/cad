@@ -2404,7 +2404,7 @@ body {
   align-items: center;
 }
 
-.example-menu {
+.file-menu.example-menu {
   left: 0;
   right: auto;
   min-width: 320px;
@@ -2424,6 +2424,21 @@ body {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+}
+
+.example-studies {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+
+.example-studies summary {
+  cursor: pointer;
+  display: list-item;
+}
+
+.example-studies .example-item {
+  width: 100%;
+  margin-top: 6px;
 }
 
 .example-item:hover {
