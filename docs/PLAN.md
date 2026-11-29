@@ -148,6 +148,11 @@ rebuild exist; they are tracked at the top of M3.
       moved the same helpers into that popover.
 - [x] `regionId = hash(sorted outer + direct-hole curve ids)`; stable across dimension
       edits and invalidated when a boundary changes
+- [ ] Preserve profile selection when the solver nudges a shared arc endpoint.
+      While building the radio grille, a near-endpoint intersection gave an unsplit
+      curve a split-piece ID. On rebuild, only a subset of the selected slots
+      survived. Cover the multi-slot cut before and after solving, including
+      saved documents whose region IDs already contain the split-piece hash.
 - [x] Multiple regions per extrude. The worker extrudes each region and fuses the solids
       (`fuseAll`), so disjoint regions become one body
 - [x] Deeper nesting: a hole can contain an island, which is a separate depth-2 region
