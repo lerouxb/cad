@@ -353,3 +353,18 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("body-pick")).toHaveCount(0);
 });
+
+test("wheel zoom redraws a settled model with the pointer stationary", async ({ app: page }) => {
+  await fitView(page);
+  const canvas = page.locator("canvas.viewport-canvas");
+  await canvas.hover({ position: { x: 350, y: 150 } });
+  const distance = () => canvas.evaluate(node => {
+    const [x, y, z, tx, ty, tz] = node.dataset.camera!.split(",").map(Number);
+    return Math.hypot(x! - tx!, y! - ty!, z! - tz!);
+  });
+  const fitted = await distance();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(distance).toBeLessThan(fitted);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(distance).toBeCloseTo(fitted, 2);
+});

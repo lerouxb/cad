@@ -1507,3 +1507,27 @@ test("trims a split segment and rebuilds the profile", async ({ app: page }) => 
 
   expect(errors).toEqual([]);
 });
+
+test("wheel events between sketch paints accumulate around the pointer", async ({ app: page }) => {
+  await enterSketch(page);
+  const sketch = page.locator("svg.sketch-canvas");
+  const before = await sketch.evaluate((svg: SVGSVGElement) => {
+    const rect = svg.getBoundingClientRect();
+    const clientX = Math.round(rect.left + rect.width * 0.37);
+    const clientY = Math.round(rect.top + rect.height * 0.63);
+    const world = new DOMPoint(clientX, clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    const width = svg.viewBox.baseVal.width;
+    for (let index = 0; index < 4; index++) {
+      svg.dispatchEvent(new WheelEvent("wheel", { deltaY: -40, clientX, clientY, cancelable: true }));
+    }
+    return { width, x: world.x, y: world.y, clientX, clientY };
+  });
+  await expect.poll(() => sketch.evaluate((svg: SVGSVGElement) => svg.viewBox.baseVal.width))
+    .toBeCloseTo(before.width * Math.exp(-160 * 0.0015), 3);
+  const after = await sketch.evaluate((svg: SVGSVGElement, point) => {
+    const screen = new DOMPoint(point.x, point.y).matrixTransform(svg.getScreenCTM()!);
+    return { x: screen.x, y: screen.y };
+  }, before);
+  expect(after.x).toBeCloseTo(before.clientX, 2);
+  expect(after.y).toBeCloseTo(before.clientY, 2);
+});

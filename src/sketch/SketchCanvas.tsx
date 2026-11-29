@@ -241,7 +241,6 @@ export function SketchCanvas({
   const [viewBox, setViewBox] = useState<ViewBox>(() =>
     originCenteredView(sketch, radii),
   );
-  const viewBoxRef = useRef(viewBox);
   const dragRef = useRef<string | null>(null);
   const lineDragRef = useRef<{
     lineId: string;
@@ -423,10 +422,6 @@ export function SketchCanvas({
     gridStep === "auto" ? niceGridStep(gridScale) : gridStep;
 
   useEffect(() => {
-    viewBoxRef.current = viewBox;
-  }, [viewBox]);
-
-  useEffect(() => {
     onGridStepResolved?.(effectiveGridStep);
     onGridScaleResolved?.(effectiveGridStep * scale);
   }, [effectiveGridStep, scale, onGridStepResolved, onGridScaleResolved]);
@@ -511,7 +506,12 @@ export function SketchCanvas({
       const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(
         matrix.inverse(),
       );
-      const box = viewBoxRef.current;
+      // The CTM describes the painted box. Convert the pointer to fractions so
+      // consecutive wheel events can compose against React's pending box.
+      const painted = svg.viewBox.baseVal;
+      if (!painted.width || !painted.height) return;
+      const anchorX = (cursor.x - painted.x) / painted.width;
+      const anchorY = (cursor.y - painted.y) / painted.height;
       // Trackpad pinch arrives as ctrl+wheel with small pixel deltas. Mouse
       // wheels send much larger deltas, so clamp the pinch case instead of
       // making one notch jump several zoom levels.
@@ -522,13 +522,11 @@ export function SketchCanvas({
         ? Math.max(-30, Math.min(30, rawDelta))
         : rawDelta;
       const factor = Math.exp(delta * (event.ctrlKey ? 0.006 : 0.0015));
-      const w = clamp(box.w * factor, 5, 600);
-      const h = box.h * (w / box.w);
-      setViewBox({
-        x: cursor.x - ((cursor.x - box.x) * w) / box.w,
-        y: cursor.y - ((cursor.y - box.y) * h) / box.h,
-        w,
-        h,
+      setViewBox(box => {
+        const w = clamp(box.w * factor, 5, 600);
+        if (w === box.w) return box;
+        const h = box.h * (w / box.w);
+        return { x: box.x + anchorX * (box.w - w), y: box.y + anchorY * (box.h - h), w, h };
       });
     };
 

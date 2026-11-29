@@ -316,6 +316,7 @@ export class Viewport {
     this.canvas.dataset.angleHandleOpposite = "";
 
     this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.addEventListener("change", this.onCameraChange);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
     this.controls.rotateSpeed = 0.8;
@@ -1357,6 +1358,7 @@ export class Viewport {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.controls.removeEventListener("change", this.onCameraChange);
     this.controls.dispose();
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
@@ -2699,6 +2701,12 @@ export class Viewport {
     this.canvas.dataset.featureFaces = "0";
     this.canvas.dataset.featureTriangles = "0";
   }
+
+  // Wheel dolly updates the camera inside the DOM event. By the next frame
+  // OrbitControls can already be settled, so its change must invalidate the view.
+  private onCameraChange = (): void => {
+    this.dirty = true;
+  };
 
   /**
    * Render on demand instead of at a constant 60 fps: OrbitControls with
