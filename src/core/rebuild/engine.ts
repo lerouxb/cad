@@ -762,6 +762,8 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
+const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace"]);
+
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
   kind: "fillet" | "chamfer",
@@ -802,14 +804,7 @@ function evaluateEdgeBlend(
   // An edge blend consumes the current body. There is no separate document
   // dependency for the body, so check the evaluated prefix instead.
   const hasBody = [...byId.values()].some(
-    (result) =>
-      result.status === "ok" &&
-      (result.output?.kind === "extrude" ||
-        result.output?.kind === "revolve" ||
-        result.output?.kind === "fillet" ||
-        result.output?.kind === "chamfer" ||
-        result.output?.kind === "shell" ||
-        result.output?.kind === "offsetFace"),
+    result => result.status === "ok" && result.output && solidKinds.has(result.output.kind),
   );
   if (!hasBody) {
     return {
@@ -860,12 +855,7 @@ function evaluateEdgeBlend(
         ],
       };
     }
-    if (
-      source.output?.kind !== "extrude" &&
-      source.output?.kind !== "revolve" &&
-      source.output?.kind !== "fillet" &&
-      source.output?.kind !== "chamfer"
-    ) {
+    if (!source.output || !solidKinds.has(source.output.kind)) {
       return {
         ...base,
         status: "error",
@@ -922,14 +912,6 @@ function evaluateOffsetFace(
     };
   }
 
-  const solidKinds = new Set([
-    "extrude",
-    "revolve",
-    "fillet",
-    "chamfer",
-    "shell",
-    "offsetFace",
-  ]);
   const hasBody = [...byId.values()].some(
     (result) => result.status === "ok" && result.output && solidKinds.has(result.output.kind),
   );

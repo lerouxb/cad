@@ -7,10 +7,12 @@ import {
 } from "./support/app";
 import {
   addVisibleEdges,
+  modelScreenPoint,
   fitView,
   waitForCameraSettled,
 } from "./support/model";
 import type { EdgeRefLike } from "./support/model";
+import { createExampleDocumentById } from "../src/core/doc/examples";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 
 test.beforeEach(async ({ app: page }) => {
@@ -132,6 +134,7 @@ test("an impossible fillet radius is a visible error and recovers", async ({
     "7",
   );
 
+  await expect(page.locator('[data-testid^="fillet-reselect-edge-"]')).toHaveCount(0);
   await expect(page.getByTestId("fillet-feature-error")).toContainText("Try a smaller radius");
   await expect(page.getByTestId("fillet-feature-apply")).toBeDisabled();
 
@@ -269,3 +272,48 @@ test("creates a chamfer from selected edges with a live preview", async ({
   );
   expect(errors).toEqual([]);
 });
+
+for (const kind of ["fillet", "chamfer"] as const) {
+  test(`repairs one lost ${kind} edge and Cancel restores its inputs`, async ({ app: page }) => {
+    const doc = createExampleDocumentById(kind === "chamfer" ? "beveled-plate" : "rounded-plate");
+    const feature = doc.features.find(f => f.type === kind);
+    if (feature?.type !== kind) throw new Error("Missing blend");
+    // Fillet: a vanished role on a healthy source. Chamfer: a suppressed source.
+    const edge = structuredClone(feature.edges[1]!);
+    const face = edge.faces[0];
+    const pin = doc.features.find(f => f.name === "Center pin")!;
+    edge.faces[0] = { ...face, source: kind === "chamfer" ? pin.id : face.source,
+      role: "vanished", hint: { entityType: "face", normal: [0.6, 0, 0.8] } };
+    feature.edges[1] = edge;
+    await page.getByTestId("file-open-input").setInputFiles({
+      name: "Repair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+    });
+    const step = page.locator(`[data-feature-id="${feature.id}"]`);
+    await step.click();
+    const list = page.getByTestId(`${kind}-feature-edge-list`);
+    const replace = page.getByTestId(`${kind}-reselect-edge-1`);
+    const apply = page.getByTestId(`${kind}-feature-apply`);
+    await expect(list.locator(".selection-item").filter({ hasText: "lost" })).toHaveCount(1);
+    await expect(apply).toBeDisabled();
+    await replace.click();
+    await page.keyboard.press("Escape");
+    await expect(replace).toHaveText("reselect");
+    const repair = async () => {
+      await replace.click();
+      await fitView(page);
+      const mid = await modelScreenPoint(page, edge.hint.midpoint!);
+      await page.mouse.click(mid.x, mid.y);
+      await expect(step).toHaveAttribute("data-status", "ok");
+      await expect(list).toHaveAttribute("data-count", "4");
+      await expect(list).not.toContainText("lost");
+    };
+    await repair();
+    await page.getByTestId(`${kind}-feature-cancel`).click();
+    await step.click();
+    await expect(replace).toBeVisible();
+    await repair();
+    await apply.click();
+    const removed = kind === "fillet" ? filletRemoved(4, 12) : 4 * 4 * 4 / 2 * 12;
+    await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume() - removed, -1);
+  });
+}

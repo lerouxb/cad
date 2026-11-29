@@ -259,6 +259,8 @@ export interface FeatureBuildStatus {
   message?: string;
   /** Shell openings that could not be resolved on the input solid. */
   missingFaceKeys?: string[];
+  /** Stored blend edges that do not resolve uniquely on the input solid. */
+  missingEdgeKeys?: string[];
   /** Retained worker solid available for a timeline drawing. */
   drawingKey?: string;
 }

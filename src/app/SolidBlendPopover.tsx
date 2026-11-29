@@ -10,6 +10,9 @@ interface SolidBlendPopoverProps {
   /** Adaptive quick-adjust ceiling from the selected edges and body. */
   max: number;
   edges: readonly EdgeRef[];
+  missing: ReadonlySet<string>;
+  replacing?: string;
+  onReselect: (key: string) => void;
   isDraft: boolean;
   error?: string;
   position: PopoverPosition;
@@ -31,6 +34,9 @@ export function SolidBlendPopover({
   value,
   max,
   edges,
+  missing,
+  replacing,
+  onReselect,
   isDraft,
   error,
   position,
@@ -57,7 +63,7 @@ export function SolidBlendPopover({
       testId={`${prefix}-popover`}
       position={position}
       onMove={onMove}
-      hint="click edges in the model to add or remove them"
+      hint={replacing ? "click a replacement edge in the model" : "click edges in the model to add or remove them"}
       summary={summary}
       cancel={{
         label: "cancel",
@@ -68,7 +74,7 @@ export function SolidBlendPopover({
         label: isDraft ? kind : "apply",
         onClick: onApply,
         testId: `${prefix}-apply`,
-        disabled: edgeCount === 0 || !(value > 0) || Boolean(error),
+        disabled: edgeCount === 0 || !(value > 0) || Boolean(error) || missing.size > 0 || Boolean(replacing),
       }}
     >
       <InputRow
@@ -77,14 +83,22 @@ export function SolidBlendPopover({
         valueTestId={`${prefix}-edges`}
       />
       <PickList
-        rows={edges.map((edge, index) => ({
-          id: edgeRefKey(edge),
-          label: `Edge ${index + 1}`,
-          detail:
-            edge.hint.length === undefined
-              ? "—"
-              : `${formatLength(edge.hint.length)} mm`,
-        }))}
+        rows={edges.map((edge, index) => {
+          const key = edgeRefKey(edge);
+          const lost = missing.has(key);
+          const length = edge.hint.length === undefined ? "—" : `${formatLength(edge.hint.length)} mm`;
+          return {
+            id: key,
+            label: `Edge ${index + 1}`,
+            detail: lost ? `lost · ${length}` : length,
+            action: lost ? {
+              label: replacing === key ? "cancel pick" : "reselect",
+              active: replacing === key,
+              onClick: () => onReselect(key),
+              testId: `${kind}-reselect-edge-${index}`,
+            } : undefined,
+          };
+        })}
         onRemove={onRemoveEdge}
         removeTestId={`${kind}-remove-edge`}
         testId={`${prefix}-edge-list`}

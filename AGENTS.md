@@ -284,7 +284,7 @@ docs/
   cancels a model form (the project form included). Summary is `value · input` for
   modifications and `size · operation · input` for booleans. A lost revolve axis is named
   `lost · line removed` and re-picked. A shell marks each lost opening and offers
-  Reselect in its row. Offset and blend inputs still use remove and re-pick.
+  Reselect in its row. Fillets and chamfers offer the same repair for each lost edge. Offset faces still use remove and re-pick.
   The new-sketch support row uses Pick for a model face, world plane or named datum.
 - **Offset faces v1.5 is planar/prismatic plus cylindrical-with-planar-caps.**
   `docs/showcase/OFFSET_FACES.md` is the contract. `OffsetFaceFeature` (schema v13) stores

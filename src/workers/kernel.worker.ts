@@ -104,7 +104,7 @@ import type {
   ProfileLoop,
   TopoRef,
 } from "../core/kernel/protocol";
-import { faceRefKey } from "../core/kernel/protocol";
+import { faceRefKey, edgeRefKey } from "../core/kernel/protocol";
 import {
   offsetBlindCapMessage,
   offsetSealedCylinderMessage,
@@ -531,7 +531,7 @@ function buildFeatures(features: KernelFeature[]): {
             ? buildShellFeature(feature, base, baseRoles)
             : feature.kind === "offsetFace"
               ? buildOffsetFaceFeature(feature, base, baseRoles)
-              : buildEdgeBlendFeature(feature, base, baseRoles);
+              : buildEdgeBlendFeature(feature, base, baseRoles, statuses);
         if (feature.kind === "offsetFace" && feature.preview) {
           diff = buildOffsetDiff(base, result.solid);
         }
@@ -558,7 +558,7 @@ function buildFeatures(features: KernelFeature[]): {
           status: "error",
           cached: false,
           message: errorMessage(error),
-          ...(error instanceof MissingShellFaces ? { missingFaceKeys: error.keys } : {}),
+          ...(error instanceof UnresolvedInputs ? error.inputs : {}),
         });
       }
       continue;
@@ -1161,6 +1161,7 @@ function buildEdgeBlendFeature(
   feature: KernelEdgeBlendFeature,
   base: Solid,
   baseRoles: RoleTable,
+  upstream: readonly FeatureBuildStatus[],
 ): { solid: Solid; roles: RoleTable } {
   const size = feature.kind === "fillet" ? feature.radius : feature.distance;
   if (!Number.isFinite(size) || size <= 0) {
@@ -1174,10 +1175,18 @@ function buildEdgeBlendFeature(
 
   const resolved: ResolvedEdge[] = [];
   try {
+    const missing: string[] = [];
     for (const ref of feature.edges) {
+      if (ref.faces.some(face => upstream.some(step => step.featureId === face.source && step.status !== "ok"))) {
+        missing.push(edgeRefKey(ref));
+        continue;
+      }
       const edge = resolveEdgeOnSolid(base, baseRoles, ref);
-      if ("broken" in edge) throw new Error(edge.broken);
-      resolved.push(edge);
+      if ("broken" in edge) missing.push(edgeRefKey(ref));
+      else resolved.push(edge);
+    }
+    if (missing.length) {
+      throw new UnresolvedInputs("Reselect or remove each unresolved edge on the input body.", { missingEdgeKeys: missing });
     }
 
     const edges = resolved.map((entry) => entry.edge);
@@ -2295,12 +2304,13 @@ function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
 
-class MissingShellFaces extends Error {
-  readonly keys: string[];
+type MissingInputs = Pick<FeatureBuildStatus, "missingFaceKeys" | "missingEdgeKeys">;
 
-  constructor(keys: string[]) {
-    super("A shell opening is missing on the input body. Reselect or remove each lost face.");
-    this.keys = keys;
+class UnresolvedInputs extends Error {
+  readonly inputs: MissingInputs;
+  constructor(message: string, inputs: MissingInputs) {
+    super(message);
+    this.inputs = inputs;
   }
 }
 
@@ -2330,7 +2340,9 @@ function buildShellFeature(
     if ("broken" in resolved) missing.push(faceRefKey(ref));
     else openFaces.push(resolved.face as Face);
   }
-  if (missing.length) throw new MissingShellFaces(missing);
+  if (missing.length) throw new UnresolvedInputs(
+    "A shell opening is missing on the input body. Reselect or remove each lost face.", { missingFaceKeys: missing },
+  );
 
   const result = unwrap(
     shellWithEvolution(base as ValidSolid, openFaces, thickness),

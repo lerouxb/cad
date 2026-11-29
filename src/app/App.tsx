@@ -114,6 +114,7 @@ import {
 } from "../core/doc/types";
 import { extrudeParams, selectExtrudeRegions } from "../core/features/extrude";
 import { revolveProfileError } from "../core/features/revolve";
+import { replacePickedInput } from "./pickRecovery";
 import { KernelClient } from "../core/kernel/client";
 import type {
   BodyMesh,
@@ -394,6 +395,7 @@ function insertDraftRevolve(doc: Doc, draft: RevolveDraft) {
  * and `cancel` restores its baseline.
  */
 interface BlendDraft {
+  replaceEdgeKey?: string;
   kind: "fillet" | "chamfer";
   mode: "new" | "edit";
   featureId: string | null;
@@ -2034,13 +2036,21 @@ export function App() {
     : activeWorkerStatuses.find(status =>
         blendDraft && status.featureId === `${blendDraft.kind}-draft` && status.status === "error"
       )?.message;
+  const sourceUnavailable = (id: string) => {
+    const source = featureStates.get(id);
+    return Boolean(rebuild && (!source?.result || source.status === "skipped" || source.status === "error"));
+  };
+  const blendStatusId = blendDraft?.mode === "new" ? `${blendDraft.kind}-draft` : blendDraft?.featureId;
+  const missingBlendEdges = new Set(activeWorkerStatuses.find(status => status.featureId === blendStatusId)?.missingEdgeKeys);
+  for (const edge of blendDraft?.edges ?? []) {
+    if (edge.faces.some(face => sourceUnavailable(face.source))) missingBlendEdges.add(edgeRefKey(edge));
+  }
   const shellStatusId = shellDraft?.mode === "new" ? "shell-draft" : shellDraft?.featureId;
   const missingShellFaces = new Set(
     activeWorkerStatuses.find(status => status.featureId === shellStatusId)?.missingFaceKeys,
   );
   for (const face of shellDraft?.faces ?? []) {
-    const source = featureStates.get(face.source);
-    if (rebuild && (!source?.result || source.status === "skipped" || source.status === "error")) {
+    if (sourceUnavailable(face.source)) {
       missingShellFaces.add(faceRefKey(face));
     }
   }
@@ -2476,7 +2486,7 @@ export function App() {
 
   const updateBlendEdges = (edges: EdgeRef[]): void => {
     if (!blendDraft) return;
-    setBlendDraft({ ...blendDraft, edges });
+    setBlendDraft({ ...blendDraft, edges, replaceEdgeKey: undefined });
     const picks = edges.map(edgeBodyPick);
     setEdgeSelection(picks);
     viewportRef.current?.setEdgeSelection(picks);
@@ -2491,6 +2501,12 @@ export function App() {
         commit({ doc: next, solved: current.solved, solvedFor: current.solvedFor });
       }
     }
+  };
+
+  const replaceBlendEdge = (edge: EdgeRef): void => {
+    if (!blendDraft?.replaceEdgeKey) return;
+    const next = replacePickedInput(blendDraft.edges, blendDraft.replaceEdgeKey, edge, edgeRefKey);
+    if (next) updateBlendEdges(next);
   };
 
   /** Open the shell feature form; edits commit live like the blend form. */
@@ -2612,9 +2628,8 @@ export function App() {
 
   const replaceShellOpening = (face: TopoRef): void => {
     if (!shellDraft?.replaceFaceKey) return;
-    if (shellDraft.faces.some(item => faceRefKey(item) === faceRefKey(face))) return;
-    updateShellFaces(shellDraft.faces.map(item =>
-      faceRefKey(item) === shellDraft.replaceFaceKey ? face : item));
+    const next = replacePickedInput(shellDraft.faces, shellDraft.replaceFaceKey, face, faceRefKey);
+    if (next) updateShellFaces(next);
   };
 
   const applyShellDraft = (): void => {
@@ -3248,6 +3263,10 @@ export function App() {
         return;
       }
 
+      if (blendDraft?.replaceEdgeKey) {
+        replaceBlendEdge(ref);
+        return;
+      }
       const key = edgeRefKey(ref);
       const selected = edgeSelection.some(
         (item) =>
@@ -3461,6 +3480,10 @@ export function App() {
         sourceKnown(pick.edgeRef.faces[1].source),
     );
     if (usable.length === 0) return;
+    if (blendDraft?.replaceEdgeKey) {
+      if (usable.length === 1) replaceBlendEdge(usable[0]!.edgeRef);
+      return;
+    }
     if (projectDraft) {
       const merged = new Map<string, EdgeRef>();
       if (additive) {
@@ -3528,7 +3551,7 @@ export function App() {
 
   const applyBlendDraft = (): void => {
     const draft = blendDraft;
-    if (!draft || blendError || draft.edges.length === 0 || !(draft.value > 0)) return;
+    if (!draft || blendError || missingBlendEdges.size || draft.replaceEdgeKey || draft.edges.length === 0 || !(draft.value > 0)) return;
     const current = getState();
     if (draft.mode === "new") {
       const result =
@@ -6679,6 +6702,10 @@ export function App() {
           cancelProjectDraft();
           return;
         }
+        if (blendDraft?.replaceEdgeKey) {
+          setBlendDraft({ ...blendDraft, replaceEdgeKey: undefined });
+          return;
+        }
         if (blendDraft) {
           cancelBlendEditor();
           return;
@@ -8582,6 +8609,9 @@ export function App() {
               value={blendDraft.value}
               max={blendValueMax}
               edges={blendDraft.edges}
+              missing={missingBlendEdges}
+              replacing={blendDraft.replaceEdgeKey}
+              onReselect={key => setBlendDraft({ ...blendDraft, replaceEdgeKey: blendDraft.replaceEdgeKey === key ? undefined : key })}
               isDraft={blendDraft.mode === "new"}
               error={blendError}
               position={popoverPosition}
