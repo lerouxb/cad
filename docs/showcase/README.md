@@ -1,5 +1,9 @@
 # Tool showcase
 
+The [interactive history workspace](../mockups/01-history.html) is the design reference for the document header,
+stage tools, status lines and timeline. The step menu owns Suppress/Unsuppress
+and Delete…. The app uses the drawing strip, anchored insert and step menus, and drag-to-reorder. The next design tasks are in [NEXT_STEPS.md](../NEXT_STEPS.md).
+
 Interactive design targets for tools and input surfaces, including ones not built yet, split into seventeen pages.
 
 This folder and [`../mockups/`](../mockups/) are the two halves of one design
@@ -95,20 +99,20 @@ operation re-editable later.
   the popup, previews the change with the same grammar, and updates the object on
   apply. Delete removes everything it made.
 - **The timeline is the permanent home.** While the sketch step is active, its
-  detail line lists the sketch's objects by name, so they are discoverable even
+  object count opens a list of the sketch’s objects by name, so they are discoverable even
   with nothing selected.
 
 The recommendation this study makes: keep these as **sketch objects** (siblings
 of constraints), not as separate history steps. The sketch step owns them and
-the timeline detail lists them. If M6.0 decides they are history steps instead,
+the sketch’s anchored list names them. If M6.0 decides they are history steps instead,
 the same badge + selection-line + edit flow still applies — only the home
 changes.
 
 ## What the draft-view study explores
 
 Extrude and revolve are solid operations whose first input is a sketch. The
-current app keeps the new draft in the sketch stage, where the profile is easy
-to see but the solid is not. This study moves the draft to the **model**:
+app opens their drafts on the **model**, where both the source profile and the
+solid are visible:
 
 - the source sketch is drawn on its plane as a read-only overlay;
 - the preview body is the subject, and the camera tilts to an oblique view of
@@ -161,7 +165,7 @@ geometry stays on its plane. The contract is
    every render. Re-editing changes the parameters, not the geometry, so the
    operation stays the single source of truth.
 7. **Two homes, one fact each.** The badge is the canvas handle, the selection
-   line is the edit handle, and the timeline detail is the permanent list. Each
+   line is the edit handle, and the sketch output owns the permanent list. Each
    fact (name, parameters, actions) has exactly one home.
 
 ## Decided

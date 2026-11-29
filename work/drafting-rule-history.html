@@ -1,0 +1,163 @@
+<div id="rule-history" aria-label="Drafting rule history prototype">
+  <header><strong>Locating fixture<span>.cad</span></strong><button data-action="reset">Reset study</button></header>
+  <main><div class="model"></div><aside hidden></aside></main>
+  <div class="view-line"><span class="health"></span><span>ISO · MM</span></div>
+  <div class="scroll"><div class="track"></div></div>
+  <footer><span role="status" class="notice"></span><button data-action="end">Full history ↗</button></footer>
+</div>
+<style>
+#rule-history {--p:light-dark(#faf9f4,#20221f);--ink:light-dark(#22251f,#eeeae0);--quiet:light-dark(#606459,#b5b8aa);--rule:light-dark(#c1c3b7,#51554c);--hi:light-dark(#e2ec69,#b8be52);--metal:light-dark(#d4d6c9,#686e61);--side:light-dark(#afb3a5,#52574f);background:var(--p);color:var(--ink);border:1px solid var(--rule);font:13px/1.35 ui-monospace,monospace}
+#rule-history *{box-sizing:border-box}
+#rule-history header,#rule-history .view-line,#rule-history footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px}
+#rule-history header{border-bottom:1px solid var(--rule)}
+#rule-history header strong{font:22px Georgia,serif}#rule-history header strong span{color:var(--quiet);font:12px ui-monospace,monospace}
+#rule-history button,#rule-history input,#rule-history select{font:inherit;color:inherit}
+#rule-history button{cursor:pointer;background:transparent;border:0;padding:4px}
+#rule-history button:hover,#rule-history button:focus-visible{background:color-mix(in srgb,var(--hi) 32%,var(--p))}
+#rule-history button:disabled{color:var(--quiet);cursor:default}
+#rule-history main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:183px;padding:8px 12px;gap:8px}
+#rule-history .model svg{display:block;width:100%;height:173px}
+#rule-history aside{background:var(--p);border:1px solid var(--ink);padding:11px;width:210px}
+#rule-history aside .title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:18px Georgia,serif}
+#rule-history aside label{display:grid;gap:4px;margin:6px 0}
+#rule-history aside input,#rule-history aside select{width:100%;border:1px solid var(--rule);background:var(--p);padding:4px}
+#rule-history aside button:not(.close){border:1px solid var(--rule);margin:2px}
+#rule-history .view-line,#rule-history footer{font-size:11px;color:var(--quiet);border-block:1px solid var(--rule)}
+#rule-history footer{border:0;min-height:36px}
+#rule-history .scroll{overflow-x:auto;overscroll-behavior-x:contain}
+#rule-history .track{display:flex;align-items:flex-start;width:max-content;min-width:100%;padding-top:4px}
+#rule-history .group{display:grid;grid-template-rows:28px auto}
+#rule-history .band{display:flex;align-items:center;margin:0 6px;gap:5px;color:var(--quiet);font-size:11px}
+#rule-history button.band:after{content:"";flex:1;border-top:1px solid var(--rule);border-right:1px solid var(--rule);height:5px}
+#rule-history .cells{display:flex;border-top:1px solid var(--rule)}
+#rule-history .cell{position:relative;min-width:111px;padding:6px 2px 4px;height:133px}
+#rule-history .pick{text-align:left;display:grid;gap:2px;width:100%;padding-right:16px}
+#rule-history .pick b{font:17px Georgia,serif}
+#rule-history .pick small,#rule-history .meta,#rule-history .chips{font-size:10.5px}
+#rule-history .meta{color:var(--quiet)}
+#rule-history .ticks{position:absolute;bottom:1px;left:0;right:0;width:100%;height:17px;border-bottom:1px solid var(--rule);cursor:ew-resize;touch-action:none;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10px) left bottom/100% 5px no-repeat}
+#rule-history .ticks:after{content:"";position:absolute;left:50%;bottom:0;height:8px;border-left:1px solid var(--ink)}
+#rule-history .active .ticks:after{width:14px;height:12px;border:0;transform:translateX(-50%);background:var(--hi);clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%)}
+#rule-history .active:after{content:"";position:absolute;inset:auto -7px 0;background:var(--hi);height:4px}
+#rule-history .paused .pick{color:var(--quiet);font-style:italic}
+#rule-history .paused .pick b{font-style:italic}
+#rule-history .chips{padding-left:3px;margin-top:3px}
+#rule-history .chip{display:flex;width:max-content;max-width:170px;border:1px solid var(--rule);margin:2px 0;align-items:center}
+#rule-history .chip button{padding:1px 3px}
+#rule-history .chip .eye{border-left:1px solid var(--rule);display:grid;place-items:center;width:22px;height:19px}
+#rule-history .eye svg{width:13px;height:13px}
+#rule-history .picked{background:color-mix(in srgb,var(--hi) 43%,var(--p))}
+#rule-history .grip{position:absolute;right:0;top:3px;color:var(--quiet);cursor:grab}
+#rule-history .gap{position:relative;width:19px;height:133px;flex:none;color:transparent;border-inline:0}
+#rule-history .gap:before{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px solid var(--rule)}
+#rule-history .gap span{position:relative;opacity:0}
+#rule-history .gap:hover span,#rule-history .gap:focus-visible span,#rule-history .gap.open span{opacity:1;background:var(--hi);color:var(--ink)}
+#rule-history .tail{min-width:44px;flex:1;margin-top:28px;align-self:stretch;border-top:1px solid var(--rule)}
+#rule-history .stack{width:97px;height:133px;text-align:left}
+#rule-history .legal{outline:1px dashed var(--quiet);outline-offset:-2px}
+#rule-history .blocked{background:repeating-linear-gradient(-45deg,transparent 0 5px,color-mix(in srgb,var(--rule) 35%,transparent) 5px 6px)}
+#rule-history .over{box-shadow:inset 0 0 0 2px var(--ink)}
+@media(pointer:coarse){#rule-history .gap{width:35px}#rule-history .gap span{opacity:1;color:var(--quiet);background:var(--p)}#rule-history .chip button{min-height:30px}}
+@media(max-width:500px){#rule-history main:has(aside:not([hidden])){grid-template-columns:1fr}#rule-history aside{width:100%}}
+</style>
+<script>
+(()=>{
+const r=document.getElementById('rule-history'),track=r.querySelector('.track'),aside=r.querySelector('aside');
+const initial=[
+ ['outline','Footprint','Sketch','XY · closed profile',[],[['+','profile']],'Base'],
+ ['base','Base plate','Extrude','8 mm · new body',['outline'],[['+','plate']],'Base'],
+ ['datum','Pin level','Plane','XY + 8 mm',[],[['+','plane']],null],
+ ['centres','Pin circles','Sketch','Pin level · 2 profiles',['datum'],[['+','circles']],null],
+ ['pins','Locating pins','Extrude','12 mm · new bodies',['centres'],[['+','left'],['+','right']],null],
+ ['merge','Attach pin','Combine','join · consume tool',['base','pins'],[['→','plate'],['−','left']],null]
+];
+const catalog={profile:['Footprint','Sketch'],plate:['Base','Body'],plane:['Pin level','Plane'],circles:['Pin circles','Sketch'],left:['Left pin','Body'],right:['Right pin','Body']};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(label,action,extra='')=>'<button data-action="'+action+'" '+extra+'>'+label+'</button>';
+let steps,objects,cursor,panel,move,folded,serial,note;
+function reset(){steps=initial.map(([id,name,kind,meta,deps,outs,group])=>({id,name,kind,meta,deps,outs,group,off:id==='merge'}));objects=Object.fromEntries(Object.entries(catalog).map(([id,[name,kind]])=>[id,{name,kind,hidden:['Sketch','Plane'].includes(kind),finish:'Aluminium'}]));cursor=null;panel=null;move=null;folded=new Set();serial=0;note='';render()}
+const by=id=>steps.find(s=>s.id===id);
+function state(){let limit=cursor===null?steps.length-1:steps.findIndex(s=>s.id===cursor);let built=new Set(),assets=new Set(),status={};steps.forEach((s,i)=>{const why=i>limit?'paused':s.off?'suppressed':s.deps.some(id=>!built.has(id))?'missing input':'';status[s.id]=why;if(why)return;built.add(s.id);for(const [op,id] of s.outs){if(op==='+')assets.add(id);if(op==='−')assets.delete(id)}});return {built,assets,status}}
+const picked=id=>panel?.type==='object'&&panel.id===id;
+function picture(st){
+ const P=(x,y,z)=>[144+x*1.55+y*.68,110+x*.32-y*.65-z*1.65];
+ const face=[[-48,-23],[48,-23],[48,23],[-48,23]];
+ const poly=(corners,fill,attr='')=>'<polygon points="'+corners.join(' ')+'" fill="'+fill+'" '+attr+'/>';
+ const seen=id=>st.assets.has(id)&&!objects[id].hidden;
+ const tone=id=>picked(id)?'var(--hi)':({Graphite:'light-dark(#848980,#51584f)',Brass:'light-dark(#d4bf86,#a79259)'}[objects[id].finish]||'var(--metal)');
+ let art='';
+ if(seen('plate')){for(const [a,b] of [[0,1],[1,2]])art+=poly([P(...face[a],0),P(...face[b],0),P(...face[b],8),P(...face[a],8)],'var(--side)');art+=poly(face.map(v=>P(...v,8)),tone('plate'))}
+ if(seen('profile')||(cursor==='outline'&&st.built.has('outline')))art+=poly(face.map(v=>P(...v,0)),'none','stroke-dasharray="3 2"');
+ for(const s of steps){if(s.kind==='Plane'&&s.id!=='datum'&&seen(s.outs[0][1]))art+=poly(face.map(([x,y])=>P(x*1.17,y*1.4,0)),'var(--hi)','fill-opacity=".18" stroke-dasharray="4 3"')}
+ if(seen('plane')||(cursor==='datum'&&st.built.has('datum')))art+=poly(face.map(([x,y])=>P(x*1.17,y*1.4,8)),'var(--hi)','fill-opacity=".22" stroke-dasharray="4 3"');
+ for(const [id,x] of [['left',-27],['right',27]]){const [cx,y]=P(x,0,8),top=y-20;const merged=id==='left'&&st.built.has('merge');if(seen(id)||(merged&&seen('plate'))){const fill=tone(merged?'plate':id);art+='<path d="M'+(cx-12)+' '+top+'v20a12 5 0 0 0 24 0v-20" fill="'+fill+'"/><ellipse cx="'+cx+'" cy="'+top+'" rx="12" ry="5" fill="'+fill+'"/>'}if(seen('circles')||(cursor==='centres'&&st.built.has('centres')))art+='<ellipse cx="'+cx+'" cy="'+y+'" rx="12" ry="5" fill="none" stroke-dasharray="3 2"/>'}
+ r.querySelector('.model').innerHTML='<svg viewBox="0 0 285 165" role="img" aria-label="Locating fixture at the history cursor"><g stroke="var(--ink)" stroke-width="1.15" stroke-linejoin="round">'+art+'</g></svg>';
+ const count=[...st.assets].filter(k=>objects[k].kind==='Body').length;
+ r.querySelector('.health').textContent=(cursor===null?'Full history':cursor==='start'?'Before first step':'Through '+by(cursor).name)+' · '+count+(count===1?' body':' bodies');
+}
+function gap(i){return '<button class="gap'+(panel?.type==='insert'&&panel.pos===i?' open':'')+'" data-gap="'+i+'" aria-label="Insert '+(i?'after '+esc(steps[i-1].name):'before first step')+'"><span>+</span></button>'}
+function cell(s,i,st){
+ const status=st.status[s.id];
+ const outputs=s.outs.map(([op,id])=>{const o=objects[id],enabled=st.assets.has(id)&&op!=='−'&&!status,attrs='data-id="'+id+'" data-owner="'+s.id+'" '+(enabled?'':'disabled'),name=esc(o.name),sym={Body:'○',Plane:'◇',Sketch:'▫'}[o.kind];
+ return '<div class="chip '+(picked(id)?'picked':'')+'">'+btn(op+' '+sym+' '+(op==='−'?'<s>'+name+'</s>':name),'object',attrs)+ (op!=='−'?btn('<i data-lucide="'+(o.hidden?'eye-off':'eye')+'" aria-hidden="true"></i>','eye',attrs+' class="eye" aria-label="'+(o.hidden?'Show ':'Hide ')+name+'"'):'')+'</div>'}).join('');
+ return '<div data-cell="'+s.id+'" class="cell '+(s.id===cursor?'active ':'')+(status?'paused':'')+'">'+btn('<small>'+String(i+1).padStart(2,'0')+' · '+s.kind+'</small><b>'+esc(s.name)+'</b><span class="meta">'+esc(status||s.meta)+'</span>','step','class="pick" data-id="'+s.id+'"')+btn('⠿','move','class="grip" draggable="true" data-id="'+s.id+'" aria-label="Move '+esc(s.name)+'"')+'<div class="chips">'+outputs+'</div>'+btn('','scrub','class="ticks" data-id="'+s.id+'" aria-label="Scrub to '+esc(s.name)+'"')+'</div>';
+}
+function showPanel(){
+ aside.hidden=!panel;if(!panel)return;
+ let title='',body='';
+ if(panel.type==='step'){const s=by(panel.id);title=s.name;body=btn(s.off?'Unsuppress step':'Suppress step','suppress')+btn('Move step…','move','data-id="'+s.id+'"')}
+ if(panel.type==='object'){const o=objects[panel.id];title=o.kind;body='<label>Name<input data-name value="'+esc(o.name)+'"></label>';if(o.kind==='Body'&&by(panel.owner).outs.some(([op,id])=>id===panel.id&&op==='+'))body+=btn('Appearance…','appearance')}
+ if(panel.type==='appearance'){const o=objects[panel.id];title=o.name;body='<label>Appearance<select data-finish>'+['Aluminium','Brass','Graphite'].map(f=>'<option '+(o.finish===f?'selected':'')+'>'+f+'</option>').join('')+'</select></label>'}
+ if(panel.type==='insert'){title='Insert '+(panel.pos?'after '+steps[panel.pos-1].name:'at start');body=btn('Sketch','add','data-kind="Sketch"')+btn('Plane','add','data-kind="Plane"')}
+ if(panel.type==='move'){title='Move '+by(move).name;body='Choose a gap to reorder or an adjacent step to group.'}
+ aside.innerHTML='<div class="title">'+esc(title)+btn('×','close','class="close" aria-label="Close"')+'</div>'+body;
+}
+function render(){const st=state();picture(st);let html='';for(let i=0;i<steps.length;){let j=i+1;const g=steps[i].group;if(g)while(j<steps.length&&steps[j].group===g)j++;
+ html+='<div class="group">'+(g?btn((folded.has(g)?'+ ':'− ')+esc(g),'fold','data-g="'+esc(g)+'" class="band"'):'<div class="band"></div>')+'<div class="cells">'+gap(i);
+ if(g&&folded.has(g))html+=btn(esc(g)+'<br>'+ (j-i)+' steps','fold','data-g="'+esc(g)+'" class="stack"');else for(let k=i;k<j;k++)html+=(k===i?'':gap(k))+cell(steps[k],k,st);
+ html+='</div></div>';i=j}
+ track.innerHTML=html+'<div class="group"><div class="band"></div><div class="cells">'+gap(steps.length)+'</div></div>'+btn('','end','class="tail" aria-label="Return to full history"');globalThis.lucide?.createIcons();showPanel();r.querySelector('.notice').textContent=note;if(move)mark();
+}
+function verdict(target){
+ const from=steps.findIndex(s=>s.id===move);
+ if(target.dataset.gap!==undefined){const pos=+target.dataset.gap;if(pos===from||pos===from+1)return 'Already here';
+ const seq=steps.filter(s=>s.id!==move);seq.splice(pos-(pos>from?1:0),0,by(move));const done=new Set();for(const s of seq){const dep=s.deps.find(id=>!done.has(id));if(dep)return s.name+' needs '+by(dep).name+' first';done.add(s.id)}return ''}
+ const to=steps.findIndex(s=>s.id===target.dataset.cell);if(Math.abs(to-from)!==1)return 'Group with an adjacent step';if(by(move).group&&by(move).group===steps[to].group)return 'Already grouped';if(by(move).group&&steps[to].group)return 'Move out of the existing group first';return '';
+}
+function mark(){track.querySelectorAll('[data-gap],[data-cell]').forEach(t=>{const why=verdict(t);t.classList.add(why?'blocked':'legal');t.title=why||(t.dataset.gap!==undefined?'Move here':'Group here')})}
+function finish(t){const why=verdict(t);if(why){note=why;r.querySelector('.notice').textContent=why;return}const s=by(move),from=steps.indexOf(s);
+ if(t.dataset.gap!==undefined){const pos=+t.dataset.gap;const group=steps[pos-1]?.group&&steps[pos-1].group===steps[pos]?.group?steps[pos-1].group:null;steps.splice(from,1);steps.splice(pos-(pos>from?1:0),0,s);s.group=group;note='Moved '+s.name}else{const other=by(t.dataset.cell);s.group=other.group=s.group||other.group||'Group '+(++serial);note='Grouped '+s.name+' and '+other.name}
+ for(const x of steps)if(x.group&&steps.filter(y=>y.group===x.group).length===1)x.group=null;
+ move=null;panel=null;render();
+}
+function begin(id){move=id;panel={type:'move'};note='Dashed targets accept this step. Hatched targets are blocked.'}
+let scrubbing=null;
+track.addEventListener('pointerdown',e=>{const tick=e.target.closest('.ticks');if(!tick||move)return;e.preventDefault();scrubbing=e.pointerId;track.setPointerCapture(e.pointerId);cursor=tick.dataset.id;panel=null;note='';render()});
+track.addEventListener('pointermove',e=>{if(e.pointerId!==scrubbing)return;const tick=[...track.querySelectorAll('.ticks')].reduce((best,t)=>{const box=t.getBoundingClientRect(),d=Math.abs(e.clientX-box.left-box.width/2);return !best||d<best.d?{id:t.dataset.id,d}:best},null);if(tick&&cursor!==tick.id){cursor=tick.id;render()}});
+track.addEventListener('lostpointercapture',()=>{scrubbing=null});
+track.addEventListener('dragstart',e=>{const grip=e.target.closest('.grip');if(!grip)return;begin(grip.dataset.id);e.dataTransfer.setData('text/plain',move);e.dataTransfer.effectAllowed='move';mark();showPanel();r.querySelector('.notice').textContent=note});
+track.addEventListener('dragover',e=>{const t=e.target.closest('[data-gap],[data-cell]');if(!move||!t)return;e.preventDefault();e.dataTransfer.dropEffect=verdict(t)?'none':'move';track.querySelector('.over')?.classList.remove('over');t.classList.add('over');r.querySelector('.notice').textContent=t.title});
+track.addEventListener('drop',e=>{const t=e.target.closest('[data-gap],[data-cell]');if(!move||!t)return;e.preventDefault();finish(t)});
+track.addEventListener('dragend',()=>{if(move){move=null;panel=null;note='';render()}});
+r.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const dest=t.closest('[data-gap],[data-cell]');if(move&&dest&&t.dataset.action!=='move'){finish(dest);return}
+ const {action,id,g,owner}=t.dataset;note='';
+ if(t.dataset.gap!==undefined){const pos=+t.dataset.gap;cursor=pos?steps[pos-1].id:'start';panel={type:'insert',pos}}
+ if(action==='reset'){reset();return}
+ if(action==='end'){cursor=null;panel=null;move=null}
+ if(action==='close'){panel=null;move=null}
+ if(action==='scrub'){cursor=id;panel=null}
+ if(action==='step'){cursor=id;panel={type:'step',id}}
+ if(action==='object'){panel={type:'object',id,owner}}
+ if(action==='eye'){objects[id].hidden=!objects[id].hidden}
+ if(action==='appearance'){panel.type='appearance'}
+ if(action==='suppress'){const s=by(panel.id);s.off=!s.off;note=s.name+(s.off?' suppressed':' enabled')}
+ if(action==='move')begin(id);
+ if(action==='fold'){if(folded.has(g))folded.delete(g);else{folded.add(g);if(by(cursor)?.group===g)cursor=null}panel=null;move=null}
+ if(action==='add'){const pos=panel.pos,kind=t.dataset.kind,k='new'+(++serial),name=kind+' '+serial;const group=steps[pos-1]?.group||null;folded.delete(group);objects[k]={name,kind,hidden:false};steps.splice(pos,0,{id:k,name,kind,meta:kind==='Plane'?'XY · 0 mm':'XY · empty',deps:[],outs:[['+',k]],group});cursor=k;panel={type:'step',id:k};note='Inserted '+name}
+ render();if(action==='object'){const input=aside.querySelector('input');input.focus();input.select()}
+});
+r.addEventListener('change',e=>{if(e.target.matches('[data-name]')&&panel){const o=objects[panel.id];o.name=e.target.value.trim()||o.name;render()}if(e.target.matches('[data-finish]')){objects[panel.id].finish=e.target.value;render()}});
+r.addEventListener('keydown',e=>{if(e.key==='Escape'){if(panel||move){panel=null;move=null}else cursor=null;note='';render()}if(e.key==='Enter'&&e.target.matches('[data-name]'))e.target.blur()});
+reset();
+})();
+</script>

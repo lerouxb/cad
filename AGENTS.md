@@ -1,5 +1,9 @@
 # AGENTS.md
 
+The [interactive history workspace](docs/mockups/01-history.html) is the design reference for the document header,
+stage tools, status lines and timeline. The step menu owns Suppress/Unsuppress
+and Delete…. The app uses the drawing strip, anchored insert and step menus, and drag-to-reorder. The next design tasks are in [NEXT_STEPS.md](docs/NEXT_STEPS.md).
+
 Instructions for anyone (human or AI) working in this repo.
 
 ## What this is
@@ -321,8 +325,8 @@ docs/
   infinite axis or touches it, previews through the worker with the shared boolean diff and
   inserts a re-editable step. A sketch edit that deletes the line is a lost axis
   (`lost · line removed`), never a retarget; `pick` reselects it. A 3D axis outside the
-  sketch plane is out of scope until datum axes. The start-profile ghost and angle-arc
-  preview are still open; do not claim them.
+  sketch plane is out of scope until datum axes. The source sketch overlay shows the
+  start profile, and partial revolves show the end-profile ghost and draggable angle arc.
 - The worker protocol is a discriminated union in `core/kernel/protocol.ts`. Both
   sides import the same types.
 - Prefer small, explicit functions over clever abstractions. This domain is already
@@ -613,10 +617,9 @@ docs/
   is no footer `edit` command, no `rename` command (double-click a step name) and no
   footer `select profiles`. **Selection is also the history cursor**: the stage renders
   only the prefix through the selected step, and later steps are paused/dimmed. There is
-  no roll-back/roll-forward command. The timeline detail is a **readout**: the
-  lost-support message, the remaining actions (`extrude` on a sketch, open sketch,
-  suppress, delete, datum show/hide, support reselect/revert) and the autosave note. It
-  never repeats the step/type/outputs; those live in the step block. A `pointerdown` on
+  no roll-back/roll-forward command. The three-dot step menu owns suppress/unsuppress and delete. The delete
+  confirmation lists affected steps. The output row offers creation actions and the
+  lower line offers lost-support recovery. A `pointerdown` on
   the model background cancels an open feature/datum editor with the same revert
   semantics as its footer `cancel`; popovers, sketch tools and the stage-foot view
   controls are exempt. **Exception:** an extrude/revolve preview (new draft or editor)
@@ -672,8 +675,8 @@ docs/
   candidate mode (lines + X/Y highlighted, region fills decoration) and Escape exits the
   pick first, then cancels. Lists use `formatLength`/`formatArea`, never raw floats.
 - **Creation is contextual, never a header default.** Every gap in the timeline is an
-  insert affordance: a full-height divider with an inset `+` that is **hover-only** (there
-  is no always-visible one after the active step). There is a leading gap before the first
+  insert point. The workspace study crosses the pencil arrow on hover or focus and
+  keeps an insert cue available on touch. There is a leading gap before the first
   step too; clicking it opens the menu **without moving the cursor**, and its new step
   lands at index 0 (`atStart`). A normal gap selects the step before it. The menu has
   `sketch` and `plane`; `sketch` opens `SupportPopover` (world XY/XZ/YZ, planar faces and existing
@@ -682,27 +685,20 @@ docs/
   suppressed while the draft/support picker is open. `extrude` is not in the insert
   menu: it lives on the selected sketch step. There is no header New Sketch/New Extrude
   button and no implicit XY or first-consumer fallback.
-- **The timeline is a step block plus an insert gap.** Step head is `NN · KIND` on one
-  line, then the serif name, the meta line and the output chip (`+`/`→` with a
-  sketch/plane/body dot). The active marker is the bottom line only, reaching half a gap
-  past the step; there is no name wash. Steps after the active one are paused, not
-  hidden; the status is conveyed only by dimming/underline, never by meta text, so step
-  widths do not change as the cursor moves. The meta carries only the step's own
-  properties (support, distance, operation), never build status or paused/suppressed/
-  hidden; those are dimming and classes. Only the hover grip is a drag origin; the
-  card is the click target. The track is the only horizontal scroll surface: a vertical
-  wheel scrolls it sideways, and `overflow-y` is hidden so a horizontal overflow can
-  never add a second scrollbar. Native overlay scrollbars are an OS setting; do not
-  build a fake/virtual scrollbar. The step track has no extra horizontal padding: the
-  leading tail is a fixed 44px start target, and the trailing tail fills the remaining
-  width after the last insert gap (minimum 44px), so clicking anywhere in it clears the
-  history cursor, renders the full document with no active step and no feature
-  popover/overlay. The final insert gap stays a 26px insert affordance. Opening a
+- **History workspace target.** Each step reserves a workshop drawing, an
+  index/kind, a name, meta and one output row. A soft wash behind the drawing
+  fades to paper at every edge. Keep its geometry stable when focused. Select
+  a step to render its prefix. Lift the drawing to reorder and show dependency
+  feedback at the destination. A separate three-dot control opens the anchored
+  step menu. The status line above the strip owns health and view controls.
+  The line below it owns feedback. Clicking blank timeline paper returns to the
+  full model at the existing scroll position. Endpoint marks still insert.
+  The track remains the only horizontal scroll surface. Opening a
   document leaves the cursor empty (`activeFeatureId = null`): the full document
   renders, the track is scrolled to the end, no step is active and no step popover is
   open. Selecting a step is explicit. Escape at rest — with no menu, editor,
-  gesture, tool or selection left to cancel — does exactly what the end tail
-  does: no step, full document, track at the end. Multiple bodies, body chips as things, groups and
+  gesture, tool or selection left to cancel — clears the cursor, shows the full document
+  and scrolls to the end. A blank timeline click preserves the current scroll position. Multiple bodies, body chips as things, groups and
   the lost-body bottom line are deferred (see `docs/showcase/TIMELINE.md` and PLAN M6).
 - **Visibility is a chip affordance, not a footer command.** A datum plane's chip has
   an always-visible eye split control (outline = shown, struck = hidden) with a tooltip;
@@ -710,7 +706,7 @@ docs/
   the only visibility control. Bodies/sketches get the same chip eye when their
   visibility model lands.
 - **The header `clear` is a file reset; `clear sketch` is scoped.** The header action
-  keeps the document id/name, drops every history step (the empty timeline tail starts the
+  keeps the document id/name, drops every history step (the first timeline insert starts the
   first sketch; it is a temporary development shortcut and resets undo). The sketch tool line's quiet
   `clear sketch` (test id `clear-sketch`) only empties the active sketch and keeps the
   history; do not merge the two.

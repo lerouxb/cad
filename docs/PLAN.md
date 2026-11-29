@@ -1,5 +1,7 @@
 # Plan
 
+See [Design audit](DESIGN_AUDIT.md) for current differences between the studies and app.
+
 ## Strategy
 
 Ship a **vertical slice** early: one sketch → one extrude → orbit the solid. That proves
@@ -19,9 +21,9 @@ The app should feel like an annotated drawing on paper, not a dashboard.
    means current, selected or changed. It is never decoration.
 3. **Day and night are the same system, inverted.** Every surface must work in both.
 4. **The timeline is the only permanent structure.** No sidebar, ribbon or mode switcher.
-   Selecting a step changes the stage; editing a step is the same gesture. Every step has
+   Selecting a step displays its history prefix. A separate three-dot button opens step management. Every step has
    an editable name.
-5. **Controls appear where the decision is.** Tools only in sketch mode; a dimension
+5. **Controls appear where the decision is.** Tool and options rows follow the current stage; a dimension
    editor at the dimension; support choices only when starting a sketch; export is a page
    because it is the end of the job.
 6. **One contextual surface: the draggable stage popover.** Forms and transient
@@ -32,11 +34,10 @@ The app should feel like an annotated drawing on paper, not a dashboard.
    quiet `cancel`, then the primary `apply` (or the verb of the operation); a destructive
    action is quiet and separated. Editing reopens the identical popover pre-filled, and
    `cancel` restores the values from when it opened. It never becomes a permanent
-   sidebar. The timeline detail line is a **readout + actions**, not a form and not a
-   repeat of the step block; the stage
-   foot is a readout (state and view only). This resolves the studies' inconsistency
-   (03 put feature parameters in the detail line; 04–08 and the showcase used floating
-   notes).
+   sidebar. The stage foot pairs health with view controls. The ruled line below
+   history carries status and history feedback. Suppress/Unsuppress and Delete…
+   belong to the anchored step menu. The [workspace study](mockups/01-history.html)
+   shows the accepted arrangement.
 7. **The background is a tool.** The sketch grid is the snap grid. Its step adapts to the
    zoom (and can be entered free-form), the scale bar shows one cell, and snap can be
    switched off while the grid stays as a reference. No wallpaper texture.
@@ -256,18 +257,13 @@ the shell (header, stage foot, timeline) first, then the sketch view controls.
       feature popover
 - [x] Stage foot: body/solver health on the left, view controls on the right; removed the
       floating stats/health clutter
-- [x] Timeline: step blocks with `NN · KIND`, a serif name, meta and an output chip
-      (`+`/`→`; sketch/plane/body), an active underline that reaches under the dividers,
-      paused downstream steps, a hover-only drag grip, and hover-only insert gaps before
-      the first step, after every step and after the last, with a `sketch`/`plane` menu.
-      The leading gap inserts at the very start without moving the cursor; the empty
-      leading 44px tail and the trailing tail that fills the remaining track width clear
-      it. Design contract:
-      `docs/showcase/TIMELINE.md` and `docs/showcase/bodies.html`; multiple bodies and
-      groups are deferred to M6 below. Earlier baseline: numbered steps with type + serif
-      name + meta, an active-step marker, and
-      one summary line for the selected step; no rounded cards
-- [x] Timeline detail is a **readout + actions**; feature/tool parameters live in one
+- [x] The workshop timeline gives each step a fixed drawing slot, number/kind, name,
+      metadata and output row. Selecting a step rebuilds its prefix. Blank paper clears
+      the cursor in place. Pencil arrows and both endpoint inserts open anchored menus.
+      Lift the drawing to reorder at a valid gap. Blocked drops name their dependency.
+      Suppress and cascade delete live in the three-dot step menu.
+      [Timeline contract](showcase/TIMELINE.md)
+- [x] The original detail row shipped with a readout and actions; feature/tool parameters live in one
       draggable stage popover (design rule 6), with a summary + `cancel`/`apply` footer.
 - [x] Applied constraints appear as active selection chips; clicking one removes it
       (including H/V). Clicking a filled region selects the profile family and opens its
@@ -345,7 +341,7 @@ plumbing, and evolution-based role propagation through booleans are in.
       schema v5 adds planar face supports (`TopoRef` + cached `PlaneFrame`)
 - [x] `core/rebuild`: ordered evaluation, per-feature status, prefix cache, generation
       counters, cancellation of stale results, and the worker solid cache
-- [x] Feature tree UI: select, rename, create (insert-gap menu), reorder (drag grip),
+- [x] Feature tree UI: select, rename, create (insert-gap menu), reorder (lift the drawing),
       suppress, delete
 - [x] Drags freeze the support geometry consistently: a point or line snapped to a box
       slides along the box edge and leaves the box alone (`frozenSupportPoints` follows
@@ -355,17 +351,17 @@ plumbing, and evolution-based role propagation through booleans are in.
       the box is unchanged (and the line's slope is held for the whole-line drag).
 - [x] Scrub by selecting a step: the stage renders the prefix through the active step and
       later steps are paused/dimmed. There is no separate roll-back/roll-forward control;
-      opening a document leaves no step selected (full document, track at the end). The
-      leading 44px tail and the trailing tail (fills the remaining width) clear the cursor,
-      render the full document and hide step overlays/popovers. Escape at rest does the same.
+      opening a document leaves no step selected (full document, track at the end). Clicking
+      unused timeline paper clears the cursor in place, restores the full document and
+      hides step controls. Escape at rest also returns the track to the end.
 - [x] Header `clear` is a development reset of the whole file: same document id/name,
-      all steps removed (the empty timeline tail starts the first sketch), undo history
+      all steps removed (the first insert opens sketch creation), undo history
       reset. The sketch tool line has a scoped `clear sketch` that only empties the
       active sketch.
-- [x] Selected-step detail line is a readout (lost support + actions + autosave) rather
-      than a repeat of the step block; open sketch/suppress/delete (datum show/hide) stay
-      there. Selecting a step opens its editor, double-click renames, and profile
-      selection lives in the editable feature popover
+- [x] The lower status line shows autosave, diagnostics and lost-support recovery.
+      The output row offers open sketch, extrude or datum visibility as applicable.
+      The step menu owns suppress and delete. Selecting a step opens its editor,
+      double-click renames it and profile selection lives in the feature popover.
 - [x] The active extrude's source sketch is rendered on its plane in the model view
       (thick highlighter underlay + ink centerline over the body), showing only the
       profile loops that extrude uses and shading them with holes left open; all regions
@@ -396,7 +392,7 @@ plumbing, and evolution-based role propagation through booleans are in.
       up-to-face remains M4
 - [ ] Extrude start offset — begin the solid at a distance from the sketch plane
 - [ ] Extrude taper angle — drafted side walls without a separate Draft feature
-- [ ] Extrude intersect — the fourth operation; contract in
+- [x] Extrude intersect — the fourth operation; contract in
       `docs/showcase/BOOLEANS.md` (cut is red, intersect is ghost)
 - [x] First TopoRef plumbing: worker `assignRoles` + `captureHint`/`createRef` on the
       final body, carried through `FaceGroup`/`BodyPick` as JSON-safe refs
@@ -448,16 +444,18 @@ with face sketches.
       the M8 design pass.
 - [x] Datum-plane drafts preview the candidate plane in the model view (updated live from
       type/base/distance) while the body is dimmed.
-- [x] Sketch-support picker: one typographic list for world planes / planar faces / datum
-      planes. World/face/datum choices are in, selecting one previews its plane on a dimmed
-      body, and lost references are visible with recovery. Per-row hover flash can still be
-      refined.
+- [x] Sketch-support picker: a preselected planar face, world-plane chips or a datum
+      dropdown. A selected support previews its plane on a dimmed body. Lost references
+      surface recovery actions.
+- [ ] Decide whether to unify the support controls in one list or adopt the
+      single-candidate pattern from PICKS. Revisit row hover preview with that choice.
 - [x] Datum/world sketches project the rendered prefix body's B-rep edges into the sketch
       frame as faint fixed reference lines, so a plane sketch has a spatial reference to
       the body that exists at that step. Face sketches keep their supporting boundary.
       Explicit user projections (arbitrary edges/faces) remain separate.
-- [ ] Support-list details: face name + area, curved “unsupported” explanation, datum
-      “between faces”, and a pending “untitled” history row while choosing (mockup 04)
+- [x] Support details: face role and area, curved-face explanation, and datum definition.
+- [ ] Decide whether to show a pending “untitled” history row before applying the
+      sketch support (mockup 04).
 - [ ] Through-3-points and angled planes after datum points/axes land (M6), unless needed
       sooner.
 
@@ -604,17 +602,16 @@ follows; deleting a base face produces a visible, recoverable error.
       re-editable history step and cancel/restore.
       Regions must stay on one side of the infinite axis or touch it. The PICKS profile
       list and `axis · line N · construction · pick` candidate mode (with the candidate
-      highlight and Escape-first exit) are in. The start-profile/angle-arc preview and a
-      3D axis outside the sketch plane remain open. Contract: `docs/showcase/REVOLVE.md`
-- [ ] **Feature drafts open on the model** (proposed 2026-11-10; design:
-      `docs/showcase/DRAFT_VIEW.md` + `draft-view.html`). An extrude/revolve draft
-      should leave the sketch stage: the source sketch stays on its plane as a
-      read-only overlay, the preview is the subject, and profiles/axis are picked in
-      the same 3D view. `look at sketch` is a camera preset, not a stage switch.
-      The contract is **one scene, two cameras**: the sketch stage is a normal-to-plane
-      camera over the same world. This replaces the sketch-stage draft cells (S10/M17)
-      when implemented; today `beginExtrudeDraft`/`beginRevolveDraft` still set
-      `mode = "sketch"`.
+      highlight and Escape-first exit) are in. The source sketch supplies the start
+      profile overlay, and partial revolves show an end-profile ghost and draggable
+      angle arc. Contract: `docs/showcase/REVOLVE.md`
+- [x] **Feature drafts open on the model**. Extrude and revolve drafts and editors
+      show the read-only source sketch on its plane alongside the preview. Profile
+      click/box/lasso and in-plane axis picking stay on the model. `look at sketch`
+      turns the camera normal to the plane, and `fit` restores the oblique draft view.
+      A one-sided blind extrude has a draggable height arrow, and a partial revolve
+      has a draggable angle handle. See `docs/showcase/DRAFT_VIEW.md` and the
+      follow-ups in `docs/NEXT_STEPS.md`.
 - [x] **Offset Faces v1 (planar + full cylinders)** — schema v12 `OffsetFaceFeature`
       with face refs and a signed distance (schema v13 adds the face-hint radius/
       radial-sign data used by the cylindrical readout). The plan path sweeps planar
@@ -628,9 +625,18 @@ follows; deleting a base face produces a visible, recoverable error.
       non-parallel sets and no-op results are visible errors.
       Design: `docs/showcase/OFFSET_FACES.md` + `offset-faces.html`; decision:
       [ADR-0006](decisions/0006-offset-faces.md)
-- [ ] **Offset Faces v2** — blind and partial cylindrical faces, adjacent non-parallel
-      faces with a rebuilt corner, the tangent-chain toggle, and the normal arrow/dashed
-      input-face ghost (the whole-body ghost is in v1)
+- [x] **Offset Faces v1.5** — planar moves with supported slanted walls, blind cylinders
+      with planar bottoms, partial cylinders with planar radial caps, and a normal arrow
+      with a dashed source-face boundary.
+- [ ] **Offset tangent-chain selection** — expand the face pick and retain the
+      current offset validation.
+- [ ] **Adjacent non-parallel face offsets** — intersect and resew shared edges.
+      Disjoint non-parallel faces may be a smaller slice if validation and role transfer
+      keep them in one feature.
+- [ ] **General curved face offsets** — cones, spheres, tori and B-spline surfaces
+      need a local kernel offset entry point or a custom B-rep edit.
+- [ ] **Direct blend rebuild during offset** — revisit with a feature-graph ADR.
+      The supported workflow is to insert the offset before the fillet in history.
 - [x] Selection UX: box and lasso select model edges, hover prehighlight, selection
       filters, and Select Other for cycling overlapping picks. Box = every projected
       vertex inside (window), lasso = touched/crossed; both select through the body,
@@ -696,12 +702,12 @@ follows; deleting a base face produces a visible, recoverable error.
       prefix by its `cacheKey`: binary STL (same 0.05 tolerance as the stage, so the
       triangle count matches the stats) and STEP (`ISO-10303-21;`). Disabled when the
       cursor has no body; a cleared prefix cache is a visible error.
-- [x] Export page (mockup 05): visible model, body/watertight/shell/no-open-edges/outward
-      normals, units/scale/triangles/file size, build-volume fit, one quiet export action.
-      The file menu's `export…` opens it; checks gate the STL/STEP actions; the binary STL
-      size is exact (`84 + 50 × triangles`); the build volume is a documented 220 × 220 ×
-      250 default (a profile setting can replace it). Opening it dismisses live
-      editors/drafts and the stage selection, and a successful export closes it.
+- [x] Export page (mockup 05): visible model, B-rep validity and shell count,
+      units/scale/triangles/file size, fixed build-volume fit, and STL/STEP actions.
+      Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
+      editors/drafts and stage selection, and a successful export closes it.
+- [ ] Match the export check wording to the measured properties. The watertight,
+      no-open-edges and outward-normals copy currently shares one validity flag.
 - [ ] Body appearance (mockup 08): **document data** attached to the body-creating
       feature; only that step owns it. Later join/cut keep the same body/look; the chip
       popover edits it; it round-trips in `.cad` and is an undoable edit.
@@ -787,6 +793,9 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 - [ ] Feature/body linear and circular patterns (reuse the M6.0 popup/preview grammar)
 - [ ] Feature/body mirror (sketch mirror lives in M6.0; this one uses `TopoRef` evolution)
 - [ ] Datum axes and points (through-point planes, sweep paths) as enabling infrastructure
+- [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
+      candidate to the model picker and surface lost-axis and invalid-profile errors
+      in the form.
 - [ ] Loft/sweep — deferred until a real part needs them; the revolve axes are already
       in-plane sketch lines.
 - [ ] Helix (threads, springs) — optional
@@ -803,14 +812,16 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 
 ### Timeline: bodies and groups
 
-Design contract: [`showcase/TIMELINE.md`](showcase/TIMELINE.md) and
-[`bodies.html`](showcase/bodies.html). The step block, output chip, insert gap,
-selection-as-cursor and readout-only bottom line landed in M3. Bodies and groups wait for
-the multi-body work.
+The [workspace](mockups/01-history.html) defines the shell and the
+[timeline contract](showcase/TIMELINE.md) defines its interactions. M3 shipped
+the single-body workshop timeline, including the step cursor, drawing-based reorder,
+anchored insertion and step management. The following items extend it to multiple
+bodies and groups.
 
 - [ ] **Bodies in the timeline.** One step can produce a set of bodies; disjoint results
       stay separate and shared-edge results fuse. Steps show bodies, sketches and planes,
-      each with its type dot. Body/sketch/plane chips are selectable things: selecting one
+      each with its type dot. Multiple created bodies share one count pill and an anchored
+      scrollable list. Returning from a body editor restores its row and scroll position. Body/sketch/plane chips are selectable things: selecting one
       highlights it in 3D and opens its popover. The chip owns rename (double-click) and
       the **eye split control**; visibility is never a footer command. Only the
       body-creating step owns appearance (document data). Consumed bodies strike through
@@ -825,18 +836,14 @@ the multi-body work.
 - [ ] **Groups.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
       always allowed (if the cursor is inside, it moves to the end with no active step,
-      exactly like the empty tail), drag-step-onto-adjacent-step to group,
-      contiguous members only, a one-step group dissolves. The active-step-inside-group
-      double rule (while expanded) and divider/`+` inset are decided (keep as designed).
+      as on a background click). A drawing dropped onto an adjacent step groups it.
+      A legal gap reorders. A group-edge member can lift out at the header.
+      Keep groups contiguous and dissolve singletons. The name opens rename/disband
+      independently of disclosure, even when collapsed. Disband keeps order and supports undo.
       Pattern/mirror/offset are sketch objects listed in the sketch step's detail, not
       timeline rows.
-- [x] **Bottom status line is readout-only**: lost support, the remaining actions and the
-      autosave note; it does not repeat the step block. The lost-body message joins it
-      when bodies land.
-- [x] **No silent fallbacks.** A first join with no base is a visible worker error; the
-      extrude draft defaults to `new` when there is no unsuppressed body. Lost-body
-      recovery offers follow-the-merge. Disjoint-result detection is queued with
-      multi-body/Combine.
+- [ ] Add lost-body recovery to history feedback when stable body ids land. Keep
+      the creating step's pill as the anchor for body management.
 
 ## M7 — Parameters
 
@@ -980,8 +987,7 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 - **Visibility toggles:** show/hide sketches, bodies, constraints, construction,
   dimensions; isolate/opacity as one coherent surface.
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
-- **Timeline groups:** document data or presentation state; interaction with the cursor
-  and suppression.
+- **Timeline groups:** decide which group data is persisted and how group metadata follows undo. Cursor and disclosure behavior are specified in the timeline contract.
 - **Projection grammar:** projection feature, sketch import or view transform.
 - **Support picker:** `PICKS.md` says a single candidate support uses a row + `pick`,
   while M4 and mockup 04 design a list of world/face/datum supports. Decide whether the

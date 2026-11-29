@@ -269,7 +269,5 @@ Still open:
   row + `pick` shape).
 - **Profile row detail** is area for every region; a bounds fallback for a
   degenerate/meaningless area is still open (O2).
-- **Draft view (proposed).** Moving the profile pick into the model
-  ([`DRAFT_VIEW.md`](DRAFT_VIEW.md)) changes the stage-switch button to a pick
-  toggle and adds a draft input family to the model tool row. The list, ordinals,
-  pruning and summary rules are unchanged; the implementation is not landed.
+The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and
+model tool options while preserving the list, ordinals, pruning and summary rules.

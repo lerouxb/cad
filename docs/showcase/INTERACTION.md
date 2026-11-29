@@ -14,6 +14,26 @@ groups and insertion — in [`TIMELINE.md`](TIMELINE.md).
 
 ## The rules
 
+### Workspace around the timeline
+
+The workspace study uses five surfaces. Read them from the document down to
+the selected history step.
+
+| Surface | What belongs here |
+| --- | --- |
+| Global header | The filename opens file actions. Undo and redo apply to the document. Appearance belongs at the far end. These controls stay in place across sketch and model views. |
+| Upper-left of the stage | The first row chooses the current view’s tool. The second row configures that tool, such as selection filters, sketch creation variants, or pick options. Collapse the second row when the tool has no options. |
+| Stage foot, immediately above history | Read the currently displayed prefix here. On the left, show solver state and DOF in sketch view, or kernel state and body statistics in model view. A relevant diagnostic takes precedence. On the right, put orientation, units and view controls such as fit or zoom. |
+| History strip | A step sets the cursor. Its workshop drawing is the drag origin. Each join owns insertion and each output owns its object controls. |
+| Timeline footer, below history | Transient history feedback, recovery and file status. The horizontal rule stays even when the line is quiet. |
+
+In the [workspace study](../mockups/01-history.html), clicking a step moves
+the history cursor. Its three-dot button explicitly opens the anchored step
+menu with Suppress/Unsuppress and Delete…. Delete previews the named dependents
+before confirmation. Drag the drawing to reorder or group. Feature parameters
+remain in their editor. Trigger visibility at rest and the footer’s future role
+are open design questions.
+
 ### 1. Input lives in a floating popover
 
 Anything that *configures* something — a tool, a feature, a sketch operation — is
@@ -104,7 +124,7 @@ dim wash (`--marker-soft`) and full ink. That covers the tool line, the tool
 options/filter row, the global header nav (file menu, undo/redo/example/clear,
 appearance and highlighter swatches), the stage foot's view actions (`fit`,
 grid/snap/zoom) and the
-status bar below the timeline (`suppress`, `delete`, …). The active or pressed
+step menu (`suppress`, `delete…`). The active or pressed
 state is the full marker (`--marker`); hover is never a neutral grey.
 
 Readouts, health spans and autosave notes are not actions and keep their

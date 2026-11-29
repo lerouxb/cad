@@ -14,6 +14,7 @@
         cad <span class="tag">tool showcase</span>
       </a>
       <nav class="mockbar-nav" aria-label="Showcase">
+        <a href="../mockups/01-history.html">workspace</a>
         <a href="index.html">sketch layout</a>
         <a href="sketch-edit.html">sketch edit</a>
         <a href="dimension.html">dimension</a>
@@ -45,9 +46,9 @@
             <span class="doc-name">model-selection</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-center">
-          <span>model</span>
-          <span class="mode" id="sm-mode">select</span>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -96,6 +97,7 @@
 
           <div class="stage-foot">
             <div class="stage-foot-left">
+              <span class="mode" id="sm-mode">select</span>
               <span id="sm-foot"></span>
             </div>
             <div class="stage-foot-right">

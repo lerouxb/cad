@@ -360,7 +360,7 @@ Selection means the same thing in the sketch and the model. The highlighter is a
 | O3 | Double-click one dimension inside a multi-selection? | Make it the sole selection and open the editor. | Implemented (2026-11-11): the label's own plain press collapses the set before the editor opens; e2e regression in `sketch.spec.ts` |
 | O4 | Show an inapplicable feature chip disabled or hide it? | Hide it; the hint explains when nothing applies. | Proposed |
 | O5 | Is `new sketch` also in the face popover, or only the insert gap? | Both; the face popover is the direct path. | Implemented |
-| O6 | Does Delete delete a selected feature step? | No; use the timeline detail (D10). | Implemented (no-op) |
+| O6 | Does Delete delete a selected feature step? | No; use Delete… in the explicit step menu (D10). | Implemented (no-op) |
 | O7 | Does a feature chip show a preview before the draft? | No; it starts the draft, which is the preview. | Implemented |
 | O8 | Is a void-only profile extrudable? | Yes; the region is the profile; parity is shown. | Implemented |
 | O9 | Should the delete summary mention skipped references? | Yes: e.g. `2 user objects · 1 reference skipped`. | Implemented (2026-11-10): sketch notice `N user objects · M references skipped` |

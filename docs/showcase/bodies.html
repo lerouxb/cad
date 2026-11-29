@@ -6,6 +6,7 @@
     <title>cad studies — bodies in the timeline</title>
     <link rel="stylesheet" href="../mockups/mockup.css" />
     <link rel="stylesheet" href="showcase.css" />
+    <link rel="stylesheet" href="../mockups/workspace.css" />
     <script src="../mockups/theme-init.js"></script>
   </head>
   <body>
@@ -14,6 +15,7 @@
         cad <span class="tag">tool showcase</span>
       </a>
       <nav class="mockbar-nav" aria-label="Showcase">
+        <a href="../mockups/01-history.html">workspace</a>
         <a href="index.html">sketch layout</a>
         <a href="sketch-edit.html">sketch edit</a>
         <a href="dimension.html">dimension</a>
@@ -38,73 +40,7 @@
       </div>
     </div>
 
-    <div class="app">
-      <header class="doc-head">
-        <div class="doc-left">
-          <button class="doc-file" type="button" title="File menu">
-            <span class="doc-name">bodies</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
-          </button>
-        </div>
-        <div class="doc-center">
-          <span>model</span>
-          <span class="mode">2 bodies</span>
-        </div>
-        <div class="doc-right">
-          <div class="appearance" role="group" aria-label="Appearance">
-            <div class="theme-switch" role="group" aria-label="Theme">
-              <button type="button" data-theme-option="day" title="Day theme" aria-label="Day theme" aria-pressed="true"><span class="theme-swatch is-day"></span></button>
-              <button type="button" data-theme-option="night" title="Night theme" aria-label="Night theme" aria-pressed="false"><span class="theme-swatch is-night"></span></button>
-            </div>
-            <div class="highlight-switch" role="group" aria-label="Highlight colour">
-              <button type="button" data-highlight-option="yellow" title="Yellow highlighter" aria-label="Yellow highlighter" aria-pressed="true"><span class="hl-dot"></span></button>
-              <button type="button" data-highlight-option="pink" title="Pink highlighter" aria-label="Pink highlighter" aria-pressed="false"><span class="hl-dot"></span></button>
-              <button type="button" data-highlight-option="blue" title="Blue highlighter" aria-label="Blue highlighter" aria-pressed="false"><span class="hl-dot"></span></button>
-              <button type="button" data-highlight-option="green" title="Green highlighter" aria-label="Green highlighter" aria-pressed="false"><span class="hl-dot"></span></button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main class="workspace">
-        <section class="stage" id="stage">
-          <div class="stage-head">
-            <div class="stage-kicker">model</div>
-            <h2 class="stage-title">Bodies</h2>
-            <div class="stage-meta">
-              <span>one timeline · bodies inline with the step that made them</span>
-            </div>
-          </div>
-
-          <div class="sketch-viewport" id="viewport">
-            <svg
-              class="stage-svg"
-              viewBox="0 0 1200 700"
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label="Two bodies from one sketch, with the boss joined into one and the hole cut from the other."
-            >
-              <g id="bd-layer"></g>
-            </svg>
-            <div class="tool-panel" id="tool-panel" role="dialog" aria-label="Body"></div>
-          </div>
-
-          <div class="stage-foot">
-            <div class="stage-foot-left">
-              <span id="bd-foot"></span>
-            </div>
-            <div class="stage-foot-right">
-              <button class="text-action" id="bd-whatif" type="button">connect the profiles</button>
-            </div>
-          </div>
-        </section>
-
-        <footer class="timeline bd-timeline">
-          <div class="steps" id="bd-steps"></div>
-          <div class="timeline-detail" id="bd-detail"></div>
-          <div class="insert-menu" id="bd-insert-menu" hidden></div>
-        </footer>
-      </main>
-    </div>
+    <div id="workspace-study" data-fixture="bodies"></div>
 
     <aside class="notes" id="notes" aria-label="Design notes">
       <div class="notes-head">
@@ -125,25 +61,21 @@
       <h3>What this study tests</h3>
       <ul>
         <li><b>The step is the step; the output is the thing.</b> Every step lists what it <em>creates</em> — a sketch, a datum plane or a body — so the chip is where you edit that thing, not the step.</li>
-        <li><b>One step can make several bodies.</b> One sketch, two disjoint profiles, one extrude → <b>+ body, + lid</b>. Bodies that share an edge fuse; disjoint ones stay separate.</li>
+        <li><b>One step can make several bodies.</b> The <b>2 bodies</b> pill on Tab bodies opens a list containing Body and Lid. Bodies that share an edge fuse; disjoint ones stay separate.</li>
         <li><b>Later steps reference, not create.</b> The boss <b>joins → body</b>; the hole <b>cuts → lid</b>. The chip stays at the creating step.</li>
-        <li><b>Selecting a body highlights it</b> — a quiet highlighter wash on the solid, not just the chip — and opens its popover (appearance, visibility, isolate).</li>
+        <li><b>Selecting a body highlights it</b> — a quiet highlighter wash on the solid, not just the chip — and opens its popover for naming and creator-owned appearance.</li>
         <li><b>The chip is a split button.</b> The left part selects the thing; the right part is a small <b>eye</b> toggle — outline when shown, struck through when hidden — for a body, a sketch or a plane alike. Hiding dims the chip and drops its geometry from the stage. This is the <em>only</em> visibility control: there is no hide-the-step, and no hover or popover to reach for.</li>
         <li><b>Double-click a chip to rename it</b>, exactly like a timeline step name. Sketches and planes rename the same way.</li>
-        <li><b>Consuming a body strikes it through.</b> “merge lid” shows <b>→ body</b> and <b>− ○ <s>lid</s></b> — a <b>minus</b> mirroring the <b>+</b> that added it, with only the <b>name</b> struck (the minus and the type dot stay legible). Visual only, not selectable.</li>
-        <li><b>Groups live in the timeline.</b> A group draws a <b>bracket</b> across its steps with the name and a <b>−</b> to collapse. Collapsed, it becomes a stack chip (mark, name, count) that you click to expand — <em>per group</em>, not a global toggle. <b>Collapse is always allowed</b>: if the active step is inside, the cursor moves to the end with no step active, exactly like clicking the empty tail.</li>
-        <li><b>Drag to group.</b> Drag a step onto an adjacent step and they become a group. Drop a step onto the edge of a group and it joins. Drag the first or last step of a group out and it leaves, landing beside the group. Groups stay contiguous: a <b>middle step is not draggable</b>, and steps are not reordered yet, so a drag that would move a step elsewhere does nothing.</li>
-        <li><b>A one-step group dissolves.</b> When the second-to-last step leaves, the group disappears and the remaining step is alone and ungrouped.</li>
-        <li><b>Groups are not selectable.</b> Only steps are. A group can be named (double-click), collapsed, expanded or ungrouped — nothing else. No nesting.</li>
-        <li><b>Insert anywhere, without the steps moving.</b> A narrow, full-height column sits in every gap between steps — including before the first step. It is invisible until you hover it, so the steps never shift as the active step changes. Clicking one selects the step before it and opens a menu of everything you can insert — <b>sketch</b> and <b>plane</b>; the new step lands there (inside the group, if that step is in one — drag it out later if you don't want it there). Extrude is not in the menu: it is created from the sketch step's own chip. The leading tail is a 44px start target; the trailing tail fills the rest of the track, so clicking anywhere after the last step clears the selection and the stage shows the full document with no active step. Escape at rest does the same. Escape or a click outside closes the menu.</li>
-        <li><b>Identity breaks visibly.</b> “Connect the profiles” merges the rectangles into one body, so the cut that targeted <b>lid</b> loses its body — ink, a dotted rule and a “!”, with reselect/open sketch, exactly like a lost face.</li>
+        <li><b>Consuming a body strikes it through.</b> “Merge lid” shows <b>→ body</b> and <b>− ○ <s>lid</s></b> — a <b>minus</b> mirroring the <b>+</b> that added it, with only the <b>name</b> struck (the minus and the type dot stay legible). Visual only, not selectable.</li>
+        <li><b>History interactions.</b> The <a href="../mockups/01-history.html">workspace study</a> exercises the step menu, insert points, dependency-aware reorder, group editing and the 24-body list. This two-body fixture exercises identity through a merge.</li>
+        <li><b>Identity breaks visibly.</b> “Connect the profiles” merges the rectangles into one body, so the cut that targeted <b>lid</b> loses its body — the affected step names the lost body. Separate the profiles or use Undo to restore the two outputs.</li>
       </ul>
       <h3>Decided</h3>
       <ul>
         <li><b>Steps show all three</b> — bodies, sketches and planes — each with its type dot.</li>
         <li><b>The chip owns rename</b> (double-click), for a body, a sketch or a plane alike; there is no separate rename command.</li>
         <li><b>A collapsed group is mark + name + count.</b> No peek (a body count, a mini stack) — it is your own project, so the name is enough context.</li>
-        <li><b>Collapsing a group with the active step inside clears the cursor.</b> The group collapses and the timeline moves to the end with no step active, exactly like clicking the empty tail. Collapse is never refused.</li>
+        <li><b>Collapsing a group with the active step inside clears the cursor.</b> The group collapses and the timeline moves to the end with no step active, as on a blank timeline click. Collapse is never refused.</li>
         <li><b>Only the body-creating step owns appearance</b>, as part of that chip's popover. A later step that joins or cuts the body does not edit its appearance.</li>
         <li><b>The default operation is <span class="mono">new body</span> when a join is not possible</b> (nothing to join, or a disjoint result) — Fusion does the same. It is chosen in the draft/preview and shown explicitly, so it is not a hidden fallback.</li>
       </ul>
@@ -161,7 +93,8 @@
     </aside>
 
     <script src="../mockups/mockups.js"></script>
-    <script src="showcase-ui.js"></script>
-    <script src="showcase-3d.js?v=collapse-cursor"></script>
+
+    <script src="showcase-3d.js"></script>
+    <script src="../mockups/workspace.js"></script>
   </body>
 </html>

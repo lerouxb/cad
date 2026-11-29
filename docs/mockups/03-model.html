@@ -36,9 +36,9 @@
             <span class="doc-name">angle-bracket</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-actions">
-          <button class="text-action" type="button">new sketch</button>
-          <button class="text-action" type="button">export STL</button>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -84,30 +84,7 @@
 
         <footer class="timeline">
           <div class="steps" id="steps"></div>
-          <div class="timeline-detail">
-            <span class="detail-item">
-              <span class="detail-key">distance</span>
-              <span class="detail-value is-editable">40.0 mm</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">direction</span>
-              <span class="detail-value">symmetric</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">operation</span>
-              <span class="detail-value">join</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">profile</span>
-              <span class="detail-value">region 01 · 2 curves</span>
-            </span>
-            <span class="detail-actions">
-              <button class="text-action" type="button">rename</button>
-              <button class="text-action" type="button">edit</button>
-              <button class="text-action" type="button">suppress</button>
-              <button class="text-action is-quiet" type="button">delete</button>
-            </span>
-          </div>
+          <div class="timeline-detail" role="status"></div>
         </footer>
       </main>
     </div>
@@ -121,15 +98,13 @@
         <button class="text-action" type="button" data-notes-close>close</button>
       </div>
       <p>
-        There is no model-mode toolbar. The model is a drawing on the page, the
-        timeline is the structure, and the selected feature's parameters sit in
-        the timeline detail line.
+        The model is drawn at the selected step. The drawing strip carries history,
+        and the stage foot carries body health and view controls.
       </p>
       <h3>What this study tests</h3>
       <ul>
         <li><b>No stage title or status block.</b> The header identifies the file, the timeline identifies the step, and one footer line holds body health.</li>
-        <li><b>The selected feature is the context.</b> Its distance, direction, operation, and profile live in one line under the timeline; the active step name above is the identity.</li>
-        <li><b>The name is the handle.</b> “Gusset 45°” is how you find this step again when a downstream reference fails; the detail line offers rename.</li>
+        <li><b>The name is the handle.</b> “Gusset 45°” is how you find this step again when a downstream reference fails; double-click its name to rename it.</li>
         <li><b>The stage is the model at the selected step.</b> Steps 06–07 are paused, so the holes are not built here.</li>
         <li><b>The highlighter follows the feature.</b> Selecting Extrude 05 washes the gusset, not the whole body.</li>
         <li><b>Export is one quiet action.</b> It is the end of the loop, not a separate mode with its own chrome.</li>
@@ -137,7 +112,6 @@
       </ul>
       <h3>Open questions</h3>
       <ul>
-        <li>Should the feature detail line expand into a full inline editor, or stay a compact sentence?</li>
         <li>Is a single overall dimension enough, or should selected faces show their own measurements?</li>
         <li>Where do bodies and materials live if there is no persistent browser?</li>
       </ul>

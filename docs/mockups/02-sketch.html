@@ -36,10 +36,9 @@
             <span class="doc-name">angle-bracket</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-actions">
-          <button class="text-action" type="button">
-            finish sketch <span class="key">↵</span>
-          </button>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -253,20 +252,7 @@
 
         <footer class="timeline">
           <div class="steps" id="steps"></div>
-          <div class="timeline-detail">
-            <span class="detail-item">
-              <span class="detail-key">plane</span>
-              <span class="detail-value">Plane 03 · midplane</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">refs</span>
-              <span class="detail-value">3 fixed</span>
-            </span>
-            <span class="detail-actions">
-              <button class="text-action" type="button">rename</button>
-              <button class="text-action is-quiet" type="button">delete step</button>
-            </span>
-          </div>
+          <div class="timeline-detail" role="status"></div>
         </footer>
       </main>
     </div>
@@ -291,7 +277,7 @@
         <li><b>Projected reference geometry is visibly different.</b> Dashed, labelled, fixed, and never selectable as user geometry.</li>
         <li><b>The background is the snap grid.</b> Change the spacing from the footer; the scale bar shows one cell at the current zoom (100%). Snap can be switched off without hiding the grid.</li>
         <li><b>The view footer is real.</b> 100% opens 50 / 100 / 200 / fit. The grid and scale bar follow the zoom. Every control is focusable; coarse pointers get larger targets.</li>
-        <li><b>The timeline is still here.</b> Sketching is a step in history, not a separate application. The step name is the identifier; “rename” lives in the timeline detail.</li>
+        <li><b>The timeline is still here.</b> Sketching is a step in history, not a separate application. Double-click the step name to rename it.</li>
       </ul>
       <h3>Open questions</h3>
       <ul>

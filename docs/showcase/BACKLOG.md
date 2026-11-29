@@ -109,7 +109,7 @@ Conclusions:
 | Feature | Note |
 | --- | --- |
 | **Visibility toggles** — show/hide sketches, bodies, constraints, construction, dimensions; isolate; opacity | Real gap, but a coherent surface of its own. Do not bolt it on. |
-| **Sketch operation rows nested in the timeline** | Resolved: pattern / mirror / offset are **sketch objects**, not timeline steps — the sketch step's detail lists them. Nothing to nest. See [`TIMELINE.md`](TIMELINE.md). |
+| **Sketch operation rows nested in the timeline** | Resolved: pattern / mirror / offset are **sketch objects**, not timeline steps — the sketch output opens their list. Nothing to nest. See [`TIMELINE.md`](TIMELINE.md). |
 
 ## Covered — no new work needed
 
@@ -159,7 +159,7 @@ already ahead in several places, which is worth not regressing:
   can recover.
 - **Feature input pickers (2026-11-10):** [`PICKS.md`](PICKS.md) is implemented in
   the forms. Blends force the `edges` filter; revolve has a profile
-  `select`/`pick in sketch` row, a `Profile N` list and an
+  `pick`/`done` row on the model, a `Profile N` list and an
   `axis · line N · construction · pick` candidate mode; extrude lists its profiles
   above the value; every multi input is a scrolling row + list before its value.
   The project form uses the same rows/lists and cancels on an empty model click.
@@ -178,8 +178,5 @@ already ahead in several places, which is worth not regressing:
   it relate to the visibility toggles? The visibility direction is now "per body,
   folded into the output chip, no second list" — see
   [`TIMELINE.md`](TIMELINE.md).
-- **Feature draft view:** an extrude/revolve draft should open on the model, not
-  stay in the sketch. [`DRAFT_VIEW.md`](DRAFT_VIEW.md) proposes one scene, two
-  cameras, profile/axis picking in 3D and `look at sketch` as a view preset. It
-  is designed but not implemented; `beginExtrudeDraft`/`beginRevolveDraft` still
-  set the sketch stage.
+The [design audit](../DESIGN_AUDIT.md) records current coverage and remaining
+work for the shipped model-stage drafts.

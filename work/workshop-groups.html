@@ -1,0 +1,415 @@
+<div id="group-workshop"><section class="v2 join-0" aria-label="Timeline group interactions"><div class="paper-history">
+  <header><strong>Locating fixture<span>.cad</span></strong><button data-action="reset">Reset study</button></header>
+  <main><div class="model"></div><aside hidden></aside></main>
+  <div class="view-line"><span class="health"></span><span>ISO · MM</span></div>
+  <div class="scroll"><div class="track"></div></div>
+  <footer><span role="status" class="notice"></span><button hidden data-action="restoreGroup">Undo disband</button><button data-action="end">Full history ↗</button></footer>
+</div>
+</section></div>
+<style>
+.paper-history {--p:light-dark(#faf9f4,#20221f);--ink:light-dark(#22251f,#eeeae0);--quiet:light-dark(#606459,#b5b8aa);--rule:light-dark(#c1c3b7,#51554c);--hi:light-dark(#e2ec69,#b8be52);--metal:light-dark(#d4d6c9,#686e61);--side:light-dark(#afb3a5,#52574f);background:var(--p);color:var(--ink);border:1px solid var(--rule);font:13px/1.35 ui-monospace,monospace}
+.paper-history *{box-sizing:border-box}
+.paper-history header,.paper-history .view-line,.paper-history footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px}
+.paper-history header{border-bottom:1px solid var(--rule)}
+.paper-history header strong{font:22px Georgia,serif}.paper-history header strong span{color:var(--quiet);font:12px ui-monospace,monospace}
+.paper-history button,.paper-history input,.paper-history select{font:inherit;color:inherit}
+.paper-history button{cursor:pointer;background:transparent;border:0;padding:4px}
+.paper-history button:hover,.paper-history button:focus-visible{background:color-mix(in srgb,var(--hi) 32%,var(--p))}
+.paper-history button:disabled{color:var(--quiet);cursor:default}
+.paper-history main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:183px;padding:8px 12px;gap:8px}
+.paper-history .model svg{display:block;width:100%;height:173px}
+.paper-history aside{background:var(--p);border:1px solid var(--ink);padding:11px;width:210px}
+.paper-history aside .title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:18px Georgia,serif}
+.paper-history aside label{display:grid;gap:4px;margin:6px 0}
+.paper-history aside input,.paper-history aside select{width:100%;border:1px solid var(--rule);background:var(--p);padding:4px}
+.paper-history aside button:not(.close){border:1px solid var(--rule);margin:2px}
+.paper-history .view-line,.paper-history footer{font-size:11px;color:var(--quiet);border-block:1px solid var(--rule)}
+.paper-history footer{border:0;min-height:36px}
+.paper-history .scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.paper-history .track{display:flex;align-items:flex-start;width:max-content;min-width:100%;padding-top:4px}
+.paper-history .group{display:grid;grid-template-rows:28px auto}
+.paper-history .band{display:flex;align-items:center;margin:0 6px;gap:5px;color:var(--quiet);font-size:11px}
+.paper-history button.band:after{content:"";flex:1;border-top:1px solid var(--rule);border-right:1px solid var(--rule);height:5px}
+.paper-history .cells{display:flex;border-top:1px solid var(--rule)}
+.paper-history .cell{position:relative;min-width:111px;padding:6px 2px 4px;height:133px}
+.paper-history .pick{text-align:left;display:grid;gap:2px;width:100%;padding-right:16px}
+.paper-history .pick b{font:17px Georgia,serif}
+.paper-history .pick small,.paper-history .meta,.paper-history .chips{font-size:10.5px}
+.paper-history .meta{color:var(--quiet)}
+.paper-history .active:after{content:"";position:absolute;inset:auto -7px 0;background:var(--hi);height:4px}
+.paper-history .paused .pick{color:var(--quiet);font-style:italic}
+.paper-history .paused .pick b{font-style:italic}
+.paper-history .chips{padding-left:3px;margin-top:3px}
+.paper-history .chip{display:flex;width:max-content;max-width:170px;border:1px solid var(--rule);margin:2px 0;align-items:center}
+.paper-history .chip button{padding:1px 3px}
+.paper-history .chip .eye{border-left:1px solid var(--rule);display:grid;place-items:center;width:22px;height:19px}
+.paper-history .eye svg{width:13px;height:13px}
+.paper-history .picked{background:color-mix(in srgb,var(--hi) 43%,var(--p))}
+.paper-history .grip{position:absolute;right:0;top:3px;color:var(--quiet);cursor:grab}
+.paper-history .gap{position:relative;width:19px;height:133px;flex:none;color:transparent;border-inline:0}
+.paper-history .gap:before{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px solid var(--rule)}
+.paper-history .gap span{position:relative;opacity:0}
+.paper-history .gap:hover span,.paper-history .gap:focus-visible span,.paper-history .gap.open span{opacity:1;background:var(--hi);color:var(--ink)}
+.paper-history .tail{min-width:44px;flex:1;margin-top:28px;align-self:stretch;border-top:1px solid var(--rule)}
+.paper-history .stack{width:97px;height:133px;text-align:left}
+.paper-history .legal{outline:1px dashed var(--quiet);outline-offset:-2px}
+.paper-history .blocked{background:repeating-linear-gradient(-45deg,transparent 0 5px,color-mix(in srgb,var(--rule) 35%,transparent) 5px 6px)}
+.paper-history .over{box-shadow:inset 0 0 0 2px var(--ink)}
+@media(pointer:coarse){.paper-history .gap{width:35px}.paper-history .gap span{opacity:1;color:var(--quiet);background:var(--p)}.paper-history .chip button{min-height:30px}}
+@media(max-width:500px){.paper-history main:has(aside:not([hidden])){grid-template-columns:1fr}.paper-history aside{width:100%}}
+.paper-history {border-color:var(--rule);font-family:ui-monospace,monospace}
+.paper-history .scroll {padding-inline:8px;scrollbar-width:thin}
+.paper-history .cell {min-width:112px}
+.paper-history .gap::before {inset:14px auto auto 50%;height:7px;border-color:var(--quiet)}
+.paper-history .gap:hover::before,.paper-history .gap:focus-visible::before {inset:0 auto 0 50%;height:auto}
+.paper-history .cells,.paper-history .tail {border-top:0}
+.paper-history .view-line {border-bottom:0}
+.paper-history footer {border-top:1px solid var(--rule)}
+.paper-history .band {font:italic 13px Georgia,serif}
+.paper-history .band:after {opacity:.7}
+.paper-history .pick small {display:flex;gap:7px;align-items:baseline}
+.paper-history .pick small span {font-variant:small-caps;letter-spacing:.04em}
+.paper-history .pick em {font:normal 11px ui-monospace,monospace}
+.paper-history .pick {background:transparent!important}
+.paper-history .pick b {width:max-content;max-width:100%;position:relative}
+.paper-history .pick:hover b {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.paper-history .grip {opacity:0}
+.paper-history .cell:hover .grip,.paper-history .cell:focus-within .grip {opacity:1}
+.paper-history .chip {border:none;margin:0}
+.paper-history .chip .eye {border:0}
+.paper-history .active:after {display:none}
+.paper-history .active .pick b {background:linear-gradient(174deg,transparent 48%,var(--hi) 49% 93%,transparent 94%)}
+.paper-history .paused .chip {opacity:.68}
+.paper-history .pick {transition:transform .14s ease}
+.paper-history .pick:active {transform:translateY(1px)}
+.v2 .paper-history .cell {min-width:108px;height:166px}
+.v2 .paper-history .gap {height:166px}
+.v2 .gap::before {top:37px;height:1px;width:8px;border:0;background:var(--rule)}
+.v2 .pick {display:flex;flex-direction:column;align-items:flex-start}
+.v2 .pick .study-drawing {width:77px;height:45px;margin:0 0 4px;transform-origin:bottom left;transition:transform .18s ease}
+.v2 .pick:hover .study-drawing {transform:translateY(-3px) rotate(-3deg)}
+.v2 .active .study-drawing {background:radial-gradient(ellipse at 47% 66%,var(--hi) 0 27%,transparent 58%)}
+.v2 .chip {margin-left:4px}
+.v2 .active .pick b {background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--hi);text-decoration-thickness:3px}
+@media(prefers-reduced-motion:reduce){.paper-history *{transition:none!important}}
+/* compact output row */
+#group-workshop .paper-history main{position:relative;display:block;height:200px;min-height:0}
+#group-workshop .model svg{height:183px}
+#group-workshop aside{position:absolute;z-index:2;right:8px;bottom:6px;width:min(216px,calc(100% - 16px));max-height:188px;overflow:auto;box-shadow:2px 2px 0 var(--rule)}
+#group-workshop .body-list{height:124px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#group-workshop .body-list>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--rule)}
+#group-workshop .body-list button{border:0;margin:0;text-align:left;overflow-wrap:anywhere}
+#group-workshop .body-list button+button{font-size:11px;color:var(--quiet)}
+#group-workshop .cell{width:136px;min-width:136px;height:114px;padding:0 2px}
+#group-workshop .pick{position:absolute;inset:0 0 auto;height:87px;display:grid;grid-template-rows:34px 12px 20px 15px;gap:1px;padding:2px 4px;align-items:center;overflow:hidden}
+#group-workshop .study-drawing{height:33px;width:62px;margin:0}
+#group-workshop .pick b,#group-workshop .meta{max-width:126px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#group-workshop .chips{position:absolute;top:88px;left:3px;right:1px;height:24px;display:flex;align-items:center;gap:3px;overflow:hidden;padding:0;margin:0}
+#group-workshop .chip{min-width:0;margin:0;max-width:100%}
+#group-workshop .chip button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#group-workshop .count{font:12px ui-monospace,monospace;padding:2px 4px;border-bottom:1px dotted var(--quiet)}
+#group-workshop .gap,#group-workshop .stack{height:114px}
+#group-workshop .grip{z-index:1}
+#group-workshop footer{height:38px}
+#group-workshop .notice{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#group-workshop footer button{flex:none}
+#group-workshop .view-line{height:30px}
+/* Each join has its own fixed, full-height hit area between two step targets. */
+#group-workshop .gap{--join-y:19px;--join-ink:var(--quiet);display:block;isolation:isolate;width:24px;background:transparent;color:var(--join-ink)}
+#group-workshop .gap::before{display:none}
+#group-workshop .gap span{position:absolute;top:var(--join-y);left:50%;translate:-50% -50%;z-index:1;width:21px;height:21px;line-height:20px;text-align:center;font:18px/20px ui-monospace,monospace;background:var(--hi);color:var(--ink);border-radius:50%;opacity:0}
+#group-workshop .gap:is(:hover,:focus-visible,.open) span{opacity:1}
+#group-workshop .join-mark{position:absolute;left:50%;top:var(--join-y);width:1px;height:1px;pointer-events:none}
+#group-workshop .future{--join-ink:var(--rule)}
+#group-workshop .endpoint .join-mark{width:4px;height:4px;translate:-50% -50%;border-radius:50%;background:var(--rule)}
+/* insertion transitions */
+#group-workshop :is(.join-0,.join-1) .grip{top:35px}
+#group-workshop :is(.join-0,.join-1) .between{z-index:1}
+/* The ink extends into the vacant area beside the drawing. Make that ink clickable. */
+#group-workshop :is(.join-0,.join-1) .between .ink-hit{display:block;position:absolute;z-index:0;right:0;top:calc(var(--join-y) - 13px);height:26px;width:95px;background:none;transform:none}
+#group-workshop :is(.join-0,.join-1) .between .join-mark{left:auto;right:4px;color:var(--join-ink)}
+#group-workshop :is(.join-0,.join-1) .between .shaft,#group-workshop :is(.join-0,.join-1) .between .wing,#group-workshop .join-0 .between .cross{position:absolute;display:block;height:1.25px;background:currentColor;right:0;top:0;transform-origin:right center}
+#group-workshop :is(.join-0,.join-1) .between .shaft{width:83px;transform:rotate(-1deg)}
+#group-workshop :is(.join-0,.join-1) .between .wing{width:8px}
+#group-workshop :is(.join-0,.join-1) .upper{transform:rotate(35deg)}
+#group-workshop :is(.join-0,.join-1) .lower{transform:rotate(-35deg)}
+#group-workshop :is(.join-0,.join-1) .between span{visibility:hidden}
+#group-workshop :is(.join-0,.join-1) .between:is(:hover,:focus-visible,.open) .join-mark{color:var(--ink)}
+/* The centre of the shaft supplies the horizontal stroke, even while the head stays put. */
+#group-workshop .join-0 .between .cross{right:36px;width:12px;top:1px;transform-origin:center;transform:rotate(90deg) scaleX(0)}
+#group-workshop .join-0 .between:is(:hover,:focus-visible,.open) .cross{transform:rotate(90deg) scaleX(1)}
+#group-workshop .join-0 .between:is(:hover,:focus-visible,.open) .shaft{mask-image:linear-gradient(to right,black 0 28px,transparent 28px 35px,black 35px 47px,transparent 47px 54px,black 54px)}
+#group-workshop .join-0 .between .join-mark:before,#group-workshop .join-1 .between .join-mark:before{content:"";position:absolute;right:32px;top:-9px;width:20px;height:20px;background:var(--hi);border-radius:48% 45% 51% 42%;opacity:0}
+#group-workshop .join-0 .between:is(:hover,:focus-visible,.open) .join-mark:before,#group-workshop .join-1 .between:is(:hover,:focus-visible,.open) .join-mark:before{opacity:1}
+/* The two wings straighten into the vertical of a plus centred on the former tip. */
+#group-workshop .join-1 .between .join-mark:before{right:-10px}
+#group-workshop .join-1 .between:is(:hover,:focus-visible,.open) .upper{transform:rotate(90deg)}
+#group-workshop .join-1 .between:is(:hover,:focus-visible,.open) .lower{transform:rotate(-90deg)}
+#group-workshop .join-1 .between:is(:hover,:focus-visible,.open) .shaft{width:16px;transform:translateX(8px)}
+#group-workshop .join-2 .gap{--join-y:60px;width:27px}
+#group-workshop .join-2 .between .join-mark::after{content:"›";position:absolute;left:0;top:0;transform:translate(-50%,-55%);font:italic 33px/1 Georgia,serif;color:var(--join-ink)}
+#group-workshop .join-2 .gap:is(:hover,:focus-visible,.open) .join-mark{visibility:hidden}
+#group-workshop .join-2 .pick b{font:19px/1 Georgia,serif;letter-spacing:-.035em}
+@media(prefers-reduced-motion:no-preference){#group-workshop .wing,#group-workshop .cross,#group-workshop .shaft{transition:transform .15s ease-out,width .15s ease-out}#group-workshop .join-mark:before{transition:opacity .13s ease-out}}
+#group-workshop .gap.blocked{background:repeating-linear-gradient(-45deg,transparent 0 5px,color-mix(in srgb,var(--rule) 35%,transparent) 5px 6px)}
+#group-workshop .gap:is(.blocked,.legal) span{opacity:0}
+@media(pointer:coarse){#group-workshop .gap{min-width:44px}#group-workshop .gap span{opacity:1;width:18px;height:18px;font:15px/16px ui-monospace,monospace;background:var(--p);border:1px solid var(--rule)}#group-workshop .gap.open span{background:var(--hi)}}
+@media(pointer:coarse){#group-workshop :is(.join-0,.join-1) .between span{visibility:visible}}
+#group-workshop .study-drawing{pointer-events:all;cursor:grab;touch-action:none;user-select:none;transform:none}
+#group-workshop .pick:has(.study-drawing:hover) .study-drawing{background:color-mix(in srgb,var(--hi) 22%,var(--p));outline:1px dashed var(--rule);outline-offset:-1px}
+#group-workshop .number-drag .study-drawing{cursor:pointer;touch-action:auto}
+#group-workshop .number-drag .pick .study-drawing{outline:none;background:none}
+#group-workshop .number-drag .pick small em{width:25px;visibility:hidden}
+#group-workshop .ordinal{position:absolute;left:1px;top:29px;width:30px;height:27px;padding:0;cursor:grab;touch-action:none;font-size:11px;text-decoration:underline dotted var(--quiet);text-underline-offset:3px}
+#group-workshop .moving :where(.legal),#group-workshop .moving :where(.blocked){background:transparent;outline:none}
+#group-workshop .moving .gap:after{display:none}
+#group-workshop .moving .gap span{visibility:hidden!important}
+#group-workshop .moving .cell.source{opacity:.42}
+#group-workshop .moving .cell.source:after{content:"";display:block;position:absolute;inset:3px auto auto 3px;width:61px;height:33px;border:1px dashed var(--quiet);background:none}
+#group-workshop .moving .gap.aim:before{display:block;content:"";inset:1px auto 3px 50%;width:2px;height:auto;background:var(--ink);box-shadow:2px 0 var(--hi);border:0}
+#group-workshop .moving .cell.group-with{box-shadow:inset 0 -2px var(--ink);background:linear-gradient(to top,color-mix(in srgb,var(--hi) 28%,var(--p)),transparent 45%)}
+#group-workshop .moving .blocked.aim{background:repeating-linear-gradient(-45deg,transparent 0 6px,color-mix(in srgb,var(--rule) 45%,transparent) 6px 7px)}
+#group-workshop .moving .blocked.aim:before{display:none}
+#group-workshop .lift{position:fixed;z-index:25;pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 8px;background:var(--p);border:1px solid var(--quiet);box-shadow:2px 3px 0 color-mix(in srgb,var(--quiet) 21%,transparent);transform:rotate(-2deg);font:15px Georgia,serif}
+#group-workshop .lift .study-drawing{width:39px;height:26px}
+#group-workshop .moving .notice{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){#group-workshop .lift{transform:none}}
+#group-workshop .group-head{position:relative;display:flex;align-items:center;min-width:0;gap:3px;padding:0 6px;height:28px}
+#group-workshop .group-head>i{flex:1;min-width:10px;height:6px;border-top:1px solid var(--quiet);border-right:1px solid var(--quiet)}
+#group-workshop .group-name{font:italic 14px Georgia,serif;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#group-workshop .disclosure{width:25px;align-self:stretch}
+#group-workshop .stack{height:114px;min-width:95px;font:italic 14px Georgia,serif}
+#group-workshop .exit{position:absolute;inset:0 4px;z-index:2;background:var(--p);border:1px dashed var(--quiet);font-size:12px}
+#group-workshop .exit.aim,#group-workshop .exit:hover{background:var(--hi);border-style:solid;color:var(--ink)}
+#group-workshop footer .notice{margin-right:auto}
+#group-workshop .group-hint{font-size:11px;color:var(--quiet);padding:5px}
+#group-workshop .moving .gap .join-mark{display:none}
+#group-workshop .moving .gap.legal:before{content:"";display:block;position:absolute;inset:9px auto 9px 50%;width:1px;height:auto;border:0;border-left:1px dashed var(--quiet);background:none}
+#group-workshop .moving .gap.legal:after{content:"▾";display:block;position:absolute;inset:0 0 auto;width:auto;height:auto;font:14px Georgia,serif;color:var(--quiet)}
+#group-workshop .moving .gap.legal.aim:before{border:0;background:var(--ink);width:2px}
+#group-workshop .moving .cell.legal:after{display:block;position:absolute;inset:auto 1px 0;height:auto;width:auto;content:attr(data-drop-label);padding:1px 3px;border:solid var(--quiet);border-width:0 1px 1px;text-align:center;font:10px ui-monospace,monospace;background:var(--p)}
+#group-workshop .moving .cell.legal.aim:after{background:var(--hi);border-color:var(--ink)}
+#group-workshop .moving .gap.blocked:not(.aim){opacity:.45}
+#group-workshop .moving .cell .chips{opacity:.4}
+#group-workshop .moving .exit.legal{outline:none}
+</style>
+<script>
+document.getElementById('group-workshop').querySelectorAll('.paper-history').forEach(r=>{
+const track=r.querySelector('.track'),aside=r.querySelector('aside');
+const pins=Array.from({length:24},(_,i)=>({id:'pin'+i,name:'Pin '+String.fromCharCode(65+Math.floor(i/6))+(1+i%6),x:-35+14*(i%6),y:14-9*Math.floor(i/6)}));
+const numberDrag=!!r.closest('.number-drag');
+const initial=[
+ ['outline','Footprint','Sketch','XY · closed profile',[],[['+','profile']],'Base'],
+ ['base','Base plate','Extrude','8 mm · new body',['outline'],[['+','plate']],'Base'],
+ ['probe','Probe point','Sketch','XY · 1 point',[],[['+','probePoint']],'Base'],
+ ['datum','Pin level','Plane','XY + 8 mm',[],[['+','plane']],null],
+ ['centres','Pin circles','Sketch','24 profiles',['datum'],[['+','circles']],null],
+ ['pins','Locating pins','Extrude','12 mm · new bodies',['centres'],pins.map(p=>['+',p.id]),null],
+ ['merge','Attach pin','Combine','join · consume tool',['base','pins'],[['→','plate'],['−','pin0']],null]
+];
+const catalog={profile:['Footprint','Sketch'],plate:['Base','Body'],plane:['Pin level','Plane'],circles:['Pin circles','Sketch'],...Object.fromEntries(pins.map(p=>[p.id,[p.name,'Body']]))};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(label,action,extra='')=>'<button data-action="'+action+'" '+extra+'>'+label+'</button>';
+catalog.probePoint=['Probe point','Sketch'];
+const groupNames=new Map();
+const label=g=>groupNames.get(g)||g;
+let undoGroup=null;
+let steps,objects,cursor,panel,move,folded,serial,note;
+function reset(){groupNames.clear();undoGroup=null;steps=initial.map(([id,name,kind,meta,deps,outs,group])=>({id,name,kind,meta,deps,outs,group,off:id==='merge'}));objects=Object.fromEntries(Object.entries(catalog).map(([id,[name,kind]])=>[id,{name,kind,hidden:['Sketch','Plane'].includes(kind),finish:'Aluminium'}]));cursor=null;panel=null;move=null;folded=new Set();serial=0;note='';render()}
+const by=id=>steps.find(s=>s.id===id);
+function state(){let limit=cursor===null?steps.length-1:steps.findIndex(s=>s.id===cursor);let built=new Set(),assets=new Set(),status={};steps.forEach((s,i)=>{const why=i>limit?'paused':s.off?'suppressed':s.deps.some(id=>!built.has(id))?'missing input':'';status[s.id]=why;if(why)return;built.add(s.id);for(const [op,id] of s.outs){if(op==='+')assets.add(id);if(op==='−')assets.delete(id)}});return {built,assets,status}}
+const picked=id=>panel?.type==='object'&&panel.id===id;
+function picture(st){
+ const P=(x,y,z)=>[144+x*1.55+y*.68,110+x*.32-y*.65-z*1.65];
+ const face=[[-48,-23],[48,-23],[48,23],[-48,23]];
+ const poly=(corners,fill,attr='')=>'<polygon points="'+corners.join(' ')+'" fill="'+fill+'" '+attr+'/>';
+ const seen=id=>st.assets.has(id)&&!objects[id].hidden;
+ const tone=id=>picked(id)?'var(--hi)':({Graphite:'light-dark(#848980,#51584f)',Brass:'light-dark(#d4bf86,#a79259)'}[objects[id].finish]||'var(--metal)');
+ let art='';
+ if(seen('plate')){for(const [a,b] of [[0,1],[1,2]])art+=poly([P(...face[a],0),P(...face[b],0),P(...face[b],8),P(...face[a],8)],'var(--side)');art+=poly(face.map(v=>P(...v,8)),tone('plate'))}
+ if(seen('profile')||(cursor==='outline'&&st.built.has('outline')))art+=poly(face.map(v=>P(...v,0)),'none','stroke-dasharray="3 2"');
+ for(const s of steps){if(s.kind==='Plane'&&s.id!=='datum'&&seen(s.outs[0][1]))art+=poly(face.map(([x,y])=>P(x*1.17,y*1.4,0)),'var(--hi)','fill-opacity=".18" stroke-dasharray="4 3"')}
+ if(seen('plane')||(cursor==='datum'&&st.built.has('datum')))art+=poly(face.map(([x,y])=>P(x*1.17,y*1.4,8)),'var(--hi)','fill-opacity=".22" stroke-dasharray="4 3"');
+ for(const {id,x,y} of [...pins].sort((a,b)=>P(a.x,a.y,8)[1]-P(b.x,b.y,8)[1])){
+ const [cx,cy]=P(x,y,8),top=cy-17,merged=id==='pin0'&&st.built.has('merge');
+ if(seen(id)||(merged&&seen('plate'))){const fill=tone(merged?'plate':id);art+='<g data-model-body="'+id+'"><path d="M'+(cx-4.5)+' '+top+'v17a4.5 1.9 0 0 0 9 0v-17" fill="'+fill+'"/><ellipse cx="'+cx+'" cy="'+top+'" rx="4.5" ry="1.9" fill="'+fill+'"/></g>'}
+ if(seen('circles')||(cursor==='centres'&&st.built.has('centres')))art+='<ellipse cx="'+cx+'" cy="'+cy+'" rx="4.5" ry="1.9" fill="none"/>';
+ }
+ if(seen('probePoint')||(cursor==='probe'&&st.built.has('probe'))){const [cx,cy]=P(-55,5,0);art+='<circle cx="'+cx+'" cy="'+cy+'" r="2.2" fill="var(--ink)"/>'}
+ r.querySelector('.model').innerHTML='<svg viewBox="0 0 285 165" role="img" aria-label="Locating fixture at the history cursor"><g stroke="var(--ink)" stroke-width="1.15" stroke-linejoin="round">'+art+'</g></svg>';
+ const count=[...st.assets].filter(k=>objects[k].kind==='Body').length;
+ r.querySelector('.health').textContent=(cursor===null?'Full history':cursor==='start'?'Before first step':'Through '+by(cursor).name)+' · '+count+(count===1?' body':' bodies');
+}
+function gap(i){
+ const edge=i===0||i===steps.length, beyond=cursor!==null&&i>steps.findIndex(s=>s.id===cursor);
+ const position=i===0?'before first step':'after '+esc(steps[i-1].name);
+ const classes=['gap',edge?'endpoint':'between',beyond?'future':'',panel?.type==='insert'&&panel.pos===i?'open':''].filter(Boolean).join(' ');
+ return '<button class="'+classes+'" data-gap="'+i+'" aria-label="Insert '+position+'"><i class="ink-hit" aria-hidden="true"></i><i class="join-mark" aria-hidden="true"><i class="shaft"></i><i class="wing upper"></i><i class="wing lower"></i><i class="cross"></i></i><span aria-hidden="true">+</span></button>';
+}
+function illustration(s){
+ const outline='<path d="m7 25 39-12 24 7-39 13Z"/>';
+ const plate=outline+'<path d="m7 25 0 5 24 8 39-13v-5M31 33v5"/>';
+ const cylinder=(x,y)=>'<g transform="translate('+x+' '+y+')"><ellipse rx="6" ry="2.5"/><path d="M-6 0v11a6 2.5 0 0 0 12 0V0"/></g>';
+ let lines;
+ if(s.meta==='XY · empty')lines='';
+ else if(s.id==='probe')lines='<circle cx="38" cy="22" r="1.8" fill="currentColor"/>';
+ else if(s.kind==='Plane')lines='<g stroke-dasharray="3 3">'+outline+'</g><path d="m20 28 0 6m40-18v6"/>';
+ else if(s.id==='centres')lines='<ellipse cx="24" cy="26" rx="7" ry="3"/><ellipse cx="54" cy="17" rx="7" ry="3"/><path d="m15 29 48-15" stroke-dasharray="2 3"/>';
+ else if(s.id==='pins')lines=pins.map(({x,y})=>'<g transform="translate('+(37+x*.64+y*.34)+' '+(18+x*.12-y*.23)+') scale(.43)">'+cylinder(0,0)+'</g>').join('');
+ else if(s.kind==='Combine')lines=plate+cylinder(26,15);
+ else lines=s.kind==='Sketch'?outline:plate;
+ return '<svg class="study-drawing" viewBox="0 0 76 44" aria-hidden="true"><g fill="var(--p)" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round">'+lines+'</g></svg>';
+}
+function cell(s,i,st){
+ const status=st.status[s.id];
+ const many=s.outs.length>1&&s.outs.every(([op,id])=>op==='+'&&objects[id].kind==='Body');
+ const outputs=many?btn('+ ○ '+s.outs.length+' bodies ▾','outputs','class="count" data-owner="'+s.id+'" '+(status?'disabled':'')):s.outs.map(([op,id])=>{const o=objects[id],enabled=st.assets.has(id)&&op!=='−'&&!status,attrs='data-id="'+id+'" data-owner="'+s.id+'" '+(enabled?'':'disabled'),name=esc(o.name),sym={Body:'○',Plane:'◇',Sketch:'▫'}[o.kind];
+ return '<div class="chip '+(picked(id)?'picked':'')+'">'+btn(op+' '+sym+' '+(op==='−'?'<s>'+name+'</s>':name),'object',attrs)+ (op!=='−'?btn('<i data-lucide="'+(o.hidden?'eye-off':'eye')+'" aria-hidden="true"></i>','eye',attrs+' class="eye" aria-label="'+(o.hidden?'Show ':'Hide ')+name+'"'):'')+'</div>'}).join('');
+ return '<div data-cell="'+s.id+'" class="cell '+(s.id===cursor?'active ':'')+(status?'paused':'')+'">'+btn(illustration(s)+'<small><em>'+String(i+1).padStart(2,'0')+'</em><span>'+s.kind+'</span></small><b>'+esc(s.name)+'</b><span class="meta">'+esc(status||s.meta)+'</span>','step','class="pick" data-id="'+s.id+'"')+(numberDrag?btn(String(i+1).padStart(2,'0'),'move','class="ordinal" data-id="'+s.id+'" aria-label="Move '+esc(s.name)+'"'):'')+'<div class="chips">'+outputs+'</div>'+'</div>';
+}
+function showPanel(){
+ aside.hidden=!panel;if(!panel)return;
+ let title='',body='';
+ if(panel.type==='group'){
+ const g=panel.g,n=steps.filter(s=>s.group===g).length;title='Edit group';
+ body='<label>Name<input data-group-name value="'+esc(label(g))+'"></label>'+btn('Save name','saveGroup')+btn('Disband group','disband')+'<div class="group-hint">'+n+' steps will stay in their current order.</div>';
+ }
+ if(panel.type==='step'){const s=by(panel.id);title=s.name;body=btn(s.off?'Unsuppress step':'Suppress step','suppress')+btn('Move step…','move','data-id="'+s.id+'"')}
+ if(panel.type==='outputs'){const st=state();const s=by(panel.owner);title=s.outs.length+' bodies';body='<div class="body-list">'+s.outs.map(([,id])=>{const o=objects[id],enabled=st.assets.has(id),attrs='data-id="'+id+'" data-owner="'+s.id+'" '+(enabled?'':'disabled');return '<div>'+btn(esc(o.name),'object',attrs)+btn(o.hidden?'Show':'Hide','eye',attrs+' aria-label="'+(o.hidden?'Show ':'Hide ')+esc(o.name)+'"')+'</div>'}).join('')+'</div>'}
+ if(panel.type==='object'){const o=objects[panel.id];title=o.kind;body='<label>Name<input data-name value="'+esc(o.name)+'"></label>';if(o.kind==='Body'&&by(panel.owner).outs.some(([op,id])=>id===panel.id&&op==='+'))body+=btn('Appearance…','appearance')}
+ if(panel.type==='appearance'){const o=objects[panel.id];title=o.name;body='<label>Appearance<select data-finish>'+['Aluminium','Brass','Graphite'].map(f=>'<option '+(o.finish===f?'selected':'')+'>'+f+'</option>').join('')+'</select></label>'}
+ if(panel.type==='insert'){title='Insert '+(panel.pos?'after '+steps[panel.pos-1].name:'at start');body=btn('Sketch','add','data-kind="Sketch"')+btn('Plane','add','data-kind="Plane"')}
+ if(panel.type==='move'){title='Move '+by(move).name;body='Choose a marked join or a bracketed step.'}
+ if(['object','appearance'].includes(panel.type)&&by(panel.owner)?.outs.length>1)body+=btn('← All bodies','outputs','data-owner="'+panel.owner+'"');
+ aside.innerHTML='<div class="title">'+esc(title)+btn('×','close','class="close" aria-label="Close"')+'</div>'+body;
+}
+function groupBand(g){
+ const name=esc(label(g)),key=esc(g),closed=folded.has(g);
+ return '<div class="group-head">'+btn(closed?'▸':'▾','fold','class="disclosure" data-g="'+key+'" aria-expanded="'+!closed+'" aria-label="'+(closed?'Expand ':'Collapse ')+name+'"')+btn(name,'editGroup','class="group-name" data-g="'+key+'" aria-label="Edit group '+name+'"')+'<i aria-hidden="true"></i>'+btn('↑ Lift out of '+name,'exit','class="exit" data-exit="'+key+'" hidden')+'</div>';
+}
+function render(){r.querySelector('[data-action="restoreGroup"]').hidden=!undoGroup;const st=state();picture(st);let html='';for(let i=0;i<steps.length;){let j=i+1;const g=steps[i].group;if(g)while(j<steps.length&&steps[j].group===g)j++;
+ html+='<div class="group">'+(g?groupBand(g):'<div class="band"></div>')+'<div class="cells">'+gap(i);
+ if(g&&folded.has(g))html+=btn((j-i)+' steps','fold','data-g="'+esc(g)+'" class="stack" aria-label="Expand '+esc(label(g))+'"');else for(let k=i;k<j;k++)html+=(k===i?'':gap(k))+cell(steps[k],k,st);
+ html+='</div></div>';i=j}
+ track.innerHTML=html+'<div class="group"><div class="band"></div><div class="cells">'+gap(steps.length)+'</div></div>'+btn('','end','class="tail" aria-label="Return to full history"');globalThis.lucide?.createIcons();showPanel();r.querySelector('.notice').textContent=note;r.classList.toggle('moving',!!move);if(move)mark();
+}
+function verdict(target){
+ if(!canLift(move))return 'Move a step at the edge of its group';
+ if(target.dataset.exit)return by(move).group===target.dataset.exit?'':'Different group';
+ const from=steps.findIndex(s=>s.id===move);
+ if(target.dataset.gap!==undefined){const pos=+target.dataset.gap;if(pos===from||pos===from+1)return 'Already here';
+ const moving=by(move);
+ const left=steps[pos-1]?.group,right=steps[pos]?.group;
+ if(moving.group&&left!==moving.group&&right!==moving.group)return 'Lift out of '+label(moving.group)+' before reordering outside it';
+ if(left&&left===right&&moving.group!==left)return 'Drop on an adjacent member to join '+label(left);
+ const seq=steps.filter(s=>s.id!==move);seq.splice(pos-(pos>from?1:0),0,by(move));const done=new Set();for(const s of seq){const dep=s.deps.find(id=>!done.has(id));if(dep)return s.name+' needs '+by(dep).name+' first';done.add(s.id)}return ''}
+ const to=steps.findIndex(s=>s.id===target.dataset.cell);if(to===from)return 'Original position';if(Math.abs(to-from)!==1)return 'Group with an adjacent step';if(by(move).group&&by(move).group===steps[to].group)return 'Already grouped';if(by(move).group&&steps[to].group)return 'Move out of the existing group first';return '';
+}
+function mark(){track.querySelectorAll('[data-exit]').forEach(b=>{b.hidden=b.dataset.exit!==by(move).group});
+ track.querySelectorAll('[data-gap],[data-cell],[data-exit]').forEach(t=>{const why=verdict(t);t.classList.add(why?'blocked':'legal');t.title=why||destination(t);
+ if(t.dataset.cell&&!why){const g=by(t.dataset.cell).group||by(move).group;t.dataset.dropLabel=g?'Join '+label(g):'Group together'}
+ })}
+function finish(t){const why=verdict(t);if(why){note=why;r.querySelector('.notice').textContent=why;return}const s=by(move),from=steps.indexOf(s);
+ undoGroup=null;if(t.dataset.exit){const g=s.group;s.group=null;note=s.name+' left '+label(g)}
+ else if(t.dataset.gap!==undefined){const pos=+t.dataset.gap;const group=s.group;steps.splice(from,1);steps.splice(pos-(pos>from?1:0),0,s);s.group=group;note='Moved '+s.name}else{const other=by(t.dataset.cell);s.group=other.group=s.group||other.group||'Group '+(++serial);note='Grouped '+s.name+' and '+other.name}
+ for(const x of steps)if(x.group&&steps.filter(y=>y.group===x.group).length===1)x.group=null;
+ move=null;panel=null;render();
+}
+function canLift(id){
+ const i=steps.findIndex(s=>s.id===id),group=steps[i]?.group;
+ return !group||steps[i-1]?.group!==group||steps[i+1]?.group!==group;
+}
+function destination(t){
+ const name=by(move).name;
+ if(t.dataset.exit){const members=steps.filter(s=>s.group===t.dataset.exit);return members.length===2?'Release '+name+' · both steps will stand alone':'Release '+name+' from '+label(t.dataset.exit)+' in place'}
+ if(t.dataset.gap!==undefined){
+   const i=Number(t.dataset.gap);
+   return i<steps.length?'Place '+name+' before '+steps[i].name:'Place '+name+' at the end';
+ }
+ const other=by(t.dataset.cell);
+ return other.group?'Add '+name+' to '+label(other.group):by(move).group?'Add '+other.name+' to '+label(by(move).group):'Group '+name+' and '+other.name;
+}
+function begin(id){move=id;panel={type:'move'};note='Choose a join to reorder, or an adjacent step to group.'}
+let gesture=null,ignoreClick=false,frame=0;
+const scroller=r.querySelector('.scroll');
+function paintTarget(t){
+ track.querySelectorAll('.aim,.group-with').forEach(n=>n.classList.remove('aim','group-with'));
+ if(t){
+   const problem=verdict(t);t.classList.add('aim');
+   if(!problem&&t.dataset.cell){const group=by(t.dataset.cell).group||by(move).group;for(const c of track.querySelectorAll('[data-cell]'))if(c===t||c===gesture.source||(group&&by(c.dataset.cell).group===group))c.classList.add('group-with')}
+   r.querySelector('.notice').textContent=problem||destination(t);
+ }else r.querySelector('.notice').textContent='Release to cancel';
+}
+function targetAt(x,y){const t=document.elementFromPoint(x,y)?.closest('[data-gap],[data-cell],[data-exit]');return t&&track.contains(t)?t:null}
+function preview(){
+ if(!gesture?.active)return;
+ const {x,y,ghost}=gesture;
+ ghost.style.left=Math.min(innerWidth-ghost.offsetWidth-3,Math.max(3,x+10))+'px';
+ ghost.style.top=Math.max(0,y-ghost.offsetHeight-9)+'px';
+ const box=scroller.getBoundingClientRect();
+ if(y>=box.top&&y<=box.bottom&&x>=box.left&&x<=box.right){
+   if(x<box.left+22)scroller.scrollLeft-=7;
+   if(x>box.right-22)scroller.scrollLeft+=7;
+ }
+ const t=targetAt(x,y);
+ if(t!==gesture.target){gesture.target=t;paintTarget(t)}
+ frame=requestAnimationFrame(preview);
+}
+function stop(commit){
+ const g=gesture;if(!g)return;
+ gesture=null;cancelAnimationFrame(frame);
+ if(track.hasPointerCapture(g.pointer))track.releasePointerCapture(g.pointer);
+ if(!g.active)return;
+ g.ghost.remove();const dest=commit&&targetAt(g.x,g.y);
+ ignoreClick=true;setTimeout(()=>{ignoreClick=false},0);
+ if(dest&&!verdict(dest))finish(dest);
+ else{note=dest?verdict(dest):'Move cancelled';move=null;panel=g.previous;render()}
+}
+track.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||move)return;
+ const origin=e.target.closest(numberDrag?'.ordinal':'.study-drawing');
+ if(!origin)return;
+ const source=origin.closest('[data-cell]'),id=source.dataset.cell;
+ if(!canLift(id)){r.querySelector('.notice').textContent='Move a step at the edge of its group.';return}
+ gesture={id,source,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,previous:panel};
+});
+window.addEventListener('pointermove',e=>{
+ const g=gesture;if(!g||e.pointerId!==g.pointer)return;
+ g.x=e.clientX;g.y=e.clientY;
+ if(g.active||Math.hypot(g.x-g.startX,g.y-g.startY)<6)return;
+ g.active=true;move=g.id;panel=null;aside.hidden=true;r.classList.add('moving');g.source.classList.add('source');mark();
+ track.setPointerCapture(e.pointerId);
+ g.ghost=document.createElement('div');g.ghost.className='lift';g.ghost.setAttribute('aria-hidden','true');
+ g.ghost.innerHTML=illustration(by(move))+'<span>'+esc(by(move).name)+'</span>';r.append(g.ghost);preview();
+});
+window.addEventListener('pointerup',e=>{if(gesture?.pointer===e.pointerId){gesture.x=e.clientX;gesture.y=e.clientY;stop(true)}});
+window.addEventListener('pointercancel',e=>{if(gesture?.pointer===e.pointerId)stop(false)});
+window.addEventListener('blur',()=>stop(false));
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&gesture?.active){e.preventDefault();e.stopImmediatePropagation();stop(false)}},true);
+r.addEventListener('click',e=>{if(ignoreClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+r.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const dest=t.closest('[data-gap],[data-cell],[data-exit]');if(move&&dest&&t.dataset.action!=='move'){finish(dest);return}
+ const {action,id,g,owner}=t.dataset;note='';
+ if(t.dataset.gap!==undefined){const pos=+t.dataset.gap;cursor=pos?steps[pos-1].id:'start';panel={type:'insert',pos}}
+ if(action==='editGroup'){panel={type:'group',g}}
+ if(action==='saveGroup'){const name=aside.querySelector('[data-group-name]').value.trim();if(name)groupNames.set(panel.g,name);panel=null}
+ if(action==='disband'){const key=panel.g,items=steps.filter(s=>s.group===key);undoGroup={key,ids:items.map(s=>s.id),fold:folded.has(key)};items.forEach(s=>s.group=null);folded.delete(key);note='Disbanded '+label(key);panel=null}
+ if(action==='restoreGroup'&&undoGroup){const u=undoGroup;u.ids.forEach(id=>by(id).group=u.key);if(u.fold){folded.add(u.key);if(u.ids.includes(cursor))cursor=null}undoGroup=null;panel=null;note='Group restored'}
+ if(action==='reset'){reset();return}
+ if(action==='end'){cursor=null;panel=null;move=null}
+ if(action==='close'){panel=null;move=null}
+ if(action==='step'){cursor=id;panel={type:'step',id}}
+ if(action==='outputs'){panel={type:'outputs',owner}}
+ if(action==='object'){panel={type:'object',id,owner}}
+ if(action==='eye'){objects[id].hidden=!objects[id].hidden;if(panel?.type==='outputs'){picture(state());t.textContent=objects[id].hidden?'Show':'Hide';t.setAttribute('aria-label',t.textContent+' '+objects[id].name);return}}
+ if(action==='appearance'){panel.type='appearance'}
+ if(action==='suppress'){const s=by(panel.id);s.off=!s.off;note=s.name+(s.off?' suppressed':' enabled')}
+ if(action==='move'){if(!canLift(id)){note='Move a step at the edge of its group.'}else begin(id)}
+ if(action==='fold'){if(folded.has(g))folded.delete(g);else{folded.add(g);if(by(cursor)?.group===g)cursor=null}panel=null;move=null}
+ if(action==='add'){undoGroup=null;const pos=panel.pos,kind=t.dataset.kind,k='new'+(++serial),name=kind+' '+serial;const group=steps[pos-1]?.group||null;folded.delete(group);objects[k]={name,kind,hidden:false};steps.splice(pos,0,{id:k,name,kind,meta:kind==='Plane'?'XY · 0 mm':'XY · empty',deps:[],outs:[['+',k]],group});cursor=k;panel={type:'step',id:k};note='Inserted '+name}
+ render();if(action==='object'){const input=aside.querySelector('input');input.focus();input.select()}
+});
+r.addEventListener('change',e=>{if(e.target.matches('[data-name]')&&panel){const o=objects[panel.id];o.name=e.target.value.trim()||o.name;render()}if(e.target.matches('[data-finish]')){objects[panel.id].finish=e.target.value;render()}});
+r.addEventListener('keydown',e=>{if(gesture?.active)return;if(e.key==='Escape'){if(panel||move){panel=null;move=null}else cursor=null;note='';render()}if(e.key==='Enter'&&e.target.matches('[data-group-name]')){aside.querySelector('[data-action=saveGroup]').click()}if(e.key==='Enter'&&e.target.matches('[data-name]'))e.target.blur()});
+reset();
+});
+</script>

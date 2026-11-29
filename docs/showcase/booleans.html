@@ -14,6 +14,7 @@
         cad <span class="tag">tool showcase</span>
       </a>
       <nav class="mockbar-nav" aria-label="Showcase">
+        <a href="../mockups/01-history.html">workspace</a>
         <a href="index.html">sketch layout</a>
         <a href="sketch-edit.html">sketch edit</a>
         <a href="dimension.html">dimension</a>
@@ -45,9 +46,9 @@
             <span class="doc-name">booleans</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-center">
-          <span>model</span>
-          <span class="mode">study</span>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -439,6 +440,7 @@
                   <div class="off-step-wrap">
                     <div class="steps">
                       <div class="step">
+                        <span data-step-drawing="extrude"></span>
                         <div class="step-head">
                           <span class="step-index">03</span>
                           <span class="step-sep">·</span>
@@ -449,6 +451,7 @@
                         <span class="step-bodies"><span class="body-chip"><span class="body-op">+</span><span class="body-name">body</span></span></span>
                       </div>
                       <div class="step is-active">
+                        <span data-step-drawing="extrude"></span>
                         <div class="step-head">
                           <span class="step-index">04</span>
                           <span class="step-sep">·</span>
@@ -459,6 +462,7 @@
                         <span class="step-bodies"><span class="body-chip"><span class="body-op">→</span><span class="body-name">body</span></span></span>
                       </div>
                       <div class="step">
+                        <span data-step-drawing="extrude"></span>
                         <div class="step-head">
                           <span class="step-index">05</span>
                           <span class="step-sep">·</span>

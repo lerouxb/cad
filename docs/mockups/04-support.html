@@ -36,6 +36,10 @@
             <span class="doc-name">angle-bracket</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
+        </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
             <div class="theme-switch" role="group" aria-label="Theme">
@@ -136,19 +140,7 @@
 
         <footer class="timeline is-dim">
           <div class="steps" id="steps"></div>
-          <div class="timeline-detail">
-            <span class="detail-item">
-              <span class="detail-key">face</span>
-              <span class="detail-value">Extrude 02 · front</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">frame</span>
-              <span class="detail-value">inherits the face</span>
-            </span>
-            <span class="detail-actions">
-              <button class="text-action" type="button">rename</button>
-            </span>
-          </div>
+          <div class="timeline-detail" role="status">Choosing sketch support</div>
         </footer>
       </main>
     </div>

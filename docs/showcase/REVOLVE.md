@@ -169,9 +169,9 @@ Double-clicking a profile does nothing special.
 
 - The **profile and axis are highlighted** from the sketch overlay; the axis is
   a dash-dot centreline, the profile is a highlighter wash.
-- The **preview body** is the result. A **start profile ghost** and an **angle
-  arc** with an arrow show the sweep; a partial revolve also ghosts the end
-  profile. The arc label is the angle; the flip reverses the arrow.
+- The **preview body** is the result. The source sketch overlay shows the
+  start profile. A partial revolve ghosts the end profile and shows an angle
+  arc with a draggable handle.
 - The **profile/axis relation** is visible: the profile stays on one side; the
   crossing case shows the error before a preview is attempted.
 - The **axis pick** highlights candidate lines and the X/Y references; the
@@ -194,7 +194,7 @@ Double-clicking a profile does nothing special.
   - Output `+ body` for `new`, `→ body` for `join`/`cut`.
   - Step meta: `360° · new body · 2 profiles`.
 - Selecting the step opens the same form; edits commit live; `cancel` restores
-  the baseline. Suppress/delete are timeline actions.
+  the baseline. Suppress and Delete… live in the step’s explicit menu.
 - The **axis reference is a sketch line id or reference axis**, not a face/edge
   TopoRef. A sketch edit that deletes the line is a lost axis, with reselect/
   revert; no silent X/Y fallback.
@@ -301,9 +301,7 @@ Implemented (2026-11-10):
 
 Still open:
 
-- the start-profile ghost and angle-arc preview; v1 previews the result body;
 - a 3D axis outside the sketch plane (needs datum axes);
-- optional 90/180/270/360 angle presets;
 - O7 (revolving a profile with a hole when the axis passes through the hole);
 - O10 (a `revolve` entry on the sketch step detail; only the profile popover starts it
   today because a new revolve needs at least one profile);

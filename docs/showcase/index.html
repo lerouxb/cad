@@ -14,6 +14,7 @@
         cad <span class="tag">tool showcase</span>
       </a>
       <nav class="mockbar-nav" aria-label="Showcase">
+        <a href="../mockups/01-history.html">workspace</a>
         <a class="is-active" href="index.html">sketch layout</a>
         <a href="sketch-edit.html">sketch edit</a>
         <a href="dimension.html">dimension</a>
@@ -45,9 +46,9 @@
             <span class="doc-name">tool-showcase</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-center">
-          <span>sketch</span>
-          <span class="mode">preview</span>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -149,7 +150,7 @@
         <li><b>The object has a badge.</b> A small glyph and name sit on the geometry it governs. Click it (or the geometry) to select the whole object; the highlighter washes every piece it made.</li>
         <li><b>The selection line is the edit handle.</b> Selecting an object shows its name, parameters and <b>edit</b> / <b>delete</b> — the same line the app already uses for dimensions and constraints.</li>
         <li><b>Edit reopens the tool.</b> Editing loads the object's own parameters back into the popup, previews the change, and updates the object on apply. Delete removes everything it made.</li>
-        <li><b>The timeline is the permanent home.</b> While the sketch step is active, its detail line lists the sketch's objects by name, so they are discoverable even with nothing selected.</li>
+        <li><b>The timeline is the permanent home.</b> While the sketch step is active, its object count opens a list of the sketch’s objects by name, so they are discoverable even with nothing selected.</li>
       </ul>
       <h3>What this study tests</h3>
       <ul>
@@ -160,7 +161,7 @@
       </ul>
       <h3>Decided</h3>
       <ul>
-        <li><b>These are sketch objects, not history steps.</b> A pattern, mirror or offset is an object owned by the sketch step — the timeline lists it in that step's detail, the way a constraint persists. (A body-level pattern / mirror / offset would be its own history step; that is a separate, later thing.)</li>
+        <li><b>These are sketch objects, not history steps.</b> A pattern, mirror or offset is an object owned by the sketch step — the timeline lists it at the sketch output, the way a constraint persists. (A body-level pattern / mirror / offset would be its own history step; that is a separate, later thing.)</li>
         <li><b>A stale reference is surfaced, not silently re-run.</b> <em>Provisional</em> — revisit once there is a real case to look at.</li>
       </ul>
       <h3>Open questions</h3>

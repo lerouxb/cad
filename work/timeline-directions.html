@@ -1,0 +1,103 @@
+<div id="cad-history-lab" class="viz-carousel viz-dotted-background" aria-label="Timeline design directions">
+  <section data-variant="Drafting rule" aria-label="Drafting rule"></section>
+  <section data-variant="Contact sheet" aria-label="Contact sheet" hidden></section>
+  <section data-variant="Working margin" aria-label="Working margin" hidden></section>
+</div>
+<style>
+#cad-history-lab section {padding:12px 3px; --paper:light-dark(#fcfaf5,#20211e);--ink:light-dark(#252822,#e7e8df);--mut:light-dark(#606559,#afb4a5);--rule:light-dark(#b4b8ac,#565a50);--shade:light-dark(#dcded4,#42453d);--mark:light-dark(#e2e866,#b5bd50);color:var(--ink);font:14px/1.3 Georgia,serif}
+#cad-history-lab * {box-sizing:border-box}
+#cad-history-lab .desk {background:var(--paper);border:1px solid var(--rule);padding:14px;min-height:355px}
+#cad-history-lab header,#cad-history-lab .caption {display:flex;align-items:baseline;justify-content:space-between;gap:9px;flex-wrap:wrap}
+#cad-history-lab header strong {font:normal 19px Georgia,serif}
+#cad-history-lab small,#cad-history-lab .caption,#cad-history-lab .k {font:11px/1.4 ui-monospace,monospace;color:var(--mut)}
+#cad-history-lab .stage {width:100%;height:147px;display:block}
+#cad-history-lab .caption {border-top:1px solid var(--ink);padding:9px 0}
+#cad-history-lab .caption output {color:var(--ink)}
+#cad-history-lab button {font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;padding:0}
+#cad-history-lab .steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#cad-history-lab button.step {position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:56px;text-align:left;padding:6px;font-size:16px}
+#cad-history-lab button:hover {background:color-mix(in srgb,var(--mark) 20%,var(--paper))}
+#cad-history-lab button.future {color:var(--mut);font-style:italic}
+#cad-history-lab .scrub {width:calc(75% + 23px);margin:5px 0 0 calc(12.5% - 11.5px);cursor:ew-resize;appearance:none;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 2.2%) left bottom/100% 6px no-repeat;border-bottom:1px solid var(--ink);height:27px}
+#cad-history-lab .scrub::-webkit-slider-thumb {appearance:none;width:23px;height:25px;background:var(--mark);border:1px solid var(--ink);clip-path:polygon(0 0,100% 0,100% 66%,50% 100%,0 66%)}
+#cad-history-lab .scrub::-moz-range-thumb {width:23px;height:22px;background:var(--mark);border:1px solid var(--ink)}
+#cad-history-lab .rule .steps {margin:0 -2px}
+#cad-history-lab .rule .step {align-items:center;text-align:center}
+#cad-history-lab .rule .step[aria-pressed=true] b {box-shadow:inset 0 -.33em var(--mark)}
+#cad-history-lab .film .steps {gap:5px}
+#cad-history-lab .film .step {padding:0 0 4px}
+#cad-history-lab .film .mini {width:100%;height:53px;background:color-mix(in srgb,var(--shade) 28%,var(--paper));border:1px solid var(--rule)}
+#cad-history-lab .film .step[aria-pressed=true] .mini {border:1px solid var(--ink);border-bottom:4px solid var(--mark)}
+#cad-history-lab .film .step:hover .mini {transform:translateY(-2px)}
+#cad-history-lab .margin .steps {display:flex;align-items:stretch;border-block:1px solid var(--rule)}
+#cad-history-lab .margin .step {flex:1;min-width:0;border-right:1px solid var(--rule);padding:8px 6px}
+#cad-history-lab .margin .step[aria-pressed=true] {flex:2;background:color-mix(in srgb,var(--mark) 18%,var(--paper));box-shadow:inset 3px 0 var(--mark)}
+#cad-history-lab .margin .step[aria-pressed=true] b {font-size:20px}
+#cad-history-lab .param {display:flex;align-items:center;gap:8px;padding:8px 0;font:12px ui-monospace,monospace}
+#cad-history-lab .param button {border:1px solid var(--rule);width:32px;height:27px}
+#cad-history-lab b {font-weight:normal}
+@media(max-width:470px){#cad-history-lab .desk{padding:9px;min-height:377px}#cad-history-lab button.step{font-size:14px}#cad-history-lab .margin .step[aria-pressed=true] b{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){#cad-history-lab .mini{transition:transform .12s ease}#cad-history-lab .margin .step{transition:flex .15s ease}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('cad-history-lab');
+  const names = ['Outline','Plate','Hole centres','Drill pair'];
+  const kinds = ['Sketch','Extrude','Sketch','Cut'];
+  // Project the same workpiece into the stage and every history thumbnail.
+  function drawing(step, height, width, diameter, spacing, hint) {
+    const face = [[-width/2+4,-20],[width/2-4,-20],[width/2,-16],[width/2,16],[width/2-4,20],[-width/2+4,20],[-width/2,16],[-width/2,-16]];
+    const point = (x,y,z) => [118+x*1.38+y*.93,65+x*.26-y*.65-z*1.5];
+    const z = step ? height : 0;
+    const pts = (verts,h) => verts.map(([x,y])=>point(x,y,h).join(',')).join(' ');
+    let shapes = '';
+    if(step) for(let i=0;i<face.length;i++){
+      const a=face[i], b=face[(i+1)%face.length];
+      if((b[0]-a[0])*.93-(b[1]-a[1])*1.38<=0) continue;
+      shapes += '<polygon points="'+[point(...a,0),point(...b,0),point(...b,z),point(...a,z)].join(' ')+'" fill="var(--shade)"/>';
+    }
+    shapes += '<polygon points="'+pts(face,z)+'" fill="var(--paper)" '+(!step?'stroke-dasharray="4 2"':'')+'/>';
+    if(step>=2) for(const x of [-spacing/2,spacing/2]){
+      const [cx,cy]=point(x,0,z);
+      shapes += '<g transform="translate('+cx+' '+cy+') matrix(1.38 .26 .93 -.65 0 0)"><circle r="'+diameter/2+'" fill="'+(step===3?'var(--shade)':'none')+'"/>'+(step===2?'<path d="M-8 0h16M0 -8v16" stroke-dasharray="2 2"/>':'')+'</g>';
+    }
+    return '<svg class="'+(hint?'stage':'mini')+'" viewBox="0 0 236 105" '+(hint?'role="img" aria-label="'+names[step]+' model preview"':'aria-hidden="true"')+'><g stroke="var(--ink)" stroke-linejoin="round" stroke-width="1.1">'+shapes+'</g></svg>';
+  }
+  root.querySelectorAll('section').forEach((section,variant)=>{
+    let current=1;
+    const values=[88,9,44,10], limits=[[70,100],[3,18],[30,54],[4,16]], fields=['Width','Thickness','Spacing','Diameter'];
+    section.innerHTML='<div class="desk '+['rule','film','margin'][variant]+'"><header><strong>Mounting plate<small> .cad</small></strong><small>Model history</small></header><div class="picture"></div><div class="caption"><output aria-live="polite"></output><span class="status"></span></div><div class="track"></div></div>';
+    const track=section.querySelector('.track');
+    if(!variant) track.innerHTML='<input type="range" min="0" max="3" step="1" value="1" class="scrub" aria-label="Scrub feature history">';
+    const steps=document.createElement('div');steps.className='steps';track.append(steps);
+    const buttons=names.map((name,i)=>{
+      const button=document.createElement('button');button.type='button';button.className='step';
+      button.innerHTML='<span class="thumb"></span><span class="k">0'+(i+1)+' · '+kinds[i]+'</span><b>'+name+'</b>';
+      button.onclick=()=>{current=i;render()};steps.append(button);return button;
+    });
+    if(variant===2) track.insertAdjacentHTML('beforeend','<div class="param"><span class="field"></span><button aria-label="Decrease dimension">−</button><output class="value"></output><button aria-label="Increase dimension">+</button></div>');
+    function render(peek=null){
+      const i=peek??current, shape=n=>drawing(n,values[1],values[0],values[3],values[2],true);
+      section.querySelector('.picture').innerHTML=shape(i);
+      section.querySelector('.caption output').textContent=(peek!==null?'Preview · ':'')+names[i]+' · '+fields[i].toLowerCase()+' '+values[i]+' mm';
+      section.querySelector('.status').textContent=i===3?'End of history':(3-i)+' downstream';
+      buttons.forEach((b,n)=>{
+        b.setAttribute('aria-pressed',String(n===current));b.classList.toggle('future',n>current);
+      });
+      if(!variant){const slider=track.querySelector('input');slider.value=current;slider.setAttribute('aria-valuetext',names[current]);}
+      if(variant===2){track.querySelector('.field').textContent=fields[current];track.querySelector('.value').textContent=values[current]+' mm';}
+    }
+    if(variant===0)track.querySelector('input').oninput=e=>{current=+e.target.value;render()};
+    if(variant===1)buttons.forEach((b,i)=>{
+      b.querySelector('.thumb').style.width='100%';
+      b.querySelector('.thumb').innerHTML=drawing(i,values[1],values[0],values[3],values[2],false);
+      b.onpointerenter=e=>{if(e.pointerType==='mouse')render(i)};b.onpointerleave=()=>render();
+    });
+    if(variant===2)track.querySelectorAll('.param button').forEach((b,i)=>b.onclick=()=>{
+      values[current]=Math.max(limits[current][0],Math.min(limits[current][1],values[current]+(i?1:-1)));render()
+    });
+    render();
+    if(globalThis.Tweak){const style={accent:'#e2e866'};const tweak=new Tweak({container:section,onChange:()=>section.style.setProperty('--mark',style.accent)});tweak.addColorPicker(style,'accent',{label:'Highlighter'});}
+  });
+})();
+</script>

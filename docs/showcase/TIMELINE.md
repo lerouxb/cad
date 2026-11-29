@@ -2,8 +2,8 @@
 
 `INTERACTION.md` covers the popover/actions/foot contract. This file covers the
 **timeline**: how steps, bodies, groups and insertion behave, and why. It is the
-contract behind [`bodies.html`](bodies.html) and the changes made to the shared
-timeline while building it.
+contract for the [interactive history workspace](../mockups/01-history.html).
+The [body identity study](bodies.html) also exercises consumed and lost outputs.
 
 The one-line version: **one timeline; every step lists what it creates; bodies
 appear inline next to the step that made them; groups and the insert affordance
@@ -70,44 +70,39 @@ exists at that step*. So:
   (`activeFeatureId = null`), the full document renders, the track is scrolled to
   its end, and no step or feature popover is active. Selecting a step is explicit.
 - **Escape at rest clears the cursor.** Once there is no menu, editor, gesture,
-  tool or selection left to cancel, Escape does exactly what the end tail does:
+  tool or selection left to cancel, Escape clears the active step:
   no step, full document, track at the end. This is the quick way back to the
   finished model.
-- **The active step is marked by a bottom line only** —
-  `box-shadow: inset 0 -2px 0 var(--marker)`. There is no name wash; the line is
-  the marker.
-- **The active marker reaches the cell edges**: it extends half a gap past the
-  step on each side, so it runs *under* the dividers rather than stopping at the
-  step's box.
-- **The hover grip is the only drag origin.** The step itself is `cursor:
-  pointer`; a dot-grid grip appears on hover at the step's top-right and only it
-  has `cursor: grab`.
-- **The grip only exists on draggable steps** (see [Groups](#groups)).
+- **A soft wash behind the drawing and an underline on the name mark the cursor.**
+  Centre the wash and fade it to paper on every edge. A single point and an
+  empty sketch keep the same drawing slot, hit area and baseline as a solid.
+- **The step menu opens explicitly.** Selecting a step shows its history prefix.
+  Its three-dot button opens Suppress (or Unsuppress) and Delete… at that step.
+  Delete names the downstream steps that would also be removed. Cancel preserves
+  them, and Undo restores a confirmed deletion. Parameter editing and inline rename
+  keep their own entry points. Moving a step begins with a drag.
+- **Lift the workshop drawing to move a step.** Its reserved area is the grab
+  target even for a single point or an empty sketch. A click selects the step.
+  Crossing the drag threshold lifts the drawing with its step name. The slot
+  stays in place while the user aims. Group membership determines which steps
+  can be lifted (see [Groups](#groups)).
 
 ## Groups
 
-- **A group draws a bracket** across its steps with its name and a `−` to
-  collapse. Collapsed, it becomes a **stack chip** (mark, name, count) that you
-  click to expand — *per group*, not a global toggle.
-- **Collapsed is narrow: the name over the count**, stacked, not side by side.
-  A collapsed group's whole point is to take less width.
-- **The collapsed chip sits below the top rule** (a margin, not a border) so it
-  does not touch the line.
-- **Collapse is allowed while the active step is inside** the group. The cursor
-  moves to the end with no step active, exactly like clicking the empty tail —
-  the step cannot stay selected once its row is gone. Collapsing with the cursor
-  outside the group just collapses it and leaves the cursor alone. The `−` is
-  never disabled.
-- **Groups are flat.** No nesting.
-- **Groups are not selectable.** Only steps are. A group can be **named**
-  (double-click), **collapsed**, **expanded** or **ungrouped** — nothing else.
-- **Drag to group** (not shift-click):
-  - drag a step onto an **adjacent** step → they become a group;
-  - drop a step onto the **edge** of a group → it joins;
-  - drag the **first or last** member out → it leaves, landing beside the group.
-- **Groups stay contiguous and steps are not reordered yet.** A **middle member
-  is not draggable** (no grip), and a drag that would move a step somewhere else
-  does nothing. This is deliberate: contiguity is what makes the bracket honest.
+- A bracket spans a contiguous group. Its disclosure folds the members into a
+  compact stack with the name and count. Clicking the name opens the same
+  anchored rename/disband editor in either state. Disband preserves the step
+  order and offers Undo. Groups are flat.
+- Collapsing the group that contains the cursor clears the cursor and displays
+  the full model. Collapsing another group preserves the displayed prefix.
+- A drawing dragged to a legal **gap** reorders. Draw a caret at the landing
+  position. A blocked gap gives the dependency by name, e.g. “Base plate needs
+  Footprint first.” Cancelling a drag leaves history untouched.
+- Dropping on an **adjacent step** brackets the pair or joins the adjoining
+  group. During an edge member's drag the group header offers **Lift out**. The label has an opaque paper
+  background over the bracket and uses the highlighter when targeted.
+  Releasing there keeps the step beside its former group. A middle member stays
+  in place so a group cannot split in two.
 - **A one-step group dissolves.** When the second-to-last member leaves, the group
   disappears and the remaining step is alone and ungrouped.
 - **Grouping is the same object as a timeline group in Fusion** (used 10× in the
@@ -115,20 +110,12 @@ exists at that step*. So:
 
 ## Insert
 
-The goal: **insert anywhere, without the steps moving.** The old affordance (a `+`
-that appeared after the selected step) made the steps jiggle as the active step
-changed.
+A pencil arrow connects adjacent drawings. Hovering or keyboard-focusing the
+join crosses its shaft to form the insert `+` while the arrowhead stays visible.
+Reserve the space in every gap, including between group members. On touch,
+expose the insert cue without hover. At either end a small mark anchors the
+same action. Keep the menu pointer aligned with the centre of the visible mark.
 
-- **A narrow, full-height column sits in every gap** — between each pair of steps,
-  after the last step, and between the members of a group. It always occupies the
-  same space, so the steps never shift.
-- **The column is a divider that doubles as the insert button**, and the two are
-  separate marks:
-  - the **divider** is a permanent 1px, full-height line that meets the rules
-    above and below;
-  - the **`+`** is a separate, inset mark (6px top and bottom) that **grows out
-    from the middle** on hover. It paints **above** the divider and is **opaque**,
-    so the line never shows through it.
 - **Clicking a gap selects the step before it**, then opens the insert menu — so a
   click on a far-away gap re-anchors first.
 - **The menu lists everything you can insert** — `sketch` and `plane`. **Extrude
@@ -140,16 +127,27 @@ changed.
 - **Escape or a click outside closes the menu.**
 - **There is a gap before the first step too**, so a step can be inserted at the
   very start.
-- **The track has no extra horizontal padding.** The leading tail is a fixed
-  44px start target. The trailing tail fills the remaining track width after the
-  final insert gap (minimum 44px), so clicking anywhere to the right of the last
-  step's insert gap clears the cursor. The final insert gap remains the 26px
-  insert affordance. With no active step the stage renders the full document and
-  the detail row shows only the autosave/status note.
+- **Blank timeline paper clears the history cursor.** Click unused space in the
+  group band, between steps away from the pencil mark, or beyond the history to
+  close the active control and show the full model. Keep the current horizontal
+  scroll position. The timeline background replaces the dedicated start/end
+  deselect targets. Both endpoint insert marks remain.
+- A step, chip, group control, popover or insert mark owns its click. A scroll,
+  cancelled drag or completed drop keeps its own outcome. During a move, the
+  join can use the full gap height as a drop target.
 - **Tooltips:** the gap says `Insert a step here`; the group controls say
   `Collapse group` / `Expand group`.
 
 ## The baseline (heights and alignment)
+
+Keep the small workshop drawings as the visual identity of each operation.
+Reserve the same drawing, name, and output space in every focus state.
+Selecting a step moves history to that step. Its drawing, neighbours and
+insert gaps keep their positions when the editor opens or later steps pause.
+
+A step can produce many bodies. Keep the output area one row high. Multiple new bodies share a count pill, for example `+ 24 bodies`. It opens
+a bounded, scrollable list at the pill. Each row provides selection and visibility
+and leads to rename and creator-owned appearance.
 
 These are what stop the timeline looking broken as groups and insert points come
 and go:
@@ -160,21 +158,31 @@ and go:
   columns.
 - **Indices align** across grouped and ungrouped steps, and the step **bottoms
   align**.
-- **Steps stretch to the timeline baseline**, so the active marker sits exactly on
-  the bottom rule instead of floating a sub-pixel above it.
-- **A full-width rule runs above the steps** at the top of the step band — below
-  the group head band, so it passes beneath the group info and continues past
-  every step.
+- Horizontal rules separate the stage readout, history and timeline footer.
+  Focus, suppression, an open panel and a large output count preserve the band heights.
 
 ## The bottom status line
 
-- The timeline keeps the app's bottom status line and its rule runs **edge to
-  edge** (the app's timeline is a track over a detail row).
-- The step block already says everything, so the line carries **only what the
-  block cannot**: a status note (`autosaved locally`) on the right, or the
-  lost-body message plus `reselect body` / `open sketch`. It never repeats the
-  step / type / outputs. With no active step it shows only the status note; the
-  step actions are absent.
+The line above history pairs stage health with view controls. The ruled footer
+below history carries brief history feedback such as a blocked drop, a disband
+with Undo, or file status. It can be quiet at rest. Step management lives in the
+step menu. Further uses of the lower line remain open.
+
+## Where timeline controls open
+
+- The multiple-body list opens at its **count pill**. A single output's controls
+  open at that output chip. Editing a body from the list, including appearance,
+  keeps the same anchor. Returning to the list restores its scroll position and
+  the selected body row.
+- The **group name** anchors the group editor in both expanded and collapsed
+  states. The disclosure control folds the group. A step's editor belongs to its
+  step. Anchor the insert menu to the visible `+` on the pencil line, including
+  the leading and trailing insert points. Keep that mark visible while the menu
+  is open.
+- Prefer the space just above the trigger. Flip or shift near an edge and keep
+  the owner visibly marked. The panel floats over the work surface so opening
+  it preserves timeline geometry. It follows its trigger during horizontal
+  scrolling until the user drags the panel to a chosen position.
 
 ## Chip anatomy
 
@@ -186,29 +194,13 @@ and go:
 - Spacing between the op, the dot and the name is a margin on the dot, not a flex
   `gap`.
 
-## Reference values (mockup)
+## Implementation status
 
-The mockup's numbers, for translation into app tokens — not law:
-
-| Thing | Value |
-| --- | --- |
-| Group-head band | `--bd-band: 31px` (head min-height 22 + padding-bottom 4 + border 1 + margin-bottom 7, ≈) |
-| Gap / divider column | `--bd-gap: 26px` |
-| Divider | 1px wide, `top: 0; bottom: 0` |
-| `+` mark | 14px wide, inset 6px top/bottom |
-| Active marker | 2px, extends half a gap (13px) past the step |
-| Top rule | 1px, at the top of the step band, full width |
-
-## Where each piece stands
-
-| Piece | State |
-| --- | --- |
-| Multiple bodies inline in the timeline | designed (`bodies.html`) |
-| Groups (bracket, collapse, drag to group) | designed |
-| Insert affordance (gap columns, menu) | landed |
-| Body chips (`+` / `→` / `−`, rename, highlight, lost) | designed |
-| Step head `NN · KIND`, position numbering | landed |
-| Bottom status line (status note / lost error) | landed |
+The app implements the single-body drawing strip, discrete history cursor, paused
+steps, output labels, pencil-arrow insert menus and background deselection. Lift a
+drawing to reorder. A blocked drop names the dependency. The step menu offers
+suppression and a named cascade-delete preview. Undo restores deletions and moves.
+Stable multi-body identities and persisted groups are tracked in [M6](../PLAN.md#timeline-bodies-and-groups).
 
 ## Decided
 
@@ -227,17 +219,12 @@ The mockup's numbers, for translation into app tokens — not law:
   to retarget the reference to the surviving body, with `reselect` as the escape
   hatch.
 - **Insert at the very start** is supported (a gap before the first step).
-- **The end tail fills the track and clears the cursor; the start tail is a 44px target** (see [Insert](#insert)). No extra track padding.
 - **Visibility is a split button on the chip.** The left part of a chip selects
   the thing; the right part is a small **eye** glyph (outline = shown, struck
   through = hidden) with a tooltip. It works for a body, a sketch or a plane
   alike, and it is the **only** visibility control — there is no hide-the-step.
   No hover (undiscoverable, no touch) and no popover (too many clicks to hide
   several). See [`bodies.html`](bodies.html).
-- **Insert is hover-only.** Every gap column is invisible until hovered. The
-  "always show the one after the active step" affordance was dropped; a touch
-  device will get a different treatment (probably an always-visible variant that
-  is designed to look right when *all* the gaps show at once), not this one.
 - **Selection filters are one row that follows the tool.** The selection popover
   only exists once something is selected, so filters and Select Other need a home
   *before* that: a **tool options row** under the tool line holding the current
@@ -251,16 +238,10 @@ The mockup's numbers, for translation into app tokens — not law:
   mini stack). It is your own project, so the name is enough context.
 - **Collapsing a group with the cursor inside is allowed, and clears the
   cursor.** The old "roll back first" refusal forced a pointless extra step;
-  moving to the end is the same state as clicking the empty tail, so nothing is
+  moving to the end is the same state as clicking the timeline background, so nothing is
   hidden or applied. This supersedes the earlier refusal rule.
-- **The active-step-inside-a-group double rule stays while the group is
-  expanded.** The bottom-line marker under the step and the group bracket above
-  it are two close horizontal rules, and that is fine.
-- **Divider vs `+` inset is settled by the current design.** The divider is a
-  permanent full-height line; the `+` is a separate mark inset 6px top and bottom
-  so it never collides with the active marker. Nothing to change.
 - **Pattern / mirror / offset are sketch objects, not steps.** They are owned by
-  the sketch step and listed in its detail, the way a constraint persists. A
+  the sketch step and listed at its output, the way a constraint persists. A
   body-level pattern / mirror / offset would be a history step — a separate, later
   thing. See [`index.html`](index.html) and [`README.md`](README.md).
 - **A body move / copy is a re-editable feature**, like every other step. (Sketch
@@ -277,5 +258,7 @@ The mockup's numbers, for translation into app tokens — not law:
 
 ## Still open
 
-Nothing right now — every question raised by the bodies/timeline study is decided
-above. New ones go here.
+- Whether every step shows its menu trigger at rest. Keep it reachable by
+  keyboard and touch, with its space reserved in each visibility treatment.
+- Whether the lower status line earns its space on a quiet document. Revisit
+  after trying it with real saves, dependency errors and undo feedback.

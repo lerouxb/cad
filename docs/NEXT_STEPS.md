@@ -10,62 +10,36 @@ of truth; this file is the step-by-step list of what to do next.
 - Move finished items to **Done** with the date and commit hash.
 - If an item grows beyond a few days, split it here before starting.
 
-## Now: offset faces
+## Now
 
-v1 is a conservative **face sweep + boolean**. It is exact for planar faces
-with perpendicular planar neighbours or parallel cylindrical neighbours, plus a
-coaxial full-360° through hole/boss. The current errors are guards against a
-visible step or undercut, not missing UI. Do not relax them without a real
-replacement path.
+Work through these in order. See the [design audit](DESIGN_AUDIT.md) for the
+study references and the evidence behind each item.
 
-Items 1–3 are done (`a67c044`, `496b42c`, `b58f5d7`); item 4 is next.
+1. [ ] **Correct body health wording.** Use B-rep validity for the stage and
+   export labels. Show shell count and build-volume fit separately. Keep STL
+   and STEP eligibility unchanged and update the export test.
+2. [ ] **Start revolve from a sketch step.** Open the existing model-stage
+   draft with profile picking active. Require a profile and in-plane axis
+   before Apply. Cover entry, cancel, and apply in Chromium.
+3. [ ] **Recover one lost shell input.** Start with a shell whose upstream edit
+   removes an opening face. Mark the missing input in its row and let the
+   user replace it through the existing face picker. Verify that Cancel
+   restores the original inputs.
+4. [ ] **Decide the new-sketch support picker.** Try world-plane, planar-face,
+   and datum sketch creation on one part. Choose between the study's unified
+   list and the single-candidate pick pattern, then update PICKS and the plan
+   before changing the UI.
 
-- [ ] **4. Tangent top-edge fillet / tangent-chain offset** — design first;
-  1–3 weeks.
-  The fillet has to be re-derived, not just the adjacent face. Decide whether
-  this means moving the pre-fillet face and rebuilding the tangent chain, or
-  offsetting the blend surface itself. This is a history/rebuild decision and
-  needs an ADR before code.
-  **Judgment (2026-11-10):** do not move blend faces in place. The supported
-  workflow is history order — insert the offset before the fillet, or edit the
-  fillet after it. A direct blend rebuild changes the feature graph and needs its
-  own ADR; the current diagnostic says exactly that.
+## Model-stage feature drafts
 
-- [ ] **5. Adjacent non-parallel selected faces / move-face set** — hard;
-  split after 2 and 3.
-  Shared edges have to be intersected and resewn. Disjoint non-parallel faces
-  may be a smaller intermediate slice, but the validation and role transfer
-  must keep them one feature.
-
-- [ ] **6. General curved faces (cone/sphere/torus/B-spline)** — weeks or
-  upstream kernel work.
-  A constant-distance offset of these surfaces is not generally a face of the
-  solid. It needs a real local face-offset entry point in `occt-wasm` (the
-  current API exposes whole-solid `offset` only) or a custom B-rep edit.
-
-- [ ] **7. Offset polish from the contract** — split as small commits.
-  - [x] Normal arrow + dashed source-face ghost (`3108cce`).
-  - [ ] Adaptive slider ceiling from the shortest **adjacent** dimension
-    (currently the body’s shortest dimension).
-  - [ ] Tangent-chain selection helper (expand to tangent faces; distinct from
-    the tangent-fillet geometry in item 4).
-  - [x] Faces on a shelled body (OFFSET_FACES O8): an inner planar wall offsets
-    into the cavity and stays watertight (`5580fe3`).
-
-## Next: model-stage feature drafts
-
-[`showcase/DRAFT_VIEW.md`](showcase/DRAFT_VIEW.md) is a **design target in
-progress**: extrude/revolve drafts open on the model stage with the source
-sketch laid on its plane and the preview as the subject. It is independent of
-the offset queue; schedule the remaining model-pick work as a UX pass.
+[`showcase/DRAFT_VIEW.md`](showcase/DRAFT_VIEW.md) describes the shipped
+model-stage workflow and its follow-ups.
 
 - [x] **8. Open feature drafts on the model** — no kernel, document or schema
   change; the existing preview/rebuild is the engine. Drafts are model-only
   with model profile/axis picks, the preview background rule, plane-aware
   oblique framing/`look at sketch`, the overlay references/plane quad, the
   all-region wash, hover, box/lasso, the height arrow and the angle-arc knob.
-  Only a 3D axis on a model edge remains (recorded in `LIMITATIONS.md`; it waits
-  for datum axes).
   - [x] `look at sketch` is a **camera preset** (normal to the plane, still in
     the model). Drafts are model-only: the profile/axis rows never switch back
     to the sketch stage. The preset uses the plane's +Y as camera up so a Z-up
@@ -127,8 +101,6 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
     ghost and an angle arc around the axis (`data-revolve-end`); the arc's knob
     is draggable and sets the same angle as the field (`data-angle-handle`);
     360 hides the preview and the knob.
-  - [ ] Axis polish: a 3D axis on a model edge (waits for datum axes). Keep the
-    profile-side/angle error visible in the form.
   - [x] Add the draft input state to the model tool options row: the ordinary
     tools are read-only, the note reads `profiles · click a region` while
     picking, and the row has the quiet `done`. The `look at sketch` preset is
@@ -141,19 +113,22 @@ the offset queue; schedule the remaining model-pick work as a UX pass.
   - [x] `MODES.md` S10/S11/M17 and the D8 background rule are updated; the
     model rows are authoritative and the legacy sketch rows are marked
     unreachable. Tests cover model preview entry, region add/remove + list, the
-    3D axis pick, a background no-op and an invalid/lost axis.
+    in-plane axis pick on the model, a background no-op and an invalid/lost axis.
 
 ## Candidates (not ordered)
+
+See the [design audit](DESIGN_AUDIT.md) for evidence and milestone-level gaps.
 
 Add a candidate here when it is worth remembering but not yet ready to start.
 Move it under **Now** when it becomes the next priority.
 
 - Add a built-in example whenever a new geometry/feature slice lands; the
   header `example` menu is now the fast manual-QC path.
-- PICKS single-candidate support picker: keep the world/face/datum picker or
-  move to `support · face 1 · planar · pick`.
-- PICKS P14: lost face/edge inputs get an explicit lost marker with
-  `reselect` / `revert` (the revolve axis already has this).
+- Offset slider ceiling: derive it from the shortest adjacent dimension.
+- Offset tangent-chain selection helper: expand the pick to tangent faces
+  using the existing offset validation.
+- Extend lost-input recovery to offset faces and edge blends after the shell
+  slice establishes the interaction.
 - Section Analysis: view-only overlay vs history/visibility decision.
 - Constraint marks: keep the screen-space checks in the e2e suite when adding
   a new mark shape (`vector-effect` on each stroked child, not the group).
@@ -180,6 +155,12 @@ UX slice is blocked.
 - Nothing in progress.
 
 ## Done
+
+- [x] 2026-11-29 — Ported the [workshop timeline](showcase/TIMELINE.md) to the single-body app.
+  Fixed drawing slots cover empty sketches, lone points and solids. The step menu
+  handles suppression and previews cascading deletion by name. Pencil-arrow inserts
+  open at the plus, and clicking spare paper clears the cursor in place. Lifting
+  a drawing reorders at a legal gap or names the blocking dependency.
 
 - 2026-11-12 — model-only draft picks: profile hover/box/lasso, axis
   hover/candidates/infinite axis, the partial-angle end profile and draggable

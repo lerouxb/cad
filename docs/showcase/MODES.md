@@ -69,14 +69,13 @@ Escape acts on the topmost layer only, in this order:
    armed tool**;
 6. the armed tool → `select`;
 7. the selection / picks;
-8. the **history cursor** → no step, exactly like clicking the end tail: the
+8. the **history cursor** → no step: the
    full document renders, the stage returns to the model, no step or step
    popover is active, the selection is empty, and the track sits at its end.
    If there is no active step, this is the final no-op.
 
 One press = one outcome. Escape changes the history cursor only after every other
-layer is empty, and then it does exactly what the end tail does — including
-leaving the sketch stage for the full model. It never leaves the stage for any
+layer is empty, then returns to the full model. It never leaves the stage for any
 other reason, except when cancelling an operation whose *baseline* mode is the
 other stage (the extrude editor returns to the mode it opened from).
 
@@ -105,7 +104,7 @@ Enter never navigates the history and never applies a form that is not ready.
 Delete/Backspace deletes the selected sketch geometry, dimension or constraint
 only when the top layer is the sketch selection. Removing a constraint changes
 no geometry and is one undo entry. It is a no-op in model mode for now (delete a
-step from its timeline detail). In a text field it is text editing.
+step from its three-dot menu). In a text field it is text editing.
 
 ### R4 — A background click cancels or clears; it never commits
 
@@ -120,19 +119,23 @@ a line vertex, starts a marquee, places a dimension, etc.
 
 ### R5 — The timeline never commits
 
-Clicking a step, an insert gap or the **end tail** cancels the current gesture
+Clicking a step, an insert gap or the **timeline background** cancels the current gesture
 and operation with the same semantics as its `cancel`, then moves the history
-cursor (the end tail clears it). It never presses `apply`. A focused text
+cursor (the background clears it). It never presses `apply`. A focused text
 field is the one exception: it commits on blur as usual (R7).
 
-- A step selects itself and changes the stage to match its type.
+- A step selects itself and changes the stage to match its type. Its management
+  menu opens only from the explicit step button. Enter/Space on that button opens
+  the menu. Escape dismisses it and restores focus to the button. Delete in model
+  space keeps its existing selection semantics. The menu’s Delete… opens a
+  confirmation naming affected steps before any mutation.
 - A normal insert gap moves the cursor to the step before it, then opens the
   menu.
 - The start insert gap keeps the cursor where it is.
-- The **end tail** is the whole area to the right of the last step's insert gap;
-  it fills the remaining track width, so clicking anywhere after the last step
-  clears the cursor and shows the whole document.
-- The leading 44px tail is the start target and also clears the cursor.
+- **Blank timeline background** clears the current step and selection and shows
+  the full document at the current horizontal scroll position. This includes the
+  space between groups and after the last insert mark. Step, chip, group, and
+  insert controls handle their own clicks. A drag release or scroll is a gesture.
 - **On load the cursor is empty**: the full document renders, the track is
   scrolled to the end, and no step or step popover is active. Selecting a step is
   explicit.
@@ -197,7 +200,7 @@ quietly close, apply a default, or fall through to "finish sketch".
 
 **The Escape column is the first press.** The stack is per-press: once the
 popover, gesture, tool or selection is gone, the next Escape clears the history
-cursor exactly like the end tail (full document, no step, track at the end).
+cursor (full document, no step, track at the end).
 
 ### 3.1 Sketch stage
 
@@ -370,7 +373,7 @@ implemented. The status is the outcome of that work.
 | F17 | Header actions did not share the dismissal rule. | **Fixed.** Opening the file menu, export, measure or undo cancels the open form; a form never stays behind a menu. |
 | F18 | Escape flags were refreshed after render, so the first tick could miss them. | **Fixed.** The keydown effect re-registers every render and reads current state. |
 | F19 | The Select Other chip looked like a control but was `pointer-events:none` and never called `cyclePick()`. | **Fixed.** The chip is a real button that cycles the overlapping candidates. |
-| F20 | Delete is a no-op in model mode. | **Deferred** (D10). The timeline detail remains the only feature-delete path until a model selection owns deletion. |
+| F20 | Delete is a no-op in model mode. | **Deferred** (D10). Feature deletion is explicit in the step menu. |
 | F21 | Enter during an IME composition could commit the inline dimension/point editor, a rename or a form primary. | **Fixed (2026-11-10).** The field and window handlers ignore composing Enter (`isComposing` / keyCode 229). |
 | F22 | The project picker was a model multi form but an empty model click only cleared the pick and kept the form. | **Fixed (2026-11-10).** It now cancels like blend/shell/offset (D8); the form returns to the sketch stage. |
 
@@ -383,7 +386,7 @@ log below.
 
 | # | Decision | Why / consequence |
 | --- | --- | --- |
-| D1 | **Escape pops one layer per press** (menu → editor → operation → gesture → tool → selection → history cursor), instead of resetting everything at once. | "Press Escape until it stops" becomes predictable: the final press clears the step and shows the finished model, exactly like the end tail. |
+| D1 | **Escape pops one layer per press** (menu → editor → operation → gesture → tool → selection → history cursor), instead of resetting everything at once. | "Press Escape until it stops" becomes predictable: the final press clears the step and shows the finished model, as a timeline background click does. |
 | D2 | **Enter in idle sketch finishes the sketch.** | It is the documented gesture and mirrors the `finish sketch` button. |
 | D3 | **Enter with an armed creation tool and no gesture ends the tool** (→ `select`). | Two Enter presses finish the sketch; one Enter must not abandon the stage. |
 | D4 | **An outside click cancels an inline editor** (dimension and point X/Y alike). | Matches `INTERACTION.md` and Escape. Committing on a stray click is the more dangerous mistake. |
@@ -392,7 +395,7 @@ log below.
 | D7 | **An empty sketch click during profile selection clears the regions and keeps the draft.** Delete/Backspace does the same; deleting sketch geometry requires leaving profile selection. | The draft still has a visible `cancel`; losing the whole draft to a deselect click is surprising. Profile regions are not geometry, so the delete key removes them from the operation, not the sketch. |
 | D8 | **An empty click in a picker follows validity.** Fillet/chamfer/shell have nothing to apply with no input → cancel. Support has a valid world-plane fallback → clear the face pick and keep the picker. | Do not keep an operation that cannot apply; do not throw away one that can. |
 | D9 | **Undo/redo cancels an open form first, then acts.** | A form baseline must never survive a document change. |
-| D10 | **Delete does not delete a feature in model mode** for now; the timeline detail stays the only path. Deferred to the multi-body/step work. | Keeps Delete scoped to sketch selection until a model selection owns deletion. |
+| D10 | **Delete does not delete a feature in model mode** for now; the step menu owns feature deletion. | Keeps Delete scoped to sketch selection until a model selection owns deletion. |
 | D11 | **Delete/Backspace during a line draft is a no-op** for now. Removing the last vertex is nice-to-have, not required for consistency; revisit when the draft supports undo. | — |
 | D12 | **Selection filters persist across stage and cursor changes**, and reset on new/open document. | They are view-like, not document state. |
 

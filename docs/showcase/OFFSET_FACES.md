@@ -1,14 +1,14 @@
 # Offset faces
 
-> Status: **implemented v1 (planar/prismatic + full cylinders)**, 2026-11-08. The visual companion is
+> Status: **implemented v1.5**. The visual companion is
 > [`offset-faces.html`](offset-faces.html). This is the contract for moving
 > selected faces by a distance. It complements [`SELECTION.md`](SELECTION.md)
 > (the face selection and its feature chips), [`INTERACTION.md`](INTERACTION.md)
 > (the popover surface) and [`MODES.md`](MODES.md) (the draft's inputs).
 >
-> The kernel path is decided for the planar/prismatic slice and full cylindrical
-> through holes/bosses (§9); blind/partial cylinders and the tangent chain remain
-> open. Do not fake unsupported cases with a
+> The current kernel paths cover planar/prismatic and supported slanted walls,
+> full cylinders, blind cylinders with a planar cap, and radial-capped partial
+> cylinders (§12). Tangent-chain selection remains open. Do not fake unsupported cases with a
 > whole-body offset, a shell, a scale or an unchecked extrusion.
 
 ## The one line
@@ -244,15 +244,9 @@ touched. The raw unify bug is still worth an upstream ticket.
 enlarged with a larger cut cylinder and shrunk by fusing an annular tube; a boss
 is grown by fusing an annular shell (a solid cylinder would fill a coaxial bore,
 e.g. a revolve tube) and shrunk by cutting an outer annular tube. The
-new wall keeps the old role, matched by its axis and new radius. Blind holes and
-partial cylinders are visible errors.
-
-Still open, in order:
-
-1. **Blind holes and partial cylindrical faces**;
-2. **Adjacent non-parallel faces** (the shared corner must be rebuilt, not two
-   bosses meeting);
-3. **Tangent chain** and general curves/fillets.
+new wall keeps the old role, matched by its axis and new radius. This initial
+slice was extended in v1.5 to blind and partial cylinders with planar caps.
+See the current implementation and remaining cases below.
 
 If the kernel cannot do a case reliably, surface the error and defer it. Do not
 ship a whole-body offset with a face-selection label; the result would be a

@@ -13,8 +13,9 @@
 > click/box/lasso with hover, an all-region wash, a ghosted preview and
 > `all`/`voids`; the axis is a model point pick with hover, candidate emphasis,
 > an infinite line and the partial-angle end-profile/arc preview; the height
-> arrow and the angle-arc knob are draggable. Remaining: a 3D axis on a model
-> edge.
+> arrow and the angle-arc knob are draggable. The sketch-step revolve entry
+> is tracked in [NEXT_STEPS](../NEXT_STEPS.md#now). The model-edge axis
+> is tracked in [M6](../PLAN.md#m6--more-shape).
 
 ## The one line
 
@@ -249,7 +250,8 @@ The draft is still a normal feature preview:
 | Entry | Seed | Stage after |
 | --- | --- | --- |
 | `extrude…` / `revolve…` in the profile popover | the selected regions | model, draft open |
-| `extrude` / `revolve` on a sketch step | no profiles; profile mode | model, draft open, profile pick |
+| `extrude` on a sketch step | no profiles | model, draft open |
+| `revolve` on a sketch step (planned) | no profiles | model, draft open, profile pick |
 | selecting an existing extrude/revolve step | the stored inputs | model, editor open |
 | new feature from the insert menu | — | not a thing; a feature needs a sketch |
 
@@ -351,8 +353,8 @@ place a sketch can be seen.
 click/box/lasso model mode with the all-region wash and ghosted preview; the
 axis is a model point pick with candidate emphasis and an infinite axis line.
 `look at sketch` is a camera preset, and `fit` restores the oblique drafting
-view. The legacy sketch region panel/`profileMode` is removed. Remaining: a 3D
-axis on a model edge.
+view. The legacy sketch region panel/`profileMode` is removed. See §8 and
+[NEXT_STEPS](../NEXT_STEPS.md) for the remaining entry and axis work.
 
 The original implementation path was deliberately small:
 

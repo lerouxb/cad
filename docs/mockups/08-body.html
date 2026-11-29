@@ -36,6 +36,10 @@
             <span class="doc-name">angle-bracket</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
+        </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
             <div class="theme-switch" role="group" aria-label="Theme">
@@ -99,9 +103,11 @@
               <button class="finish" type="button" data-finish="gloss">gloss</button>
             </div>
 
+            <span class="body-swatch" data-body-swatch style="--material-color: #d8cfc0"></span>
+            <span data-body-appearance>warm grey · satin</span>
             <div class="body-panel-actions">
-              <button class="text-action is-quiet" type="button">cancel</button>
-              <button class="text-action" type="button">done</button>
+              <button class="text-action is-quiet" data-close-look="cancel" type="button">cancel</button>
+              <button class="text-action" data-close-look="done" type="button">done</button>
             </div>
           </div>
 
@@ -116,35 +122,7 @@
 
         <footer class="timeline">
           <div class="steps" id="steps"></div>
-          <div class="timeline-detail">
-            <span class="detail-item">
-              <span class="detail-key">distance</span>
-              <span class="detail-value">12.0 mm</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">direction</span>
-              <span class="detail-value">one side</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">operation</span>
-              <span class="detail-value">new</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">body</span>
-              <span class="detail-value">01</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">appearance</span>
-              <span class="detail-value">
-                <span class="body-swatch" data-body-swatch style="--material-color: #d8cfc0"></span>
-                <span data-body-appearance>warm grey · satin</span>
-              </span>
-            </span>
-            <span class="detail-actions">
-              <button class="text-action" type="button">rename</button>
-              <button class="text-action" type="button">edit</button>
-            </span>
-          </div>
+          <div class="timeline-detail" role="status"></div>
         </footer>
       </main>
     </div>
@@ -159,19 +137,17 @@
       </div>
       <p>
         Body appearance is a property of the body, and the body is first created
-        by a feature. Selecting that feature exposes the body: its material and
-        finish sit next to the feature parameters, the same way the name does.
+        by a feature. Its output chip opens the material and finish editor at the creating step.
       </p>
       <h3>What this study tests</h3>
       <ul>
         <li><b>Appearance is not a global settings panel.</b> It lives on the body-creating step.</li>
         <li><b>Later features keep the body.</b> A join or cut changes the shape but not the material; the body stays warm grey.</li>
         <li><b>Material and finish are separate.</b> Material changes the neutral tint; finish is a surface property for later rendering and print planning.</li>
-        <li><b>The timeline detail is the summary.</b> The body row shows the current look; the panel is the transient editor.</li>
+        <li><b>The body owns its appearance.</b> Its editor opens from the output on its creating step and shows the current material and finish together.</li>
       </ul>
       <h3>Open questions</h3>
       <ul>
-        <li>Should body appearance be editable from any step once the body exists, or only from the creating step?</li>
         <li>How does this extend to multiple bodies: one appearance per body, or per-body material assignments in an assembly?</li>
         <li>Do material and finish belong in the document, or are they presentation-only?</li>
       </ul>
@@ -185,6 +161,7 @@
     <script>
       document.getElementById("steps").innerHTML = M.timeline({
         active: "02",
+        appearanceOwner: "02",
         pausedFrom: 3,
         pauseLabel: "pause",
       });
@@ -241,6 +218,44 @@
             );
           });
         }
+
+        var trigger = document.querySelector("[data-open-appearance]");
+        var panel = document.querySelector(".body-panel");
+        var baseline = { ...state };
+        var detached = false;
+        function anchor() {
+          if (detached || panel.hidden) return;
+          var stage = panel.offsetParent.getBoundingClientRect();
+          var x = trigger.getBoundingClientRect().left - stage.left;
+          panel.style.left = Math.max(6, Math.min(x, stage.width - panel.offsetWidth - 6)) + "px";
+          panel.style.top = Math.max(6, stage.height - panel.offsetHeight - 6) + "px";
+          panel.style.right = "auto";
+        }
+        function close(cancel) {
+          if (cancel) state = { ...baseline };
+          render();
+          panel.hidden = true;
+          trigger.setAttribute("aria-expanded", "false");
+          trigger.focus({preventScroll:true});
+        }
+        trigger.addEventListener("click", function () {
+          if (!panel.hidden) { close(false); return; }
+          baseline = { ...state };
+          detached = false;
+          panel.hidden = false;
+          trigger.setAttribute("aria-expanded","true");
+          anchor();
+        });
+        panel.querySelector(".picker-title").addEventListener("pointerdown", function () { detached = true; });
+        panel.querySelectorAll("[data-close-look]").forEach(function (button) {
+          button.addEventListener("click", function () { close(button.dataset.closeLook === "cancel"); });
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && !panel.hidden) close(true);
+        });
+        window.addEventListener("resize", anchor);
+        document.getElementById("steps").addEventListener("scroll", anchor, {passive:true});
+        anchor();
 
         materialButtons.forEach(function (button) {
           button.addEventListener("click", function () {

@@ -41,7 +41,7 @@ const EXPECTED_TYPES = [
 
 const violations = [];
 
-function auditCss(file, { requireEditorial = true } = {}) {
+function auditCss(file, { requireEditorial = true, defined = new Set(), component = false } = {}) {
   const lines = readFileSync(file, "utf8").split("\n");
   let insideTokens = false;
   let sawStart = false;
@@ -49,7 +49,6 @@ function auditCss(file, { requireEditorial = true } = {}) {
   const fonts = new Set();
   const types = new Set();
   const weights = new Set();
-  const defined = new Set();
   const expectedTypes = requireEditorial
     ? EXPECTED_TYPES
     : EXPECTED_TYPES.filter((type) => !type.startsWith("--type-editorial-"));
@@ -101,6 +100,9 @@ function auditCss(file, { requireEditorial = true } = {}) {
       });
     }
   });
+
+  // Component sheets inherit the audited token block loaded by the gallery.
+  if (component) return lines.length;
 
   if (!sawStart || !sawEnd) {
     violations.push({
@@ -202,9 +204,12 @@ function auditHtml(file) {
   }
 }
 
-let cssLines = 0;
+const studyTokens = new Set();
+let cssLines = auditCss(join(here, "mockup.css"), { defined: studyTokens });
 for (const name of readdirSync(here)) {
-  if (name.endsWith(".css")) cssLines += auditCss(join(here, name));
+  if (name.endsWith(".css") && name !== "mockup.css") {
+    cssLines += auditCss(join(here, name), { defined: studyTokens, component: true });
+  }
   if (name.endsWith(".html")) auditHtml(join(here, name));
 }
 // The React app shares the same token contract. It does not use the editorial

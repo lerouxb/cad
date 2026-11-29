@@ -1,5 +1,9 @@
 # cad
 
+The [interactive history workspace](docs/mockups/01-history.html) is the design reference for the document header,
+stage tools, status lines and timeline. The step menu owns Suppress/Unsuppress
+and Delete…. The app uses the drawing strip, anchored insert and step menus, and drag-to-reorder. The next design tasks are in [NEXT_STEPS.md](docs/NEXT_STEPS.md).
+
 A browser-based parametric CAD app: constrained 2D sketches → 3D features → an editable
 history, including sketches made on faces of the resulting solid.
 
@@ -63,9 +67,9 @@ selection/dimension inspector; there is no permanent sidebar.
   3D as a highlighter mark with an ink centerline (construction dashed), so the sketch
   plane and the one-sided vs symmetric direction are readable.
 - **Select and delete**: click a curve or point, Shift-click to multi-select, Delete to
-  remove. In sketch mode, **B** box-selects fully-enclosed profile regions and **G**
-  lasso-selects profiles it touches (Shift toggles, a plain gesture replaces, an empty
-  marquee is a no-op) for multi-region extrudes. Deletion cascades through
+  remove. In sketch mode, **B** and **G** marquee-select geometry using the active filter.
+  In a model-stage profile pick, box selects fully enclosed regions and lasso selects
+  touched regions. Shift toggles and an empty marquee keeps the current selection. Deletion cascades through
   dependent curves/constraints; undo restores it. In the 3D view, hover and click faces
   or edges for a highlighter selection readout; the selection is ephemeral UI state,
   cleared by Escape or a new mesh.
@@ -102,23 +106,18 @@ selection/dimension inspector; there is no permanent sidebar.
   survives reload; it follows the static studies in [`docs/mockups/`](docs/mockups/),
   which are design targets only and are never imported by `src/`.
 
-It is intentionally narrow: auto mode defaults to the largest region until you click one,
-split/trim works on lines and arcs (trimming a circle into an arc is still unsupported),
-and datum planes and projected face-boundary references are M4; sketches on planar
-faces work now. M3 is done: the history supports
-create/edit, drag-reorder, suppress, delete-cascade, rollback/roll-forward, `.cad`
-download/open/rename/new, a local file list with copy and delete, blind/symmetric/through-all
-extrudes, and JSON-safe face refs whose roles now survive joins/cuts. A sketch can store
-a face `TopoRef` plus its cached plane frame; projected boundaries, live reference
-resolution and datum planes are the remaining M4 work. Sketch pattern,
-mirror and offset are planned as
-**re-editable parametric operations** (M6.0, ADR-0004), not one-shot copies;
-feature/body patterns/mirror are M6. Ellipses/conics/B-splines, free 3D sketches, 3D
-fillets, lofts/sweeps, drafts, shelling/offsets, expressions and threads are tracked in
-the **M9 TODO/limitations backlog** in `docs/PLAN.md`, with workarounds and the upstream
-SolveSpace/OCCT work each would need. Editing the code behind a sketch/feature and the
-command layer that lets a headless runner or AI drive the app are planned in **M8.5**
-(ADR-0005).
+History supports create/edit, drag-reorder, suppress, cascading delete, and rollback.
+Sketches can use world planes, planar faces, and offset or midplane datums. Live
+projected edges and face boundaries are fixed sketch references. Extrude and revolve
+drafts open in the model view with an on-plane source overlay. Constant-size fillet,
+chamfer, shell, and supported face offsets are editable history features. The current
+rebuild prefix can export STL or STEP.
+
+New solid drafts require explicit profiles. Legacy extrudes can still resolve to the
+largest region automatically. Trim supports lines and arcs. See the
+[design audit](docs/DESIGN_AUDIT.md) for study-to-app gaps and the [plan](docs/PLAN.md)
+for upcoming milestones, including re-editable sketch layout operations (M6.0) and
+scripted features (M8.5).
 
 ## The stack in one line
 

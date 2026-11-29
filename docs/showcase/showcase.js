@@ -1542,28 +1542,23 @@
   var TIMELINES = {
     rect: {
       active: "01",
-      steps: [["01", "sketch", "bolt plate", "XY \u00b7 plate + hole"]],
-      detail: [["step", "bolt plate"], ["plane", "XY"]]
+      steps: [["01", "sketch", "bolt plate", "XY \u00b7 plate + hole"]]
     },
     circular: {
       active: "01",
-      steps: [["01", "sketch", "flange", "XY \u00b7 centre + bolt"]],
-      detail: [["step", "flange"], ["plane", "XY"]]
+      steps: [["01", "sketch", "flange", "XY \u00b7 centre + bolt"]]
     },
     mirror: {
       active: "01",
-      steps: [["01", "sketch", "half profile", "XY \u00b7 5 curves"]],
-      detail: [["step", "half profile"], ["plane", "XY"]]
+      steps: [["01", "sketch", "half profile", "XY \u00b7 5 curves"]]
     },
     offset: {
       active: "01",
-      steps: [["01", "sketch", "L profile", "XY \u00b7 closed loop"]],
-      detail: [["step", "L profile"], ["plane", "XY"]]
+      steps: [["01", "sketch", "L profile", "XY \u00b7 closed loop"]]
     },
     move: {
       active: "01",
-      steps: [["01", "sketch", "tab profile", "XY \u00b7 closed loop"]],
-      detail: [["step", "tab profile"], ["plane", "XY"]]
+      steps: [["01", "sketch", "tab profile", "XY \u00b7 closed loop"]]
     }
   };
 
@@ -1575,25 +1570,19 @@
         var cls = "step" + (s[0] === t.active ? " is-active" : "");
         return (
           '<button class="' + cls + '" type="button">' +
-          '<span class="step-index">' + s[0] + "</span>" +
-          '<span class="step-kind">' + s[1] + "</span>" +
+          M.stepDrawing(s[1], s[2]) +
+          '<span class="step-head"><span class="step-index">' + s[0] + "</span>" +
+          '<span class="step-kind">' + s[1] + "</span></span>" +
           '<span class="step-name">' + s[2] + "</span>" +
           '<span class="step-meta">' + s[3] + "</span></button>"
         );
       })
       .join("");
-    detailEl.innerHTML = t.detail
-      .map(function (d) {
-        return (
-          '<span class="detail-item"><span class="detail-key">' + d[0] +
-          '</span><span class="detail-value">' + d[1] + "</span></span>"
-        );
-      })
-      .join("");
+    detailEl.innerHTML = "";
     var ops = sceneOps();
     if (ops.length) {
-      detailEl.innerHTML +=
-        '<span class="detail-key">objects</span>' +
+      stepsEl.insertAdjacentHTML("beforeend",
+        '<details class="sketch-object-list"><summary>' + ops.length + (ops.length === 1 ? " object" : " objects") + '</summary><div>' +
         ops
           .map(function (op) {
             return (
@@ -1604,7 +1593,7 @@
               '" type="button" data-op="' + op.id + '">' + op.name + "</button>"
             );
           })
-          .join("");
+          .join("") + "</div></details>");
     }
   }
 
@@ -1877,8 +1866,8 @@
         setTool(btn.getAttribute("data-tool"));
       });
     });
-    if (detailEl) {
-      detailEl.addEventListener("click", function (e) {
+    if (stepsEl) {
+      stepsEl.addEventListener("click", function (e) {
         var opEl = e.target.closest("[data-op]");
         if (!opEl) return;
         state.selectedOp = opEl.getAttribute("data-op");

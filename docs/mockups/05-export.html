@@ -36,8 +36,9 @@
             <span class="doc-name">angle-bracket</span><span class="doc-ext">.cad</span><span class="doc-caret">▾</span>
           </button>
         </div>
-        <div class="doc-actions">
-          <button class="text-action" type="button">back to model</button>
+        <div class="doc-actions" role="group" aria-label="Document history">
+          <button class="text-action" type="button" disabled>Undo</button>
+          <button class="text-action" type="button" disabled>Redo</button>
         </div>
         <div class="doc-right">
           <div class="appearance" role="group" aria-label="Appearance">
@@ -119,24 +120,7 @@
 
         <footer class="timeline">
           <div class="steps" id="steps"></div>
-          <div class="timeline-detail">
-            <span class="detail-item">
-              <span class="detail-key">end</span>
-              <span class="detail-value">through all</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">operation</span>
-              <span class="detail-value">cut</span>
-            </span>
-            <span class="detail-item">
-              <span class="detail-key">profile</span>
-              <span class="detail-value">2 circles · Ø 8.0</span>
-            </span>
-            <span class="detail-actions">
-              <button class="text-action" type="button">rename</button>
-              <button class="text-action" type="button">edit</button>
-            </span>
-          </div>
+          <div class="timeline-detail" role="status"></div>
         </footer>
       </main>
     </div>

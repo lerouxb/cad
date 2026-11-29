@@ -44,6 +44,7 @@
       '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     eye:
       '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/>',
+    eyeOff: '<path d="m3 3 18 18M10 5.8a11 11 0 0 1 2-.3c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6 7.5A17 17 0 0 0 2.5 12S6 18.5 12 18.5a11 11 0 0 0 4.5-1"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     fit:
@@ -459,6 +460,20 @@
     { num: "07", kind: "extrude", name: "holes cut", meta: "through all · cut" },
   ];
 
+  // Small drawings for the fixed workflow specimens. All share the same
+  // viewBox and footprint, including a pending, empty sketch.
+  function stepDrawing(kind, name, empty) {
+    var outline = '<path d="m6 23 27-10 17 6-27 11z"/>';
+    var solid = outline + '<path d="M6 23v5l17 7 27-11v-5M23 30v5"/>';
+    var shapes = {
+      sketch: /hole/i.test(name) ? '<ellipse cx="15" cy="24" rx="6" ry="3"/><ellipse cx="39" cy="16" rx="6" ry="3"/>' : outline,
+      plane: '<path d="m4 23 30-12 18 7-29 12z" stroke-dasharray="3 2"/>',
+      revolve: '<ellipse cx="28" cy="13" rx="13" ry="5"/><path d="M15 13v13a13 5 0 0 0 26 0V13"/><ellipse cx="28" cy="13" rx="6" ry="2"/>',
+    };
+    return '<svg class="step-drawing" aria-hidden="true" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-linejoin="round">' +
+      (empty ? "" : shapes[kind.toLowerCase()] || solid) + '</svg>';
+  }
+
   function timeline(opts) {
     opts = opts || {};
     var active = opts.active || "";
@@ -475,10 +490,16 @@
       if (pausedFrom && index >= pausedFrom) classes.push("is-paused");
       if (error && step.num === error) classes.push("is-error");
 
+      var output = step.kind === "sketch" ? "+ ▫ " + step.name
+        : step.kind === "plane" ? "+ ◇ " + step.name
+        : (index === 2 ? "+ ○ " : "→ ○ ") + "bracket body";
+      var outputRow = opts.appearanceOwner === step.num
+        ? '<button type="button" class="step-meta" data-open-appearance aria-expanded="true">' + output + '</button>'
+        : '<span class="step-meta">' + output + '</span>';
       out.push(
-        '<button class="' +
+        '<div class="' +
           classes.join(" ") +
-          '" type="button">' +
+          '">' + stepDrawing(step.kind, step.name) +
           '<span class="step-head">' +
           '<span class="step-index">' +
           step.num +
@@ -494,15 +515,15 @@
           "</span>" +
           '<span class="step-meta">' +
           step.meta +
-          "</span>" +
-          "</button>",
+          "</span>" + outputRow +
+          "</div>",
       );
     }
 
     if (pending) {
       var pendingNum = ("0" + (HISTORY.length + 1)).slice(-2);
       out.push(
-        '<button class="step is-active is-pending" type="button">' +
+        '<div class="step is-active is-pending">' + stepDrawing(pending.kind, pending.name, true) +
           '<span class="step-head">' +
           '<span class="step-index">' +
           pendingNum +
@@ -518,7 +539,7 @@
           '<span class="step-meta">' +
           pending.meta +
           "</span>" +
-          "</button>",
+          "</div>",
       );
     }
     return out.join("");
@@ -656,6 +677,9 @@
 
   function wire() {
     hydrateIcons(document);
+    document.querySelectorAll("[data-step-drawing]").forEach(function (slot) {
+      slot.outerHTML = stepDrawing(slot.dataset.stepDrawing, "");
+    });
     wireDraggable();
 
     var theme = applyTheme(readTheme(), false);
@@ -775,6 +799,7 @@
     miniBracket: miniBracket,
     datumPlane: datumPlane,
     timeline: timeline,
+    stepDrawing: stepDrawing,
     applyTheme: applyTheme,
     applyHighlight: applyHighlight,
   };

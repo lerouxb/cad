@@ -44,11 +44,11 @@
         the sketch is the page. There is no permanent toolbar.
       </p>
       <div class="index-actions">
-        <a class="text-action is-primary" href="02-sketch.html">
-          open the sketch study →
+        <a class="text-action is-primary" href="01-history.html">
+          open the history workspace →
         </a>
-        <a class="text-action" href="01-history.html">
-          start with the timeline
+        <a class="text-action" href="02-sketch.html">
+          open the sketch study
         </a>
         <span class="text-action is-quiet">eight studies · seventeen showcase pages</span>
         <a class="text-action is-quiet" href="TYPOGRAPHY.md">type contract</a>
@@ -57,7 +57,7 @@
 
       <div class="index-hero-wrap">
         <div class="hero-bar">
-          <span>study 02 · sketch · live preview</span>
+          <span>study 01 · history workspace · live preview</span>
           <div class="hero-bar-right">
             <span class="hero-preview-label">preview</span>
             <div class="theme-switch" role="group" aria-label="Theme">
@@ -70,14 +70,14 @@
               <button type="button" data-highlight-option="blue" title="Blue highlighter" aria-label="Blue highlighter" aria-pressed="false"><span class="hl-dot"></span></button>
               <button type="button" data-highlight-option="green" title="Green highlighter" aria-label="Green highlighter" aria-pressed="false"><span class="hl-dot"></span></button>
             </div>
-            <a class="text-action" href="02-sketch.html">open full study →</a>
+            <a class="text-action" href="01-history.html">open full study →</a>
           </div>
         </div>
         <div class="index-hero">
           <iframe
             class="hero-frame"
-            src="02-sketch.html?embed=1&theme=day&highlight=yellow"
-            title="Sketch mode preview"
+            src="01-history.html?embed=1&theme=day&highlight=yellow"
+            title="Interactive history workspace"
             loading="lazy"
             scrolling="no"
           ></iframe>
@@ -95,10 +95,9 @@
             <div class="study-main">
               <div class="study-title">History is the workspace</div>
               <p class="study-desc">
-                The timeline is the primary surface. Steps are named and
-                renamable; clicking a step shows the model at that moment;
-                downstream steps stay visible, paused and dimmed until you roll
-                forward.
+                Lift a drawing to reorder, insert on a pencil arrow, or open a step’s
+                three-dot menu. The locating fixture includes a single-point sketch
+                and an extrude that creates 24 bodies.
               </p>
             </div>
             <div class="study-tags">
@@ -132,9 +131,8 @@
             <div class="study-main">
               <div class="study-title">The solid, quietly</div>
               <p class="study-desc">
-                A technical drawing on the page. The selected feature's
-                parameters live in the timeline detail line; the highlighter
-                washes the gusset. Export is one quiet action.
+                A technical drawing on the page. The highlighter washes the
+                gusset at the selected history step. Export is one quiet action.
               </p>
             </div>
             <div class="study-tags">
@@ -605,7 +603,7 @@
             <b>One home for every fact.</b>
             <span>
               The header holds identity and actions. The timeline holds history,
-              names, and feature parameters. The stage status holds solver or
+              names, drawings, and outputs. The stage status holds solver or
               body health. The corners hold tools, selection, and view. Nothing
               repeats.
             </span>
@@ -620,7 +618,7 @@
         </div>
         <ul class="questions">
           <li>Should day be the default, or is night mode the better long-session working surface?</li>
-          <li>How much of the feature inspector belongs in the timeline detail, versus inline on the model?</li>
+          <li>How often should the step menu trigger be visible on a dense history?</li>
           <li>Do projected reference edges need a show/hide control, or is the dashed fixed style enough?</li>
           <li>Should export freeze a mesh into history, or always derive from the current rebuild state?</li>
           <li>Is a print-orientation preview in scope, or is “fits the build volume” enough for v1?</li>
@@ -703,7 +701,7 @@
 
         function syncHero(theme, highlight) {
           hero.src =
-            "02-sketch.html?embed=1&theme=" +
+            "01-history.html?embed=1&theme=" +
             (theme === "night" ? "night" : "day") +
             "&highlight=" +
             (highlight || "yellow");

@@ -542,234 +542,6 @@
   var BD_BOSS = { x: 35, y: 30, r: 9, z0: 8, z1: 20 };
   var BD_HOLE = { x: 95, y: 30, r: 7 };
 
-  var bd = {
-    active: null,
-    connected: false,
-    selected: null,
-    order: [1, 2, 3, 4, 5, 6, 7, 8],
-    groups: [{ id: "g1", name: "case details", ids: [4, 5, 6, 7], collapsed: false }],
-    nextGid: 1,
-    names: {},
-    editing: null,
-    drag: null,
-    insertMenu: false,
-    insertStart: false,
-    hidden: {},
-    custom: [],
-    nextNum: 8
-  };
-
-  var INSERT_TYPES = [
-    { kind: "sketch", name: "sketch", note: "on a support" },
-    { kind: "plane", name: "plane", note: "datum plane" }
-  ];
-
-  function bdStep(n) {
-    var base = bdSteps();
-    if (n >= 1 && n <= base.length) return base[n - 1];
-    for (var i = 0; i < bd.custom.length; i++) {
-      if (bd.custom[i].num === n) return bd.custom[i];
-    }
-    return { kind: "?", name: "?", meta: "", out: [] };
-  }
-
-  // a step's identity is stable; the number it shows is its position in the
-  // timeline, so inserting in the middle renumbers the display, not the step.
-  function bdPos(n) {
-    return bd.order.indexOf(n) + 1;
-  }
-
-  function bdInsert(kind) {
-    bd.nextNum++;
-    var n = bd.nextNum;
-    bd.custom.push({
-      num: n,
-      kind: kind,
-      name: kind === "sketch" ? "new sketch" : "new plane",
-      meta: kind === "sketch" ? "choosing support" : "offset 10.0 mm",
-      out: [
-        {
-          op: "+",
-          kind: kind,
-          id: (kind === "sketch" ? "s" : "p") + n,
-          label: kind === "sketch" ? "new sketch" : "new plane"
-        }
-      ]
-    });
-    // insert directly after the selected step, inside its group if it has one —
-    // or at the very start when the leading gap was used
-    var pos;
-    if (bd.insertStart) {
-      pos = -1;
-    } else {
-      var g = bdGroupOf(bd.active);
-      pos = bd.order.indexOf(bd.active);
-      if (g) {
-        var ai = g.ids.indexOf(bd.active);
-        g.ids.splice(ai + 1, 0, n);
-      }
-    }
-    bd.order.splice(pos + 1, 0, n);
-    bd.active = n;
-    bd.insertStart = false;
-    bd.insertMenu = false;
-  }
-
-  function bdGroup(id) {
-    for (var i = 0; i < bd.groups.length; i++) {
-      if (bd.groups[i].id === id) return bd.groups[i];
-    }
-    return null;
-  }
-
-  function bdGroupOf(n) {
-    for (var i = 0; i < bd.groups.length; i++) {
-      if (bd.groups[i].ids.indexOf(n) !== -1) return bd.groups[i];
-    }
-    return null;
-  }
-
-  function bdDissolve() {
-    bd.groups = bd.groups.filter(function (g) {
-      return g.ids.length > 1;
-    });
-  }
-
-  function bdMembersInOrder(g) {
-    return g.ids.slice().sort(function (a, b) {
-      return bd.order.indexOf(a) - bd.order.indexOf(b);
-    });
-  }
-
-  // groups stay contiguous: only the first or last member can leave, and a
-  // step that is not in a group can only group with an adjacent step.
-  function bdCanDrag(n) {
-    var g = bdGroupOf(n);
-    if (!g) return true;
-    var m = bdMembersInOrder(g);
-    return n === m[0] || n === m[m.length - 1];
-  }
-
-  // Drag a step onto another step:
-  //  - neither in a group and adjacent  -> start a group
-  //  - dropped onto a group's edge       -> grow the group
-  //  - first/last member dragged out     -> leave, landing beside the group
-  // Groups stay contiguous and steps are not reordered, so a middle member is
-  // not draggable and an ungrouped step only groups with an adjacent one.
-  function bdApplyDrag(a, b) {
-    if (a === b) return;
-    var ga = bdGroupOf(a);
-    var gb = bdGroupOf(b);
-    if (ga && gb && ga === gb) return;
-    var pa = bd.order.indexOf(a);
-    var pb = bd.order.indexOf(b);
-    if (ga) {
-      var mem = bdMembersInOrder(ga);
-      if (a !== mem[0] && a !== mem[mem.length - 1]) return;
-      var first = a === mem[0];
-      ga.ids = ga.ids.filter(function (x) {
-        return x !== a;
-      });
-      bd.order.splice(pa, 1);
-      var left = bdMembersInOrder(ga);
-      var anchor = first ? left[0] : left[left.length - 1];
-      var ai = bd.order.indexOf(anchor);
-      bd.order.splice(first ? ai : ai + 1, 0, a);
-      bdDissolve();
-      return;
-    }
-    if (gb) {
-      var pos = gb.ids.map(function (x) {
-        return bd.order.indexOf(x);
-      });
-      var lo = Math.min.apply(null, pos);
-      var hi = Math.max.apply(null, pos);
-      if (pa === lo - 1 || pa === hi + 1) gb.ids.push(a);
-      return;
-    }
-    if (Math.abs(pa - pb) === 1) {
-      bd.nextGid = (bd.nextGid || 1) + 1;
-      bd.groups.push({
-        id: "g" + bd.nextGid,
-        name: "group " + bd.nextGid,
-        ids: [a, b],
-        collapsed: false
-      });
-    }
-  }
-
-  function bdSteps() {
-    var merged = bd.connected;
-    return [
-      {
-        kind: "sketch",
-        name: "base profiles",
-        meta: merged ? "XY \u00b7 1 profile" : "XY \u00b7 2 profiles",
-        out: [{ op: "+", kind: "sketch", id: "s1", label: "base profiles" }]
-      },
-      {
-        kind: "extrude",
-        name: "tab bodies",
-        meta: "8.0 mm \u00b7 new body",
-        out: merged
-          ? [{ op: "+", kind: "body", id: "body", label: "body" }]
-          : [
-              { op: "+", kind: "body", id: "body", label: "body" },
-              { op: "+", kind: "body", id: "lid", label: "lid" }
-            ]
-      },
-      {
-        kind: "plane",
-        name: "symmetry",
-        meta: "midplane",
-        out: [{ op: "+", kind: "plane", id: "p1", label: "symmetry" }]
-      },
-      {
-        kind: "sketch",
-        name: "boss profile",
-        meta: "on symmetry",
-        group: true,
-        out: [{ op: "+", kind: "sketch", id: "s2", label: "boss profile" }]
-      },
-      {
-        kind: "extrude",
-        name: "boss",
-        meta: "6.0 mm \u00b7 join",
-        group: true,
-        out: [{ op: "\u2192", kind: "body", id: "body", label: "body" }]
-      },
-      {
-        kind: "sketch",
-        name: "mounting hole",
-        meta: "top of lid",
-        group: true,
-        out: [{ op: "+", kind: "sketch", id: "s3", label: "mounting hole" }]
-      },
-      {
-        kind: "extrude",
-        name: "hole",
-        meta: "through all \u00b7 cut",
-        group: true,
-        out: [
-          { op: "\u2192", kind: "body", id: "lid", label: "lid", lost: merged }
-        ]
-      },
-      {
-        kind: "combine",
-        name: "merge lid",
-        meta: "join \u00b7 lid into body",
-        out: [
-          { op: "\u2192", kind: "body", id: "body", label: "body" },
-          { op: "\u2212", kind: "body", id: "lid", label: "lid", consumed: true, lost: merged }
-        ]
-      }
-    ];
-  }
-
-  function bdName(o) {
-    return bd.names[o.id] || o.label;
-  }
-
   function bdSelectOverlay(iso, box, hole) {
     var f = boxFaces(box);
     var html = "";
@@ -790,48 +562,35 @@
     return html;
   }
 
-  function bdRenderStage(iso, layer) {
-    // with no active step, render the whole document
-    var at = bd.active == null ? bd.order.length : bdPos(bd.active);
+  // This fixture supplies the case/lid geometry to the shared history workspace.
+  // Build from successful step IDs, since a reorder can change every ordinal.
+  function bodyPicture(st, objects, picked, connected) {
+    var iso = makeIso(530, 415, 4);
     var html = "";
-    if (at <= 1) {
-      if (!bd.hidden["s1"]) {
-        html += profileQuad(iso, BD_R1, 0, "bo-profile");
-        if (!bd.connected) html += profileQuad(iso, BD_R2, 0, "bo-profile");
-      }
-      layer.innerHTML = html;
-      return;
-    }
-    var merged = bd.connected || at >= 8;
-    var hasHole = at >= 7;
+    var merged = connected || st.built.has("combine");
+    var hasHole = st.built.has("cut");
     var hole = { x: BD_HOLE.x, y: BD_HOLE.y, r: BD_HOLE.r };
-    // hidden chips drop their geometry, so hiding is the one visibility control
-    var hideBody = !!bd.hidden["body"];
-    var hideLid = !!bd.hidden["lid"];
-    var selBody = bd.selected && bd.selected.id === "body" && !hideBody;
-    var selLid = bd.selected && bd.selected.id === "lid" && !hideLid;
+    var hideBody = !st.assets.has("body") || objects.body.hidden;
+    var hideLid = !st.assets.has("lid") || objects.lid.hidden;
+    var selBody = picked("body") && !hideBody;
+    var selLid = picked("lid") && !hideLid;
 
-    // 1. the bodies (the lid's top face is drawn with the hole cut out)
-    if (merged) {
-      if (!hideBody) {
-        if (hasHole) {
-          html += boreWall(iso, hole.x, hole.y, hole.r, BD_RM.z1, BD_RM.z0);
-          html += drawBoxHole(iso, BD_RM, hole);
-        } else {
-          html += drawBox(iso, BD_RM, null, false);
-        }
-      }
-    } else {
-      if (!hideBody) html += drawBox(iso, BD_R1, null, false);
-      if (!hideLid) {
-        if (hasHole) {
-          html += boreWall(iso, hole.x, hole.y, hole.r, BD_R2.z1, BD_R2.z0);
-          html += drawBoxHole(iso, BD_R2, hole);
-        } else {
-          html += drawBox(iso, BD_R2, null, false);
-        }
-      }
+    function bodyFinish(id, svg) {
+      var fill = { Brass: "#bba477", Graphite: "#747970" }[objects[id].finish];
+      if (!fill) return svg;
+      return '<g style="--model-face-1:' + fill + ';--model-face-2:color-mix(in srgb,' +
+        fill + ' 82%,black);--model-face-3:color-mix(in srgb,' + fill + ' 92%,black)">' + svg + '</g>';
     }
+
+    function plate(id, box, bored) {
+      var geometry = bored
+        ? boreWall(iso, hole.x, hole.y, hole.r, box.z1, box.z0) + drawBoxHole(iso, box, hole)
+        : drawBox(iso, box, null, false);
+      return bodyFinish(id, geometry);
+    }
+
+    if (!hideBody) html += plate("body", merged ? BD_RM : BD_R1, merged && hasHole);
+    if (!merged && !hideLid) html += plate("lid", BD_R2, hasHole);
 
     // 2. the selection tint, over the body but under the boss
     if (selBody) {
@@ -842,11 +601,11 @@
     }
 
     // 3. the boss, on top
-    if (at >= 5 && !hideBody) {
-      html += cylinderSolid(
+    if (st.built.has("boss") && !hideBody) {
+      html += bodyFinish("body", cylinderSolid(
         iso, BD_BOSS.x, BD_BOSS.y, BD_BOSS.r, BD_BOSS.z0, BD_BOSS.z1,
         "bo-face-x", "bo-face-top"
-      );
+      ));
       if (selBody) {
         html += cylinderSolid(
           iso, BD_BOSS.x, BD_BOSS.y, BD_BOSS.r, BD_BOSS.z0, BD_BOSS.z1,
@@ -855,544 +614,34 @@
       }
     }
 
-    layer.innerHTML = html;
+    if (st.assets.has("profiles") && !objects.profiles.hidden) {
+      html += profileQuad(iso, connected ? BD_RM : BD_R1, 0, "bo-profile");
+      if (!connected) html += profileQuad(iso, BD_R2, 0, "bo-profile");
+    }
+    if (st.assets.has("plane") && !objects.plane.hidden) html += planeQuad(iso, ENV, "x", 65);
+    return '<svg viewBox="0 0 1200 700" role="img" aria-label="Case and lid at the history cursor">' + html + '</svg>';
   }
 
-  function bdPad(n) {
-    return (n < 10 ? "0" : "") + n;
-  }
-
-  function bdChip(o) {
-    var name = bdName(o);
-    var dot = '<span class="body-dot is-' + o.kind + '"></span>';
-    if (bd.editing && bd.editing.kind === "output" && bd.editing.id === o.id) {
-      return (
-        '<span class="body-chip is-editing">' + dot +
-        '<input class="chip-input" data-rename="' + o.id + '" value="' + name +
-        '" aria-label="Name">' +
-        "</span>"
-      );
-    }
-    var cls = "body-chip";
-    if (bd.selected && bd.selected.id === o.id && !o.consumed) cls += " is-selected";
-    if (o.consumed) cls += " is-consumed";
-    if (o.lost) cls += " is-lost";
-    if (o.consumed) {
-      return (
-        '<span class="' + cls + '" title="consumed by this step">' +
-        '<span class="body-op">' + o.op + "</span>" + dot +
-        '<span class="body-name">' + name + "</span></span>"
-      );
-    }
-    // a chip is a split button: the left part selects the thing, the right
-    // part hides or shows it. Works the same for a body, a sketch or a plane.
-    var hidden = !!bd.hidden[o.id];
-    if (hidden) cls += " is-hidden";
-    return (
-      '<span class="body-chip-group">' +
-      '<button class="' + cls + '" type="button" data-out="' + o.id +
-      '" data-kind="' + o.kind + '">' +
-      '<span class="body-op">' + o.op + "</span>" + dot +
-      '<span class="body-name">' + name + "</span></button>" +
-      '<button class="body-chip-hide" type="button" data-hide="' + o.id +
-      '" aria-pressed="' + (hidden ? "true" : "false") +
-      '" title="' + (hidden ? "Show" : "Hide") + " " + o.kind +
-      '" aria-label="' + (hidden ? "Show" : "Hide") + " " + o.kind +
-      '"></button></span>'
-    );
-  }
-
-  function bdStepHtml(s, n) {
-    var lost = s.out.some(function (o) {
-      return o.lost;
-    });
-    var disp = bdPos(n);
-    var cls = "step";
-    if (n === bd.active) cls += " is-active";
-    if (bd.active != null && disp > bdPos(bd.active)) cls += " is-paused";
-    if (lost) cls += " is-error";
-    var chips = s.out.map(bdChip).join("");
-    return (
-      '<div class="' + cls + '" data-step="' + n + '" role="button" tabindex="0">' +
-      (bdCanDrag(n)
-        ? '<span class="step-grip" data-grip="1" aria-hidden="true"></span>'
-        : "") +
-      '<span class="step-head"><span class="step-index">' + bdPad(disp) +
-      '</span><span class="step-sep">\u00b7</span>' +
-      '<span class="step-kind">' + s.kind + "</span></span>" +
-      '<span class="step-name">' + s.name + "</span>" +
-      '<span class="step-meta">' + s.meta + "</span>" +
-      (chips ? '<span class="step-bodies">' + chips + "</span>" : "") +
-      "</div>"
-    );
-  }
-
-  function bdGroupHtml(g) {
-    var members = bdMembersInOrder(g);
-    var editing = bd.editing && bd.editing.kind === "group" && bd.editing.id === g.id;
-    var name = editing
-      ? '<input class="chip-input" data-rename="__group:' + g.id + '" value="' +
-        g.name + '" aria-label="Group name">'
-      : '<span class="group-name">' + g.name + "</span>";
-    if (g.collapsed) {
-      return (
-        '<div class="step-group is-collapsed" data-group="' + g.id +
-        '" role="button" tabindex="0" title="Expand group">' +
-        '<span class="group-mark"></span>' +
-        '<span class="collapsed-body">' + name +
-        '<span class="group-meta">' + members.length + " steps</span></span>" +
-        "</div>"
-      );
-    }
-    var inner = "";
-    members.forEach(function (n, idx) {
-      inner += bdStepHtml(bdStep(n), n);
-      if (idx < members.length - 1) inner += bdGapButton(n);
-    });
-    var collapseBtn =
-      '<button class="group-btn" type="button" data-collapse="' + g.id +
-      '" title="Collapse group" aria-label="Collapse group">\u2212</button>';
-    return (
-      '<div class="step-group" data-group="' + g.id + '">' +
-      '<div class="group-head">' +
-      collapseBtn +
-      name +
-      '<span class="group-meta">' + members.length + " steps</span>" +
-      '<button class="group-btn" type="button" data-ungroup="' + g.id +
-      '">ungroup</button>' +
-      "</div>" +
-      '<div class="group-steps">' + inner + "</div>" +
-      "</div>"
-    );
-  }
-
-  // a narrow, full-height column between two steps. Invisible until hovered so
-  // the steps never move; the one after the active step is always shown, which
-  // keeps it usable on touch. Clicking it selects the step before it.
-  function bdGapButton(after) {
-    var start = after == null;
-    return (
-      '<button class="insert-gap" type="button" data-gap="' + (start ? "" : after) +
-      '" title="Insert a step here" aria-label="Insert a step here"></button>'
-    );
-  }
-
-  // the empty tail at each end: clicking it clears the cursor, so the stage
-  // renders the full document with no active step
-  function bdTail() {
-    return (
-      '<button class="insert-tail" type="button" data-clear="1" ' +
-      'title="Clear the selection" aria-label="Clear the selection"></button>'
-    );
-  }
-
-  function bdRenderTimeline(stepsEl, detailEl) {
-    var html = bdTail() + bdGapButton(null);
-    var i = 0;
-    while (i < bd.order.length) {
-      var n = bd.order[i];
-      var g = bdGroupOf(n);
-      if (g) {
-        var members = bdMembersInOrder(g);
-        html += bdGroupHtml(g);
-        html += bdGapButton(members[members.length - 1]);
-        i += g.ids.length;
-        continue;
-      }
-      html += bdStepHtml(bdStep(n), n);
-      html += bdGapButton(n);
-      i++;
-    }
-    html += bdTail();
-    stepsEl.innerHTML = html;
-
-    var cur = bd.active == null ? null : bdStep(bd.active);
-    var curLost =
-      cur &&
-      cur.out.some(function (o) {
-        return o.lost;
-      });
-    detailEl.innerHTML = curLost
-      ? '<span class="detail-item"><span class="detail-key">lost</span>' +
-        '<span class="detail-value">body \u201clid\u201d no longer exists</span></span>' +
-        '<span class="detail-actions">' +
-        '<button class="text-action" type="button">reselect body</button>' +
-        '<button class="text-action is-quiet" type="button">open sketch</button></span>'
-      : '<span class="timeline-note">autosaved locally</span>';
-  }
-
-  function bdRenderMenu(menuEl, timelineEl, stepsEl) {
-    if (!bd.insertMenu) {
-      menuEl.hidden = true;
-      return;
-    }
-    menuEl.hidden = false;
-    menuEl.innerHTML =
-      '<div class="grid-menu-head">' +
-      (bd.insertStart ? "insert at the start" : "insert after step " + bdPad(bdPos(bd.active))) +
-      "</div>" +
-      INSERT_TYPES.map(function (t) {
-        return (
-          '<button class="grid-option" type="button" data-insert-kind="' +
-          t.kind + '"><span>' + t.name +
-          '</span><span class="grid-option-note">' + t.note + "</span></button>"
-        );
-      }).join("");
-    var gap = stepsEl.querySelector(
-      bd.insertStart ? '[data-gap=""]' : '[data-gap="' + bd.active + '"]'
-    );
-    if (gap) {
-      var gr = gap.getBoundingClientRect();
-      var tr = timelineEl.getBoundingClientRect();
-      var left = Math.max(0, gr.left + gr.width / 2 - 88);
-      menuEl.style.left = Math.min(left, Math.max(0, tr.width - 184)) + "px";
-    }
-  }
-
-  function bdFindOutput(id) {
-    var steps = bdSteps();
-    for (var i = 0; i < steps.length; i++) {
-      for (var j = 0; j < steps[i].out.length; j++) {
-        if (steps[i].out[j].id === id) {
-          return { o: steps[i].out[j], step: bdPos(i + 1) };
-        }
-      }
-    }
-    for (var k = 0; k < bd.custom.length; k++) {
-      var c = bd.custom[k];
-      for (var m = 0; m < c.out.length; m++) {
-        if (c.out[m].id === id) return { o: c.out[m], step: bdPos(c.num) };
-      }
-    }
-    return null;
-  }
-
-  function bdRenderPanel(panel) {
-    if (!bd.selected) {
-      panel.hidden = true;
-      return;
-    }
-    var sel = bd.selected;
-    var title = bd.names[sel.id] || sel.label;
-    var rows =
-      '<div class="tool-row"><span class="tool-label">kind</span>' +
-      '<span class="tool-note">' + sel.kind + "</span></div>" +
-      '<div class="tool-row"><span class="tool-label">created by</span>' +
-      '<span class="tool-note">step ' + bdPad(sel.step) + "</span></div>";
-    if (sel.kind === "body") {
-      rows +=
-        '<div class="tool-row"><span class="tool-label">visibility</span>' +
-        '<button class="toggle" type="button" aria-pressed="true">on</button></div>' +
-        '<div class="tool-row"><span class="tool-label">appearance</span>' +
-        '<span class="tool-note">warm grey</span></div>';
-    }
-    var actions =
-      sel.kind === "body"
-        ? [{ id: "isolate", label: "isolate", quiet: true }]
-        : [
-            {
-              id: "open",
-              label: sel.kind === "sketch" ? "open sketch" : "edit plane",
-              quiet: true
-            }
-          ];
-    panel.innerHTML =
-      '<div class="tool-panel-head"><div>' +
-      '<div class="tool-panel-kicker">' + sel.kind + "</div>" +
-      '<h2 class="tool-panel-title">' + title + "</h2></div></div>" +
-      '<div class="tool-panel-body">' + rows + "</div>" +
-      '<div class="tool-hint">double-click the chip to rename it</div>' +
-      ShowcaseUI.footer(sel.kind, actions);
-    if (!panel.dataset.dragged) {
-      panel.style.left = "auto";
-      panel.style.top = "24px";
-      panel.style.right = "24px";
-    }
-  }
-
-  function bootBodies() {
-    var layer = document.getElementById("bd-layer");
-    var stepsEl = document.getElementById("bd-steps");
-    var detailEl = document.getElementById("bd-detail");
-    var foot = document.getElementById("bd-foot");
-    var panel = document.getElementById("tool-panel");
-    var whatif = document.getElementById("bd-whatif");
-    var menuEl = document.getElementById("bd-insert-menu");
-    var timelineEl = document.querySelector(".timeline");
-    var iso = makeIso(560, 380, 2.6);
-    ShowcaseUI.makeDraggable(panel, document.getElementById("viewport"));
-
-    function render() {
-      bdRenderStage(iso, layer);
-      bdRenderTimeline(stepsEl, detailEl);
-      bdRenderMenu(menuEl, timelineEl, stepsEl);
-      bdRenderPanel(panel);
-      var mergedNow = bd.connected || bd.active == null || bdPos(bd.active) >= 8;
-      var total = mergedNow ? 1 : 2;
-      // when the bodies are merged, "lid" is consumed, so only "body" counts
-      var hiddenNow =
-        (bd.hidden["body"] ? 1 : 0) +
-        (mergedNow ? 0 : bd.hidden["lid"] ? 1 : 0);
-      var count = Math.max(0, total - hiddenNow);
-      foot.innerHTML =
-        "<b>" + count + (count === 1 ? " body" : " bodies") + "</b> \u00b7 " +
-        (bd.active == null
-          ? "full history \u00b7 " + bd.order.length + " steps"
-          : "step " + bdPos(bd.active) + " of " + bd.order.length) +
-        (bd.connected ? " \u00b7 what-if: profiles connected" : "");
-      if (whatif) {
-        whatif.textContent = bd.connected
-          ? "separate the profiles"
-          : "connect the profiles";
-      }
-    }
-
-    function commitRename(inp) {
-      var id = inp.getAttribute("data-rename");
-      var v = inp.value.trim();
-      if (v) {
-        if (id.indexOf("__group:") === 0) {
-          var g = bdGroup(id.slice(8));
-          if (g) g.name = v;
-        } else {
-          bd.names[id] = v;
-        }
-      }
-      bd.editing = null;
-      render();
-    }
-
-    function startRename(kind, id) {
-      bd.editing = { kind: kind, id: id };
-      render();
-      var inp = stepsEl.querySelector("[data-rename]");
-      if (inp) {
-        inp.focus();
-        inp.select();
-      }
-    }
-
-    function clearDrop() {
-      Array.prototype.forEach.call(
-        stepsEl.querySelectorAll(".is-drop"),
-        function (el) {
-          el.classList.remove("is-drop");
-        }
-      );
-    }
-
-    // pointer drag: only from the grip; drop a step onto another step to group
-    stepsEl.addEventListener("pointerdown", function (e) {
-      if (!e.target.closest("[data-grip]")) return;
-      var step = e.target.closest("[data-step]");
-      if (!step) return;
-      bd.drag = {
-        from: Number(step.getAttribute("data-step")),
-        over: null,
-        x: e.clientX,
-        y: e.clientY,
-        active: false,
-        pid: e.pointerId
-      };
-    });
-
-    stepsEl.addEventListener("pointermove", function (e) {
-      if (!bd.drag) return;
-      if (!bd.drag.active) {
-        if (
-          Math.abs(e.clientX - bd.drag.x) < 6 &&
-          Math.abs(e.clientY - bd.drag.y) < 6
-        ) {
-          return;
-        }
-        bd.drag.active = true;
-        bd.dragMoved = true;
-        try {
-          stepsEl.setPointerCapture(bd.drag.pid);
-        } catch (err) {
-          /* ignore */
-        }
-        stepsEl.classList.add("is-dragging");
-      }
-      clearDrop();
-      var el = document.elementFromPoint(e.clientX, e.clientY);
-      var step = el && el.closest ? el.closest("[data-step]") : null;
-      if (step) {
-        step.classList.add("is-drop");
-        bd.drag.over = Number(step.getAttribute("data-step"));
-      } else {
-        bd.drag.over = null;
-      }
-    });
-
-    function endDrag() {
-      if (!bd.drag) return;
-      var d = bd.drag;
-      bd.drag = null;
-      stepsEl.classList.remove("is-dragging");
-      clearDrop();
-      if (d.active && d.over != null) {
-        bdApplyDrag(d.from, d.over);
-        render();
-      }
-      setTimeout(function () {
-        bd.dragMoved = false;
-      }, 0);
-    }
-    stepsEl.addEventListener("pointerup", endDrag);
-    stepsEl.addEventListener("pointercancel", endDrag);
-
-    stepsEl.addEventListener("click", function (e) {
-      if (e.target.closest("[data-rename]")) return;
-      if (bd.dragMoved) return;
-      var clear = e.target.closest("[data-clear]");
-      if (clear) {
-        // the empty ends clear the cursor: full document, no active step
-        bd.active = null;
-        bd.selected = null;
-        bd.insertMenu = false;
-        bd.insertStart = false;
-        render();
-        return;
-      }
-      var gap = e.target.closest("[data-gap]");
-      if (gap) {
-        // select the step before the button (or the very start), then open the
-        // insert menu
-        var raw = gap.getAttribute("data-gap");
-        bd.insertStart = raw === "";
-        if (!bd.insertStart) bd.active = Number(raw);
-        bd.selected = null;
-        bd.insertMenu = true;
-        render();
-        return;
-      }
-      var collapse = e.target.closest("[data-collapse]");
-      if (collapse) {
-        var gc = bdGroup(collapse.getAttribute("data-collapse"));
-        if (gc) {
-          // Collapsing is always allowed. If the cursor is inside the group it
-          // would disappear with the steps, so move to the end with no active
-          // step — exactly like clicking the empty tail.
-          if (gc.ids.indexOf(bd.active) !== -1) {
-            bd.active = null;
-            bd.selected = null;
-            bd.insertMenu = false;
-            bd.insertStart = false;
-          }
-          gc.collapsed = true;
-        }
-        render();
-        return;
-      }
-      var ungroup = e.target.closest("[data-ungroup]");
-      if (ungroup) {
-        bd.groups = bd.groups.filter(function (x) {
-          return x.id !== ungroup.getAttribute("data-ungroup");
-        });
-        render();
-        return;
-      }
-      var hide = e.target.closest("[data-hide]");
-      if (hide) {
-        var hid = hide.getAttribute("data-hide");
-        if (bd.hidden[hid]) delete bd.hidden[hid];
-        else bd.hidden[hid] = true;
-        if (bd.selected && bd.selected.id === hid) bd.selected = null;
-        render();
-        return;
-      }
-      var chip = e.target.closest("[data-out]");
-      if (chip) {
-        var id = chip.getAttribute("data-out");
-        if (bd.selected && bd.selected.id === id) return;
-        var found = bdFindOutput(id);
-        if (found) {
-          bd.selected = {
-            id: found.o.id,
-            kind: found.o.kind,
-            label: found.o.label,
-            step: found.step
-          };
-        }
-        render();
-        return;
-      }
-      var step = e.target.closest("[data-step]");
-      if (step) {
-        bd.active = Number(step.getAttribute("data-step"));
-        bd.selected = null;
-        render();
-        return;
-      }
-      // a group is not selectable; clicking a collapsed chip just expands it
-      var grp = e.target.closest(".step-group");
-      if (grp) {
-        var g = bdGroup(grp.getAttribute("data-group"));
-        if (g && g.collapsed) {
-          g.collapsed = false;
-          render();
-        }
-      }
-    });
-
-    stepsEl.addEventListener("dblclick", function (e) {
-      var chip = e.target.closest("[data-out]");
-      if (chip) {
-        startRename("output", chip.getAttribute("data-out"));
-        return;
-      }
-      var grp = e.target.closest("[data-group]");
-      if (grp) startRename("group", grp.getAttribute("data-group"));
-    });
-
-    stepsEl.addEventListener("keydown", function (e) {
-      var inp = e.target.closest("[data-rename]");
-      if (!inp) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        commitRename(inp);
-      } else if (e.key === "Escape") {
-        bd.editing = null;
-        render();
-      }
-    });
-
-    stepsEl.addEventListener("focusout", function (e) {
-      var inp = e.target.closest("[data-rename]");
-      if (inp && bd.editing) commitRename(inp);
-    });
-
-    if (whatif) {
-      whatif.addEventListener("click", function () {
-        bd.connected = !bd.connected;
-        bd.selected = null;
-        render();
-      });
-    }
-    if (menuEl) {
-      menuEl.addEventListener("click", function (e) {
-        var opt = e.target.closest("[data-insert-kind]");
-        if (opt) {
-          bdInsert(opt.getAttribute("data-insert-kind"));
-          render();
-        }
-      });
-    }
-    document.addEventListener("click", function (e) {
-      if (!bd.insertMenu) return;
-      if (e.target.closest("#bd-insert-menu") || e.target.closest("[data-gap]")) return;
-      bd.insertMenu = false;
-      render();
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && bd.insertMenu) {
-        bd.insertMenu = false;
-        render();
-      }
-    });
-
-    render();
+  if (document.querySelector('[data-fixture="bodies"]')) {
+    window.bodyHistoryFixture = {
+      name: "Case and lid",
+      steps: [
+        ["profile", "Base profiles", "Sketch", "XY · 2 profiles", [], [["+", "profiles"]]],
+        ["tabs", "Tab bodies", "Extrude", "8 mm · new bodies", ["profile"], [["+", "body"], ["+", "lid"]]],
+        ["symmetry", "Symmetry", "Plane", "midplane", [], [["+", "plane"]]],
+        ["bossSketch", "Boss profile", "Sketch", "on symmetry", ["symmetry"], [["+", "bossProfile"]], "Case details"],
+        ["boss", "Boss", "Extrude", "6 mm · join", ["tabs","bossSketch"], [["→", "body"]], "Case details"],
+        ["mount", "Mounting hole", "Sketch", "top of lid", ["tabs"], [["+", "holeProfile"]], "Case details"],
+        ["cut", "Hole", "Extrude", "through all · cut", ["mount","tabs"], [["→", "lid"]], "Case details"],
+        ["combine", "Merge lid", "Combine", "join · consume lid", ["tabs","boss","cut"], [["→", "body"],["−", "lid"]]]
+      ],
+      objects: {profiles:["Base profiles","Sketch"],body:["Body","Body"],lid:["Lid","Body"],plane:["Symmetry","Plane"],bossProfile:["Boss profile","Sketch"],holeProfile:["Mounting hole","Sketch"]},
+      sketch: function(id, connected) {
+        if (id === "profile") return connected ? '<rect x="65" y="50" width="150" height="60"/>' : '<path d="M65 50h60v60H65zM155 50h60v60h-60z"/>';
+        return id === "bossSketch" || id === "mount" ? '<circle cx="142" cy="82" r="24"/>' : "";
+      },
+      picture: bodyPicture
+    };
   }
 
   /* ------------------------------------------------------------------ */
@@ -1996,7 +1245,6 @@
     if (document.getElementById("bo-layer")) bootBodyOps();
     if (document.getElementById("tr-layer")) bootTransform();
     if (document.getElementById("ex-layer")) bootExtrude();
-    if (document.getElementById("bd-layer")) bootBodies();
     if (document.getElementById("sec-layer")) bootSection();
     if (window.M && window.M.hydrateIcons) window.M.hydrateIcons(document);
   }
