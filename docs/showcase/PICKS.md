@@ -156,8 +156,12 @@ with the sketch candidate overlay still available behind the foot bridge.
 - `pick` enters a temporary candidate mode:
   - for a revolve axis: every sketch line (construction included) and the X/Y
     references are pickable; region fills are decoration;
-  - for a support: planar faces and datum planes are pickable; other geometry is
-    decoration.
+  - for a new sketch: click a planar face on the model or choose XY, XZ, YZ or
+    a named datum in the picker. A visible datum can also be picked on the model.
+    A preselected face or datum seeds the row. Otherwise it starts at XY.
+    The row shows the face role and area or the datum name and definition.
+    Planar faces offer Flip side. A curved face explains why Sketch is disabled
+    and leaves the picker available. An empty canvas click preserves the choice.
 - The candidates are highlighted; clicking one sets the row and returns to the
   form. A click on a non-candidate is blocked, not a cancel.
 - Escape exits the pick **first** and keeps the form; the next Escape cancels the
@@ -232,7 +236,7 @@ The form reads top to bottom in one order:
 | --- | --- | --- | --- |
 | O1 | Should an empty model click clear the face/edge set and keep the form, like profiles, or cancel the form? | Follow MODES D8: cancel the form. The profile exception is D7. | Implemented (2026-11-10): project/blend/shell/offset cancel on an empty model click |
 | O2 | Is a profile list row identified by area or by boundary count? | Area (`Profile 1 · 2,400 mm²`); fall back to bounds when area is meaningless. | Implemented: area, via `formatArea` |
-| O3 | Should a one-candidate axis use `pick` or a single chip? | Always the row + `pick`; the candidate mode is the list. | Implemented for the revolve axis; the support picker is still open |
+| O3 | Should a one-candidate axis use `pick` or a single chip? | Always the row + `pick`; the candidate mode is the list. | Revolve axis shipped. New-sketch support uses the same row by decision on 2026-11-29. |
 
 ## 10. Current implementation and gap
 
@@ -266,10 +270,7 @@ Still open:
   edit surfaces the kernel error and can be removed or re-picked, but there is no
   explicit per-row lost marker with `reselect` / `revert` for offset or
   blend. The revolve axis has the lost label and a reselect.
-- **Single-candidate support.** The new-sketch support picker is still the
-  world-plane / face / datum picker, not `support · face 1 · planar · pick`.
-  `PLAN.md` keeps this as an open decision (exempt the picker or move it to the
-  row + `pick` shape).
+- Bring the new-sketch form into line with the support row in §5.
 - **Profile row detail** is area for every region; a bounds fallback for a
   degenerate/meaningless area is still open (O2).
 The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and

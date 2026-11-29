@@ -257,7 +257,7 @@ Notes:
 | M7 | New fillet / chamfer draft `[popover]` | apply if ≥ 1 edge | cancel (current) | cancel; the canvas is the pick surface | `nav` · cancel | — |
 | M8 | Fillet / chamfer editor `[popover]` | apply / close | cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
 | M9 | New / edited shell `[popover]` | apply if ≥ 1 face and all openings resolve | exit an armed opening replacement first, otherwise cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
-| M10 | New-sketch support picker `[popover]` | create the sketch if the support is valid | cancel | canvas: `input` (pick a face/datum); empty canvas: clear the face pick, keep the picker; outside the canvas: cancel D8 | `nav` · cancel | — |
+| M10 | New-sketch support picker `[popover]` | create the sketch if the support is valid | leave Pick first, then cancel the form | while picking, click a face or datum to set it. Empty canvas preserves the current choice. Outside the canvas: cancel D8 | `nav` · cancel | — |
 | M11 | Export page | — | close | close | close, then `nav` | — |
 | M12 | Insert menu | activate the focused item (native) | close the menu only | close | close, then `nav` | — |
 | M13 | File menu | activate the focused item (native) | close the menu | close | close | — |
@@ -360,7 +360,7 @@ implemented. The status is the outcome of that work.
 | F4 | Only sketch-step activation reset the tool/cancelled the gesture, so a hidden draft survived a stage change. | **Fixed.** Every stage/cursor change bumps `cancelToken`; `finishSketch` disarms the tool and clears the dimension target/notice. |
 | F5 | Transitions omitted some ephemeral state (face set, fillet form, datum draft). | **Fixed.** `activateFeature`, `clearActiveFeature`, `beginExtrudeDraft` and `handleNewSketch` clear the state they leave behind. |
 | F6 | A model click while an editor was open was processed as a pick *and* cancelled the form. | **Fixed.** The background click cancels first and `Viewport.suppressNextClick()` swallows the pick. Pick surfaces (blend/shell/support) are exempt. |
-| F7 | The support picker was not cancelled by Escape or a background click. | **Fixed.** Escape closes it; the canvas click is input (clears the face pick) and a click outside the canvas cancels (D8). |
+| F7 | The support picker was not cancelled by Escape or a background click. | **Fixed.** Escape leaves Pick first and then closes the form. A click outside the canvas cancels (D8). |
 | F8 | The export page survived timeline navigation. | **Fixed.** Step, gap, tail, undo/redo and the file menu all close it before moving. |
 | F9 | Escape closed the sketch fillet without restoring the radius. | **Fixed.** Escape calls `cancelFillet`, the same restore as the footer. |
 | F10 | The dimension editor committed on outside click; point X/Y reset. | **Fixed.** A capture-phase outside pointerdown cancels both (D4). |

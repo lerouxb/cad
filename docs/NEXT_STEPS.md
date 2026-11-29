@@ -12,23 +12,9 @@ of truth; this file is the step-by-step list of what to do next.
 
 ## Now
 
-Work through these in order. See the [design audit](DESIGN_AUDIT.md) for the
-study references and the evidence behind each item.
-
-1. [ ] **Correct body health wording.** Use B-rep validity for the stage and
-   export labels. Show shell count and build-volume fit separately. Keep STL
-   and STEP eligibility unchanged and update the export test.
-2. [ ] **Start revolve from a sketch step.** Open the existing model-stage
-   draft with profile picking active. Require a profile and in-plane axis
-   before Apply. Cover entry, cancel, and apply in Chromium.
-3. [ ] **Recover one lost shell input.** Start with a shell whose upstream edit
-   removes an opening face. Mark the missing input in its row and let the
-   user replace it through the existing face picker. Verify that Cancel
-   restores the original inputs.
-4. [ ] **Decide the new-sketch support picker.** Try world-plane, planar-face,
-   and datum sketch creation on one part. Choose between the study's unified
-   list and the single-candidate pick pattern, then update PICKS and the plan
-   before changing the UI.
+- [ ] Implement the agreed new-sketch support row. Pick a face on the model or
+  choose a world plane or named datum in the picker. Verify switching between
+  supports, preview, Escape and creating a sketch.
 
 ## Model-stage feature drafts
 
@@ -156,11 +142,15 @@ UX slice is blocked.
 
 ## Done
 
+- [x] 2026-11-29 — Separate B-rep validity, shell count and build-volume fit (`8f56be4`).
+- [x] 2026-11-29 — Start a revolve draft from the sketch step and pick its profile and axis (`17c95f5`).
+- [x] 2026-11-29 — Identify and replace a lost shell opening, with Cancel restoring the original input (`95c4c1f`).
+
 - [x] 2026-11-29 — Ported the [workshop timeline](showcase/TIMELINE.md) to the single-body app.
   Fixed drawing slots cover empty sketches, lone points and solids. The step menu
   handles suppression and previews cascading deletion by name. Pencil-arrow inserts
   open at the plus, and clicking spare paper clears the cursor in place. Lifting
-  a drawing reorders at a legal gap or names the blocking dependency.
+  a drawing reorders at a legal gap or names the blocking dependency (`f64a40e`).
 
 - 2026-11-12 — model-only draft picks: profile hover/box/lasso, axis
   hover/candidates/infinite axis, the partial-angle end profile and draggable

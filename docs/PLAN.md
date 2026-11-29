@@ -447,8 +447,10 @@ with face sketches.
 - [x] Sketch-support picker: a preselected planar face, world-plane chips or a datum
       dropdown. A selected support previews its plane on a dimmed body. Lost references
       surface recovery actions.
-- [ ] Decide whether to unify the support controls in one list or adopt the
-      single-candidate pattern from PICKS. Revisit row hover preview with that choice.
+- [x] Tried XZ, the named Midplane, and a planar plate face on one part. Use one
+      support row with Pick. Choose a face in the model or a world plane or named
+      datum in the picker. Preview the chosen support and create the step on Sketch.
+- [ ] Implement the approved support row and its two-level Escape behavior (PICKS §5).
 - [x] Datum/world sketches project the rendered prefix body's B-rep edges into the sketch
       frame as faint fixed reference lines, so a plane sketch has a spatial reference to
       the body that exists at that step. Face sketches keep their supporting boundary.
@@ -990,9 +992,6 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
 - **Timeline groups:** decide which group data is persisted and how group metadata follows undo. Cursor and disclosure behavior are specified in the timeline contract.
 - **Projection grammar:** projection feature, sketch import or view transform.
-- **Support picker:** `PICKS.md` says a single candidate support uses a row + `pick`,
-  while M4 and mockup 04 design a list of world/face/datum supports. Decide whether the
-  new-sketch picker is exempt or moves to the row + pick pattern.
 - **Disjoint join:** `BOOLEANS.md` leaves it open; M6 says the result must surface rather
   than become a second body. Decide when multi-body/Combine lands.
 
