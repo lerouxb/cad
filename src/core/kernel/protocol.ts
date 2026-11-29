@@ -257,6 +257,8 @@ export interface FeatureBuildStatus {
   /** True when the worker reused a previously built prefix solid. */
   cached: boolean;
   message?: string;
+  /** Shell openings that could not be resolved on the input solid. */
+  missingFaceKeys?: string[];
 }
 
 /** File formats the worker can derive from a cached prefix solid. */

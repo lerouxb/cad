@@ -254,6 +254,9 @@ Implemented (2026-11-10):
   `formatArea` / `formatLength` helpers.
 - The project form uses the same `InputRow` / `PickList` grammar for faces and
   edges, and an empty model click cancels it.
+- A shell opening lost after an upstream edit is marked `lost` in its own row.
+  `reselect` arms that row for one replacement from the model. Escape leaves the
+  pick first. Footer Cancel restores every original opening and the wall thickness.
 - A deleted revolve axis is shown as `lost · line removed`; `pick` reselects it.
 - The selection study has the fillet/chamfer/shell form card.
 
@@ -261,7 +264,7 @@ Still open:
 
 - **P14 for model inputs.** A face/edge input that disappears after an upstream
   edit surfaces the kernel error and can be removed or re-picked, but there is no
-  explicit per-row lost marker with `reselect` / `revert` for offset, shell or
+  explicit per-row lost marker with `reselect` / `revert` for offset or
   blend. The revolve axis has the lost label and a reselect.
 - **Single-candidate support.** The new-sketch support picker is still the
   world-plane / face / datum picker, not `support · face 1 · planar · pick`.

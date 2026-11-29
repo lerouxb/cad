@@ -256,7 +256,7 @@ Notes:
 | M6 | Datum editor `[popover]` | apply / close | cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
 | M7 | New fillet / chamfer draft `[popover]` | apply if ≥ 1 edge | cancel (current) | cancel; the canvas is the pick surface | `nav` · cancel | — |
 | M8 | Fillet / chamfer editor `[popover]` | apply / close | cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
-| M9 | New / edited shell `[popover]` | apply if ≥ 1 face | cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
+| M9 | New / edited shell `[popover]` | apply if ≥ 1 face and all openings resolve | exit an armed opening replacement first, otherwise cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
 | M10 | New-sketch support picker `[popover]` | create the sketch if the support is valid | cancel | canvas: `input` (pick a face/datum); empty canvas: clear the face pick, keep the picker; outside the canvas: cancel D8 | `nav` · cancel | — |
 | M11 | Export page | — | close | close | close, then `nav` | — |
 | M12 | Insert menu | activate the focused item (native) | close the menu only | close | close, then `nav` | — |

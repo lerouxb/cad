@@ -718,6 +718,7 @@ function resolveRevolveAxis(
 }
 
 interface ShellDraft {
+  replaceFaceKey?: string;
   mode: "new" | "edit";
   featureId: string | null;
   faces: TopoRef[];
@@ -2069,6 +2070,16 @@ export function App() {
     : activeWorkerStatuses.find(status =>
         blendDraft && status.featureId === `${blendDraft.kind}-draft` && status.status === "error"
       )?.message;
+  const shellStatusId = shellDraft?.mode === "new" ? "shell-draft" : shellDraft?.featureId;
+  const missingShellFaces = new Set(
+    activeWorkerStatuses.find(status => status.featureId === shellStatusId)?.missingFaceKeys,
+  );
+  for (const face of shellDraft?.faces ?? []) {
+    const source = featureStates.get(face.source);
+    if (rebuild && (!source?.result || source.status === "skipped" || source.status === "error")) {
+      missingShellFaces.add(faceRefKey(face));
+    }
+  }
   const workerDiagnostics = useMemo(
     () =>
       activeWorkerStatuses
@@ -2614,7 +2625,7 @@ export function App() {
 
   const updateShellFaces = (faces: TopoRef[]): void => {
     if (!shellDraft) return;
-    setShellDraft({ ...shellDraft, faces });
+    setShellDraft({ ...shellDraft, faces, replaceFaceKey: undefined });
     const picks = faces.map(faceBodyPick);
     setFaceSelection(picks);
     viewportRef.current?.setFaceSelection(picks);
@@ -2635,9 +2646,16 @@ export function App() {
     }
   };
 
+  const replaceShellOpening = (face: TopoRef): void => {
+    if (!shellDraft?.replaceFaceKey) return;
+    if (shellDraft.faces.some(item => faceRefKey(item) === faceRefKey(face))) return;
+    updateShellFaces(shellDraft.faces.map(item =>
+      faceRefKey(item) === shellDraft.replaceFaceKey ? face : item));
+  };
+
   const applyShellDraft = (): void => {
     const draft = shellDraft;
-    if (!draft || draft.faces.length === 0 || !(draft.thickness > 0)) return;
+    if (!draft || missingShellFaces.size || draft.replaceFaceKey || draft.faces.length === 0 || !(draft.thickness > 0)) return;
     const current = getState();
     if (draft.mode === "new") {
       const result = addShellFeature(
@@ -3302,6 +3320,10 @@ export function App() {
       if (additive && edgeSelection.length > 0) return;
       const ref = pick.ref;
       if (!sourceKnown(ref.source)) return;
+      if (shellDraft?.replaceFaceKey) {
+        replaceShellOpening(ref);
+        return;
+      }
       const key = faceRefKey(ref);
       const selected = faceSelection.some(
         (item) => item.ref !== undefined && faceRefKey(item.ref) === key,
@@ -3390,6 +3412,10 @@ export function App() {
           sourceKnown(pick.ref.source),
       );
       if (usable.length === 0) return;
+      if (shellDraft?.replaceFaceKey) {
+        if (usable.length === 1) replaceShellOpening(usable[0]!.ref);
+        return;
+      }
       if (projectDraft) {
         const merged = new Map<string, TopoRef>();
         if (additive) {
@@ -6665,6 +6691,10 @@ export function App() {
           cancelBlendEditor();
           return;
         }
+        if (shellDraft?.replaceFaceKey) {
+          setShellDraft({ ...shellDraft, replaceFaceKey: undefined });
+          return;
+        }
         if (shellDraft) {
           cancelShellEditor();
           return;
@@ -8633,6 +8663,12 @@ export function App() {
               max={shellThicknessMax}
               faces={shellDraft.faces}
               isDraft={shellDraft.mode === "new"}
+              missingFaces={missingShellFaces}
+              replacing={shellDraft.replaceFaceKey}
+              onReselect={(key) => {
+                setShellDraft({ ...shellDraft, replaceFaceKey: shellDraft.replaceFaceKey === key ? undefined : key });
+                setModelTool("select");
+              }}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onValue={updateShellValue}

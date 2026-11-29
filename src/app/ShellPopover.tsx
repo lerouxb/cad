@@ -7,6 +7,9 @@ import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface ShellPopoverProps {
   thickness: number;
+  missingFaces: ReadonlySet<string>;
+  replacing?: string;
+  onReselect: (key: string) => void;
   /** Adaptive quick-adjust ceiling from the body's shortest dimension. */
   max: number;
   /** The faces removed by the shell (the openings). */
@@ -36,6 +39,9 @@ function faceDetail(face: TopoRef): string {
  */
 export function ShellPopover({
   thickness,
+  missingFaces,
+  replacing,
+  onReselect,
   max,
   faces,
   isDraft,
@@ -56,7 +62,7 @@ export function ShellPopover({
       testId="shell-feature-popover"
       position={position}
       onMove={onMove}
-      hint="click faces in the model to open or close them"
+      hint={replacing ? "click a replacement face in the model" : "click faces in the model to open or close them"}
       summary={`${formatLength(thickness)} mm · ${faceSummary}`}
       cancel={{
         label: "cancel",
@@ -67,7 +73,7 @@ export function ShellPopover({
         label: isDraft ? "shell" : "apply",
         onClick: onApply,
         testId: "shell-feature-apply",
-        disabled: count === 0 || !(thickness > 0),
+        disabled: count === 0 || !(thickness > 0) || missingFaces.size > 0 || Boolean(replacing),
       }}
     >
       <InputRow
@@ -76,11 +82,21 @@ export function ShellPopover({
         valueTestId="shell-feature-faces"
       />
       <PickList
-        rows={faces.map((face, index) => ({
-          id: faceRefKey(face),
-          label: `Face ${index + 1}`,
-          detail: faceDetail(face),
-        }))}
+        rows={faces.map((face, index) => {
+          const key = faceRefKey(face);
+          const lost = missingFaces.has(key);
+          return {
+            id: key,
+            label: `Face ${index + 1}`,
+            detail: lost ? "lost · opening face" : faceDetail(face),
+            action: lost ? {
+              label: replacing === key ? "cancel pick" : "reselect",
+              active: replacing === key,
+              onClick: () => onReselect(key),
+              testId: `shell-reselect-face-${index}`,
+            } : undefined,
+          };
+        })}
         onRemove={onRemoveFace}
         removeTestId="shell-remove-face"
         testId="shell-feature-face-list"

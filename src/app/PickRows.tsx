@@ -4,6 +4,7 @@ export interface PickRow {
   id: string;
   label: string;
   detail: string;
+  action?: InputAction;
 }
 
 interface InputAction {
@@ -78,6 +79,12 @@ export function PickList({
         <div className="selection-item" key={row.id}>
           <span>{row.label}</span>
           <span className="mono">{row.detail}</span>
+          {row.action && (
+            <button type="button" className="text-action" onClick={row.action.onClick}
+              aria-pressed={row.action.active} data-testid={row.action.testId}>
+              {row.action.label}
+            </button>
+          )}
           <button
             className="text-action is-quiet"
             type="button"

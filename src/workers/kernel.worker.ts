@@ -538,6 +538,7 @@ function buildFeatures(features: KernelFeature[]): {
           status: "error",
           cached: false,
           message: errorMessage(error),
+          ...(error instanceof MissingShellFaces ? { missingFaceKeys: error.keys } : {}),
         });
       }
       continue;
@@ -2265,6 +2266,15 @@ function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
 
+class MissingShellFaces extends Error {
+  readonly keys: string[];
+
+  constructor(keys: string[]) {
+    super("A shell opening is missing on the input body. Reselect or remove each lost face.");
+    this.keys = keys;
+  }
+}
+
 /**
  * Hollow the current body, removing `faces` as openings. OCCT offsets the
  * remaining faces inward by `thickness`; the outer faces keep their roles, and
@@ -2285,15 +2295,13 @@ function buildShellFeature(
   }
 
   const openFaces: Face[] = [];
+  const missing: string[] = [];
   for (const ref of feature.faces) {
     const resolved = resolveFaceOnSolid(base, baseRoles, ref);
-    if ("broken" in resolved) {
-      throw new Error(
-        "The selected face no longer exists on the current body; reselect it or remove the shell.",
-      );
-    }
-    openFaces.push(resolved.face as Face);
+    if ("broken" in resolved) missing.push(faceRefKey(ref));
+    else openFaces.push(resolved.face as Face);
   }
+  if (missing.length) throw new MissingShellFaces(missing);
 
   const result = unwrap(
     shellWithEvolution(base as ValidSolid, openFaces, thickness),

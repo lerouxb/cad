@@ -693,6 +693,8 @@ follows; deleting a base face produces a visible, recoverable error.
       area/perimeter, edge length/circular radius, two-target minimum distance and face/
       line angle). The popover is the readout; drawing the measurements *on* the model as
       annotations (mockup 03) is still open.
+- [x] Shell recovery marks unresolved opening faces in their rows, supports reselecting
+      a replacement on the model and restores the original inputs on Cancel.
 - [x] Body health line: `1 body · 1 shell · valid B-rep`, alongside the volume and
       triangle readouts (mockup 03/05). The worker reports `bodies`, `shells` and BRepCheck
       `valid`; the foot's `body-health` readout exposes them. No raw open-edge count: seam

@@ -1,12 +1,15 @@
 import { expect } from "@playwright/test";
 import {
   collectErrors,
+  toggleStepSuppression,
   resetExample,
+  loadExample,
   test,
   volume,
 } from "./support/app";
 import {
   addFacePick,
+  modelScreenPoint,
   fitView,
   pickTopFace,
   scanVisibleFaces,
@@ -72,6 +75,79 @@ test("shells the plate with the top face open", async ({ app: page }) => {
     .poll(() => volume(page))
     .toBeCloseTo(exampleShelledPlateVolume(), -1);
   expect(errors).toEqual([]);
+});
+
+test("reselects a lost shell opening and Cancel restores it", async ({ app: page }) => {
+  const pin = page.locator('[data-feature-type="extrude"]').filter({ hasText: "Center pin" });
+  await pin.click();
+  await toggleStepSuppression(page);
+  await page.keyboard.press("Escape");
+  await fitView(page);
+  const cap = await modelScreenPoint(page, [0, 0, 20]);
+  await page.mouse.click(cap.x, cap.y);
+  await page.getByTestId("start-shell").click();
+  await page.getByTestId("shell-feature-thickness").fill("1");
+  await page.getByTestId("shell-feature-apply").click();
+  const shell = page.locator('[data-feature-type="shell"]');
+  await expect(shell).toHaveAttribute("data-status", "ok");
+
+  await pin.click();
+  await toggleStepSuppression(page);
+  await shell.click();
+  const row = page.getByTestId("shell-feature-face-list");
+  const replace = page.getByTestId("shell-reselect-face-0");
+  const apply = page.getByTestId("shell-feature-apply");
+  await expect(row).toContainText("lost");
+  await expect(apply).toBeDisabled();
+  await replace.click();
+  await page.keyboard.press("Escape");
+  await expect(replace).toHaveText("reselect");
+
+  const pickReplacement = async () => {
+    await replace.click();
+    await fitView(page);
+    const top = await modelScreenPoint(page, [18, 0, 12]);
+    await page.mouse.click(top.x, top.y);
+    await expect(row).toHaveAttribute("data-count", "1");
+    await expect(row).not.toContainText("lost");
+    await expect(shell).toHaveAttribute("data-status", "ok");
+  };
+  await pickReplacement();
+  await page.getByTestId("shell-feature-cancel").click();
+  await shell.click();
+  await expect(row).toContainText("lost");
+  await pickReplacement();
+  await apply.click();
+  await expect(shell).toHaveAttribute("data-status", "ok");
+});
+
+test("the kernel identifies a vanished opening on an otherwise healthy chamfer", async ({ app: page }) => {
+  await loadExample(page, "beveled-plate");
+  await fitView(page);
+  const bevelFace = await modelScreenPoint(page, [28, -18, 6]);
+  await page.mouse.click(bevelFace.x, bevelFace.y);
+  const chamfer = page.locator('[data-feature-type="chamfer"]');
+  const [opening] = await selectedFaceRefs(page);
+  expect(opening?.source).toBe(await chamfer.getAttribute("data-feature-id"));
+  await page.getByTestId("start-shell").click();
+  await page.getByTestId("shell-feature-thickness").fill("1");
+  await page.getByTestId("shell-feature-apply").click();
+  const shell = page.locator('[data-feature-type="shell"]');
+  await expect(shell).toHaveAttribute("data-status", "ok");
+
+  await chamfer.click();
+  await page.getByTestId("chamfer-remove-edge-1").click();
+  await page.getByTestId("chamfer-feature-apply").click();
+  await expect(chamfer).toHaveAttribute("data-status", "ok");
+  await shell.click();
+  await expect(shell).toHaveAttribute("data-status", "error");
+  await expect(page.getByTestId("shell-feature-face-list")).toContainText("lost");
+  await page.getByTestId("shell-reselect-face-0").click();
+  await fitView(page);
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.click(top.x, top.y);
+  await expect(shell).toHaveAttribute("data-status", "ok");
+  await page.getByTestId("shell-feature-apply").click();
 });
 
 test("shift-click selects and toggles multiple faces", async ({ app: page }) => {
