@@ -189,7 +189,7 @@ export function FeaturePopover({
         </button>
       </div>
 
-      <div className="feature-row">
+      <div className="feature-row operation-row">
         <span className="detail-key">operation</span>
         <OperationRow
           value={feature.operation}

@@ -1,9 +1,34 @@
 import { expect } from "@playwright/test";
-import { collectErrors, toggleStepSuppression, resetExample, test, volume } from "./support/app";
+import { collectErrors, loadExample, toggleStepSuppression, resetExample, test, volume } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
+});
+
+test("extrude and revolve show each operation label inside its button", async ({ app: page }) => {
+  for (const feature of ["extrude", "revolve"]) {
+    if (feature === "revolve") await loadExample(page, "revolve-tube");
+    await page.locator(`[data-feature-type="${feature}"]`).first().click();
+    const group = page.getByRole("group", { name: "Operation", exact: true });
+    const buttons = group.getByRole("button");
+    await expect(buttons).toHaveText(["new body", "join", "cut", "intersect"]);
+    // A visible button can still clip its text or paint it into its neighbour.
+    const clipped = await group.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      return Array.from(element.querySelectorAll("button")).filter(button => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const label = range.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return box.top < bounds.top || box.bottom > bounds.bottom ||
+          label.left < Math.max(box.left, bounds.left) ||
+          label.right > Math.min(box.right, bounds.right);
+      }).map(button => button.textContent);
+    });
+    expect(clipped).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("a new extrude defaults to join when a body exists", async ({
