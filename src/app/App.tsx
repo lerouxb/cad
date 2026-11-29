@@ -113,10 +113,7 @@ import {
   type WorldPlane,
 } from "../core/doc/types";
 import { extrudeParams, selectExtrudeRegions } from "../core/features/extrude";
-import {
-  revolveParams,
-  revolveProfileError,
-} from "../core/features/revolve";
+import { revolveProfileError } from "../core/features/revolve";
 import { KernelClient } from "../core/kernel/client";
 import type {
   BodyMesh,
@@ -150,6 +147,7 @@ import {
   addRectangle,
   addTangentArc,
   emptySketch,
+  newId,
   type DraftVertex,
 } from "../core/sketch/create";
 import {
@@ -358,6 +356,7 @@ type EditorBaseline = {
 /** A new extrude that exists only in the UI until profiles and parameters are
  * chosen. Nothing is written to the document until `extrude` is applied. */
 interface ExtrudeDraft {
+  id: string;
   sketchId: string;
   regions: string[];
   height: number;
@@ -368,7 +367,7 @@ interface ExtrudeDraft {
 
 interface RevolveDraft {
   mode: "new" | "edit";
-  featureId: string | null;
+  featureId: string;
   sketchId: string;
   regions: string[];
   axis: RevolveAxis | null;
@@ -376,6 +375,16 @@ interface RevolveDraft {
   direction: "ccw" | "cw";
   operation: ExtrudeFeature["operation"];
   anchorId: string | null;
+}
+
+function insertDraftExtrude(doc: Doc, draft: ExtrudeDraft) {
+  return addExtrudeFeature(doc, draft.sketchId, draft);
+}
+
+function insertDraftRevolve(doc: Doc, draft: RevolveDraft) {
+  if (!draft.axis || !draft.regions.length) return null;
+  return addRevolveFeature(doc, draft.sketchId, draft.regions, draft.axis, draft.angle,
+    draft.operation, draft.direction, { id: draft.featureId, afterFeatureId: draft.anchorId });
 }
 
 /**
@@ -1053,6 +1062,25 @@ export function App() {
         : doc,
     [doc, activeFeatureIndex],
   );
+  // A new extrude appends to the document. A revolve inserts at its anchor.
+  // Evaluate the same ordered prefix that editing the applied step will show.
+  const previewDoc = useMemo(() => {
+    if (extrudeDraft) {
+      return extrudeDraft.regions.length
+        ? insertDraftExtrude(doc, extrudeDraft)?.doc ?? doc
+        : doc;
+    }
+    if (revolveDraft?.mode === "new") {
+      const inserted = insertDraftRevolve(doc, revolveDraft);
+      if (inserted) {
+        const end = inserted.doc.features.indexOf(inserted.feature) + 1;
+        return { ...doc, features: inserted.doc.features.slice(0, end) };
+      }
+    }
+    return buildDoc;
+  }, [doc, buildDoc, extrudeDraft, revolveDraft]);
+  const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
+  const previewFeatureId = transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
   // features leave keys behind that no longer belong to this history; only
   // refs that still exist may affect diagnostics and cache keys.
@@ -1080,13 +1108,13 @@ export function App() {
   }, [lostFaceRefs, currentFaceRefKeys]);
   const rebuild = useMemo(() => {
     if (solverState !== "ready") return null;
-    return rebuildDocument(buildDoc, {
+    return rebuildDocument(previewDoc, {
       cache: rebuildCache,
       sketchOutcomes,
       lostFaceRefs: activeLostFaceRefs,
     });
   }, [
-    buildDoc,
+    previewDoc,
     solverState,
     sketchOutcomes,
     rebuildCache,
@@ -1156,27 +1184,6 @@ export function App() {
     if (!axis) return "The revolve axis is not available in this sketch.";
     return revolveProfileError(revolveSelectedRegions, axis);
   }, [revolveDraft, revolveSelectedRegions, revolveSketch]);
-  const revolvePreviewParams = useMemo(() => {
-    if (!revolveDraft || !revolveDraft.axis || !revolveSketch) return null;
-    const source = rebuild?.sketchById.get(revolveDraft.sketchId);
-    const axis = resolveRevolveAxis(revolveSketch, revolveDraft.axis);
-    if (!axis || revolveDraftError) return null;
-    if (revolveSelectedRegions.length === 0) return null;
-    return revolveParams(
-      revolveSelectedRegions,
-      axis,
-      revolveDraft.angle,
-      revolveDraft.direction,
-      source?.frame,
-    );
-  }, [
-    rebuild,
-    revolveDraft,
-    revolveDraftError,
-    revolveSelectedRegions,
-    revolveSketch,
-  ]);
-
   const modelSketchOverlay = useMemo<SketchOverlayData | null>(() => {
     if (
       mode !== "model" ||
@@ -1214,7 +1221,7 @@ export function App() {
     // A draft shows the sketch's fixed X/Y references as quiet dashed lines,
     // clipped to the drawn extent so the ±1000 mm construction axes never
     // dominate the model view. They are a view aid, not profile geometry.
-    const draftOpen = extrudeDraft !== null || revolveDraft !== null;
+    const draftOpen = draftStageOpen;
     const draftAxis =
       draftOpen && revolveDraft?.axis && revolveSketch
         ? resolveRevolveAxis(revolveSketch, revolveDraft.axis)
@@ -1434,6 +1441,7 @@ export function App() {
     editorOpen,
     regions,
     activeRegionIds,
+    draftStageOpen,
   ]);
 
   useEffect(() => {
@@ -1610,9 +1618,7 @@ export function App() {
   }, [offsetDraft, workerStatuses]);
   const revolvePreviewError = useMemo(() => {
     if (!revolveDraft) return null;
-    const featureId =
-      revolveDraft.mode === "new" ? "revolve-draft" : revolveDraft.featureId;
-    if (!featureId) return null;
+    const featureId = revolveDraft.featureId;
     const status = workerStatuses.find(
       (candidate) => candidate.featureId === featureId,
     );
@@ -1732,86 +1738,10 @@ export function App() {
         },
       ];
     }
-    if (revolveDraft?.mode === "new" && revolvePreviewParams) {
-      const draft = revolveDraft;
-      features = [
-        ...features,
-        {
-          kind: "revolve",
-          featureId: "revolve-draft",
-          cacheKey: `revolve-draft-${stableHash(
-            canonicalJson({
-              params: revolvePreviewParams,
-              operation: draft.operation,
-              upstream: features.map((feature) => feature.cacheKey),
-            }),
-          )}`,
-          params: revolvePreviewParams,
-          operation: draft.operation,
-          preview: true,
-        },
-      ];
-    }
-    if (
-      extrudeDraft &&
-      extrudeDraft.regions.length > 0 &&
-      (extrudeDraft.height > 0 || extrudeDraft.end === "throughAll")
-    ) {
-      const wanted = new Set(extrudeDraft.regions);
-      const selected = (activeSketchBuild?.regions ?? regions).filter((region) =>
-        wanted.has(region.id),
-      );
-      if (selected.length > 0) {
-        features = [
-          ...features,
-          {
-            kind: "extrude",
-            featureId: "extrude-draft",
-            cacheKey: `extrude-draft-${stableHash(
-              canonicalJson({
-                regions: extrudeDraft.regions,
-                height: extrudeDraft.height,
-                operation: extrudeDraft.operation,
-                symmetric: extrudeDraft.symmetric,
-                end: extrudeDraft.end,
-                frame: activeSketchBuild?.frame ?? null,
-                upstream: features.map((feature) => feature.cacheKey),
-              }),
-            )}`,
-            params: extrudeParams(selected, extrudeDraft.height, {
-              symmetric: extrudeDraft.symmetric,
-              end: extrudeDraft.end,
-              frame: activeSketchBuild?.frame,
-            }),
-            operation: extrudeDraft.operation,
-            preview: true,
-          },
-        ];
-      }
-    }
-    if (editorOpen && activeFeature?.type === "extrude") {
-      features = features.map((feature) =>
-        feature.kind === "extrude" &&
-        feature.featureId === activeFeature.id
-          ? {
-              ...feature,
-              preview: true,
-              cacheKey: `${feature.cacheKey}|preview`,
-            }
-          : feature,
-      );
-    }
-    if (revolveDraft?.mode === "edit" && revolveDraft.featureId) {
-      features = features.map((feature) =>
-        feature.kind === "revolve" &&
-        feature.featureId === revolveDraft.featureId
-          ? {
-              ...feature,
-              preview: true,
-              cacheKey: `${feature.cacheKey}|preview`,
-            }
-          : feature,
-      );
+    if (previewFeatureId) {
+      features = features.map(feature => feature.featureId === previewFeatureId
+        ? { ...feature, preview: true, cacheKey: `${feature.cacheKey}|preview` }
+        : feature);
     }
     if (offsetDraft?.mode === "edit" && offsetDraft.featureId) {
       const id = offsetDraft.featureId;
@@ -1826,16 +1756,10 @@ export function App() {
     rebuild,
     fallbackParams,
     activeExtrude,
-    activeFeature,
-    activeSketchBuild,
     blendDraft,
-    editorOpen,
-    extrudeDraft,
-    offsetDraft,
-    regions,
-    revolveDraft,
-    revolvePreviewParams,
     shellDraft,
+    offsetDraft,
+    previewFeatureId,
   ]);
   // The final solid in the rendered prefix, for export. Drafts are not in the
   // document, so they are excluded: export is always the applied body.
@@ -1843,7 +1767,7 @@ export function App() {
     if (!rebuild) return null;
     for (let index = rebuild.features.length - 1; index >= 0; index -= 1) {
       const feature = rebuild.features[index]!;
-      if (feature.status !== "ok" || !feature.output) continue;
+      if (feature.featureId === transientId || feature.status !== "ok" || !feature.output) continue;
       if (
         feature.output.kind === "extrude" ||
         feature.output.kind === "revolve" ||
@@ -1856,7 +1780,7 @@ export function App() {
       }
     }
     return null;
-  }, [rebuild]);
+  }, [rebuild, transientId]);
 
   /**
    * The model-stage empty state. It is only meaningful when the model stage is
@@ -4337,6 +4261,7 @@ export function App() {
     // is a document-level question (and a revolve body counts).
     const hasBody = documentHasBody;
     setExtrudeDraft({
+      id: newId("feat"),
       sketchId: source.id,
       regions: [...regions],
       height: primaryExtrudeFeature(current.doc)?.height ?? 12,
@@ -4396,18 +4321,9 @@ export function App() {
     // feature until the user has explicitly chosen at least one region.
     if (!draft || draft.regions.length === 0) return;
     const current = getState();
-    const result = addExtrudeFeature(current.doc, draft.sketchId, {
-      height: draft.height,
-      operation: draft.operation,
-    });
+    const result = insertDraftExtrude(current.doc, draft);
     if (!result) return;
-    const doc = updateExtrudeFeature(result.doc, result.feature.id, (feature) => ({
-      ...feature,
-      regions: [...draft.regions],
-      symmetric: draft.symmetric,
-      end: draft.end,
-    }));
-    commit({ doc, solved: current.solved, solvedFor: current.solvedFor });
+    commit({ doc: result.doc, solved: current.solved, solvedFor: current.solvedFor });
     setExtrudeDraft(null);
     setDraftProfilePicking(false);
     setActiveFeatureId(result.feature.id);
@@ -4440,7 +4356,7 @@ export function App() {
     setHistoryNotice(null);
     setRevolveDraft({
       mode: "new",
-      featureId: null,
+      featureId: newId("feat"),
       sketchId: source.id,
       regions,
       axis: null,
@@ -4475,7 +4391,7 @@ export function App() {
     if (!currentDraft) return;
     const next = update(currentDraft);
     setRevolveDraft(next);
-    if (next.mode !== "edit" || !next.featureId || next.axis === null) return;
+    if (next.mode !== "edit" || next.axis === null) return;
     const current = getState();
     const doc = updateRevolveFeature(
       current.doc,
@@ -4684,16 +4600,8 @@ export function App() {
     if (revolveDraftError) return;
     const current = getState();
     if (draft.mode === "new") {
-      const result = addRevolveFeature(
-        current.doc,
-        draft.sketchId,
-        draft.regions,
-        draft.axis,
-        draft.angle,
-        draft.operation,
-        draft.direction,
-        { afterFeatureId: draft.anchorId },
-      );
+      const result = insertDraftRevolve(current.doc, draft);
+      if (!result) return;
       commit({
         doc: result.doc,
         solved: current.solved,
@@ -4988,16 +4896,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (solidFeatures.length === 0) {
-      viewportRef.current?.clearMesh();
-      return;
-    }
-    const timer = window.setTimeout(
-      () => clientRef.current?.rebuild(solidFeatures),
-      60,
-    );
-    return () => window.clearTimeout(timer);
-  }, [solidFeatures]);
+    const last = solidFeatures.at(-1);
+    const stream = last?.preview && (last.kind === "extrude" || last.kind === "revolve")
+      ? JSON.stringify([doc.id, last.featureId, last.kind, solidFeatures.at(-2)?.cacheKey])
+      : null;
+    clientRef.current?.rebuild(solidFeatures, stream);
+    if (!last) viewportRef.current?.clearMesh();
+  }, [solidFeatures, doc.id]);
 
   // Re-project face-supported sketches from the body prefix that owns the face.
   // The worker resolves the prefix solid by cacheKey, so downstream booleans
@@ -5603,8 +5508,7 @@ export function App() {
       mode !== "model" ||
       supportOpen ||
       projectDraft !== null ||
-      datumDraft !== null ||
-      extrudeDraft !== null
+      datumDraft !== null
     ) {
       return null;
     }
@@ -5613,7 +5517,7 @@ export function App() {
     if (blendDraft?.mode === "new") return `${blendDraft.kind}-draft`;
     if (shellDraft?.mode === "new") return "shell-draft";
     if (offsetDraft?.mode === "new") return "offset-draft";
-    if (revolveDraft?.mode === "new") return "revolve-draft";
+    if (previewFeatureId) return previewFeatureId;
     return activeFeature &&
       (isExtrudeFeature(activeFeature) ||
         isEdgeBlendFeature(activeFeature) ||
@@ -5628,11 +5532,10 @@ export function App() {
     supportOpen,
     projectDraft,
     datumDraft,
-    extrudeDraft,
+    previewFeatureId,
     blendDraft,
     shellDraft,
     offsetDraft,
-    revolveDraft,
     activeFeature,
   ]);
 
@@ -7187,7 +7090,7 @@ export function App() {
       : [];
   const draftFeature: ExtrudeFeature | null = extrudeDraft
     ? {
-        id: "extrude-draft",
+        id: extrudeDraft.id,
         type: "extrude",
         name: "New extrude",
         sketchId: extrudeDraft.sketchId,
@@ -7198,6 +7101,7 @@ export function App() {
         end: extrudeDraft.end,
       }
     : null;
+  const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
   const supportFace =
     bodyPick?.kind === "face" ? (bodyPick.ref ?? null) : null;
   const supportFaceFrame = supportFace
@@ -8497,43 +8401,34 @@ export function App() {
             />
           ) : null}
 
-          {extrudeDraft && draftFeature ? (
+          {formExtrude && (
             <FeaturePopover
-              feature={draftFeature}
-              sketches={activeSketchFeature ? [activeSketchFeature] : []}
+              feature={formExtrude}
+              sketches={sourceSketches}
               profiles={activeRegions}
               position={popoverPosition}
               onMove={setPopoverPosition}
-              onCancel={cancelExtrudeDraft}
-              onApply={commitExtrudeDraft}
-              onHeight={(height) =>
-                updateExtrudeDraft((draft) => ({ ...draft, height }))
-              }
-              onHeightEnd={() => undefined}
-              onSketchChange={() => undefined}
-              showSketchRow={false}
-              onToggleSymmetric={() =>
-                updateExtrudeDraft((draft) => ({
-                  ...draft,
-                  symmetric: !draft.symmetric,
-                }))
-              }
-              onOperation={(operation) =>
-                updateExtrudeDraft((draft) => ({
-                  ...draft,
-                  operation,
-                  end: operation === "cut" ? draft.end : "blind",
-                }))
-              }
-              hasBase={documentHasBody}
-              canJoin={documentHasBody}
-              onEnd={(end) =>
-                updateExtrudeDraft((draft) =>
-                  end === "throughAll"
-                    ? { ...draft, operation: "cut", end }
-                    : { ...draft, end },
-                )
-              }
+              onCancel={extrudeDraft ? cancelExtrudeDraft : cancelFeatureEditor}
+              onApply={extrudeDraft ? commitExtrudeDraft : finishActiveMode}
+              onHeight={applyExtrudeHandleHeight}
+              onHeightEnd={endExtrudeHandle}
+              onSketchChange={handleExtrudeSketch}
+              showSketchRow={!extrudeDraft}
+              onToggleSymmetric={extrudeDraft
+                ? () => updateExtrudeDraft(draft => ({ ...draft, symmetric: !draft.symmetric }))
+                : handleToggleSymmetric}
+              onOperation={extrudeDraft
+                ? operation => updateExtrudeDraft(draft => ({
+                    ...draft, operation, end: operation === "cut" ? draft.end : "blind",
+                  }))
+                : handleExtrudeOperation}
+              onEnd={extrudeDraft
+                ? end => updateExtrudeDraft(draft => ({
+                    ...draft, end, operation: end === "throughAll" ? "cut" : draft.operation,
+                  }))
+                : handleExtrudeEnd}
+              hasBase={extrudeDraft ? documentHasBody : hasBaseForForm}
+              canJoin={!extrudeDraft || documentHasBody}
               onSelectProfiles={selectExtrudeProfiles}
               onRemoveProfile={removeExtrudeProfile}
               modelProfilePick
@@ -8543,26 +8438,19 @@ export function App() {
                 hasVoids,
                 onAll: selectAllRegions,
                 onVoids: selectAllVoids,
+                onAuto: extrudeDraft ? undefined : autoSelectRegion,
               }}
-              kicker="new feature"
-              title={`Extrude ${activeSketchFeature?.name ?? ""}`.trim()}
-              testId="extrude-draft-popover"
-              primaryLabel="extrude"
-              primaryDisabled={extrudeDraft.regions.length === 0}
-              primaryTestId="extrude-apply"
-              cancelTestId="extrude-cancel"
-              hint={
-                extrudeDraft.regions.length === 0
-                  ? "pick at least one filled region; Shift adds"
-                  : "draft only · extrude creates the feature"
-              }
-              summaryOverride={
-                extrudeDraft.regions.length === 0
-                  ? "no profile selected"
-                  : undefined
-              }
+              {...(extrudeDraft && {
+                kicker: "new feature",
+                title: `Extrude ${activeSketchFeature?.name ?? ""}`.trim(),
+                testId: "extrude-draft-popover",
+                primaryLabel: "extrude",
+                primaryTestId: "extrude-apply",
+                cancelTestId: "extrude-cancel",
+                hint: activeRegions.length ? "changes rebuild live" : "pick at least one filled region; Shift adds",
+              })}
             />
-          ) : null}
+          )}
 
             {revolveDraft ? (
               <RevolvePopover
@@ -8753,36 +8641,6 @@ export function App() {
               }}
               onShell={beginShellDraft}
               onOffset={beginOffsetDraft}
-            />
-          ) : null}
-
-          {editorOpen && activeFeature?.type === "extrude" ? (
-            <FeaturePopover
-              feature={activeFeature}
-              sketches={sourceSketches}
-              profiles={activeRegions}
-              position={popoverPosition}
-              onMove={setPopoverPosition}
-              onCancel={cancelFeatureEditor}
-              onApply={finishActiveMode}
-              onHeight={handleExtrudeHeight}
-              onHeightEnd={endMerge}
-              onSketchChange={handleExtrudeSketch}
-              onToggleSymmetric={handleToggleSymmetric}
-              onOperation={handleExtrudeOperation}
-              onEnd={handleExtrudeEnd}
-              hasBase={hasBaseForForm}
-              onSelectProfiles={selectExtrudeProfiles}
-              onRemoveProfile={removeExtrudeProfile}
-              modelProfilePick
-              profilePicking={draftProfilePicking}
-              profileAssist={{
-                regionCount: regions.length,
-                hasVoids,
-                onAll: selectAllRegions,
-                onVoids: selectAllVoids,
-                onAuto: autoSelectRegion,
-              }}
             />
           ) : null}
 

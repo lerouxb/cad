@@ -37,6 +37,10 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
   const full = 6000 * Math.PI;
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
 
+  await page.getByTestId("revolve-angle-180").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(full / 2, -1);
+  await page.getByTestId("revolve-angle-360").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
   await page.getByTestId("revolve-apply").click();
   const step = page.locator('[data-feature-type="revolve"]');
   await expect(step).toHaveAttribute("data-status", "ok");

@@ -176,17 +176,16 @@ test("selecting a step opens its editor instead of footer commands", async ({
 });
 
 
-test("shows only the selected extrude's profiles on the model overlay", async ({
+test("shows the sketch references and selected profile when editing an extrude", async ({
   app: page,
 }) => {
   const canvas = page.locator("canvas.viewport-canvas");
   await page.getByTestId("timeline-extrude").click();
   await expect(page.getByTestId("feature-popover")).toBeVisible();
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
-  // Extrude 1 uses the plate plus its central hole; construction and unused
-  // curves are hidden until profile selection. The selected profile is shaded,
-  // with the hole left open.
-  await expect(canvas).toHaveAttribute("data-sketch-curves", "2");
+  // Editing shows the same construction and axes as creating. Only the
+  // selected plate region is filled, with the central hole left open.
+  await expect(canvas).toHaveAttribute("data-sketch-reference-curves", "2");
   await expect(canvas).toHaveAttribute("data-sketch-fills", "1");
   // The sketch is real geometry on its plane: the body must occlude it rather
   // than the overlay always painting on top.
@@ -198,7 +197,7 @@ test("shows only the selected extrude's profiles on the model overlay", async ({
 
   await page.getByTestId("timeline-extrude").click();
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
-  await expect(canvas).toHaveAttribute("data-sketch-curves", "2");
+  await expect(canvas).toHaveAttribute("data-sketch-reference-curves", "2");
   await expect(canvas).toHaveAttribute("data-sketch-fills", "1");
 });
 
@@ -484,7 +483,7 @@ test("highlights the geometry an extrude step created", async ({
   await expect(canvas).toHaveAttribute("data-feature-highlight", extrudeId!);
   await expect(canvas).toHaveAttribute("data-feature-faces", "7");
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
-  await expect(canvas).toHaveAttribute("data-sketch-curves", "2");
+  await expect(canvas).toHaveAttribute("data-sketch-reference-curves", "2");
 
   // A sketch step is about the profile, not the solid it produced.
   await page.getByTestId("timeline-sketch").click();
@@ -537,7 +536,7 @@ test("switching from a datum editor to an extrude restores the overlays", async 
   await expect(canvas).toHaveAttribute("data-feature-highlight", extrudeId!);
   await expect(canvas).toHaveAttribute("data-feature-faces", "7");
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
-  await expect(canvas).toHaveAttribute("data-sketch-curves", "2");
+  await expect(canvas).toHaveAttribute("data-sketch-reference-curves", "2");
   expect(errors).toEqual([]);
 });
 

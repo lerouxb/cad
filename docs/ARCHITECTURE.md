@@ -528,8 +528,11 @@ the failed feature must not be reused if a retry succeeds.
 - **Prefix caching.** `cacheKey = hash(canonical(feature), upstreamCacheKey)`. Editing
   the last feature reuses everything before it. The cache lives in the worker and is
   dropped on reload.
-- **Staleness.** Every rebuild carries a generation number. Results with an old
-  generation are discarded. Edits while a rebuild is in flight must not corrupt the view.
+- **Live previews.** Creation and editing of extrudes and revolves evaluate the
+  same ordered feature prefix. The worker handles one rebuild at a time and
+  keeps the newest pending value. During a continuous drag it presents each
+  completed mesh from that preview. Leaving the preview invalidates its
+  outstanding results.
 - **Edge ink.** The worker extracts boundary polylines from the face
   triangulation used for shading. This keeps the ink on curved surfaces as
   the camera moves. Picking and highlighting use the same polylines.

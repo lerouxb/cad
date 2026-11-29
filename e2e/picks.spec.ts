@@ -336,6 +336,7 @@ test("drags the on-geometry extrude height arrow", async ({ app: page }) => {
   await page.mouse.move(tip.x, tip.y);
   await page.mouse.down();
   await page.mouse.move(target.x, target.y, { steps: 10 });
+  await expect.poll(() => volume(page)).toBeGreaterThan(examplePlateVolume() + 1);
   await page.mouse.up();
 
   await expect

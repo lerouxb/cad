@@ -36,6 +36,8 @@ export class KernelClient {
   private pending: KernelFeature[] | null = null;
   private latestGen = 0;
   private sentAt = 0;
+  private previewStream: string | null = null;
+  private streamStart = 0;
   private boundaryRequests = new Map<
     number,
     {
@@ -89,9 +91,11 @@ export class KernelClient {
   }
 
   /** Rebuild the ordered solid feature list. Latest request wins. */
-  rebuild(features: readonly KernelFeature[]): void {
-    this.pending = [...features];
+  rebuild(features: readonly KernelFeature[], previewStream: string | null = null): void {
     this.latestGen += 1;
+    if (previewStream !== this.previewStream) this.streamStart = this.latestGen;
+    this.previewStream = previewStream;
+    this.pending = features.length ? [...features] : null;
     this.pump();
   }
 
@@ -201,7 +205,10 @@ export class KernelClient {
         break;
       case "result": {
         this.inFlight = false;
-        if (message.gen === this.latestGen) {
+        // A continuous drag can outpace OCCT. Present completed frames from
+        // this preview while the newest value builds, even before pointer-up.
+        if (message.gen === this.latestGen ||
+            (this.previewStream !== null && message.gen >= this.streamStart)) {
           this.handlers.onMesh?.(
             message.mesh,
             performance.now() - this.sentAt,
@@ -213,7 +220,9 @@ export class KernelClient {
       }
       case "error":
         this.inFlight = false;
-        this.handlers.onError?.(message.message, message.features);
+        if (message.gen === this.latestGen || message.gen === 0) {
+          this.handlers.onError?.(message.message, message.features);
+        }
         this.pump();
         break;
       case "faceBoundary": {

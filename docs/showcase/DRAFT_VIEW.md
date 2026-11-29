@@ -1,9 +1,12 @@
 # Feature drafts open on the model
 
-> Status: **proposed design**, 2026-11-10. The visual companion is
-> [`draft-view.html`](draft-view.html). This is a design target, **not
-> implemented**: the app still keeps a new extrude/revolve draft in the sketch
-> stage (§13). It complements [`INTERACTION.md`](INTERACTION.md) (the popover
+> **Implemented.** Starting and editing an extrude or revolve enter the same
+> model-stage preview. The live form uses the ordered feature evaluator, the
+> same insertion prefix as Apply, and the same worker boolean, overlay and
+> handles. During a continuous distance or angle drag, completed frames appear
+> as OCCT finishes them and the newest value is built next. A new feature
+> enters the document on Apply. The visual companion is
+> [draft-view.html](draft-view.html). See [INTERACTION.md](INTERACTION.md) (popover
 > surface), [`PICKS.md`](PICKS.md) (form inputs),
 > [`MODES.md`](MODES.md) (the input tables), [`SELECTION.md`](SELECTION.md)
 > (selection families and feature chips), [`BOOLEANS.md`](BOOLEANS.md) (the
@@ -26,9 +29,9 @@ Extrude and revolve are not sketch operations with a height field. They are
 solid operations whose first input happens to be a sketch. The sketch is the
 input; the model is the subject.
 
-## 1. The problem
+## 1. The original sketch-stage workflow
 
-Today `extrude…` and `revolve…` leave the user in the sketch stage. The form is
+The original `extrude…` and `revolve…` actions left the user in the sketch stage. The form is
 correct — the profile row, the value field, the operation row, the footer — but
 the thing being decided is invisible:
 
@@ -41,9 +44,8 @@ the thing being decided is invisible:
 - **The revolve axis is a 2D line.** The axis is easy to click in plan, but the
   tube/cone/sphere it produces, the side the profile sweeps to, and the
   end faces of a partial angle are not judgeable from the plane.
-- **Editing and creating disagree.** Selecting an existing extrude step already
-  opens the model and its form. Creating one should be the same surface. The
-  current split makes the new draft feel like a different tool.
+- **Creation and editing used different views.** Selecting an existing extrude
+  opened the model and its form. Starting an extrude left the user in the sketch.
 - **The sketch is already in the model.** The app draws the active sketch on its
   plane in the model view. The geometry exists in 3D; only the *camera* is 2D.
 
@@ -352,8 +354,9 @@ place a sketch can be seen.
 click/box/lasso model mode with the all-region wash and ghosted preview; the
 axis is a model point pick with candidate emphasis and an infinite axis line.
 `look at sketch` is a camera preset, and `fit` restores the oblique drafting
-view. The legacy sketch region panel/`profileMode` is removed. See §8 and
-[NEXT_STEPS](../NEXT_STEPS.md) for the remaining entry and axis work.
+view. Creating and editing use the same feature form, handles, ordered rebuild,
+and boolean preview. A drag presents completed kernel results while the pointer
+is held. Applying a new step preserves its previewed geometry.
 
 The original implementation path was deliberately small:
 

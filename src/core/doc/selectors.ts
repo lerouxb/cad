@@ -382,6 +382,9 @@ export function addExtrudeFeature(
     id?: string;
     height?: number;
     operation?: ExtrudeOperation;
+    regions?: string[];
+    symmetric?: boolean;
+    end?: ExtrudeFeature["end"];
   } = {},
 ): { doc: Doc; feature: ExtrudeFeature } | null {
   if (!sketchFeatureById(doc, sketchId)) return null;
@@ -397,7 +400,13 @@ export function addExtrudeFeature(
     )
       ? "join"
       : "new");
-  const feature = { ...base, operation };
+  const feature = {
+    ...base,
+    operation,
+    regions: [...(options.regions ?? base.regions)],
+    symmetric: options.symmetric ?? base.symmetric,
+    end: options.end ?? base.end,
+  };
   return {
     doc: { ...doc, features: [...doc.features, feature] },
     feature,
