@@ -22,10 +22,8 @@ engine matters more than feature count.
 
 ## Status
 
-**M2 is complete, including region/void selection, paper/ink UI, split/trim, and 3D
-face/edge picking. M3's document store and ordered rebuild are in progress. M4's datum
-work is in and M5's constant-radius 3D fillet and constant-distance chamfer now land
-as real history steps.** The app
+**M0 through M3 are complete. M4 sketch supports and M5 refinement features
+are in progress.** The app
 is an editable sketcher driving an exact solid:
 
 - Real: `slvs` adapter, tangent-space constrained dragging of points, whole lines, circles
@@ -100,13 +98,8 @@ is an editable sketcher driving an exact solid:
   `updateRoles`. Free 3D sketches, splines/text/images and drawing exports are out of
   scope.
 
-Next: **M5**: shell/Offset Faces,
-selection filters and the tool options row, section analysis and export;
-through-3-point planes wait for M6 datum axes/points. Then **M6.0** (re-editable sketch
-pattern/mirror/offset, ADR-0004). Read `docs/PLAN.md`; it is the source of truth
-for done. Unsupported geometry/features (ellipses, conics, B-splines, free
-3D sketches, lofts/sweeps, patterns/mirror, drafts, shelling/offsets,
-expressions, threads) and the upstream SolveSpace/OCCT work are documented in **PLAN M9**.
+Use [NEXT_STEPS.md](docs/NEXT_STEPS.md) for the current queue and
+[PLAN.md](docs/PLAN.md) for milestone status, dependencies and deferred geometry.
 Scripted features (editable code behind a sketch/feature) and the command/AI layer are
 planned in **M8.5 / ADR-0005**.
 

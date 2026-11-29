@@ -133,7 +133,8 @@ Because `slvs` is GPLv3, this project is GPLv3.
 
 - [`AGENTS.md`](AGENTS.md) — stack, invariants, conventions, commands, gotchas
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how it works and why
-- [`docs/PLAN.md`](docs/PLAN.md) — milestones and the next concrete tasks
+- [`docs/NEXT_STEPS.md`](docs/NEXT_STEPS.md) — the current task queue
+- [`docs/PLAN.md`](docs/PLAN.md) — milestone status, acceptance criteria and later work
 - [`docs/mockups/`](docs/mockups/) — static paper-and-ink UI studies and visual rules;
   design targets, not application code
 - [`docs/showcase/`](docs/showcase/) — sketch pattern/mirror/offset interaction studies

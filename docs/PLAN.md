@@ -1,6 +1,13 @@
 # Plan
 
-See [Design audit](DESIGN_AUDIT.md) for current differences between the studies and app.
+The [next steps](NEXT_STEPS.md) list the next few tasks in working order. The
+[design audit](DESIGN_AUDIT.md) compares the studies with the app.
+
+Each milestone has one status under its heading. **Complete** means its scoped
+checklist and acceptance criteria are met. **In progress** means some scoped work
+has shipped. **Planned** means the scope is defined and implementation is ahead.
+**Deferred** means there is no delivery commitment. Checkboxes track individual
+deliverables. Later extensions belong under the milestone that will deliver them.
 
 ## Strategy
 
@@ -55,7 +62,9 @@ The app should feel like an annotated drawing on paper, not a dashboard.
 reserved for the active choice. A failed step stays in history and the last good body
 stays on the page.
 
-## Done: M0 — Skeleton
+## M0 — Skeleton
+
+**Status** — Complete
 
 - [x] Vite + React + TS (`strict`, `noUncheckedIndexedAccess`), ESLint, Prettier
 - [x] Vitest + one real test suite; Playwright e2e with a web server
@@ -65,7 +74,9 @@ stays on the page.
 - [x] `npm run verify` green; GitHub Actions for verify + e2e
 - [x] GPL-3.0 LICENSE, `.nvmrc`, first commit
 
-## Done: spikes
+## Technical spikes
+
+**Status** — Complete
 
 - [x] **Solver A**: `slvs` in the browser, constrained rectangle + hole, drag at pointer
       rate. Findings: group 0 = fixed reference geometry, `dof - 6`, normals must be in
@@ -75,7 +86,9 @@ stays on the page.
       holes that cross the boundary (OCCT silently returns the hole cylinder).
 - [x] Wire it together: sketch edit → debounced rebuild → 3D update, with stats on screen.
 
-## Done: M1 — The real sketcher
+## M1 — The real sketcher
+
+**Status** — Complete
 
 The most UX-sensitive milestone: solver, drawing loop, selection, dimensions, arcs and
 the full constraint set.
@@ -122,7 +135,7 @@ the full constraint set.
 - [x] Exact X/Y coordinate editing for a selected point (same constrained projection as
       dragging); a fully constrained point refuses the edit
 
-**Done when:** you can draw a rectangle from scratch, dimension it with real dimension
+**Acceptance criterion** — you can draw a rectangle from scratch, dimension it with real dimension
 annotations, drag it, see it become fully constrained, delete an entity, then undo
 everything back to empty. You can also draw an arc, fillet a corner, dimension an angle,
 a point-to-line distance, or a radius, and drag any dimension label. (The conflict state
@@ -134,6 +147,8 @@ are prerequisites for history, not sketcher UX, and only make sense once feature
 rebuild exist; they are tracked at the top of M3.
 
 ## M2 — Profiles and solids
+
+**Status** — Complete
 
 - [x] Worker client + protocol, init handshake, latest-wins rebuilds
 - [x] Extrude evaluator: polygon/circle loops → wire → face → solid, with validation
@@ -165,15 +180,17 @@ rebuild exist; they are tracked at the top of M3.
 - [x] Face/edge picking + hover/selection highlight: raycast `faceGroups`/`edgeGroups`,
       edge-priority picking, highlighter overlays, and an ephemeral `BodyPick` readout
 
-**Done when:** you can draw an arbitrary multi-region sketch, select one or more profiles
+**Acceptance criterion** — you can draw an arbitrary multi-region sketch, select one or more profiles
 (including holes and islands), choose `extrude…` in the profile popover, and fuse them
 with exact volume. Auto still means the largest material region; M2.6 adds split/trim.
 
-**M2 is complete.** The 3D view picks faces and edges with hover/selection highlights;
+The 3D view picks faces and edges with hover/selection highlights;
 the profile path handles crossings, T-junctions, holes, void profiles, circle splitting,
 and trim. The reported circle-through-hole part is a unit fixture and an e2e regression.
 
 ## M2.5 — UI foundations: paper/ink visual system
+
+**Status** — Complete
 
 Use `docs/mockups/` as the design target without importing it into `src/`. This is a
 visual and interaction-layer pass only; it must not invent history steps, support pickers,
@@ -194,15 +211,17 @@ exports or file screens before their models exist.
 - [x] Preserve all existing `data-testid`s and behaviour; add a theme e2e smoke test
 - [x] Keep `docs/mockups/` static: do not import its CSS/JS, do not wire it into `src/`
 
-**Done.** The current loop is coherent in day and night, the choices persist, and no
+The current loop is coherent in day and night, the choices persist, and no
 placeholder history/support/export UI was added. The mockups' technical-drawing model
 refinement stays deferred.
 
-**Done when:** the current sketch → model loop is visually coherent with the mockups in
+**Acceptance criterion** — the current sketch → model loop is visually coherent with the mockups in
 both day and night, the theme/highlighter choices survive reload, and no placeholder
 history/support/export UI has been added.
 
 ## M2.6 — Split at intersections / trim
+
+**Status** — Complete
 
 The profile-correctness gap this closed: intersecting segments without a shared endpoint
 did not split the graph.
@@ -217,13 +236,15 @@ did not split the graph.
 - [x] Keep construction geometry excluded, and do not silently drop constraints: mark
       or remove them explicitly when a split changes the geometry
 
-**Done.** `planarArrangement` is non-destructive and region extraction consumes it;
+`planarArrangement` is non-destructive and region extraction consumes it;
 trim materializes only the cuts it keeps, remaps h/v, parallel/perpendicular, angle,
 point-on-line/circle, tangent and diameter constraints where the kept geometry still
 supports them, and reports any constraint it had to remove. Circles remain whole-region
 candidates rather than being trimmed into arcs.
 
-## M2.7 — Standalone sketch points (small, pulled early)
+## M2.7 — Standalone sketch points
+
+**Status** — Complete
 
 Points already exist as curve endpoints, circle/arc centres, fillet tangent points and
 the fixed origin. This slice exposes a point entity the user can place and constrain on
@@ -238,14 +259,16 @@ profile by themselves.
       e2e placement/select/undo smoke test
 - [x] Do not include standalone points in `regionsFromSketch` or profile loops
 
-**Done.** `SketchPoint.standalone` (schema v2) marks a user-placed point so
+`SketchPoint.standalone` (schema v2) marks a user-placed point so
 `deleteEntities`/`pruneSketch` keep it even though no curve refers to it. It is a normal
 solver point, so drag/constrain/dimension/X/Y editing all reuse the existing paths.
 
-**Done when:** you can place two free points, dimension the distance between them, drag
+**Acceptance criterion** — you can place two free points, dimension the distance between them, drag
 one, and undo the whole gesture without affecting any profile.
 
-## M2.8 — Design fidelity (done)
+## M2.8 — Design fidelity
+
+**Status** — Complete
 
 The app must look and read like the studies before more feature chrome lands. The mockup
 HTML is illustrative; the **Design contract** above is the requirement. This pass covers
@@ -306,10 +329,12 @@ The sketch interaction and typography targets for this pass.
 - [x] `Enter` finishes the active sketch once any draft line is committed; the header
       action remains the explicit primary
 
-**Done.** The shell, adaptive grid, scale bar, zoom menu, selection line, no-red errors,
+The shell, adaptive grid, scale bar, zoom menu, selection line, no-red errors,
 typography audit, Enter-to-finish and the filename file menu are in.
 
-## M2.9 — Sketch selection tools (done; superseded by SELECTION.md)
+## M2.9 — Sketch selection tools
+
+**Status** — Complete
 
 Box and lasso selection make multi-object selection and bulk deletes practical.
 The profile-region-only marquee from M2.9 was superseded by
@@ -331,12 +356,7 @@ draft/editor) marquees regions.
 
 ## M3 — History
 
-**Done.** The document store, migrations, autosave, feature names, undoable feature
-parameters, the ordered rebuild/cache, the worker solid cache + new/join/cut, the full
-feature tree (select, rename, create, edit, reorder by drag, suppress, delete with
-cascade, selection-driven history cursor), the local file menu/list (`Example.cad`, copy,
-rename, new, open, download), blind/symmetric/through-all extrudes, the first TopoRef
-plumbing, and evolution-based role propagation through booleans are in.
+**Status** — Complete
 
 - [x] `core/doc`: feature/document schema (`Doc`, `schemaVersion`, ids, migrations) and
       the sketch in the document store rather than component state; schema v4 adds
@@ -393,8 +413,6 @@ plumbing, and evolution-based role propagation through booleans are in.
 - [x] Cut/join extrudes and a saved multi-feature rebuild
 - [x] Extrude end conditions: blind, through-all (cuts) and symmetric/two-sided;
       up-to-face remains M4
-- [ ] Extrude start offset — begin the solid at a distance from the sketch plane
-- [ ] Extrude taper angle — drafted side walls without a separate Draft feature
 - [x] Extrude intersect — the fourth operation; contract in
       `docs/showcase/BOOLEANS.md` (cut is red, intersect is ghost)
 - [x] First TopoRef plumbing: worker `assignRoles` + `captureHint`/`createRef` on the
@@ -406,16 +424,21 @@ plumbing, and evolution-based role propagation through booleans are in.
 - [x] Rebuild test: edit the first sketch, assert downstream volume changes and undo
       restores it
 
-**Done when:** a two-feature part survives an edit to the first sketch, save/reload, and
+**Acceptance criterion** — a two-feature part survives an edit to the first sketch, save/reload, and
 undo/redo — with correct geometry every time.
 
-**Met.** The e2e suite edits the first sketch in a six-feature part, asserts the downstream
+The e2e suite edits the first sketch in a six-feature part, asserts the downstream
 solid changes, undoes it, reopens the autosaved part, downloads/opens `.cad`, reorders,
 suppresses, deletes and rolls back, and lists/copies/reopens local files. Role tables are
 propagated through joins/cuts with `updateRoles`; face refs now live on sketch supports and
 on fillet, chamfer, shell and offset-face features.
 
 ## M4 — Sketch supports: datum planes and faces
+
+**Status** — In progress
+
+World, datum and face-supported sketches rebuild and recover lost supports.
+Editing the support of a healthy sketch and extruding to an object or the next face remain open.
 
 A sketch support is resolved from references, then given a stable frame. Datum planes
 come first: they cover "sketch in thin air" and share the resolution/recovery machinery
@@ -460,8 +483,6 @@ with face sketches.
 - [x] Support details: face role and area, curved-face explanation, and datum definition.
 - [ ] Decide whether to show a pending “untitled” history row before applying the
       sketch support (mockup 04).
-- [ ] Through-3-points and angled planes after datum points/axes land (M6), unless needed
-      sooner.
 
 ### Sketches on faces
 
@@ -539,11 +560,16 @@ with face sketches.
       source prefix, and the support picker previews the chosen plane while dimming the
       body. Through-3-point planes depend on M6 datum points.
 
-**Done when:** sketch on an offset plane in empty space; sketch on a midplane between two
+**Acceptance criterion** — sketch on an offset plane in empty space; sketch on a midplane between two
 faces; change the offset or the base plate height and every dependent sketch/feature
 follows; deleting a base face produces a visible, recoverable error.
 
 ## M5 — Refinement features
+
+**Status** — In progress
+
+Blends, shell, supported face offsets, measurement and export have shipped.
+Sketch annotations, additional offset cases, section analysis and body appearance remain open.
 
 ### Sketch refinements (from gap backlog)
 
@@ -575,6 +601,9 @@ follows; deleting a base face produces a visible, recoverable error.
       0° angle behaviour.
 
 ### Model refinement
+
+- [ ] Extrude start offset — begin the solid at a distance from the sketch plane
+- [ ] Extrude taper angle — drafted side walls without a separate Draft feature
 
 - [x] Fillet (constant radius) on selected edges, with failure handling
       (`filletWithEvolution` so downstream refs survive). Schema v9 `FilletFeature`;
@@ -616,7 +645,7 @@ follows; deleting a base face produces a visible, recoverable error.
       has a draggable angle handle. See the [draft-view contract](showcase/DRAFT_VIEW.md).
 - [x] **Offset Faces v1 (planar + full cylinders)** — schema v12 `OffsetFaceFeature`
       with face refs and a signed distance (schema v13 adds the face-hint radius/
-      radial-sign data used by the cylindrical readout). The plan path sweeps planar
+      radial-sign data used by the cylindrical readout). The planar path sweeps planar
       faces with parallel normals and neighbours the sweep preserves; the cylindrical path
       moves one full 360° hole/boss wall with a concentric cylinder/tube boolean (through
       holes only). The popover shows `Ø old → new`, the draft previews live with true
@@ -719,14 +748,16 @@ follows; deleting a base face produces a visible, recoverable error.
       feature; only that step owns it. Later join/cut keep the same body/look; the chip
       popover edits it; it round-trips in `.cad` and is an undoable edit.
 
-**Done when:** you can fillet the four vertical edges of a plate, then change the plate
+**Acceptance criterion** — you can fillet the four vertical edges of a plate, then change the plate
 size and the fillets survive. The printer export page reports real checks and produces
 an STL derived from the current history.
 
-## Boolean operations (M5.x; [BOOLEANS.md](showcase/BOOLEANS.md), done)
+## M5.x — Boolean operations
 
-The shared boolean contract landed. The offset-face diff was the reference preview; the
-operation vocabulary and colour language are now shared by extrude, revolve and offset.
+**Status** — Complete
+
+Extrude and revolve share the operation row. Their previews use the same added,
+removed and discarded material cues as Offset Faces. [Boolean contract](showcase/BOOLEANS.md)
 
 - [x] Add `intersect` to `ExtrudeOperation`/`KernelOperation`, the document validation and
       the worker boolean branch (`intersect`/`intersectWithEvolution`), with visible
@@ -744,7 +775,7 @@ operation vocabulary and colour language are now shared by extrude, revolve and 
         never red.
       The result body itself is never repainted.
 - [x] Add a `--cut` removed-material token to the app palette and extend the viewer's diff
-      layer to support the ghost state (the offset preview currently hardcodes the red).
+      layer to support the ghost state.
 - [x] Request diff meshes for extrude/revolve previews only (like `offset-draft`), not for
       committed steps or export.
 - [x] Through-all remains cut-only. Cut/intersect need a base and a non-empty result;
@@ -755,15 +786,19 @@ operation vocabulary and colour language are now shared by extrude, revolve and 
       no-overlap errors, through-all cut-only, edit/cancel, and the segmented row in both
       feature forms.
 
-**Done when:** extrude and revolve share the four-operation row and every preview distinguishes
+**Acceptance criterion** — extrude and revolve share the four-operation row and every preview distinguishes
 added, removed and discarded material without repainting the result body.
 
 ## M6 — More shape
 
-Patterns, mirror, Combine and Split Body are the next shape work. Timeline groups are
-added below.
+**Status** — Planned
+
+Sketch layout operations, multi-body modeling and timeline groups are separate
+parts of this milestone. Step grouping can ship on the current single-body model.
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
+
+**Status** — Planned
 
 Design target: [`showcase/`](showcase/). These are **sketch-mode, parametric,
 re-editable** operations, not one-shot copied geometry. See **ADR-0004**.
@@ -789,7 +824,7 @@ re-editable** operations, not one-shot copied geometry. See **ADR-0004**.
 - [ ] Tests: pattern/mirror/offset volumes, re-edit updates downstream, JSON round-trip,
       undo, invalid offset reports, e2e preview/apply/re-edit
 
-**Done when:** a rectangular pattern and a mirror can be applied in a sketch, extruded,
+**Acceptance criterion** — a rectangular pattern and a mirror can be applied in a sketch, extruded,
 reopened, tweaked, and the solid updates — with no materialised copies in the document.
 
 ### Feature/body patterns and shape
@@ -800,6 +835,7 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 - [ ] Feature/body linear and circular patterns (reuse the M6.0 popup/preview grammar)
 - [ ] Feature/body mirror (sketch mirror lives in M6.0; this one uses `TopoRef` evolution)
 - [ ] Datum axes and points (through-point planes, sweep paths) as enabling infrastructure
+- [ ] Through-three-point and angled datum planes once datum points and axes are available.
 - [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.
@@ -822,8 +858,9 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 The [workspace](mockups/01-history.html) defines the shell and the
 [timeline contract](showcase/TIMELINE.md) defines its interactions. M3 shipped
 the single-body workshop timeline, including the step cursor, drawing-based reorder,
-anchored insertion and step management. The following items extend it to multiple
-bodies and groups.
+anchored insertion and step management. Groups can use the existing ordered feature IDs
+on a single-body document. Body lists, appearance inheritance across bodies and
+follow-the-merge recovery depend on stable body identity.
 
 - [ ] **Bodies in the timeline.** One step can produce a set of bodies; disjoint results
       stay separate and shared-edge results fuse. Steps show bodies, sketches and planes,
@@ -854,12 +891,16 @@ bodies and groups.
 
 ## M7 — Parameters
 
+**Status** — Planned
+
 - [ ] Named parameters with units; `Expr` evaluation + dependency ordering
 - [ ] Expression editing on every dimension field
 - [ ] Parameter table UI, rename with reference updates
 - [ ] Cycle detection with a clear error
 
-## M8 — Later / maybe never
+## M8 — Assemblies and other later work
+
+**Status** — Deferred
 
 Assemblies and joints, drawings, STEP import, curved-face sketches, sheet metal,
 collaboration, plugin API.
@@ -883,7 +924,9 @@ its own design pass before scope is fixed.
       dimensions; isolate; opacity. This is a coherent surface of its own — design it
       before bolting it onto the timeline/panel (deferred design pass).
 
-## M8.5 — Scripted features and AI access (unscheduled; ADR-0005)
+## M8.5 — Scripted features and AI access
+
+**Status** — Deferred
 
 Goal: a deterministic escape hatch for geometry, plus a stable machine interface to the
 whole app. A complicated sketch should be typable or AI-generated instead of clicked;
@@ -893,6 +936,8 @@ automation.
 The design decision is in **ADR-0005**; this is the delivery checklist.
 
 ### M8.5.0 — Command/query layer (prerequisite)
+
+**Status** — Deferred
 
 - [ ] `core/commands`: serializable, versioned commands for every document mutation the
       UI performs (draw/constrain/dimension, extrude, edit, suppress, reorder, delete,
@@ -905,6 +950,8 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
       grounded in supported operations and limits.
 
 ### M8.5.1 — Code view and replace (first user-facing slice)
+
+**Status** — Deferred
 
 - [ ] A `code` action on a sketch/extrude opens a **full-stage source sheet** (like the
       sketch editor; not a permanent sidebar) with a summary + quiet `cancel` + primary
@@ -922,6 +969,8 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
 
 ### M8.5.2 — Scripted features
 
+**Status** — Deferred
+
 - [ ] A `script` feature type stores versioned source + inputs; source is the truth, output
       is derived and cached by hash. Derived geometry is read-only; editing the source is
       the only edit. No dual source of truth.
@@ -936,6 +985,8 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
       and downstream features rebuild in order.
 
 ### M8.5.3 — AI bridge and demo runner
+
+**Status** — Deferred
 
 - [ ] Expose query/apply/run over an opt-in local-only bridge (MCP or loopback HTTP); in
       development also a `window.cad` handle. Clients never touch the kernel directly.
@@ -952,10 +1003,10 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
 **Non-goals for v1:** arbitrary network/filesystem access from scripts; a plugin
 marketplace; exposing OCCT handles; pixel-coordinate automation.
 
-## M9 — Out of scope / deferred (unscheduled)
+## M9 — Limitations and deferred work
 
-This is the limitations list, not a delivery milestone. Promote an item only with a real
-milestone, an ADR if it changes a design decision, and numeric tests.
+This section catalogs limitations. Promote an item to a delivery milestone when a
+real part needs it, with numeric tests and an ADR for any change to a design decision.
 
 ### Sketch entities and tools
 
