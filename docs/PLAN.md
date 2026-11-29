@@ -615,8 +615,7 @@ follows; deleting a base face produces a visible, recoverable error.
       click/box/lasso and in-plane axis picking stay on the model. `look at sketch`
       turns the camera normal to the plane, and `fit` restores the oblique draft view.
       A one-sided blind extrude has a draggable height arrow, and a partial revolve
-      has a draggable angle handle. See `docs/showcase/DRAFT_VIEW.md` and the
-      follow-ups in `docs/NEXT_STEPS.md`.
+      has a draggable angle handle. See the [draft-view contract](showcase/DRAFT_VIEW.md).
 - [x] **Offset Faces v1 (planar + full cylinders)** — schema v12 `OffsetFaceFeature`
       with face refs and a signed distance (schema v13 adds the face-hint radius/
       radial-sign data used by the cylindrical readout). The plan path sweeps planar
@@ -700,6 +699,8 @@ follows; deleting a base face produces a visible, recoverable error.
       annotations (mockup 03) is still open.
 - [x] Shell recovery marks unresolved opening faces in their rows, supports reselecting
       a replacement on the model and restores the original inputs on Cancel.
+- [ ] Extend per-row replacement to lost fillet/chamfer edges and offset faces.
+      Keep the other selected inputs and the feature parameters when reselecting.
 - [x] Body health line: `1 body · 1 shell · valid B-rep`, alongside the volume and
       triangle readouts (mockup 03/05). The worker reports `bodies`, `shells` and BRepCheck
       `valid`; the foot's `body-health` readout exposes them. No raw open-edge count: seam

@@ -91,8 +91,7 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   references/plane quad, framing/presets, the in-plane model axis pick,
   candidate hover/emphasis, the infinite axis line, the partial-angle end
   profile/arc preview and the draggable height arrow have landed; the legacy
-  sketch region panel/`profileMode` is removed. The sketch-step revolve entry
-  is tracked in [NEXT_STEPS](NEXT_STEPS.md#now). A 3D axis on a model edge
+  sketch region panel/`profileMode` is removed. Starting a revolve from a sketch step opens the model profile picker. A 3D axis on a model edge
   waits for datum axes in [M6](PLAN.md#m6--more-shape). Existing features offer
   `auto`; new features require an explicit profile.
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX

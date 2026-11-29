@@ -36,6 +36,6 @@ Evidence comes from the study notes and contracts, the app source, existing test
 
 ## Planning implications
 
-- The single-body timeline, body-health wording, sketch-step revolve entry, lost shell opening recovery and the new-sketch support row have landed. See the [completed queue](NEXT_STEPS.md#done).
+- The single-body timeline, body-health wording, sketch-step revolve entry, lost shell opening recovery and the new-sketch support row have landed. The [current queue](NEXT_STEPS.md) prioritizes profile stability and input recovery.
 - Section analysis and model annotations need a product choice first. Try each against a part you actually design in Fusion before settling the controls.
 - Keep multi-body, 3D axes, sketch layout operations, and new offset geometry in their planned milestones. Use a real part that requires each capability to decide the order within those milestones.
