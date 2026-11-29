@@ -504,6 +504,8 @@ with face sketches.
       resolves against the source feature's prefix (downstream booleans cannot move or
       split it); user projections resolve against the body at their sketch's step. Both
       keep cached geometry (marked stale) on a topology change.
+- [x] Line endpoints snap to circle centres, quadrants and line–circle intersections.
+      Circumference snaps create point-on-circle constraints.
 - [x] **Line snapping regression:** every existing line is a snap target (ordinary sketch
       edges, the fixed X/Y axes and projected boundaries), with points, crossings, lines
       and the grid in that order. A snapped vertex gets a `pointOnLine` for every line it

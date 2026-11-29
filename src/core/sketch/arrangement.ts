@@ -630,22 +630,26 @@ function intersectCircles(a: CircleRecord, b: CircleRecord): Vec2[] {
   ];
 }
 
+export function segmentCircleParameters(start: Vec2, end: Vec2, center: Vec2, radius: number): number[] {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const fx = start[0] - center[0];
+  const fy = start[1] - center[1];
+  const A = dx * dx + dy * dy;
+  if (A < 1e-18) return [];
+  const B = 2 * (fx * dx + fy * dy);
+  const C = fx * fx + fy * fy - radius * radius;
+  const discriminant = B * B - 4 * A * C;
+  if (discriminant < -1e-12) return [];
+  const root = Math.sqrt(Math.max(0, discriminant));
+  return [(-B - root) / (2 * A), (-B + root) / (2 * A)]
+    .filter((t) => t >= -PARAM_EPS && t <= 1 + PARAM_EPS)
+    .map(clamp01);
+}
+
 function intersectCurveCircle(record: CurveRecord, circle: CircleRecord): number[] {
   if (record.kind === "line") {
-    const dx = record.end[0] - record.start[0];
-    const dy = record.end[1] - record.start[1];
-    const fx = record.start[0] - circle.center[0];
-    const fy = record.start[1] - circle.center[1];
-    const A = dx * dx + dy * dy;
-    if (A < 1e-18) return [];
-    const B = 2 * (fx * dx + fy * dy);
-    const C = fx * fx + fy * fy - circle.radius * circle.radius;
-    const discriminant = B * B - 4 * A * C;
-    if (discriminant < -1e-12) return [];
-    const root = Math.sqrt(Math.max(0, discriminant));
-    return [(-B - root) / (2 * A), (-B + root) / (2 * A)]
-      .filter((t) => t >= -PARAM_EPS && t <= 1 + PARAM_EPS)
-      .map(clamp01);
+    return segmentCircleParameters(record.start, record.end, circle.center, circle.radius);
   }
 
   const dx = circle.center[0] - record.geometry.center[0];

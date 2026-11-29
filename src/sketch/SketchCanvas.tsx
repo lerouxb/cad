@@ -1,3 +1,4 @@
+import { segmentCircleParameters } from "../core/sketch/arrangement";
 import {
   useCallback,
   useEffect,
@@ -619,9 +620,11 @@ export function SketchCanvas({
             ),
           ]
         : sketch.points;
+      const circles = [...sketch.curves, ...(sketch.references?.circles ?? [])]
+        .filter(curve => curve.type === "circle");
+      const centres = new Set(circles.map(circle => circle.center));
       for (const point of snapCandidates) {
-        // Construction centres are not snap targets; projected points are.
-        if (point.construction && !point.projectionId) continue;
+        if (point.construction && !point.projectionId && !centres.has(point.id)) continue;
         const position = points[point.id];
         if (!position) continue;
         const distance = Math.hypot(position[0] - raw[0], position[1] - raw[1]);
@@ -683,6 +686,41 @@ export function SketchCanvas({
           }
         }
       }
+      for (const circle of circles) {
+        const center = points[circle.center];
+        const radius = radii[circle.id] ?? circle.radius;
+        if (!center || Math.abs(Math.hypot(raw[0] - center[0], raw[1] - center[1]) - radius) > snapTolerance) continue;
+        const consider = (point: Vec2, lineId?: string) => {
+          const distance = Math.hypot(point[0] - raw[0], point[1] - raw[1]);
+          if (distance <= snapTolerance && (!bestCrossing || distance < bestCrossing.distance)) {
+            bestCrossing = { distance, snap: {
+              point, kind: "circle", referenceCircleId: circle.id, referenceLineId: lineId,
+            } };
+          }
+        };
+        for (const line of snapLines) {
+          const a = points[line.a], b = points[line.b];
+          if (!a || !b) continue;
+          for (const t of segmentCircleParameters(a, b, center, radius)) {
+            consider([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], line.id);
+          }
+        }
+        if (tool !== "line") continue;
+        // The first endpoint can find a quadrant. A subsequent endpoint also
+        // finds the circumference on a horizontal or vertical through the last point.
+        for (const axis of [0, 1] as const) {
+          const other = axis === 0 ? 1 : 0;
+          const fixed = axisFrom?.[axis] ?? center[axis];
+          const square = radius * radius - (fixed - center[axis]) ** 2;
+          if (square < 0) continue;
+          for (const sign of [-1, 1]) {
+            const point: [number, number] = [...center];
+            point[axis] = fixed;
+            point[other] += sign * Math.sqrt(square);
+            consider(point);
+          }
+        }
+      }
       if (bestCrossing) return bestCrossing.snap;
 
       // Every existing line is a snap target: ordinary sketch edges, the fixed
@@ -711,16 +749,12 @@ export function SketchCanvas({
           };
         }
       }
-      if (bestLine) return bestLine.snap;
+
 
       // Projected circles are analytic, so they are not in `snapLines`; snap
       // onto the circumference and attach the new point with pointOnCircle.
       let bestCircle: { snap: Snap; distance: number } | null = null;
-      for (const circle of [
-        ...sketch.curves,
-        ...(sketch.references?.circles ?? []),
-      ]) {
-        if (circle.type !== "circle") continue;
+      for (const circle of circles) {
         const center = points[circle.center];
         if (!center) continue;
         const radius = radii[circle.id] ?? circle.radius;
@@ -750,7 +784,8 @@ export function SketchCanvas({
           };
         }
       }
-      if (bestCircle) return bestCircle.snap;
+      if (bestCircle && (!bestLine || bestCircle.distance < bestLine.distance)) return bestCircle.snap;
+      if (bestLine) return bestLine.snap;
     }
 
     let x = snapEnabled
@@ -2453,7 +2488,7 @@ export function SketchCanvas({
         </g>
       ) : null}
 
-      <g>
+      <g pointerEvents={tool === "select" || tool === "dimension" ? undefined : "none"}>
         {sketch.constraints.map((constraint) => {
           if (constraint.type === "distance") {
             const a = points[constraint.a];
@@ -2597,7 +2632,7 @@ export function SketchCanvas({
         onSelectConstraint={onSelectConstraint}
       />
 
-      <g>
+      <g pointerEvents={tool === "select" || tool === "dimension" ? undefined : "none"}>
         {sketch.constraints.map((constraint) => {
           if (constraint.type === "distance") {
             const a = points[constraint.a];

@@ -139,10 +139,15 @@ export function addPolyline(
     if (Math.hypot(pb.x - pa.x, pb.y - pa.y) < 1e-6) continue;
 
     curves.push({ id: newId("l"), type: "line", a, b });
-    if (Math.abs(pb.y - pa.y) < 1e-6) {
-      constraints.push({ id: newId("c"), type: "horizontal", line: curves[curves.length - 1]!.id });
-    } else if (Math.abs(pb.x - pa.x) < 1e-6) {
-      constraints.push({ id: newId("c"), type: "vertical", line: curves[curves.length - 1]!.id });
+    const alignment = Math.abs(pb.y - pa.y) < 1e-6 ? "horizontal"
+      : Math.abs(pb.x - pa.x) < 1e-6 ? "vertical" : null;
+    if (!alignment) continue;
+    const axis = alignment === "horizontal" ? "axis-x" : "axis-y";
+    const onAxis = (point: string) => point === sketch.references?.origin.id ||
+      constraints.some(c => c.type === "pointOnLine" && c.point === point && c.line === axis);
+    // Two points already tied to the fixed axis imply the alignment.
+    if (!(onAxis(a) && onAxis(b))) {
+      constraints.push({ id: newId("c"), type: alignment, line: curves[curves.length - 1]!.id });
     }
   }
 

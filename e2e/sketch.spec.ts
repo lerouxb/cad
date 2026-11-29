@@ -1,3 +1,5 @@
+import { createDocument } from "../src/core/doc/create";
+import { addCircle, emptySketch } from "../src/core/sketch/create";
 import { expect } from "@playwright/test";
 import { resetExample, test } from "./support/app";
 import {
@@ -1530,4 +1532,42 @@ test("wheel events between sketch paints accumulate around the pointer", async (
   }, before);
   expect(after.x).toBeCloseTo(before.clientX, 2);
   expect(after.y).toBeCloseTo(before.clientY, 2);
+});
+
+test("drawing a vertical diameter snaps both endpoints onto the circumference", async ({ app: page }) => {
+  await enterSketch(page);
+  await page.getByTestId("tool-line").click();
+  await clickSketch(page, 0.2, 8.1);
+  await clickSketch(page, -0.2, -7.9);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+    const sketch = doc.features[0].sketch;
+    const line = sketch.curves.at(-1);
+    return [line.a, line.b].map(id => sketch.constraints.some(
+      (c: { type: string; point?: string; circle?: string }) => c.type === "pointOnCircle" && c.point === id && c.circle === "hole",
+    ));
+  })).toEqual([true, true]);
+});
+
+test("a line from an off-axis circle centre reuses the centre and constrains its rim endpoint", async ({ app: page }) => {
+  const x = 12, y = 9, radius = 5;
+  const doc = createDocument(addCircle(emptySketch(), { point: [x, y] }, radius));
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Circle.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await expect(page.locator(".timeline-item")).toHaveCount(2);
+  await enterSketch(page);
+  await page.getByTestId("tool-line").click();
+  await clickSketch(page, x + 0.1, y + 0.1);
+  await clickSketch(page, x + 0.2, y + radius + 0.1);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => {
+    const sketch = JSON.parse(localStorage.getItem("cad.doc")!).features[0].sketch;
+    const line = sketch.curves.at(-1), circle = sketch.curves.at(-2);
+    return { endpoints: [line.type, line.a === circle?.center], onCircle: sketch.constraints.some(
+      (c: { type: string; point?: string; circle?: string }) =>
+        c.type === "pointOnCircle" && c.point === line.b && c.circle === circle.id,
+    ) };
+  })).toEqual({ endpoints: ["line", true], onCircle: true });
 });
