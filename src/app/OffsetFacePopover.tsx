@@ -1,8 +1,7 @@
-import { formatArea, formatLength } from "../core/format";
+import { formatLength } from "../core/format";
 import type { TopoRef } from "../core/kernel/protocol";
-import { faceRefKey } from "../core/doc/datum";
 import { MeasureField } from "./MeasureField";
-import { countLabel, InputRow, PickList } from "./PickRows";
+import { countLabel, facePickRows, InputRow, PickList } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface OffsetFacePopoverProps {
@@ -11,6 +10,9 @@ interface OffsetFacePopoverProps {
   /** Adaptive quick-adjust ceiling from the body's shortest dimension. */
   max: number;
   faces: readonly TopoRef[];
+  missingFaces: ReadonlySet<string>;
+  replacing?: string;
+  onReselect: (key: string) => void;
   isDraft: boolean;
   /** The last preview failure, if the kernel rejected the current inputs. */
   error?: string | null;
@@ -24,15 +26,6 @@ interface OffsetFacePopoverProps {
   onCancel: () => void;
 }
 
-function faceDetail(face: TopoRef): string {
-  const surface = face.hint.surfaceType
-    ? face.hint.surfaceType.toLowerCase()
-    : "face";
-  return face.hint.area === undefined
-    ? surface
-    : `${surface} · ${formatArea(face.hint.area)} mm²`;
-}
-
 /**
  * The 3D offset-face form. The face set is the input; distance and direction
  * are one signed move. The slider is positive and the direction row owns the
@@ -42,6 +35,9 @@ export function OffsetFacePopover({
   distance,
   max,
   faces,
+  missingFaces,
+  replacing,
+  onReselect,
   isDraft,
   error,
   position,
@@ -72,7 +68,7 @@ export function OffsetFacePopover({
       testId="offset-face-popover"
       position={position}
       onMove={onMove}
-      hint="click faces in the model to add or remove them"
+      hint={replacing ? "click a replacement face in the model" : "click faces in the model to add or remove them"}
       summary={summary}
       cancel={{
         label: "cancel",
@@ -83,7 +79,7 @@ export function OffsetFacePopover({
         label: isDraft ? "offset" : "apply",
         onClick: onApply,
         testId: "offset-face-apply",
-        disabled: count === 0 || !(magnitude > 0) || Boolean(error),
+        disabled: count === 0 || !(magnitude > 0) || Boolean(error) || missingFaces.size > 0 || Boolean(replacing),
       }}
     >
       <InputRow
@@ -92,11 +88,7 @@ export function OffsetFacePopover({
         valueTestId="offset-face-faces"
       />
       <PickList
-        rows={faces.map((face, index) => ({
-          id: faceRefKey(face),
-          label: `Face ${index + 1}`,
-          detail: faceDetail(face),
-        }))}
+        rows={facePickRows(faces, missingFaces, replacing, onReselect, "offset")}
         onRemove={onRemoveFace}
         removeTestId="offset-face-remove"
         testId="offset-face-list"

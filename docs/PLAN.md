@@ -698,7 +698,8 @@ follows; deleting a base face produces a visible, recoverable error.
 - [x] Shell recovery marks unresolved opening faces in their rows, supports reselecting
       a replacement on the model and restores the original inputs on Cancel.
 - [x] Repair lost fillet/chamfer edges individually on the input body.
-- [ ] Extend per-row replacement to lost offset faces.
+- [x] Replace a lost offset face on the input body. Apply rebuilds with the original
+      signed distance and the other faces. Cancel restores the original selections.
       Keep the other selected inputs and the feature parameters when reselecting.
 - [x] Body health line: `1 body · 1 shell · valid B-rep`, alongside the volume and
       triangle readouts (mockup 03/05). The worker reports `bodies`, `shells` and BRepCheck

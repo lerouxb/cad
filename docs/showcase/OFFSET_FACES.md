@@ -39,6 +39,11 @@ The feature is a **history step**:
 - suppress and delete are timeline actions;
 - downstream features and face sketches rebuild, or surface a lost support.
 
+A missing input stays in its face row with Reselect and Remove. Reselect picks one
+replacement on the pre-offset body. The other faces and signed distance carry into the
+preview. Escape leaves the pick first. Apply commits the repair and Cancel restores
+the original face list and distance.
+
 ## 2. The gesture
 
 1. Select one or more faces on the model (`faces` filter; Shift-click, or the

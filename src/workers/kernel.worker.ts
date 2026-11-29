@@ -528,9 +528,9 @@ function buildFeatures(features: KernelFeature[]): {
       try {
         const result: { solid: Solid; roles: RoleTable } =
           feature.kind === "shell"
-            ? buildShellFeature(feature, base, baseRoles)
+            ? buildShellFeature(feature, base, baseRoles, statuses)
             : feature.kind === "offsetFace"
-              ? buildOffsetFaceFeature(feature, base, baseRoles)
+              ? buildOffsetFaceFeature(feature, base, baseRoles, statuses)
               : buildEdgeBlendFeature(feature, base, baseRoles, statuses);
         if (feature.kind === "offsetFace" && feature.preview) {
           diff = buildOffsetDiff(base, result.solid);
@@ -2032,6 +2032,7 @@ function buildOffsetFaceFeature(
   feature: KernelOffsetFaceFeature,
   base: Solid,
   baseRoles: RoleTable,
+  upstream: readonly FeatureBuildStatus[],
 ): { solid: Solid; roles: RoleTable } {
   const distance = feature.distance;
   if (!Number.isFinite(distance) || distance === 0) {
@@ -2044,16 +2045,8 @@ function buildOffsetFaceFeature(
   type Face3D = Parameters<typeof captureHint>[0];
   // Cylindrical hole/boss walls need a different rebuild (a concentric
   // cylinder or tube), not a planar sweep.
-  const resolvedFaces: Face3D[] = [];
-  for (const ref of feature.faces) {
-    const resolved = resolveFaceOnSolid(base, baseRoles, ref);
-    if ("broken" in resolved) {
-      throw new Error(
-        "The selected face no longer exists on the current body; reselect it or remove the offset.",
-      );
-    }
-    resolvedFaces.push(resolved.face as Face3D);
-  }
+  const resolvedFaces = resolveInputFaces(feature.faces, base, baseRoles, upstream,
+    "An offset face is missing on the input body. Reselect or remove each lost face.");
   const cylinderFaces = resolvedFaces.filter((face) =>
     String(faceGeomType(face as Face)).toUpperCase().includes("CYL"),
   );
@@ -2077,14 +2070,7 @@ function buildOffsetFaceFeature(
     method: "prism" | "planarMove";
   }> = [];
 
-  for (const ref of feature.faces) {
-    const resolved = resolveFaceOnSolid(base, baseRoles, ref);
-    if ("broken" in resolved) {
-      throw new Error(
-        "The selected face no longer exists on the current body; reselect it or remove the offset.",
-      );
-    }
-    const face = resolved.face as Face3D;
+  for (const face of resolvedFaces) {
     const type = String(faceGeomType(face as Face)).toUpperCase();
     if (!type.includes("PLANE")) {
       throw new Error(offsetSelectedSurfaceMessage(type));
@@ -2314,6 +2300,25 @@ class UnresolvedInputs extends Error {
   }
 }
 
+function resolveInputFaces(
+  refs: readonly TopoRef[], base: Solid, roles: RoleTable,
+  upstream: readonly FeatureBuildStatus[], message: string,
+): Face[] {
+  const faces: Face[] = [];
+  const missing: string[] = [];
+  for (const ref of refs) {
+    if (upstream.some(step => step.featureId === ref.source && step.status !== "ok")) {
+      missing.push(faceRefKey(ref));
+      continue;
+    }
+    const resolved = resolveFaceOnSolid(base, roles, ref);
+    if ("broken" in resolved) missing.push(faceRefKey(ref));
+    else faces.push(resolved.face as Face);
+  }
+  if (missing.length) throw new UnresolvedInputs(message, { missingFaceKeys: missing });
+  return faces;
+}
+
 /**
  * Hollow the current body, removing `faces` as openings. OCCT offsets the
  * remaining faces inward by `thickness`; the outer faces keep their roles, and
@@ -2324,6 +2329,7 @@ function buildShellFeature(
   feature: KernelShellFeature,
   base: Solid,
   baseRoles: RoleTable,
+  upstream: readonly FeatureBuildStatus[],
 ): { solid: Solid; roles: RoleTable } {
   const thickness = feature.thickness;
   if (!Number.isFinite(thickness) || thickness <= 0) {
@@ -2333,16 +2339,8 @@ function buildShellFeature(
     throw new Error("Select at least one face to open.");
   }
 
-  const openFaces: Face[] = [];
-  const missing: string[] = [];
-  for (const ref of feature.faces) {
-    const resolved = resolveFaceOnSolid(base, baseRoles, ref);
-    if ("broken" in resolved) missing.push(faceRefKey(ref));
-    else openFaces.push(resolved.face as Face);
-  }
-  if (missing.length) throw new UnresolvedInputs(
-    "A shell opening is missing on the input body. Reselect or remove each lost face.", { missingFaceKeys: missing },
-  );
+  const openFaces = resolveInputFaces(feature.faces, base, baseRoles, upstream,
+    "A shell opening is missing on the input body. Reselect or remove each lost face.");
 
   const result = unwrap(
     shellWithEvolution(base as ValidSolid, openFaces, thickness),

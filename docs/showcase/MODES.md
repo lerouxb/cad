@@ -263,7 +263,7 @@ Notes:
 | M13 | File menu | activate the focused item (native) | close the menu | close | close | — |
 | M14 | Rename input (document / feature) | commit | cancel | commit on blur (text field) | blur commits, then `nav` | text edit |
 | M15 | Measure mode `[popover]` (0–2 targets) | — | close, drop the targets | canvas: `input` (add/remove a target); elsewhere close | close, then `nav` | — |
-| M16 | Offset face draft/editor `[popover]` | apply if ≥ 1 face and the preview is valid | cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |
+| M16 | Offset face draft/editor `[popover]` | apply when all face rows resolve and the preview is valid | exit row reselect first, then cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |
 | M17 | Revolve draft/editor `[popover]` | see §3.2a | see §3.2a | the canvas is the model profile/axis pick surface | `nav` · cancel (revert) D5 | — |
 
 Notes:

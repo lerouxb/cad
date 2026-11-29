@@ -261,6 +261,8 @@ Implemented (2026-11-10):
 - A shell opening lost after an upstream edit is marked `lost` in its own row.
   `reselect` arms that row for one replacement from the model. Escape leaves the
   pick first. Footer Cancel restores every original opening and the wall thickness.
+- Offset Faces marks a lost face in its own row. Reselect picks from the input body
+  and preserves the other faces and the signed distance. Footer Cancel restores the original inputs.
 - A fillet or chamfer marks each unresolved edge. Reselect replaces that edge on the
   input body and preserves its neighbours and the size. Escape leaves the pick first.
 - A deleted revolve axis is shown as `lost · line removed`; `pick` reselects it.
@@ -270,9 +272,6 @@ Implemented (2026-11-10):
 
 Still open:
 
-- **P14 for model inputs.** A face/edge input that disappears after an upstream
-  edit surfaces the kernel error and can be removed or re-picked, but there is no
-  explicit per-row lost marker with `reselect` / `revert` for offset faces. The revolve axis has the lost label and a reselect.
 - **Profile row detail** is area for every region; a bounds fallback for a
   degenerate/meaningless area is still open (O2).
 The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and

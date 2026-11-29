@@ -1,8 +1,7 @@
-import { formatArea, formatLength } from "../core/format";
+import { formatLength } from "../core/format";
 import type { TopoRef } from "../core/kernel/protocol";
-import { faceRefKey } from "../core/doc/datum";
 import { MeasureField } from "./MeasureField";
-import { countLabel, InputRow, PickList } from "./PickRows";
+import { countLabel, facePickRows, InputRow, PickList } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface ShellPopoverProps {
@@ -22,15 +21,6 @@ interface ShellPopoverProps {
   onRemoveFace: (index: number) => void;
   onApply: () => void;
   onCancel: () => void;
-}
-
-function faceDetail(face: TopoRef): string {
-  const surface = face.hint.surfaceType
-    ? face.hint.surfaceType.toLowerCase()
-    : "face";
-  return face.hint.area === undefined
-    ? surface
-    : `${surface} · ${formatArea(face.hint.area)} mm²`;
 }
 
 /**
@@ -82,21 +72,7 @@ export function ShellPopover({
         valueTestId="shell-feature-faces"
       />
       <PickList
-        rows={faces.map((face, index) => {
-          const key = faceRefKey(face);
-          const lost = missingFaces.has(key);
-          return {
-            id: key,
-            label: `Face ${index + 1}`,
-            detail: lost ? "lost · opening face" : faceDetail(face),
-            action: lost ? {
-              label: replacing === key ? "cancel pick" : "reselect",
-              active: replacing === key,
-              onClick: () => onReselect(key),
-              testId: `shell-reselect-face-${index}`,
-            } : undefined,
-          };
-        })}
+        rows={facePickRows(faces, missingFaces, replacing, onReselect, "shell")}
         onRemove={onRemoveFace}
         removeTestId="shell-remove-face"
         testId="shell-feature-face-list"

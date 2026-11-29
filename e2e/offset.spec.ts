@@ -1,6 +1,9 @@
+import { createExampleDocument } from "../src/core/doc/example";
+import { createOffsetFaceFeature } from "../src/core/doc/create";
 import { expect, type Page } from "@playwright/test";
 import {
   collectErrors,
+  loadExample,
   resetExample,
   toggleStepSuppression,
   test,
@@ -9,6 +12,7 @@ import {
 import {
   addVisibleEdges,
   fitView,
+  modelScreenPoint,
   pickCylindricalFace,
   pickRightFace,
   pickTopFace,
@@ -776,4 +780,76 @@ test("offsets the top face of a vertically filleted plate", async ({
     "11",
   );
   expect(errors).toEqual([]);
+});
+
+test("repairs one lost offset face and Cancel restores both saved inputs", async ({ app: page }) => {
+  const doc = createExampleDocument();
+  const datum = doc.features.find(feature => feature.type === "datum");
+  if (datum?.definition.kind !== "midplane" || datum.definition.b.kind !== "face") {
+    throw new Error("Expected the plate bottom as the second midplane input");
+  }
+  const bottom = datum.definition.b.ref;
+  const pin = doc.features.find(feature => feature.name === "Center pin")!;
+  const lost = { ...bottom, source: pin.id, role: "pin-cap" };
+  const offset = createOffsetFaceFeature([bottom, lost], -1);
+  doc.features.push(offset);
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Offset repair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  const step = page.locator('[data-feature-type="offset"]');
+  await step.click();
+  const rows = page.getByTestId("offset-face-list");
+  const replace = page.getByTestId("offset-reselect-face-1");
+  const apply = page.getByTestId("offset-face-apply");
+  await expect(rows.locator(".selection-item").first()).not.toContainText("lost");
+  await expect(replace).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await replace.click();
+  await page.keyboard.press("Escape");
+  await expect(replace).toHaveText("reselect");
+  const repair = async () => {
+    await replace.click();
+    await fitView(page);
+    const top = await modelScreenPoint(page, [18, 0, 12]);
+    await page.mouse.click(top.x, top.y);
+    await expect(rows).toHaveAttribute("data-count", "2");
+    await expect(rows).not.toContainText("lost");
+    await expect(page.getByTestId("offset-face-in")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(10), -1);
+  };
+  await repair();
+  await page.getByTestId("offset-face-cancel").click();
+  await step.click();
+  await expect(replace).toBeVisible();
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
+  await repair();
+  await apply.click();
+  await expect(step).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(10), -1);
+});
+
+test("reselects an offset face removed by editing a healthy chamfer", async ({ app: page }) => {
+  await loadExample(page, "beveled-plate");
+  await fitView(page);
+  const bevelFace = await modelScreenPoint(page, [28, -18, 6]);
+  await page.mouse.click(bevelFace.x, bevelFace.y);
+  await page.getByTestId("start-offset-face").click();
+  await page.getByTestId("offset-face-distance").fill("1");
+  await page.getByTestId("offset-face-in").click();
+  await page.getByTestId("offset-face-apply").click();
+  const offset = page.locator('[data-feature-type="offset"]');
+  await expect(offset).toHaveAttribute("data-status", "ok");
+  const chamfer = page.locator('[data-feature-type="chamfer"]');
+  await chamfer.click();
+  await page.getByTestId("chamfer-remove-edge-1").click();
+  await page.getByTestId("chamfer-feature-apply").click();
+  await expect(chamfer).toHaveAttribute("data-status", "ok");
+  await offset.click();
+  await expect(offset).toHaveAttribute("data-status", "error");
+  await page.getByTestId("offset-reselect-face-0").click();
+  await fitView(page);
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.click(top.x, top.y);
+  await expect(offset).toHaveAttribute("data-status", "ok");
+  await page.getByTestId("offset-face-apply").click();
 });

@@ -741,6 +741,7 @@ interface ShellDraft {
 }
 
 interface OffsetDraft {
+  replaceFaceKey?: string;
   mode: "new" | "edit";
   featureId: string | null;
   faces: TopoRef[];
@@ -2045,15 +2046,16 @@ export function App() {
   for (const edge of blendDraft?.edges ?? []) {
     if (edge.faces.some(face => sourceUnavailable(face.source))) missingBlendEdges.add(edgeRefKey(edge));
   }
-  const shellStatusId = shellDraft?.mode === "new" ? "shell-draft" : shellDraft?.featureId;
-  const missingShellFaces = new Set(
-    activeWorkerStatuses.find(status => status.featureId === shellStatusId)?.missingFaceKeys,
-  );
-  for (const face of shellDraft?.faces ?? []) {
-    if (sourceUnavailable(face.source)) {
-      missingShellFaces.add(faceRefKey(face));
+  const missingFacesFor = (draft: ShellDraft | OffsetDraft | null, newId: string) => {
+    const id = draft?.mode === "new" ? newId : draft?.featureId;
+    const missing = new Set(activeWorkerStatuses.find(status => status.featureId === id)?.missingFaceKeys);
+    for (const face of draft?.faces ?? []) {
+      if (sourceUnavailable(face.source)) missing.add(faceRefKey(face));
     }
-  }
+    return missing;
+  };
+  const missingShellFaces = missingFacesFor(shellDraft, "shell-draft");
+  const missingOffsetFaces = missingFacesFor(offsetDraft, "offset-draft");
   const workerDiagnostics = useMemo(
     () =>
       activeWorkerStatuses
@@ -3029,7 +3031,7 @@ export function App() {
 
   const updateOffsetFaces = (faces: TopoRef[]): void => {
     if (!offsetDraft) return;
-    setOffsetDraft({ ...offsetDraft, faces });
+    setOffsetDraft({ ...offsetDraft, faces, replaceFaceKey: undefined });
     const picks = faces.map(faceBodyPick);
     setFaceSelection(picks);
     viewportRef.current?.setFaceSelection(picks);
@@ -3050,9 +3052,15 @@ export function App() {
     }
   };
 
+  const replaceOffsetFace = (face: TopoRef): void => {
+    if (!offsetDraft?.replaceFaceKey) return;
+    const next = replacePickedInput(offsetDraft.faces, offsetDraft.replaceFaceKey, face, faceRefKey);
+    if (next) updateOffsetFaces(next);
+  };
+
   const applyOffsetDraft = (): void => {
     const draft = offsetDraft;
-    if (!draft || draft.faces.length === 0 || draft.distance === 0) return;
+    if (!draft || missingOffsetFaces.size || draft.replaceFaceKey || offsetPreviewError || draft.faces.length === 0 || draft.distance === 0) return;
     const current = getState();
     if (draft.mode === "new") {
       const result = addOffsetFaceFeature(
@@ -3322,6 +3330,10 @@ export function App() {
         replaceShellOpening(ref);
         return;
       }
+      if (offsetDraft?.replaceFaceKey) {
+        replaceOffsetFace(ref);
+        return;
+      }
       const key = faceRefKey(ref);
       const selected = faceSelection.some(
         (item) => item.ref !== undefined && faceRefKey(item.ref) === key,
@@ -3413,6 +3425,10 @@ export function App() {
       if (usable.length === 0) return;
       if (shellDraft?.replaceFaceKey) {
         if (usable.length === 1) replaceShellOpening(usable[0]!.ref);
+        return;
+      }
+      if (offsetDraft?.replaceFaceKey) {
+        if (usable.length === 1) replaceOffsetFace(usable[0]!.ref);
         return;
       }
       if (projectDraft) {
@@ -6718,6 +6734,10 @@ export function App() {
           cancelShellEditor();
           return;
         }
+        if (offsetDraft?.replaceFaceKey) {
+          setOffsetDraft({ ...offsetDraft, replaceFaceKey: undefined });
+          return;
+        }
         if (offsetDraft) {
           cancelOffsetEditor();
           return;
@@ -8647,6 +8667,11 @@ export function App() {
               faces={offsetDraft.faces}
               isDraft={offsetDraft.mode === "new"}
               error={offsetPreviewError}
+              missingFaces={missingOffsetFaces}
+              replacing={offsetDraft.replaceFaceKey}
+              onReselect={(key) => setOffsetDraft({
+                ...offsetDraft, replaceFaceKey: offsetDraft.replaceFaceKey === key ? undefined : key,
+              })}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onValue={updateOffsetValue}

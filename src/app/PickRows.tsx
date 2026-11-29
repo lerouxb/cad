@@ -1,3 +1,6 @@
+import { formatArea } from "../core/format";
+import type { TopoRef } from "../core/kernel/protocol";
+import { faceRefKey } from "../core/doc/datum";
 import type { ReactNode } from "react";
 
 export interface PickRow {
@@ -97,6 +100,30 @@ export function PickList({
       ))}
     </div>
   );
+}
+
+/** Lost model faces keep their ordinal and can be repaired individually. */
+export function facePickRows(
+  faces: readonly TopoRef[], missing: ReadonlySet<string>, replacing: string | undefined,
+  onReselect: (key: string) => void, kind: "shell" | "offset",
+): PickRow[] {
+  return faces.map((face, index) => {
+    const key = faceRefKey(face);
+    const surface = face.hint.surfaceType?.toLowerCase() ?? "face";
+    const detail = face.hint.area === undefined ? surface : `${surface} · ${formatArea(face.hint.area)} mm²`;
+    const row = { id: key, label: `Face ${index + 1}`, detail };
+    if (!missing.has(key)) return row;
+    return {
+      ...row,
+      detail: kind === "shell" ? "lost · opening face" : `lost · ${detail}`,
+      action: {
+        label: replacing === key ? "cancel pick" : "reselect",
+        active: replacing === key,
+        onClick: () => onReselect(key),
+        testId: `${kind}-reselect-face-${index}`,
+      },
+    };
+  });
 }
 
 export function countLabel(count: number): string {
