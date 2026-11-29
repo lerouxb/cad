@@ -857,6 +857,22 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
       body (`→`), a copy produces a new body chip (`+`); downstream steps follow it
 - [ ] **Align** — line up bodies/faces without hand-measuring
 
+### Parametric gears and gear trains
+
+- [ ] **Create a gear.** Start with an external involute spur gear. Enter tooth count,
+      module, pressure angle, face width and bore in one form. Preview the pitch circle
+      and finished teeth, then apply. Reopening the timeline step lets the user change
+      those values and rebuild downstream features.
+- [ ] **More gear types.** Add internal spur gears, helical gears and bevel gears in
+      slices. Each gets the inputs its geometry needs, such as helix angle and hand
+      for a helical gear. Verify tooth geometry and meshing against a reference pair
+      for each type.
+- [ ] **Lay out a gear train** once gears can be separate bodies. Pick a driver, add a
+      mating gear or idler, and preview pitch circles, shaft centres, rotation directions
+      and the overall ratio. Changing a tooth count updates the layout. A three-gear
+      example should show that an idler changes the output direction relative to a
+      two-gear pair while preserving the ratio magnitude.
+
 ### Timeline: bodies and groups
 
 The [workspace](mockups/01-history.html) defines the shell and the
@@ -918,6 +934,8 @@ its own design pass before scope is fixed.
 
 - [ ] Component / occurrence layer: insert parts, including STEP bodies, as components
       with stable instance identity; assemblies can contain assemblies
+- [ ] Once rotary joints exist, drive a gear-train assembly by turning one shaft.
+      Use the gear relationships from M6 to turn its mating gears at the expected ratios.
 - [ ] Rigid Group: fix a set of components together
 - [ ] Capture Position / Snapshot: record and restore component positions
 - [ ] Assembly `TopoRef` addressing across instances; stable references through snapshot
@@ -993,6 +1011,16 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
 
 **Status** — Deferred
 
+- [ ] **Start a model from a description.** Offer a text input when starting a part.
+      For example, “Make a chess bishop 60 mm tall with a diagonal notch.” Generate a
+      preview with named, editable sketches and features using the M8.5.0 command layer.
+      Show the dimensions assumed by the generator. The user can revise the prompt,
+      accept the part and continue modelling directly on its timeline.
+- [ ] Use the workshop examples as acceptance cases. Generate a recognisable bishop and
+      a geometrically different part from their descriptions, change a driving dimension
+      by hand and reopen the saved `.cad`. Both parts must rebuild without contacting the
+      AI again. If the requested geometry exceeds the supported commands, identify the
+      missing operation in the preview.
 - [ ] Expose query/apply/run over an opt-in local-only bridge (MCP or loopback HTTP); in
       development also a `window.cad` handle. Clients never touch the kernel directly.
 - [ ] A text console/command palette uses the same commands; selection and active feature
