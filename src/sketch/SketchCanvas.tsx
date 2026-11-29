@@ -245,6 +245,7 @@ export function SketchCanvas({
   const dragRef = useRef<string | null>(null);
   const lineDragRef = useRef<{
     lineId: string;
+    nearbyEndpoint?: string;
     start: Vec2;
     a: { id: string; point: Vec2 };
     b: { id: string; point: Vec2 };
@@ -1551,6 +1552,15 @@ export function SketchCanvas({
       if (!drag.active) {
         if (Math.hypot(dx, dy) * scale < 3) return;
         drag.active = true;
+        // Only a drag borrows the nearby endpoint. A press and release on
+        // the line still selects that line, including when it is short.
+        if (drag.nearbyEndpoint) {
+          const id = drag.nearbyEndpoint;
+          lineDragRef.current = null;
+          startPointDrag(event, id);
+          onDragPoint(id, raw[0], raw[1]);
+          return;
+        }
       }
       onDragLine(drag.lineId, [
         { pointId: drag.a.id, x: drag.a.point[0] + dx, y: drag.a.point[1] + dy },
@@ -1764,12 +1774,9 @@ export function SketchCanvas({
           endpoint = { id, distance };
         }
       }
-      if (endpoint) {
-        startPointDrag(event, endpoint.id);
-        return;
-      }
       lineDragRef.current = {
         lineId: curve.id,
+        nearbyEndpoint: endpoint?.id,
         start: raw,
         a: { id: curve.a, point: a },
         b: { id: curve.b, point: b },
