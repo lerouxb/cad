@@ -926,3 +926,47 @@ test("lifting a dependent step to the first insert explains the blocked drop", a
     sketchId,
   );
 });
+
+test("groups adjacent drawings, edits the folded group, inserts and lifts out", async ({ app: page }) => {
+  const sketch = page.getByTestId("timeline-sketch");
+  const extrude = page.getByTestId("timeline-extrude");
+  const group = page.locator(".timeline-group");
+  const sketchHeight = await sketch.evaluate(el => el.getBoundingClientRect().height);
+  const dragTo = async (target: ReturnType<typeof page.locator>, liftOut = false) => {
+    await sketch.scrollIntoViewIfNeeded();
+    const slot = await sketch.locator(".step-drawing").boundingBox();
+    if (!slot) throw new Error("Sketch drawing missing");
+    await page.mouse.move(slot.x + 12, slot.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(slot.x + 21, slot.y + 12, { steps: 3 });
+    await expect(target).toBeVisible();
+    const rect = await target.boundingBox();
+    if (!rect) throw new Error("Drop target missing");
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 6 });
+    await expect(target).toHaveAttribute("data-drop", "legal");
+    if (liftOut) await expect(target).toContainText("Lift out");
+    await page.mouse.up();
+  };
+  await dragTo(extrude);
+  await expect(group.locator(".timeline-item")).toHaveCount(2);
+  expect(await sketch.evaluate(el => el.getBoundingClientRect().height)).toBe(sketchHeight);
+  await sketch.click();
+  await group.getByRole("button", { name: "Collapse group" }).click();
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+  await expect(group).toContainText("2 steps");
+  await group.getByRole("button", { name: "Edit group Group", exact: true }).click();
+  await page.getByRole("textbox", { name: "Group name" }).fill("Plate blank");
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await group.getByRole("button", { name: "Expand group" }).click();
+  await group.getByTestId("insert-gap").click();
+  await page.getByTestId("insert-sketch").click();
+  await page.getByTestId("new-sketch").click();
+  await expect(group.locator(".timeline-item")).toHaveCount(3);
+  await dragTo(group.locator(".group-lift"), true);
+  await expect(group.locator(".timeline-item")).toHaveCount(2);
+  await group.getByRole("button", { name: "Edit group Plate blank" }).click();
+  await page.getByRole("button", { name: "Disband group" }).click();
+  await expect(group).toHaveCount(0);
+  await page.getByTestId("undo").click();
+  await expect(group.locator(".timeline-item")).toHaveCount(2);
+});

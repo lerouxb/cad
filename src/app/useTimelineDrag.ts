@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
+import { edgeMember, groupDropError, stepGroup } from "../core/doc/groups";
 import { moveFeature } from "../core/doc/selectors";
 import type { Doc } from "../core/doc/types";
 
@@ -8,11 +9,15 @@ export function useTimelineDrag(
   trackRef: RefObject<HTMLDivElement | null>,
   doc: Doc,
   onMove: (id: string, index: number) => void,
+  onGroup: (id: string, target: string) => void,
+  onLiftOut: (id: string) => void,
   onStart: () => void,
   onBlocked: (message: string) => void,
 ) {
   const cancel = useRef<() => boolean>(() => false);
   const current = useEffectEvent(() => doc);
+  const group = useEffectEvent(onGroup);
+  const liftOut = useEffectEvent(onLiftOut);
   const start = useEffectEvent(onStart);
   const move = useEffectEvent(onMove);
   const blocked = useEffectEvent(onBlocked);
@@ -32,6 +37,7 @@ export function useTimelineDrag(
       y = 0,
       frame = 0,
       ignoreClick = false;
+    let targetId = "", action: "gap" | "group" | "lift" = "gap";
     let index = -1,
       reason = "";
     function aim() {
@@ -41,7 +47,7 @@ export function useTimelineDrag(
         if (x < rect.left + 24) track.scrollLeft -= 8;
         if (x > rect.right - 24) track.scrollLeft += 8;
       }
-      const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-insert-index]");
+      const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-insert-index], [data-feature-id], [data-lift-group], [data-group-stack]");
       const next = hit && track.contains(hit) ? hit : null;
       if (gap !== next) {
         if (gap) delete gap.dataset.drop;
@@ -51,13 +57,34 @@ export function useTimelineDrag(
         if (gap) {
           const doc = current();
           const from = doc.features.findIndex((f) => f.id === press!.id);
-          const position = Number(gap.dataset.insertIndex);
-          index = position - Number(position > from);
-          const result = moveFeature(doc, press.id, index);
-          reason = "error" in result ? result.error : index === from ? "Already here" : "";
+          const sourceGroup = stepGroup(doc, press.id);
+          let hint = "";
+          if (gap.dataset.liftGroup) {
+            action = "lift";
+            reason = sourceGroup?.id === gap.dataset.liftGroup ? "" : "Choose your group.";
+            hint = "Release this step in place";
+          } else if (gap.dataset.insertIndex !== undefined) {
+            action = "gap";
+            const position = Number(gap.dataset.insertIndex);
+            index = position - Number(position > from);
+            const result = moveFeature(doc, press.id, index);
+            reason = "error" in result ? result.error : index === from ? "Already here" : "";
+            if (sourceGroup && !reason &&
+              ![doc.features[position - 1], doc.features[position]].some(f => f && sourceGroup.members.includes(f.id))) {
+              reason = `Lift out of ${sourceGroup.name} first.`;
+            }
+            hint = "Drop here to reorder";
+          } else {
+            action = "group";
+            const folded = doc.groups?.find(g => g.id === gap!.dataset.groupStack);
+            targetId = gap.dataset.featureId ?? folded?.members.find(id => !groupDropError(doc, press!.id, id)) ?? "";
+            reason = groupDropError(doc, press.id, targetId) ?? "";
+            const existing = sourceGroup ?? stepGroup(doc, targetId);
+            hint = existing ? `Join ${existing.name}` : "Group together";
+          }
           gap.dataset.drop = reason ? "blocked" : "legal";
-        }
-        lift.lastElementChild!.textContent = reason || (gap ? "Drop here" : "Aim at a gap");
+          lift.lastElementChild!.textContent = reason || hint;
+        } else lift.lastElementChild!.textContent = "Aim at a gap or an adjacent step";
       }
       lift.style.left = Math.max(4, Math.min(innerWidth - lift.offsetWidth - 4, x + 10)) + "px";
       lift.style.top = Math.max(4, y - lift.offsetHeight - 8) + "px";
@@ -78,6 +105,10 @@ export function useTimelineDrag(
       lift = null;
       if (gap) delete gap.dataset.drop;
       gap = null;
+      for (const el of track.querySelectorAll<HTMLElement>("[data-available], [data-can-group]")) {
+        delete el.dataset.available;
+        delete el.dataset.canGroup;
+      }
       delete track.dataset.dragging;
       if (dragging) ignoreClick = true;
       return dragging;
@@ -102,6 +133,18 @@ export function useTimelineDrag(
       x = e.clientX;
       y = e.clientY;
       if (lift || Math.hypot(x - press.x, y - press.y) < 6) return;
+      const doc = current();
+      const sourceGroup = stepGroup(doc, press.id);
+      if (sourceGroup && !edgeMember(sourceGroup, press.id)) {
+        stop();
+        ignoreClick = true;
+        blocked("Move a step at the edge of its group.");
+        return;
+      }
+      for (const el of track.querySelectorAll<HTMLElement>("[data-lift-group], [data-feature-id]")) {
+        if (sourceGroup && el.dataset.liftGroup === sourceGroup.id) el.dataset.available = "";
+        if (el.dataset.featureId && !groupDropError(doc, press.id, el.dataset.featureId)) el.dataset.canGroup = "";
+      }
       start();
       track.setPointerCapture(e.pointerId);
       track.dataset.dragging = "";
@@ -121,13 +164,14 @@ export function useTimelineDrag(
       x = e.clientX;
       y = e.clientY;
       aim();
-      const id = press.id,
-        destination = gap ? index : -1,
-        error = reason;
-      if (stop() && destination >= 0) {
-        if (!error) move(id, destination);
-        else if (error !== "Already here") blocked(error);
-      }
+      const id = press.id;
+      const targeted = Boolean(gap);
+      if (!stop() || !targeted) return;
+      if (reason) {
+        if (reason !== "Already here") blocked(reason);
+      } else if (action === "group") group(id, targetId);
+      else if (action === "lift") liftOut(id);
+      else move(id, index);
     }
     function click(e: MouseEvent) {
       if (ignoreClick && e.detail !== 0) {

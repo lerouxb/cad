@@ -878,7 +878,7 @@ follow-the-merge recovery depend on stable body identity.
       (not become a second body); detecting that reliably needs the multi-body/Combine
       work because OCCT can return a touching fuse as a compound.
 - [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)
-- [ ] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
+- [x] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
       always allowed (if the cursor is inside, it moves to the end with no active step,
       as on a background click). A drawing dropped onto an adjacent step groups it.

@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -8,6 +7,8 @@ import {
   useState,
 } from "react";
 import { FeatureDrawing } from "./FeatureDrawing";
+import { TimelineContents } from "./TimelineContents";
+import { disbandGroup, groupSteps, liftFromGroup, renameGroup } from "../core/doc/groups";
 import { TimelinePanel } from "./TimelinePanel";
 import { useTimelineDrag } from "./useTimelineDrag";
 import { copyDocument, createBlankDocument } from "../core/doc/create";
@@ -939,10 +940,11 @@ export function App() {
   const [supportFaceFlipped, setSupportFaceFlipped] = useState(false);
   const [creationAnchorId, setCreationAnchorId] = useState<string | null>(null);
   const [creationAtStart, setCreationAtStart] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState(new Set<string>());
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "insert" | "actions" | "delete";
+    kind: "insert" | "actions" | "delete" | "group";
     trigger: HTMLButtonElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -4012,10 +4014,19 @@ export function App() {
     setSelection([]);
   };
 
+  const editGroups = (change: (doc: Doc) => Doc): void => {
+    const current = getState();
+    const next = change(current.doc);
+    if (next !== current.doc) commit({ ...current, doc: next });
+    setHistoryNotice(null);
+  };
+
   const cancelTimelineDrag = useTimelineDrag(
     timelineTrackRef,
     doc,
     handleMoveFeature,
+    (id, target) => editGroups(part => groupSteps(part, id, target)),
+    id => editGroups(part => liftFromGroup(part, id)),
     () => setTimelineMenu(null),
     setHistoryNotice,
   );
@@ -6353,6 +6364,7 @@ export function App() {
 
   /** Development reset: keep the file identity, remove every history step. */
   const clearDocument = (): void => {
+    setCollapsedGroups(new Set());
     endMeasure();
     const current = getState();
     const next: Doc = { ...current.doc, features: [], groups: [] };
@@ -6399,6 +6411,7 @@ export function App() {
   );
 
   const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
+    setCollapsedGroups(new Set());
     endMeasure();
     setExampleMenuOpen(false);
     setFileMenuOpen(false);
@@ -6457,6 +6470,7 @@ export function App() {
   };
 
   const openDocument = (next: Doc): void => {
+    setCollapsedGroups(new Set());
     endMeasure();
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
@@ -8856,8 +8870,19 @@ export function App() {
           }}
         >
           <div className="timeline-track" ref={timelineTrackRef} tabIndex={-1}>
-            {gapButton(0)}
-            {doc.features.map((feature, index) => {
+            <TimelineContents doc={doc} gap={gapButton} collapsed={collapsedGroups}
+              onEdit={(group, trigger) => setTimelineMenu({ kind: "group", anchorId: group.id, atStart: false, trigger })}
+              onFold={group => {
+                setTimelineMenu(null);
+                const next = new Set(collapsedGroups);
+                if (next.has(group.id)) next.delete(group.id);
+                else {
+                  next.add(group.id);
+                  if (activeFeatureId && group.members.includes(activeFeatureId)) clearActiveFeature(false);
+                }
+                setCollapsedGroups(next);
+              }}>
+            {(feature, index) => {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
@@ -8902,7 +8927,6 @@ export function App() {
                     : `feature-${feature.id}`;
               const output = featureTimelineOutput(feature);
               return (
-                <Fragment key={feature.id}>
                   <div
                     className={`timeline-item${feature.id === activeFeature?.id ? " is-active" : ""}${statusClass}${hiddenClass}`}
                     role="button"
@@ -9092,10 +9116,9 @@ export function App() {
                             ))}
                     </span>
                   </div>
-                  {gapButton(index + 1, feature)}
-                </Fragment>
               );
-            })}
+            }}
+            </TimelineContents>
           </div>
 
           {timelineMenu && (
@@ -9105,10 +9128,27 @@ export function App() {
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
-                  : `Actions for ${menuFeature?.name ?? "step"}`
+                  : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
               }
             >
-              {timelineMenu.kind === "insert" ? (
+              {timelineMenu.kind === "group" ? (
+                <form key={timelineMenu.anchorId} onSubmit={event => {
+                  event.preventDefault();
+                  const name = new FormData(event.currentTarget).get("name");
+                  if (typeof name !== "string" || !name.trim()) return;
+                  editGroups(part => renameGroup(part, timelineMenu.anchorId!, name));
+                  closeTimelineMenu();
+                }}>
+                  <label>Group name <input name="name" required aria-label="Group name"
+                    defaultValue={doc.groups?.find(g => g.id === timelineMenu.anchorId)?.name} /></label>
+                  <button type="submit" className="grid-option">Rename</button>
+                  <button type="button" className="grid-option" onClick={() => {
+                    editGroups(part => disbandGroup(part, timelineMenu.anchorId!));
+                    setTimelineMenu(null);
+                    setHistoryNotice("Group disbanded. Undo restores it.");
+                  }}>Disband group</button>
+                </form>
+              ) : timelineMenu.kind === "insert" ? (
                 <>
                   <div className="insert-menu-head" data-testid="insert-menu-head">
                     {timelineMenu.atStart
