@@ -258,7 +258,7 @@ export class Viewport {
   private selectedPick: BodyPick | null = null;
   private edgePicks: BodyPick[] = [];
   private facePicks: BodyPick[] = [];
-  private pickFilter: ModelPickFilter = "all";
+  private pickFilter: ModelPickFilter | "support" = "all";
   private pickTool: ModelPickTool = "select";
   private marquee: {
     tool: "box" | "lasso";
@@ -1610,7 +1610,7 @@ export class Viewport {
   }
 
   /** Change what the cursor may pick; the current selection is untouched. */
-  setPickFilter(filter: ModelPickFilter): void {
+  setPickFilter(filter: ModelPickFilter | "support"): void {
     if (this.pickFilter === filter) return;
     this.pickFilter = filter;
     // The previous hover may be a kind the new filter excludes.
@@ -1839,7 +1839,7 @@ export class Viewport {
     } else if (this.pickFilter === "faces") {
       if (facePickValue) hits.push(facePickValue);
     } else {
-      if (edgePickValue) hits.push(edgePickValue);
+      if (this.pickFilter !== "support" && edgePickValue) hits.push(edgePickValue);
       if (datumPickValue) hits.push(datumPickValue);
       if (facePickValue) hits.push(facePickValue);
     }

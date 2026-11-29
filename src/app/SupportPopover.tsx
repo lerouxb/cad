@@ -1,4 +1,5 @@
 import type { WorldPlane } from "../core/doc/types";
+import { InputRow } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface SupportPopoverProps {
@@ -6,6 +7,8 @@ interface SupportPopoverProps {
   onMove: (position: PopoverPosition) => void;
   onCancel: () => void;
   onApply: () => void;
+  picking: boolean;
+  onTogglePick: () => void;
   /** A current body-face pick, used as the sketch support when planar. */
   faceLabel?: string;
   /** Surface type + area for the selected face row. */
@@ -20,7 +23,7 @@ interface SupportPopoverProps {
   /** Existing datum planes, selectable as a support. */
   datums?: ReadonlyArray<{ id: string; name: string; detail?: string }>;
   datumId?: string | null;
-  onDatum?: (id: string | null) => void;
+  onDatum: (id: string) => void;
 }
 
 /**
@@ -32,6 +35,8 @@ export function SupportPopover({
   onMove,
   onCancel,
   onApply,
+  picking,
+  onTogglePick,
   faceLabel,
   faceDetail,
   faceSupported = false,
@@ -45,11 +50,20 @@ export function SupportPopover({
 }: SupportPopoverProps) {
   const face = Boolean(faceLabel);
   const datum = datums.find((candidate) => candidate.id === datumId) ?? null;
-  const hint = face
-    ? faceSupported
-      ? "sketch on the selected planar face"
-      : "this face is curved; cancel and pick a world plane"
-    : "pick a world plane or an existing datum plane";
+  let value: string = plane;
+  let summary = `world plane · ${plane}`;
+  if (faceLabel) {
+    value = [faceLabel, faceDetail].filter(Boolean).join(" · ");
+    summary = faceSupported
+      ? `planar face · ${faceFlipped ? "flipped" : "outward"}`
+      : "curved face";
+  } else if (datum) {
+    value = [datum.name, datum.detail].filter(Boolean).join(" · ");
+    summary = `datum plane · ${datum.name}`;
+  }
+  const hint = face && !faceSupported
+    ? "A sketch needs a flat surface. Pick a planar face or a plane."
+    : picking ? "Click a planar face on the model or choose a plane here." : undefined;
   return (
     <StagePopover
       kicker="new feature"
@@ -58,13 +72,7 @@ export function SupportPopover({
       position={position}
       onMove={onMove}
       hint={hint}
-      summary={
-        face
-          ? `planar face · ${faceFlipped ? "flipped" : "outward"}`
-          : datum
-            ? `datum plane · ${datum.name}`
-            : `world plane · ${plane}`
-      }
+      summary={summary}
       cancel={{ label: "cancel", onClick: onCancel, testId: "support-cancel" }}
       primary={{
         label: "sketch",
@@ -73,64 +81,54 @@ export function SupportPopover({
         disabled: face && !faceSupported,
       }}
     >
-      {faceLabel ? (
+      <InputRow
+        label="support"
+        value={value}
+        valueTestId="support-value"
+        action={{
+          label: picking ? "done" : "pick",
+          onClick: onTogglePick,
+          active: picking,
+          testId: "support-pick",
+        }}
+      />
+      {faceSupported && onFlipFace && (
+        <InputRow
+          label="side"
+          value={faceFlipped ? "flipped" : "outward"}
+          action={{ label: "flip side", onClick: onFlipFace, testId: "flip-face" }}
+        />
+      )}
+      {picking && (
         <div className="feature-row">
-          <span className="detail-key">selected face</span>
-          <span className="detail-value">
-            {faceLabel}
-            {faceDetail ? ` · ${faceDetail}` : ""}
-          </span>
-          {onFlipFace ? (
-            <button
-              className={`text-action${faceFlipped ? " is-primary" : ""}`}
-              type="button"
-              onClick={onFlipFace}
-              aria-pressed={faceFlipped}
-              data-testid="flip-face"
-            >
-              {faceFlipped ? "flipped" : "flip side"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="feature-row">
-        <span className="detail-key">support</span>
-        <span className="seg" role="group" aria-label="Sketch support">
-          {face ? (
-            <button
-              className="is-selected"
-              type="button"
-              disabled={!faceSupported}
-            >
-              face
-            </button>
-          ) : (
-            (["XY", "XZ", "YZ"] as const).map((candidate) => (
+          <span className="detail-key">world plane</span>
+          <span className="seg" role="group" aria-label="World planes">
+            {(["XY", "XZ", "YZ"] as const).map((candidate) => (
               <button
                 key={candidate}
-                className={candidate === plane ? "is-selected" : undefined}
+                className={!face && !datum && candidate === plane ? "is-selected" : undefined}
                 type="button"
                 onClick={() => onPlane(candidate)}
-                aria-pressed={candidate === plane}
+                aria-pressed={!face && !datum && candidate === plane}
                 data-testid={`support-${candidate.toLowerCase()}`}
               >
                 {candidate}
               </button>
-            ))
-          )}
-        </span>
-      </div>
-      {!face && datums.length > 0 && onDatum ? (
+            ))}
+          </span>
+        </div>
+      )}
+      {picking && datums.length > 0 && (
         <label className="feature-row">
           <span className="detail-key">datum</span>
           <select
             className="detail-select"
             value={datumId ?? ""}
-            onChange={(event) => onDatum(event.target.value || null)}
+            onChange={(event) => onDatum(event.target.value)}
             aria-label="Datum plane support"
             data-testid="support-datum"
           >
-            <option value="">none</option>
+            <option value="" disabled>choose a datum</option>
             {datums.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.name}
@@ -139,7 +137,7 @@ export function SupportPopover({
             ))}
           </select>
         </label>
-      ) : null}
+      )}
     </StagePopover>
   );
 }

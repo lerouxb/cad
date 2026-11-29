@@ -33,8 +33,8 @@ export async function openInsert(
 /** Start a sketch on the currently selected face and check its projection. */
 export async function sketchOnPickedFace(page: Page): Promise<void> {
   await openInsert(page, "sketch");
-  await expect(page.getByTestId("support-popover")).toContainText(
-    "selected face",
+  await expect(page.getByTestId("support-value")).toContainText(
+    "planar",
   );
   await expect(page.getByTestId("support-popover")).toContainText(
     "planar face",

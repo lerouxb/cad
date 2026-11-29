@@ -916,6 +916,7 @@ export function App() {
       (activeFeature?.type === "extrude" ||
         activeFeature?.type === "revolve"));
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportPicking, setSupportPicking] = useState(false);
   const [supportPlane, setSupportPlane] = useState<WorldPlane>("XY");
   const [supportDatumId, setSupportDatumId] = useState<string | null>(null);
   const [supportFaceFlipped, setSupportFaceFlipped] = useState(false);
@@ -3131,6 +3132,21 @@ export function App() {
   ): void => {
     // A filtered-out hit is not a background click: keep the selection.
     if (info?.blocked) return;
+    if (supportOpen) {
+      if (supportPicking && pick?.kind === "face" && pick.ref && sourceKnown(pick.ref.source)) {
+        setBodyPick(pick);
+        setSupportDatumId(null);
+        setSupportFaceFlipped(false);
+        setSupportPicking(!frameFromHint(pick.ref.hint));
+      } else if (supportPicking && pick?.kind === "datum" && pick.datumId) {
+        setBodyPick(pick);
+        setSupportDatumId(pick.datumId);
+        setSupportPicking(false);
+      } else {
+        viewportRef.current?.setPickedFace(bodyPick);
+      }
+      return;
+    }
     // An extrude/revolve preview owns the canvas. Ordinary face/edge picking
     // is suspended until the form closes (DRAFT_VIEW D10).
     if (
@@ -3390,6 +3406,7 @@ export function App() {
     picks: readonly BodyPick[],
     additive: boolean,
   ): void => {
+    if (supportOpen) return;
     // An extrude/revolve preview owns the canvas; a marquee is not a pick
     // surface (DRAFT_VIEW D10). The tool row is disabled, but a stale armed
     // tool can still deliver one.
@@ -4082,6 +4099,14 @@ export function App() {
     });
   };
 
+  const chooseSupportPlane = (datumId: string | null): void => {
+    setSupportDatumId(datumId);
+    setBodyPick(null);
+    viewportRef.current?.clearPick();
+    setSupportFaceFlipped(false);
+    setSupportPicking(false);
+  };
+
   const openInsertSketch = (
     anchorId: string | null,
     atStart = false,
@@ -4099,6 +4124,11 @@ export function App() {
     // a shell input, not a support choice; its popover would overlap this one.
     setFaceSelection([]);
     viewportRef.current?.setFaceSelection([]);
+    setEdgeSelection([]);
+    viewportRef.current?.setEdgeSelection([]);
+    setSelectOther(null);
+    setModelTool("select");
+    setSupportPicking(false);
     setSupportOpen(true);
     setFileMenuOpen(false);
     setTimelineMenu(null);
@@ -5553,8 +5583,8 @@ export function App() {
   }, [measureOpen, measureTargets, activeCacheKey]);
 
   useEffect(() => {
-    viewportRef.current?.setPickFilter(modelFilter);
-  }, [modelFilter]);
+    viewportRef.current?.setPickFilter(supportOpen ? "support" : modelFilter);
+  }, [modelFilter, supportOpen]);
 
   useEffect(() => {
     viewportRef.current?.setPickTool(modelTool);
@@ -6668,6 +6698,10 @@ export function App() {
           return;
         }
         if (supportOpen) {
+          if (supportPicking) {
+            setSupportPicking(false);
+            return;
+          }
           setSupportOpen(false);
           setCreationAnchorId(null);
           setCreationAtStart(false);
@@ -7211,7 +7245,8 @@ export function App() {
             };
       return datumDefinitionFrame(definition);
     }
-    if (supportFace && supportFaceFrame) {
+    if (supportFace) {
+      if (!supportFaceFrame) return null;
       return supportFaceFlipped
         ? flipFrame(supportFaceFrame)
         : supportFaceFrame;
@@ -7748,14 +7783,15 @@ export function App() {
               <ToolOptionsRow
                 kicker="filter"
                 options={["all", "edges", "faces"]}
-                value={modelFilter}
+                value={supportOpen ? "all" : modelFilter}
                 onChange={(value) => {
                   setModelFilter(value as ModelPickFilter);
                   setSelectOther(null);
                 }}
-                note={selectionFilterNote(modelFilter)}
+                note={supportOpen ? "sketch support" : selectionFilterNote(modelFilter)}
                 testPrefix="model-filter"
                 disabled={
+                  supportOpen ||
                   draftStageOpen ||
                   blendDraft !== null ||
                   shellDraft !== null ||
@@ -8386,6 +8422,8 @@ export function App() {
               onApply={() => {
                 if (handleNewSketch()) setSupportOpen(false);
               }}
+              picking={supportPicking}
+              onTogglePick={() => setSupportPicking((picking) => !picking)}
               faceLabel={supportFace?.role}
               faceDetail={
                 supportFace
@@ -8400,7 +8438,7 @@ export function App() {
               plane={supportPlane}
               onPlane={(plane) => {
                 setSupportPlane(plane);
-                setSupportDatumId(null);
+                chooseSupportPlane(null);
               }}
               datums={datumPlaneFeatures(buildDoc).map((feature) => ({
                 id: feature.id,
@@ -8408,7 +8446,7 @@ export function App() {
                 detail: datumDefinitionLabel(feature.definition),
               }))}
               datumId={supportDatumId}
-              onDatum={setSupportDatumId}
+              onDatum={chooseSupportPlane}
               faceFlipped={supportFaceFlipped}
               onFlipFace={() => setSupportFaceFlipped((flipped) => !flipped)}
             />

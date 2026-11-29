@@ -236,7 +236,7 @@ The form reads top to bottom in one order:
 | --- | --- | --- | --- |
 | O1 | Should an empty model click clear the face/edge set and keep the form, like profiles, or cancel the form? | Follow MODES D8: cancel the form. The profile exception is D7. | Implemented (2026-11-10): project/blend/shell/offset cancel on an empty model click |
 | O2 | Is a profile list row identified by area or by boundary count? | Area (`Profile 1 · 2,400 mm²`); fall back to bounds when area is meaningless. | Implemented: area, via `formatArea` |
-| O3 | Should a one-candidate axis use `pick` or a single chip? | Always the row + `pick`; the candidate mode is the list. | Revolve axis shipped. New-sketch support uses the same row by decision on 2026-11-29. |
+| O3 | Should a one-candidate axis use `pick` or a single chip? | Always the row + `pick`; the candidate mode is the list. | Implemented for revolve axes and new-sketch support. |
 
 ## 10. Current implementation and gap
 
@@ -262,6 +262,8 @@ Implemented (2026-11-10):
   `reselect` arms that row for one replacement from the model. Escape leaves the
   pick first. Footer Cancel restores every original opening and the wall thickness.
 - A deleted revolve axis is shown as `lost · line removed`; `pick` reselects it.
+- New sketches use the support row in §5. Pick exposes world planes and named
+  datums and arms the model for a face or datum. The preview follows the row.
 - The selection study has the fillet/chamfer/shell form card.
 
 Still open:
@@ -270,7 +272,6 @@ Still open:
   edit surfaces the kernel error and can be removed or re-picked, but there is no
   explicit per-row lost marker with `reselect` / `revert` for offset or
   blend. The revolve axis has the lost label and a reselect.
-- Bring the new-sketch form into line with the support row in §5.
 - **Profile row detail** is area for every region; a bounds fallback for a
   degenerate/meaningless area is still open (O2).
 The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and

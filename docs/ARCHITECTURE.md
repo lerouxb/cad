@@ -872,8 +872,7 @@ the honest map, so nobody assumes a layer exists because it is described above.
 
 Known shortcuts, all scheduled: existing extrude features with an empty region list still
 resolve to the largest material region for legacy documents, while new extrude drafts
-require an explicit profile; support-list detail copy and through-3-point planes are not
-implemented yet (M4/M6). Sketches on planar faces, live projected boundaries, offset/
+require an explicit profile. Through-3-point planes depend on M6 datum points. Sketches on planar faces, live projected boundaries, offset/
 midplane datum features, datum picking, live face-base datum resolution, lost-support
 recovery, flipped normals, `resolveRef` exact/geometric fallback and support preview are
 in. Unsupported geometry and kernel features are

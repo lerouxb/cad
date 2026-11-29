@@ -15,6 +15,7 @@ import {
   pickSideFace,
   pickRightFace,
   findDatumHover,
+  modelScreenPoint,
   fitView,
 } from "./support/model";
 import {
@@ -23,7 +24,7 @@ import {
   sketchBossOnPickedFace,
 } from "./support/workflow";
 import { createExampleDocument } from "../src/core/doc/example";
-import { exampleBounds, examplePlateVolume } from "../src/core/doc/exampleMetrics";
+import { EXAMPLE_PLATE, exampleBounds, examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import { addSketchFeature } from "../src/core/doc/selectors";
 import type { ExtrudeFeature } from "../src/core/doc/types";
 
@@ -63,6 +64,34 @@ test("creates a sketch on a planar face and extrudes from it", async ({
 });
 
 
+test("changes support between the model and the picker without creating a step until confirmed", async ({
+  app: page,
+}) => {
+  await fitView(page);
+  await openInsert(page, "sketch");
+  const stepCount = await page.locator(".timeline-item").count();
+  const row = page.getByTestId("support-value");
+  const pick = page.getByTestId("support-pick");
+  await expect(row).toHaveText("XY");
+  await expect(page.getByTestId("support-xz")).toHaveCount(0);
+  await pick.click();
+  const top = await modelScreenPoint(page, [EXAMPLE_PLATE.width / 4, 0, EXAMPLE_PLATE.thickness]);
+  await page.mouse.click(top.x, top.y);
+  await expect(row).toContainText("planar");
+  await expect(pick).toHaveText("pick");
+  await pick.click();
+  await page.getByTestId("support-xz").click();
+  await expect(row).toHaveText("XZ");
+  await expect(page.getByTestId("flip-face")).toHaveCount(0);
+  await pick.click();
+  await page.keyboard.press("Escape");
+  await expect(row).toHaveText("XZ");
+  await expect(pick).toHaveText("pick");
+  await page.keyboard.press("Escape");
+  await expect(row).toHaveCount(0);
+  await expect(page.locator(".timeline-item")).toHaveCount(stepCount);
+});
+
 test("creates a sketch on the XZ world plane and joins an extrude", async ({
   app: page,
 }) => {
@@ -72,6 +101,7 @@ test("creates a sketch on the XZ world plane and joins an extrude", async ({
   const viewport = page.locator("canvas.viewport-canvas");
   await expect(viewport).toHaveAttribute("data-support-preview", "on");
   await expect(viewport).toHaveAttribute("data-body-dimmed", "on");
+  await page.getByTestId("support-pick").click();
   await page.getByTestId("support-xz").click();
   await expect(page.getByTestId("support-popover")).toContainText(
     "world plane · XZ",
@@ -126,6 +156,7 @@ test("creates an offset datum plane and sketches on it", async ({
   );
 
   await openInsert(page, "sketch");
+  await page.getByTestId("support-pick").click();
   await expect(
     page
       .getByTestId("support-datum")
@@ -266,6 +297,7 @@ test("datum planes based on a face follow source body edits", async ({
   await page.getByTestId("datum-apply").click();
 
   await openInsert(page, "sketch");
+  await page.getByTestId("support-pick").click();
   await page.getByTestId("support-datum").selectOption({
     label: "Plane 2 · offset 0 mm",
   });
@@ -553,6 +585,7 @@ test("hides a datum plane without suppressing it", async ({ app: page }) => {
 
   // It is still a usable support while hidden.
   await openInsert(page, "sketch");
+  await page.getByTestId("support-pick").click();
   await expect(page.getByTestId("support-datum")).toContainText("Plane 2");
   await page.getByTestId("support-cancel").click();
 

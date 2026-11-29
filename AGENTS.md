@@ -80,8 +80,7 @@ is an editable sketcher driving an exact solid:
   face-backed datums follow source body edits, lost face support is visible with
   reselect/revert, face sketches can flip sides while keeping that side stable, and the
   support picker previews the chosen plane on a dimmed body, and datum-plane drafts
-  preview their candidate frame live. M4's core flow is in; only support-list detail copy
-  and through-3-point planes remain. The default part is hand-authored
+  preview their candidate frame live. M4's core flow is in. Through-3-point planes depend on M6 datum points. The default part is hand-authored
   (`core/sketch/demo.ts` + `core/doc/example.ts`, including a suppressed center-pin
   extrude from the same sketch, a suppressed mounting-holes cut, a suppressed four-edge
   "Rounded plate" fillet and an alternative suppressed "Beveled plate" chamfer so the
@@ -99,7 +98,7 @@ is an editable sketcher driving an exact solid:
   `updateRoles`. Free 3D sketches, splines/text/images and drawing exports are out of
   scope.
 
-Next: **M5** (or M4's remaining support-list detail copy first): shell/Offset Faces,
+Next: **M5**: shell/Offset Faces,
 selection filters and the tool options row, section analysis and export;
 through-3-point planes wait for M6 datum axes/points. Then **M6.0** (re-editable sketch
 pattern/mirror/offset, ADR-0004). Read `docs/PLAN.md`; it is the source of truth

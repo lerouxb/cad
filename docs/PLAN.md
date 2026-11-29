@@ -444,13 +444,12 @@ with face sketches.
       the M8 design pass.
 - [x] Datum-plane drafts preview the candidate plane in the model view (updated live from
       type/base/distance) while the body is dimmed.
-- [x] Sketch-support picker: a preselected planar face, world-plane chips or a datum
-      dropdown. A selected support previews its plane on a dimmed body. Lost references
+- [x] The chosen sketch support previews its plane on a dimmed body. Lost references
       surface recovery actions.
 - [x] Tried XZ, the named Midplane, and a planar plate face on one part. Use one
       support row with Pick. Choose a face in the model or a world plane or named
       datum in the picker. Preview the chosen support and create the step on Sketch.
-- [ ] Implement the approved support row and its two-level Escape behavior (PICKS §5).
+- [x] The support row implements Pick, face flip and two-level Escape (PICKS §5).
 - [x] Datum/world sketches project the rendered prefix body's B-rep edges into the sketch
       frame as faint fixed reference lines, so a plane sketch has a spatial reference to
       the body that exists at that step. Face sketches keep their supporting boundary.
@@ -535,8 +534,7 @@ with face sketches.
       face. A base-height edit keeps the flipped frame stable.
 - [x] **Resolve/preview slice landed:** `resolveRef` exact + geometric fallback on the
       source prefix, and the support picker previews the chosen plane while dimming the
-      body. M4's core flow is in; support-list detail copy and through-3-point planes
-      remain.
+      body. Through-3-point planes depend on M6 datum points.
 
 **Done when:** sketch on an offset plane in empty space; sketch on a midplane between two
 faces; change the offset or the base plate height and every dependent sketch/feature

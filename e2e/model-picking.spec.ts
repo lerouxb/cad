@@ -329,11 +329,10 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   });
   expect(typeof ref.source).toBe("string");
 
-  // Face support is M4; + sketch acknowledges the picked face but still asks
-  // for a world plane instead of silently ignoring it.
+  // Opening the form seeds its support row with the selected face.
   await openInsert(page, "sketch");
-  await expect(page.getByTestId("support-popover")).toContainText(
-    "selected face",
+  await expect(page.getByTestId("support-value")).toContainText(
+    "planar",
   );
   await page.getByTestId("support-cancel").click();
 
