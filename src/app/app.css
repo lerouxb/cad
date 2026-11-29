@@ -1706,9 +1706,11 @@ body {
 .timeline-item {
   position: relative;
   display: grid;
-  flex: 0 0 148px;
-  width: 148px;
-  min-width: 0;
+  flex: none;
+  width: max-content;
+  min-width: 116px;
+  max-width: min(216px, 80vw);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 34px 13px 21px 15px 19px;
   justify-items: start;
   align-items: center;
@@ -1955,7 +1957,7 @@ body {
   position: absolute;
   right: 2px;
   top: 5px;
-  width: 85px;
+  width: 65px;
   height: 30px;
   display: grid;
   align-items: center;
@@ -3824,3 +3826,42 @@ body {
 .group-lift[data-drop="legal"], .group-stack[data-drop="legal"] { background: var(--marker); }
 .timeline-item[data-drop="legal"] .step-name { box-shadow: inset 0 -3px var(--marker); }
 .timeline-item[data-can-group] .step-drawing { outline: 1px dashed var(--rule-strong); }
+
+/* The title and output size the step. Its summary uses the space already
+   available, so contextual shortcuts never move neighbouring drawings. */
+.step-summary {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  contain: inline-size;
+}
+.step-summary .tree-meta { flex: 1; }
+.step-summary .step-output-action {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 17px;
+  padding: 0;
+}
+.step-output-action svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.timeline-item .step-bodies { align-items: center; }
+.step-bodies .body-chip {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: visible;
+}
+.chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip-eye { flex: none; align-self: center; }

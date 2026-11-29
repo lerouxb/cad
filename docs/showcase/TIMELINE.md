@@ -145,7 +145,7 @@ shows its orientation and supporting planes. A built solid step shows an oblique
 hidden-line drawing of the body at that point in history. The app requests the
 drawing after the model preview and reuses it when later steps pause. A step
 without a built solid uses its operation symbol.
-Reserve the same drawing, name, and output space in every focus state.
+The title and output label determine step width. Short labels stay compact and longer names can grow up to a cap. At the cap the text truncates and the eye stays reachable. Contextual shortcuts share the summary row and do not widen the step.
 Selecting a step moves history to that step. Its drawing, neighbours and
 insert gaps keep their positions when the editor opens or later steps pause.
 
@@ -190,7 +190,7 @@ step menu. Further uses of the lower line remain open.
 
 ## Chip anatomy
 
-- The chip's contents are **inline**, not flex, so the type dot can use
+- The op, dot and name sit inline inside the label. The eye has its own space beside the label. The type dot uses
   `vertical-align: middle` — which by definition aligns the dot's midpoint to the
   baseline plus half the parent's x-height. That is correct for whatever monospace
   the viewer has; **do not replace it with a tuned `top` offset** (that was tried
@@ -204,6 +204,7 @@ The app implements the single-body drawing strip, discrete history cursor, pause
 steps, output labels, pencil-arrow insert menus and background deselection. Lift a
 drawing to reorder. A blocked drop names the dependency. The step menu offers
 suppression and a named cascade-delete preview. Undo restores deletions and moves.
+The sketch and datum eyes control their own output. All references to the current body share the creator’s visibility. Hiding an output leaves the history cursor and solid geometry intact.
 Groups support adjacent-step drops, Lift out, disclosure and anchored rename/disband.
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
 Stable multi-body identities remain in [M6](../PLAN.md#timeline-bodies-and-groups).

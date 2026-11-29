@@ -208,6 +208,16 @@ describe("ordered rebuild", () => {
     expect(recovered.features.at(-1)?.status).toBe("ok");
   });
 
+  it("reuses sketch and solid geometry when their visibility changes", () => {
+    const { deps } = countingDeps();
+    const doc = exampleDoc();
+    const cache = new RebuildCache();
+    rebuildDocument(doc, { cache }, deps);
+    const hidden = doc.features.map(f => f.type === "sketch" ? { ...f, hidden: true } : { ...f, bodyHidden: true });
+    const result = rebuildDocument({ ...doc, features: hidden }, { cache }, deps);
+    expect(result.features.every(f => f.cached)).toBe(true);
+  });
+
   it("keeps the datum cache when only visibility changes", () => {
     const { deps } = countingDeps();
     const doc = exampleDoc();

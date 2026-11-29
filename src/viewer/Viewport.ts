@@ -311,6 +311,7 @@ export class Viewport {
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(110, -150, 95);
     this.canvas.dataset.cameraFov = String(this.camera.fov);
+    this.canvas.dataset.bodyVisible = "true";
     this.canvas.dataset.cameraUp = "0,0,1";
     this.canvas.dataset.extrudeHandle = "off";
     this.canvas.dataset.extrudeHandleHeight = "";
@@ -396,11 +397,17 @@ export class Viewport {
     this.dirty = true;
   }
 
-  /**
-   * Show the active extrude's source sketch on its plane. Lines are drawn over
-   * the body (depthTest false), like Fusion's sketch preview, so the sketch
-   * plane and the one-sided/symmetric direction are readable.
-   */
+  setBodyVisible(visible: boolean): void {
+    this.canvas.dataset.bodyVisible = String(visible);
+    for (const layer of [this.body, this.featureGroup, this.edgeSelectionGroup, this.faceSelectionGroup,
+      this.ghostGroup, this.offsetHintGroup, this.diffGroup]) layer.visible = visible;
+    if (!visible) {
+      this.setHover(null);
+      this.clearPick();
+    }
+    this.dirty = true;
+  }
+
   setVisibleSketches(sketches: readonly SketchOverlayData[], pickable: boolean): void {
     this.visibleSketches = sketches;
     this.modelProfilesPickable = pickable;
@@ -409,6 +416,11 @@ export class Viewport {
     this.dirty = true;
   }
 
+  /**
+   * Show the active extrude's source sketch on its plane. Lines are drawn over
+   * the body (depthTest false), like Fusion's sketch preview, so the sketch
+   * plane and the one-sided/symmetric direction are readable.
+   */
   setSketchOverlay(overlay: SketchOverlayData | null): void {
     if (this.disposed) return;
     this.sketchOverlay = overlay;
@@ -1794,14 +1806,14 @@ export class Viewport {
     const threshold = Math.max(0.35, pixelSize * 8);
     this.raycaster.params.Line.threshold = threshold;
 
-    const faceHit = this.solid ? this.raycaster.intersectObject(this.solid, false)[0] : null;
+    const faceHit = this.body.visible && this.solid ? this.raycaster.intersectObject(this.solid, false)[0] : null;
     const datumHit =
       this.raycaster.intersectObjects(this.datums.children, false)[0] ?? null;
     // Several edges can be inside the ray's line threshold at a corner. Pick
     // the one visually nearest the cursor, with the stable ref key as the
     // tie-break, so the same pixel always resolves to the same edge instead of
     // depending on ray-distance ordering (hover and click must agree).
-    const edgeHits = (this.edges ? this.raycaster.intersectObject(this.edges, false) : [])
+    const edgeHits = (this.body.visible && this.edges ? this.raycaster.intersectObject(this.edges, false) : [])
       .filter((hit) => !faceHit || hit.distance <= faceHit.distance + threshold)
       .map((hit) => {
         const group = edgeGroupForVertex(
@@ -1955,7 +1967,7 @@ export class Viewport {
   private marqueeResult(): { picks: BodyPick[]; additive: boolean } {
     const marquee = this.marquee;
     const none = { picks: [], additive: marquee?.additive ?? false };
-    if (!marquee || !this.mesh || !this.edges) return none;
+    if (!marquee || !this.body.visible || !this.mesh || !this.edges) return none;
     const rect = this.canvas.getBoundingClientRect();
     const points = marquee.points;
     if (marquee.tool === "box") {
@@ -2150,7 +2162,7 @@ export class Viewport {
     pick: BodyPick,
     selected: boolean,
   ): void {
-    if (pick.kind === "profile") return;
+    if (pick.kind === "profile" || (!this.body.visible && pick.kind !== "datum")) return;
     if (pick.kind === "datum") {
       const datum = pick.datumId ? this.datumByFeature.get(pick.datumId) : null;
       if (!datum) return;

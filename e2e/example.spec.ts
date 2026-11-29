@@ -16,6 +16,7 @@ import {
   clickGapAfterActive,
   createSketch,
 } from "./support/workflow";
+import { fitView, modelScreenPoint } from "./support/model";
 import { exampleBounds, examplePlateVolume, exampleSolidPlateVolume } from "../src/core/doc/exampleMetrics";
 
 test.beforeEach(async ({ app: page }) => {
@@ -969,4 +970,76 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   await expect(group).toHaveCount(0);
   await page.getByTestId("undo").click();
   await expect(group.locator(".timeline-item")).toHaveCount(2);
+});
+
+test("sizes the bishop timeline to its labels and keeps the eye reachable", async ({ app: page }) => {
+  await loadExample(page, "mitre-bishop");
+  const notch = page.locator('[data-feature-type="sketch"]').filter({ hasText: "Diagonal notch" });
+  const first = page.getByTestId("timeline-sketch");
+  const measure = async (step: typeof first) => {
+    await step.scrollIntoViewIfNeeded();
+    return step.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const label = el.querySelector(".chip-label")!;
+      const eye = el.querySelector(".chip-eye")!;
+      const box = eye.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return { width: rect.width, height: rect.height, truncated: label.scrollWidth > label.clientWidth + 1,
+        eyeReachable: eye.contains(hit) };
+    });
+  };
+  const short = await measure(notch);
+  expect(short.width).toBeLessThan(145);
+  expect(short.truncated).toBe(false);
+  const longer = await measure(first);
+  expect(longer.width).toBeGreaterThan(short.width);
+  expect(longer.truncated).toBe(false);
+  await first.locator(".step-drawing").click();
+  expect(await measure(first)).toEqual(longer);
+  expect(longer.eyeReachable).toBe(true);
+  await first.getByRole("button", { name: "Hide sketch" }).click();
+  await expect(first.getByRole("button", { name: "Show sketch" })).toBeVisible();
+  await first.locator(".step-name").dblclick();
+  await page.getByTestId("feature-rename").fill("A deliberately long sketch name that overflows the timeline");
+  await page.getByTestId("feature-rename").press("Enter");
+  const longest = await measure(first);
+  expect(longest.truncated).toBe(true);
+  expect(longest.width).toBeLessThanOrEqual(216);
+  expect(longest.eyeReachable).toBe(true);
+  await first.getByRole("button", { name: "Show sketch" }).click();
+  await expect(first.getByRole("button", { name: "Hide sketch" })).toBeVisible();
+});
+
+test("body chip visibility follows the body across its history and survives opening the file", async ({ app: page }) => {
+  const timeline = page.getByTestId("timeline");
+  const creator = page.getByTestId("timeline-extrude").getByTestId("toggle-body-visibility");
+  const reference = page.locator('[data-feature-type="fillet"]').first().getByTestId("toggle-body-visibility");
+  const canvas = page.locator("canvas.viewport-canvas");
+  await reference.click();
+  await expect(canvas).toHaveAttribute("data-body-visible", "false");
+  await expect(creator).toHaveAccessibleName("Show body");
+  await expect(timeline).toHaveAttribute("data-active-feature", "");
+  await expect(page.getByTestId("timeline-sketch").getByRole("button", { name: "Hide sketch" })).toBeVisible();
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
+  // With the solid hidden, the base sketch behind it receives model picks.
+  await fitView(page);
+  const point = await modelScreenPoint(page, [15, 9, 0]);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId("profile-popover")).toBeVisible();
+  await expect(timeline).toHaveAttribute("data-active-feature", "");
+  await page.keyboard.press("Escape");
+  const saved = () => page.evaluate(() => localStorage.getItem("cad.doc")!);
+  await expect.poll(saved).toContain('"bodyHidden":true');
+  const json = await saved();
+  await creator.click();
+  await expect(reference).toHaveAccessibleName("Hide body");
+  await expect(canvas).toHaveAttribute("data-body-visible", "true");
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Hidden.cad", mimeType: "application/json", buffer: Buffer.from(json),
+  });
+  await expect(canvas).toHaveAttribute("data-body-visible", "false");
+  await reference.click();
+  await expect(canvas).toHaveAttribute("data-body-visible", "true");
+  await page.keyboard.press("Control+z");
+  await expect(canvas).toHaveAttribute("data-body-visible", "false");
 });

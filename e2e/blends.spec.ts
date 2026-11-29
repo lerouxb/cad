@@ -40,9 +40,11 @@ async function createPlateFillet(page: Page, radius = 2) {
 
   let vertical = await addVisibleEdges(page, isVerticalPlateEdge);
   if (vertical.length < 4) {
-    await page.mouse.move(1080, 560);
+    const stage = (await page.locator("canvas.viewport-canvas").boundingBox())!;
+    const orbitY = stage.y + stage.height - 20;
+    await page.mouse.move(stage.x + stage.width * 0.85, orbitY);
     await page.mouse.down();
-    await page.mouse.move(850, 560, { steps: 12 });
+    await page.mouse.move(stage.x + stage.width * 0.67, orbitY, { steps: 12 });
     await page.mouse.up();
     await waitForCameraSettled(page);
     vertical = await addVisibleEdges(page, isVerticalPlateEdge);

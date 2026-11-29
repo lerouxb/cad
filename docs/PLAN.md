@@ -382,9 +382,11 @@ draft/editor) marquees regions.
       reset. The sketch tool line has a scoped `clear sketch` that only empties the
       active sketch.
 - [x] The lower status line shows autosave, diagnostics and lost-support recovery.
-      The output row offers open sketch, extrude or datum visibility as applicable.
+      Sketch, datum and body output chips have visibility eyes. Referencing steps share the body creator’s visibility.
+      Selected sketches offer extrude and revolve shortcuts, and solid features can reopen their source sketch.
       The step menu owns suppress and delete. Selecting a step opens its editor,
       double-click renames it and profile selection lives in the feature popover.
+- [x] Visible sketches expose profiles in the normal 3D view, including multi-region input to extrude and revolve.
 - [x] The active extrude's source sketch is rendered on its plane in the model view
       (thick highlighter underlay + ink centerline over the body), showing only the
       profile loops that extrude uses and shading them with holes left open; all regions
@@ -466,7 +468,7 @@ with face sketches.
       planes stop rendering and picking but still rebuild and remain valid sketch
       supports. The plane chip carries an always-visible eye toggle (outline shown,
       struck hidden); it is the only visibility control, and hidden steps dim without
-      extra meta text. Broader visibility toggles (bodies/sketches/constraints) remain
+      extra meta text. Broader annotation and construction visibility controls remain
       the M8 design pass.
 - [x] Datum-plane drafts preview the candidate plane in the model view (updated live from
       type/base/distance) while the body is dimmed.
@@ -923,8 +925,7 @@ its own design pass before scope is fixed.
 
 ### Other M8 work
 
-- [x] Sketch-chip visibility and profile selection in the normal 3D view, including multi-region input to extrude and revolve.
-- [ ] Visibility toggles: show/hide bodies, constraints, construction,
+- [ ] Extend the shipped sketch, datum and single-body eyes to individual bodies, constraints, construction,
       dimensions; isolate; opacity. This is a coherent surface of its own — design it
       before bolting it onto the timeline/panel (deferred design pass).
 

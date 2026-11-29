@@ -2034,6 +2034,37 @@ export function App() {
     }
     return states;
   }, [doc.features, rebuild, activeWorkerStatuses]);
+  const bodyOwners = useMemo(() => {
+    const owners = new Map<string, ExtrudeFeature | RevolveFeature>();
+    let owner: ExtrudeFeature | RevolveFeature | undefined;
+    for (const step of doc.features) {
+      if (step.type === "sketch" || step.type === "datum") continue;
+      if ((step.type === "extrude" || step.type === "revolve") && step.operation === "new") {
+        const status = featureStates.get(step.id)?.status;
+        if (!owner && !step.suppressed && status !== "error" && status !== "skipped") owner = step;
+        owners.set(step.id, step);
+      } else if (owner) owners.set(step.id, owner);
+    }
+    return owners;
+  }, [doc.features, featureStates]);
+  const builtCreator = buildDoc.features.find(step =>
+    (step.type === "extrude" || step.type === "revolve") && step.operation === "new" &&
+    !step.suppressed && featureStates.get(step.id)?.status === "ok");
+  const bodyVisible = !(builtCreator && bodyOwners.get(builtCreator.id)?.bodyHidden);
+
+  const toggleBodyVisibility = (owner: ExtrudeFeature | RevolveFeature): void => {
+    const current = getState();
+    const next = updateFeature(current.doc, owner.id, f => ({ ...f, bodyHidden: !owner.bodyHidden }));
+    commit({ ...current, doc: next });
+    if (!owner.bodyHidden) {
+      setBodyPick(null);
+      setFaceSelection([]);
+      setEdgeSelection([]);
+      setSelectOther(null);
+      setMeasureTargets([]);
+    }
+  };
+
   const blendError = blendDraft?.mode === "edit" && blendDraft.featureId
     ? featureStates.get(blendDraft.featureId)?.messages[0]
     : activeWorkerStatuses.find(status =>
@@ -5067,6 +5098,10 @@ export function App() {
       viewportRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    viewportRef.current?.setBodyVisible(bodyVisible);
+  }, [bodyVisible]);
 
   useEffect(() => {
     const last = solidFeatures.at(-1);
@@ -8203,7 +8238,7 @@ export function App() {
                   tone={tone}
                   palette={palette}
                   regions={regions}
-                  bodyReference={bodyReferenceEdges}
+                  bodyReference={bodyVisible ? bodyReferenceEdges : []}
                   selectedRegions={selectedRegions}
                   regionsSelectable={
                     !revolveAxisPicking && tool === "select"
@@ -8981,7 +9016,7 @@ export function App() {
                           : isRevolveFeature(feature)
                             ? `${feature.regions.length} profile${feature.regions.length === 1 ? "" : "s"} · ${feature.angle}° · ${feature.operation === "new" ? "new body" : feature.operation}`
                             : `${
-                                feature.end === "throughAll" ? "through all" : `${feature.height} mm`
+                                feature.end === "throughAll" ? "through all" : `${formatLength(feature.height)} mm`
                               } · ${feature.operation} · ${feature.symmetric ? "symmetric" : "one side"}`;
               // State (paused, suppressed, hidden, skipped) is conveyed by
               // dimming/underline only. Extra meta text would appear and
@@ -9005,6 +9040,12 @@ export function App() {
                     ? "timeline-extrude"
                     : `feature-${feature.id}`;
               const output = featureTimelineOutput(feature);
+              const bodyOwner = bodyOwners.get(feature.id);
+              const eyeOwner = feature.type === "sketch" || feature.type === "datum" ? feature : bodyOwner;
+              const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
+                ? eyeOwner.hidden : bodyOwner?.bodyHidden;
+              const eyeLabel = `${outputHidden ? "Show" : "Hide"} ${output.kind}`;
+              const activeActions = feature.id === activeFeatureId && !extrudeDraft && !revolveDraft;
               return (
                   <div
                     className={`timeline-item${feature.id === activeFeature?.id ? " is-active" : ""}${statusClass}${hiddenClass}`}
@@ -9104,7 +9145,7 @@ export function App() {
                         }}
                       />
                     ) : (
-                      <span className="step-name">
+                      <span className="step-name" title={feature.name}>
                         {status === "error" ? (
                           <span className="step-bang" aria-hidden="true">
                             !
@@ -9113,7 +9154,30 @@ export function App() {
                         {feature.name}
                       </span>
                     )}
-                    <span className="tree-meta">{meta}</span>
+                    <span className="step-summary">
+                      <span className="tree-meta" title={meta}>{meta}</span>
+                      {activeActions && isSketchFeature(feature) && (
+                        <>
+                          <button className="step-output-action" type="button" aria-label="Extrude" title="Extrude"
+                            data-testid="new-extrude" onClick={event => { event.stopPropagation(); handleNewExtrude(); }}
+                            onDoubleClick={event => event.stopPropagation()}>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 6-3 6 3-6 3z M2 8v3l6 3 6-3V8 M8 7V1m-2 2 2-2 2 2" /></svg>
+                          </button>
+                          <button className="step-output-action" type="button" aria-label="Revolve" title="Revolve"
+                            data-testid="new-revolve" onClick={event => { event.stopPropagation(); beginRevolveDraft([]); }}
+                            onDoubleClick={event => event.stopPropagation()}>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14 M5 5C0 6 0 10 8 11c7 0 9-4 3-6m1 3-2-3 3-1" /></svg>
+                          </button>
+                        </>
+                      )}
+                      {activeActions && (isExtrudeFeature(feature) || isRevolveFeature(feature)) && (
+                        <button className="step-output-action" type="button" aria-label="Open sketch" title="Open sketch"
+                          onClick={event => { event.stopPropagation(); if (activeSketchFeature) activateFeature(activeSketchFeature); }}
+                          onDoubleClick={event => event.stopPropagation()}>
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12 M3 10l1-3 6-6 2 2-6 6z" /></svg>
+                        </button>
+                      )}
+                    </span>
                     <span className="step-bodies">
                       <span
                         className={`body-chip is-${output.kind}`}
@@ -9129,21 +9193,24 @@ export function App() {
                               }
                         }
                       >
-                        <span className="body-op">{output.op}</span>
-                        <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
-                        <span className="body-name">{output.name}</span>
-                        {(isDatumPlaneFeature(feature) || isSketchFeature(feature)) ? (
+                        <span className="chip-label" title={output.name}>
+                          <span className="body-op">{output.op}</span>
+                          <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
+                          <span className="body-name">{output.name}</span>
+                        </span>
+                        {eyeOwner ? (
                           <button
-                            className={`chip-eye${feature.hidden ? " is-hidden" : ""}`}
+                            className={`chip-eye${outputHidden ? " is-hidden" : ""}`}
                             type="button"
-                            title={`${feature.hidden ? "Show" : "Hide"} ${feature.type === "sketch" ? "sketch" : "plane"}`}
-                            aria-label={`${feature.hidden ? "Show" : "Hide"} ${feature.type === "sketch" ? "sketch" : "plane"}`}
-                            aria-pressed={feature.hidden === true}
-                            data-testid={`toggle-${feature.type}-visibility`}
+                            title={eyeLabel}
+                            aria-label={eyeLabel}
+                            aria-pressed={Boolean(outputHidden)}
+                            data-testid={`toggle-${output.kind === "plane" ? "datum" : output.kind}-visibility`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              if (feature.type === "sketch") toggleSketchVisibility(feature);
-                              else handleToggleDatumVisibility(feature);
+                              if (eyeOwner.type === "sketch") toggleSketchVisibility(eyeOwner);
+                              else if (eyeOwner.type === "datum") handleToggleDatumVisibility(eyeOwner);
+                              else toggleBodyVisibility(eyeOwner);
                             }}
                             onDoubleClick={(event) => event.stopPropagation()}
                           >
@@ -9151,49 +9218,6 @@ export function App() {
                           </button>
                         ) : null}
                       </span>
-                      {feature.id === activeFeatureId &&
-                        (isSketchFeature(feature)
-                          ? !extrudeDraft && !revolveDraft && (
-                            <>
-                              <button
-                                className="step-output-action"
-                                type="button"
-                                data-testid="new-extrude"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  handleNewExtrude();
-                                }}
-                                onDoubleClick={(event) => event.stopPropagation()}
-                              >
-                                extrude
-                              </button>
-                              <button
-                                className="step-output-action"
-                                type="button"
-                                data-testid="new-revolve"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  beginRevolveDraft([]);
-                                }}
-                                onDoubleClick={(event) => event.stopPropagation()}
-                              >
-                                revolve
-                              </button>
-                            </>
-                            )
-                          : activeSketchFeature && (
-                              <button
-                                className="step-output-action"
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  activateFeature(activeSketchFeature);
-                                }}
-                                onDoubleClick={(event) => event.stopPropagation()}
-                              >
-                                open sketch
-                              </button>
-                            ))}
                     </span>
                   </div>
               );

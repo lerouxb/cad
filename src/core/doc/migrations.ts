@@ -33,7 +33,8 @@ export function migrateDoc(raw: unknown): Doc | null {
 
   // v18 adds optional timeline groups. Older files open with every step ungrouped.
   // v19 adds sketch visibility. An absent hidden flag means visible.
-  if (version === 18) return validateDoc(raw);
+  // v20 stores visibility on the creating solid feature. Older bodies are visible.
+  if (version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -256,6 +257,7 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "extrude",
+      ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
       name,
       sketchId: raw.sketchId,
       regions: Array.isArray(raw.regions)
@@ -306,6 +308,7 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "revolve",
+      ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
       name,
       sketchId: raw.sketchId,
       regions: [...raw.regions],
