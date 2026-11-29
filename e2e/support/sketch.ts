@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import * as THREE from "three";
-import { waitForCameraSettled } from "./model";
+import { modelScreenPoint, waitForCameraSettled } from "./model";
 
 /**
  * Wait for the sketch view to stop moving. Drawing auto-fits the view, and the
@@ -46,55 +45,18 @@ async function modelSketchPoint(
 ): Promise<{ x: number; y: number }> {
   await armDraftPointPick(page);
   await waitForCameraSettled(page);
-  const canvas = page.locator("canvas.viewport-canvas");
-  const box = (await canvas.boundingBox())!;
-  const data = await page.evaluate(() => {
-    const element = document.querySelector<HTMLCanvasElement>(
-      "canvas.viewport-canvas",
-    );
-    return {
-      frame: element?.dataset.sketchFrame ?? "identity",
-      camera: element?.dataset.camera ?? "",
-      cameraUp: element?.dataset.cameraUp ?? "0,0,1",
-      fov: Number(element?.dataset.cameraFov ?? "42"),
-    };
-  });
-  if (!data.camera) throw new Error("The model camera is not ready");
-  const frame =
-    data.frame === "identity"
-      ? {
-          origin: [0, 0, 0],
-          xAxis: [1, 0, 0],
-          yAxis: [0, 1, 0],
-        }
-      : (JSON.parse(data.frame) as {
-          origin: [number, number, number];
-          xAxis: [number, number, number];
-          yAxis: [number, number, number];
-        });
-  const [px, py, pz, tx, ty, tz] = data.camera.split(",").map(Number);
-  const [ux, uy, uz] = data.cameraUp.split(",").map(Number);
-  const camera = new THREE.PerspectiveCamera(
-    data.fov,
-    box.width / box.height,
-    0.1,
-    10_000,
-  );
-  camera.up.set(ux!, uy!, uz!);
-  camera.position.set(px!, py!, pz!);
-  camera.lookAt(tx!, ty!, tz!);
-  camera.updateMatrixWorld();
-  camera.updateProjectionMatrix();
-  const world = new THREE.Vector3(
-    frame.origin[0]! + x * frame.xAxis[0]! + y * frame.yAxis[0]!,
-    frame.origin[1]! + x * frame.xAxis[1]! + y * frame.yAxis[1]!,
-    frame.origin[2]! + x * frame.xAxis[2]! + y * frame.yAxis[2]!,
-  );
-  const ndc = world.project(camera);
-  return {
-    x: box.x + ((ndc.x + 1) / 2) * box.width,
-    y: box.y + ((1 - ndc.y) / 2) * box.height,
+  const frameData = await page.locator("canvas.viewport-canvas").getAttribute("data-sketch-frame");
+  if (!frameData || frameData === "identity") return modelScreenPoint(page, [x, y, 0]);
+  const frame = JSON.parse(frameData) as {
+    origin: [number, number, number];
+    xAxis: [number, number, number];
+    yAxis: [number, number, number];
   };
+  return modelScreenPoint(page, [
+    frame.origin[0] + x * frame.xAxis[0] + y * frame.yAxis[0],
+    frame.origin[1] + x * frame.xAxis[1] + y * frame.yAxis[1],
+    frame.origin[2] + x * frame.xAxis[2] + y * frame.yAxis[2],
+  ]);
 }
 
 export async function settleSketch(page: Page): Promise<void> {

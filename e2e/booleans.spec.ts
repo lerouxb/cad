@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { collectErrors, resetExample, test, volume } from "./support/app";
+import { collectErrors, toggleStepSuppression, resetExample, test, volume } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 
 test.beforeEach(async ({ app: page }) => {
@@ -27,7 +27,7 @@ test("join previews added material", async ({ app: page }) => {
     .locator('[data-feature-type="extrude"]')
     .filter({ hasText: "Center pin" });
   await pin.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(pin).toHaveAttribute("data-status", "ok");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("feature-popover")).toHaveCount(0);
@@ -90,7 +90,7 @@ test("cut previews removed material in red with a ghost cutter", async ({
     .locator('[data-feature-type="extrude"]')
     .filter({ hasText: "Mounting holes cut" });
   await cut.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(cut).toHaveAttribute("data-status", "ok");
   await page.keyboard.press("Escape");
   await cut.click();

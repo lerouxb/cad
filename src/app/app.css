@@ -1696,33 +1696,71 @@ body {
   align-self: stretch;
   align-items: stretch;
   gap: 0;
-  padding: 0;
+  /* Space above and below the drawings also serves as clickable timeline paper. */
+  padding: 8px 10px;
   /* Horizontal scrolling is expected for a long history; never let that
      compute overflow-y:auto and add a vertical scrollbar to the strip. */
   overflow-y: hidden;
 }
 
-/* A step is a block: NN · KIND, name, meta, output chips. The insert gaps
-   between steps own the dividers, so the steps themselves are borderless. */
 .timeline-item {
   position: relative;
-  display: flex;
-  user-select: none;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
+  display: grid;
+  flex: 0 0 148px;
+  width: 148px;
+  min-width: 0;
+  grid-template-rows: 34px 13px 21px 15px 19px;
+  justify-items: start;
+  align-items: center;
   gap: 1px;
-  min-width: 132px;
   height: auto;
-  min-height: 64px;
-  padding: 8px 4px;
+  padding: 2px 3px;
   border: 0;
   border-radius: 0;
   color: var(--ink-2);
+  background: transparent;
   text-align: left;
   white-space: nowrap;
+  user-select: none;
 }
-
+.timeline-item :is(.step-name, .tree-meta, .step-bodies, .timeline-rename) {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-drawing {
+  width: 62px;
+  height: 34px;
+  color: var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+.timeline-item.is-active .step-drawing {
+  background: radial-gradient(ellipse closest-side, var(--marker) 30%, transparent 95%);
+}
+.timeline-item.is-active .step-name {
+  text-decoration: underline var(--marker) 2px;
+  text-underline-offset: 3px;
+}
+.step-menu-trigger {
+  position: absolute;
+  right: 1px;
+  top: 35px;
+  width: 26px;
+  height: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-row);
+}
+.step-menu-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--marker-soft);
+  color: var(--ink);
+}
 .step-head {
   display: flex;
   align-items: baseline;
@@ -1771,62 +1809,20 @@ body {
   line-height: var(--leading-micro);
 }
 
-.timeline-item:hover {
-  background: var(--bg-2);
-}
-
-/* The active step is a bottom line only, reaching half a gap past the step
-   so it runs under the dividers instead of stopping at the block. */
+.timeline-item:hover,
 .timeline-item.is-active {
-  background: var(--bg);
-  color: var(--ink-2);
+  background: transparent;
+  color: var(--ink);
   box-shadow: none;
 }
-
-.timeline-item.is-active::after {
-  position: absolute;
-  right: -13px;
-  bottom: 0;
-  left: -13px;
-  height: 2px;
-  background: var(--marker);
-  content: "";
-  pointer-events: none;
+.timeline-item:hover .step-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-
-.timeline-item.is-active .timeline-index {
-  color: var(--ink);
-}
-
-/* the hover grip is the only drag origin; the step itself stays a click target */
-.step-grip {
-  position: absolute;
-  top: 8px;
-  right: 0;
-  width: 9px;
-  height: 13px;
-  opacity: 0;
-  cursor: grab;
-  background-image: radial-gradient(var(--ink-3) 1px, transparent 1.3px);
-  background-size: 4.5px 4.5px;
-}
-
-.timeline-item:hover .step-grip {
-  opacity: 0.55;
-}
-
-.step-grip:hover {
-  opacity: 1;
-}
-
-.timeline-item.is-dragging .step-grip {
-  opacity: 0;
-}
-
 /* the step's output: what it creates (+), references (→) or consumes (−) */
 .step-bodies {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: 3px 8px;
   margin-top: 4px;
@@ -1844,6 +1840,26 @@ body {
   letter-spacing: var(--tracking-value);
 }
 
+.step-bodies .body-chip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-output-action {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+.step-output-action:hover {
+  background: var(--marker-soft);
+}
 .body-op {
   color: var(--ink-3);
 }
@@ -1923,90 +1939,168 @@ body {
   transform: rotate(-35deg);
 }
 
-/* The gap doubles as the divider and the insert affordance: a full-height
-   line at rest, with an inset + that grows out on hover (and stays out after
-   the active step, so it is reachable without hover). */
 .insert-gap {
   position: relative;
-  flex: none;
-  align-self: stretch;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  width: 26px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.insert-gap::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: var(--rule);
-  content: "";
-  transform: translateX(-50%);
-}
-
-.insert-gap::after {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 0;
-  min-width: 0;
-  margin: 6px 0;
-  overflow: hidden;
-  background: var(--marker);
-  color: var(--marker-ink);
-  font-family: var(--font-mono);
-  font-size: var(--type-value);
-  line-height: var(--leading-label);
-  content: "+";
-  transition: width 0.12s ease;
-}
-
-.insert-gap:hover::after {
-  width: 14px;
-}
-
-/* Clicking the empty tail after the last step clears the history cursor. It
-   keeps a minimum width so there is always somewhere to click after the last
-   step, even when the track scrolls. */
-.timeline-empty {
-  flex: 0 0 44px;
-  width: 44px;
-  align-self: stretch;
-  min-height: 64px;
-  margin: 0;
+  flex: 0 0 24px;
+  align-self: flex-start;
+  width: 24px;
+  height: 38px;
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: default;
-}
-
-/* The trailing tail fills everything after the final insert gap. */
-.timeline-empty[data-testid="timeline-empty"] {
-  flex: 1 1 44px;
-  width: auto;
-  min-width: 44px;
+  color: var(--ink-3);
   cursor: pointer;
 }
-
+.pencil-join {
+  position: absolute;
+  right: 2px;
+  top: 5px;
+  width: 85px;
+  height: 30px;
+  display: grid;
+  align-items: center;
+}
+.pencil-join svg {
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+.insert-mark {
+  position: absolute;
+  left: 47%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.endpoint .pencil-join {
+  width: 100%;
+  right: 0;
+}
+.endpoint .insert-mark::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark {
+  background: var(--marker);
+  color: var(--marker-ink);
+}
+.insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark::before {
+  content: "+";
+  background: none;
+  width: auto;
+  height: auto;
+}
+@media (pointer: coarse) {
+  .insert-gap {
+    flex-basis: 44px;
+    height: 44px;
+  }
+  .insert-gap .insert-mark::before {
+    content: "+";
+    background: var(--bg);
+    width: auto;
+    height: auto;
+  }
+}
+.timeline-track[data-dragging] .insert-gap {
+  height: auto;
+  align-self: stretch;
+  cursor: grabbing;
+}
+.timeline-track[data-dragging] .pencil-join {
+  display: none;
+}
+.timeline-track[data-dragging] .insert-gap::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 50%;
+  border-left: 1px dashed var(--rule-strong);
+}
+.timeline-track .insert-gap[data-drop="legal"]::before {
+  border-left: 2px solid var(--ink);
+  box-shadow: 2px 0 var(--marker);
+}
+.timeline-track .insert-gap[data-drop="legal"]::after {
+  content: "▾";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-45%);
+  color: var(--ink);
+}
+.timeline-track .insert-gap[data-drop="blocked"] {
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, var(--rule) 4px 5px);
+}
+.timeline-item[data-lifted] .step-drawing {
+  opacity: 0.3;
+  outline: 1px dashed var(--ink-3);
+}
+.timeline-lift {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 40px auto;
+  align-items: center;
+  column-gap: 5px;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 2px 2px 0 var(--rule);
+  max-width: 260px;
+}
+.timeline-lift .step-drawing {
+  width: 40px;
+  height: 25px;
+  grid-row: span 2;
+}
+.timeline-lift b {
+  font-family: var(--font-serif);
+  font-size: var(--type-row);
+}
+.timeline-lift span {
+  font-family: var(--font-mono);
+  font-size: var(--type-value);
+}
 .insert-menu {
   position: absolute;
   z-index: 12;
-  bottom: 100%;
-  min-width: 176px;
-  margin-bottom: 6px;
-  padding: 8px 12px 7px;
-  border-top: 1px solid var(--rule-strong);
-  border-bottom: 1px solid var(--rule-strong);
+  width: max-content;
+  max-width: min(300px, calc(100% - 8px));
+  min-width: min(176px, calc(100% - 8px));
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
   background: var(--bg);
+  box-shadow: 2px 2px 0 var(--rule);
+}
+.insert-menu::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--pointer-x);
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: solid var(--ink);
+  border-width: 0 1px 1px 0;
+  background: var(--bg);
+}
+.insert-menu ul {
+  max-height: 25vh;
+  overflow: auto;
+  padding-left: 18px;
+}
+.insert-menu p,
+.insert-menu ul {
+  margin: 4px 0 8px;
 }
 
 .insert-menu-head {
@@ -3199,10 +3293,6 @@ body {
 
 .timeline-item.is-hidden.is-active {
   opacity: 0.72;
-}
-
-.timeline-item.is-dragging {
-  opacity: 0.3;
 }
 
 .file-list {

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { resetExample, test } from "./support/app";
+import { toggleStepSuppression, resetExample, test } from "./support/app";
 import {
   volume,
   meshBounds,
@@ -271,16 +271,26 @@ test("edits, suppresses and deletes an extrude", async ({ app: page }) => {
   await page.getByTestId("extrude-operation-new").click();
 
   await page.getByTestId("feature-popover-apply").click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(page.getByTestId("timeline-extrude")).toHaveAttribute(
     "data-status",
     "skipped",
   );
   await expect(page.getByTestId("mesh-stats")).toHaveCount(0);
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect.poll(() => volume(page)).toBeCloseTo(plate30, -1);
 
+  const actions = page.locator(".timeline-item.is-active").getByTestId("step-menu-trigger");
+  await actions.click();
   await page.getByTestId("feature-delete").click();
+  const confirmation = page.getByRole("dialog", {name: /Actions for/});
+  await expect(confirmation.locator("li")).toHaveCount(2);
+  await page.getByTestId("cancel-step-delete").click();
+  await expect(actions).toBeFocused();
+  await expect(page.locator("[data-feature-id]")).toHaveCount(8);
+  await actions.click();
+  await page.getByTestId("feature-delete").click();
+  await page.getByTestId("confirm-step-delete").click();
   await expect(page.locator("[data-feature-id]")).toHaveCount(5);
   await expect(page.getByTestId("timeline-extrude")).toHaveAttribute(
     "data-status",

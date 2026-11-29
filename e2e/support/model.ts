@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { expect, type Page } from "@playwright/test";
 
 /** The JSON-safe hint and face refs the app exposes for picked edges. */
@@ -43,6 +44,37 @@ export async function waitForCameraSettled(page: Page): Promise<void> {
         requestAnimationFrame(tick);
       }),
   );
+}
+
+/** Project a model-space point using the camera and viewport used for the current mesh. */
+export async function modelScreenPoint(page: Page, point: [number, number, number]) {
+  const canvas = page.locator("canvas.viewport-canvas");
+  const box = (await canvas.boundingBox())!;
+  const data = await canvas.evaluate((el: HTMLCanvasElement) => ({
+    camera: el.dataset.camera ?? "",
+    cameraUp: el.dataset.cameraUp ?? "0,0,1",
+    fov: Number(el.dataset.cameraFov ?? "42"),
+  }));
+  if (!data.camera) throw new Error("The model camera is not ready");
+  const [px, py, pz, tx, ty, tz] = data.camera.split(",").map(Number);
+  const [ux, uy, uz] = data.cameraUp.split(",").map(Number);
+  const camera = new THREE.PerspectiveCamera(
+    data.fov,
+    box.width / box.height,
+    0.1,
+    10_000,
+  );
+  camera.up.set(ux!, uy!, uz!);
+  camera.position.set(px!, py!, pz!);
+  camera.lookAt(tx!, ty!, tz!);
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  const world = new THREE.Vector3(...point);
+  const ndc = world.project(camera);
+  return {
+    x: box.x + ((ndc.x + 1) / 2) * box.width,
+    y: box.y + ((1 - ndc.y) / 2) * box.height,
+  };
 }
 
 /** Fit the camera to the stage and wait for it to stop. */

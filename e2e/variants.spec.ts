@@ -110,11 +110,13 @@ test("draws a two-point diameter circle", async ({ app: page }) => {
   await page.getByTestId("tool-circle").click();
   await page.getByTestId("circle-variant-2-point").click();
 
+  await page.getByTestId("grid-step").fill("10");
   await clickSketch(page, -10, 0);
   await clickSketch(page, 10, 0);
   await expect(
-    page.locator("[data-dimension-id]").filter({ hasText: "20.0" }),
+    page.locator("[data-dimension-id]").filter({ hasText: /^⌀ 20(?:\.0+)?$/ }),
   ).toHaveCount(1);
+  await page.getByTestId("grid-auto").click();
   expect(errors).toEqual([]);
 });
 

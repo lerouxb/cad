@@ -105,6 +105,11 @@ export async function setSlider(
   }, value);
 }
 
+export async function toggleStepSuppression(page: Page): Promise<void> {
+  await page.locator(".timeline-item.is-active").getByTestId("step-menu-trigger").click();
+  await page.getByTestId("feature-suppress").click();
+}
+
 export async function volume(page: Page): Promise<number> {
   return Number(
     await page.getByTestId("mesh-stats").getAttribute("data-volume"),

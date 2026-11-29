@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   collectErrors,
   resetExample,
+  toggleStepSuppression,
   test,
   volume,
 } from "./support/app";
@@ -339,6 +340,7 @@ test("offsets a blind hole with a planar bottom cap", async ({ app: page }) => {
   const blind = examplePlateVolume() + Math.PI * 64 * 7;
   await expect.poll(() => volume(page)).toBeCloseTo(blind, -1);
 
+  await page.getByTestId("model-filter-faces").click();
   await pickCylindricalFace(page, (ref) => ref.hint?.radius === 8);
   await page.getByTestId("start-offset-face").click();
   await page.getByTestId("offset-face-distance").fill("1");
@@ -495,7 +497,7 @@ test("offsets the exposed wall of a cylindrical boss", async ({ app: page }) => 
     .locator('[data-feature-type="extrude"]')
     .filter({ hasText: "Center pin" });
   await pin.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("feature-popover")).toHaveCount(0);
 
@@ -532,7 +534,7 @@ test("rejects a partial cylinder with tangent walls in the draft preview", async
     .locator('[data-feature-type="fillet"]')
     .filter({ hasText: "Rounded plate" });
   await fillet.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(fillet).toHaveAttribute("data-status", "ok");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("fillet-popover")).toHaveCount(0);
@@ -657,7 +659,7 @@ test("follows a slanted vertical wall on a side face", async ({ app: page }) => 
     .locator('[data-feature-type="chamfer"]')
     .filter({ hasText: "Beveled plate" });
   await chamfer.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(chamfer).toHaveAttribute("data-status", "ok");
   await page.keyboard.press("Escape");
   // Wait for the unsuppressed chamfer's rebuild before reading the baseline.
@@ -742,7 +744,7 @@ test("offsets the top face of a vertically filleted plate", async ({
     .locator('[data-feature-type="fillet"]')
     .filter({ hasText: "Rounded plate" });
   await fillet.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(fillet).toHaveAttribute("data-status", "ok");
   // The step stays selected after the inline suppress action; close its editor
   // so the canvas is a pick surface.

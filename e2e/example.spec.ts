@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { loadExample, resetExample, test } from "./support/app";
+import { loadExample, toggleStepSuppression, resetExample, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -117,8 +117,11 @@ test("the dimensioned example drives an exact solid", async ({ app: page }) => {
   // plate becomes another hole.
   await page.getByTestId("timeline-sketch").click();
   await page.getByTestId("tool-circle").click();
+  // The two positions define a 5 mm radius regardless of the canvas height.
+  await page.getByTestId("grid-step").fill("5");
   await clickSketch(page, 20, -10);
   await clickSketch(page, 25, -10);
+  await page.getByTestId("grid-auto").click();
 
   // Build the extrude that consumes the edited sketch.
   await page.getByTestId("timeline-extrude").click();
@@ -250,7 +253,7 @@ test("cancelling an editor does not undo a suppression change", async ({
   await pin.click();
   await expect(page.getByTestId("feature-popover")).toBeVisible();
   await expect(pin).toHaveAttribute("data-status", "skipped");
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(pin).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(page)).toBeCloseTo(plate + pinVolume, -1);
 
@@ -261,7 +264,9 @@ test("cancelling an editor does not undo a suppression change", async ({
   await expect(page.getByTestId("feature-popover")).toHaveCount(0);
   await expect(pin).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(page)).toBeCloseTo(plate + pinVolume, -1);
+  await pin.getByTestId("step-menu-trigger").click();
   await expect(page.getByTestId("feature-suppress")).toHaveText("suppress");
+  await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });
 
@@ -279,7 +284,7 @@ test("selecting a step scrubs the history and gaps insert steps", async ({
   // Build a downstream feature, then scrub back to the base extrude by
   // selecting it. There is no roll-back command.
   await pin.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect.poll(() => volume(page)).toBeCloseTo(plate + pinVolume, -1);
   await expect(pin).toHaveAttribute("data-status", "ok");
 
@@ -319,15 +324,14 @@ test("selecting a step scrubs the history and gaps insert steps", async ({
 });
 
 
-test("clicking the empty timeline tail clears the selected step", async ({
+test("clicking timeline paper clears the selected step and preserves scrolling", async ({
   app: page,
 }) => {
   const errors = collectErrors(page);
   const timeline = page.getByTestId("timeline");
   const canvas = page.locator("canvas.viewport-canvas");
-  const empty = page.getByTestId("timeline-empty");
-  const box = await empty.boundingBox();
-  expect(box?.width ?? 0).toBeGreaterThan(32);
+  const track = page.locator(".timeline-track");
+  const paper = {position:{x:4,y:3}};
 
   const sketchId = await page
     .getByTestId("timeline-sketch")
@@ -336,21 +340,12 @@ test("clicking the empty timeline tail clears the selected step", async ({
   await expect(page.getByTestId("feature-popover")).toBeVisible();
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "on");
 
-  await empty.click();
+  const scroll = await track.evaluate(el => el.scrollLeft);
+  await track.click(paper);
   await expect(timeline).toHaveAttribute("data-active-feature", "");
   await expect(page.locator(".timeline-item.is-active")).toHaveCount(0);
   await expect(page.getByTestId("feature-popover")).toHaveCount(0);
-  const track = page.locator(".timeline-track");
-  await expect
-    .poll(() =>
-      track.evaluate(
-        (element) =>
-          Math.abs(
-            element.scrollLeft + element.clientWidth - element.scrollWidth,
-          ) <= 1,
-      ),
-    )
-    .toBe(true);
+  expect(await track.evaluate(el => el.scrollLeft)).toBe(scroll);
   await expect(page.getByTestId("timeline-detail")).not.toContainText(
     "No step selected",
   );
@@ -364,8 +359,7 @@ test("clicking the empty timeline tail clears the selected step", async ({
   await expect(canvas).toHaveAttribute("data-feature-highlight", "");
   await expect(canvas).toHaveAttribute("data-sketch-overlay", "off");
 
-  // The leading tail clears it the same way.
-  await page.getByTestId("timeline-empty-start").click();
+  await track.click(paper);
   await expect(timeline).toHaveAttribute("data-active-feature", "");
   await page.getByTestId("timeline-sketch").click();
   await expect(timeline).toHaveAttribute("data-active-feature", sketchId!);
@@ -508,7 +502,7 @@ test("highlights the geometry an extrude step created", async ({
     .filter({ hasText: "Center pin" });
   await pin.click();
   const pinId = await pin.getAttribute("data-feature-id");
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(canvas).toHaveAttribute("data-feature-highlight", pinId!);
   await expect
     .poll(async () =>
@@ -564,7 +558,7 @@ test("the example reuses one sketch for independent extruded regions", async ({
   await expect(pin).toHaveAttribute("data-status", "skipped");
 
   await pin.click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
 
   const plate = examplePlateVolume();
   const pinVolume = Math.PI * 8 * 8 * 20;
@@ -889,4 +883,47 @@ test("rebuilds the reported circle-through-hole part without an invalid profile"
     /stored region selection no longer exists/,
   );
   await context.close();
+});
+
+test("lifting a dependent step to the first insert explains the blocked drop", async ({
+  app: page,
+}) => {
+  const timeline = page.getByTestId("timeline");
+  const sketch = page.getByTestId("timeline-sketch");
+  const extrude = page.getByTestId("timeline-extrude");
+  const track = timeline.locator(".timeline-track");
+  const bounds = () =>
+    track
+      .locator(".timeline-item")
+      .evaluateAll((items) =>
+        items.map((item) => [
+          item.getBoundingClientRect().width,
+          item.getBoundingClientRect().height,
+        ]),
+      );
+  const sketchId = (await sketch.getAttribute("data-feature-id"))!;
+  const before = await bounds();
+  await sketch.locator(".step-drawing").click();
+  await expect(timeline).toHaveAttribute("data-active-feature", sketchId);
+  await expect.poll(bounds).toEqual(before);
+  await track.evaluate((element) => {
+    element.scrollLeft = 0;
+  });
+  const slot = await extrude.locator(".step-drawing").boundingBox();
+  const start = page.getByTestId("insert-gap-start");
+  const gap = await start.boundingBox();
+  if (!slot || !gap) throw new Error("Expected the drawing and first insert to be visible");
+  await page.mouse.move(slot.x + 15, slot.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(gap.x + 8, gap.y + 13, { steps: 8 });
+  await expect(start).toHaveAttribute("data-drop", "blocked");
+  await expect(timeline.locator(".timeline-lift")).toContainText("Extrude 1 needs Sketch 1 first.");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(timeline.locator(".timeline-lift")).toHaveCount(0);
+  await expect(timeline).toHaveAttribute("data-active-feature", sketchId);
+  await expect(track.locator("[data-feature-id]").first()).toHaveAttribute(
+    "data-feature-id",
+    sketchId,
+  );
 });

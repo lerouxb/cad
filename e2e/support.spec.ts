@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { resetExample, test } from "./support/app";
+import { toggleStepSuppression, resetExample, test } from "./support/app";
 import {
   volume,
   meshBounds,
@@ -376,7 +376,7 @@ test("shows and clears a lost face support", async ({ app: page }) => {
   await sketchOnPickedFace(page);
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   // Only features in the rendered prefix report lost support: move the cursor
   // past the face-supported sketch and the midplane.
   await page.locator("[data-feature-id]").last().click();
@@ -400,7 +400,7 @@ test("shows and clears a lost face support", async ({ app: page }) => {
   );
 
   await page.getByTestId("timeline-extrude").click();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await page.locator("[data-feature-id]").last().click();
   await expect
     .poll(() => page.getByTestId("rebuild-status").getAttribute("data-status"))

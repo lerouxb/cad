@@ -621,9 +621,9 @@ export function moveFeature(
   if (!feature) return { error: "Feature not found." };
   const target = Math.max(0, Math.min(features.length, Math.round(toIndex)));
   features.splice(target, 0, feature);
-  if (!hasValidOrder(features)) {
-    return { error: "A feature must come after the features it depends on." };
-  }
+  const error = orderError(features, doc.features);
+  if (error) return { error };
+  if (target === from) return { doc };
   return { doc: { ...doc, features } };
 }
 
@@ -693,38 +693,78 @@ export function datumBaseFeatureIds(
   return ids;
 }
 
-function hasValidOrder(features: readonly Feature[]): boolean {
-  const index = new Map(features.map((feature, position) => [feature.id, position]));
-  const before = (dependencyId: string, featureId: string): boolean => {
-    const dependencyIndex = index.get(dependencyId);
-    return dependencyIndex !== undefined && dependencyIndex < (index.get(featureId) ?? -1);
-  };
-  return features.every((feature) => {
-    if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
-      return before(feature.sketchId, feature.id);
+function orderError(features: readonly Feature[], original: readonly Feature[]): string | null {
+  const byId = new Map(features.map((feature) => [feature.id, feature]));
+  const firstBody = original.find(
+    (f) => (isExtrudeFeature(f) || isRevolveFeature(f)) && f.operation === "new" && !f.suppressed,
+  );
+  const originallyAfterBase = new Set(
+    firstBody ? original.slice(original.indexOf(firstBody) + 1).map((f) => f.id) : [],
+  );
+  let hasBase = false;
+  const seen = new Set<string>();
+  for (const feature of features) {
+    let sources: string[];
+    switch (feature.type) {
+      case "sketch":
+        sources = [
+          ...planeRefDependencies(feature.support),
+          ...(feature.projections ?? []).flatMap((p) => [
+            p.source.source,
+            ...edgeSourceIds(p.edge ? [p.edge] : []),
+          ]),
+        ];
+        break;
+      case "extrude":
+      case "revolve":
+        sources = [feature.sketchId];
+        break;
+      case "datum": {
+        const d = feature.definition;
+        sources =
+          d.kind === "offset"
+            ? planeRefDependencies(d.base)
+            : [...planeRefDependencies(d.a), ...planeRefDependencies(d.b)];
+        break;
+      }
+      case "chamfer":
+      case "fillet":
+        sources = edgeSourceIds(feature.edges);
+        break;
+      case "shell":
+      case "offset":
+        sources = faceSourceIds(feature.faces);
+        break;
     }
-    if (isDatumPlaneFeature(feature)) {
-      return datumBaseFeatureIds(feature.definition).every((id) =>
-        before(id, feature.id),
-      );
+    const required =
+      isExtrudeFeature(feature) || isRevolveFeature(feature)
+        ? [feature.sketchId]
+        : isSketchFeature(feature) && feature.support.kind === "datum"
+          ? [feature.support.featureId]
+          : isDatumPlaneFeature(feature)
+            ? datumBaseFeatureIds(feature.definition)
+            : [];
+    if (required.some((id) => !byId.has(id))) return `${feature.name} has a missing input step.`;
+    for (const id of sources) {
+      // A geometric reference already lost in a saved part stays recoverable.
+      const source = byId.get(id);
+      if (source && !seen.has(id)) return `${feature.name} needs ${source.name} first.`;
     }
-    if (isSketchFeature(feature) && feature.support.kind === "datum") {
-      return before(feature.support.featureId, feature.id);
+    const solid = isExtrudeFeature(feature) || isRevolveFeature(feature);
+    if (solid && feature.operation === "new" && !feature.suppressed) hasBase = true;
+    else if (
+      firstBody &&
+      originallyAfterBase.has(feature.id) &&
+      !hasBase &&
+      !feature.suppressed &&
+      !isSketchFeature(feature) &&
+      !isDatumPlaneFeature(feature)
+    ) {
+      return `${feature.name} needs a body first (${firstBody.name}).`;
     }
-    if (isEdgeBlendFeature(feature)) {
-      return feature.edges.every((edge) =>
-        edge.faces.every(
-          (face) => !index.has(face.source) || before(face.source, feature.id),
-        ),
-      );
-    }
-    if (isShellFeature(feature) || isOffsetFaceFeature(feature)) {
-      return feature.faces.every(
-        (face) => !index.has(face.source) || before(face.source, feature.id),
-      );
-    }
-    return true;
-  });
+    seen.add(feature.id);
+  }
+  return null;
 }
 
 export function renameFeature(doc: Doc, featureId: string, name: string): Doc {

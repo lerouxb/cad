@@ -193,10 +193,13 @@ describe("document schema", () => {
     ).toBeUndefined();
 
     const invalid = moveFeature(multi, "extrude-2", 2);
-    expect("error" in invalid).toBe(true);
+    expect(invalid).toEqual({ error: "Cut 1 needs Hole sketch first." });
     const valid = moveFeature(multi, "sketch-2", 1);
     expect("error" in valid).toBe(false);
     if ("doc" in valid) {
+      expect(moveFeature(valid.doc, cut.id, 2)).toEqual({
+        error: `Cut 1 needs a body first (${base.name}).`,
+      });
       expect(valid.doc.features.map((feature) => feature.id)).toEqual([
         "sketch-1",
         "sketch-2",

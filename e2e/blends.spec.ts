@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { resetExample, test } from "./support/app";
+import { toggleStepSuppression, resetExample, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -157,7 +157,7 @@ test("the example's suppressed fillet resolves on the plate", async ({
   await expect(step).toHaveCount(1);
   await step.click();
   await expect(step).toHaveAttribute("data-status", "skipped");
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(step).toHaveAttribute("data-status", "ok");
   await expect(step.locator(".tree-meta")).toContainText("R 4 mm · 4 edges");
 
@@ -179,7 +179,7 @@ test("the example's suppressed chamfer resolves on the plate", async ({
   await expect(step).toHaveCount(1);
   await step.click();
   await expect(step).toHaveAttribute("data-status", "skipped");
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(step).toHaveAttribute("data-status", "ok");
   await expect(step.locator(".tree-meta")).toContainText("4 mm · 4 edges");
 
@@ -203,7 +203,7 @@ test("cancelling the fillet editor does not re-suppress the step", async ({
 
   await step.click();
   await expect(page.getByTestId("fillet-feature-popover")).toBeVisible();
-  await page.getByTestId("feature-suppress").click();
+  await toggleStepSuppression(page);
   await expect(step).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(page)).toBeCloseTo(plate - removed, -1);
 

@@ -270,8 +270,8 @@ test("builds a cut and join from a saved multi-feature document", async ({
     "none",
   );
   await page
-    .locator('[data-feature-id="sketch-3"] .step-grip')
-    .dragTo(page.locator('[data-feature-id="sketch-1"]'));
+    .locator('[data-feature-id="sketch-3"] .step-drawing')
+    .dragTo(page.getByTestId("insert-gap-start"));
   expect(
     await page.evaluate(() => window.getSelection()?.toString() ?? ""),
   ).toBe("");
@@ -280,6 +280,11 @@ test("builds a cut and join from a saved multi-feature document", async ({
     "sketch-3",
   );
   await expect.poll(() => volume(page)).toBeCloseTo(expected, -1);
+
+  await page.getByTestId("undo").click();
+  await expect(page.locator("[data-feature-id]").first()).toHaveAttribute("data-feature-id", "sketch-1");
+  await page.getByTestId("redo").click();
+  await expect(page.locator("[data-feature-id]").first()).toHaveAttribute("data-feature-id", "sketch-3");
 
   await page.getByTestId("timeline-extrude").click();
   await expect(timeline).toHaveAttribute("data-active-feature", "extrude-1");
@@ -363,8 +368,10 @@ test("rebuilds downstream features after editing the first sketch", async ({
 
   await page.getByTestId("timeline-sketch").click();
   await page.getByTestId("tool-circle").click();
+  await page.getByTestId("grid-step").fill("5");
   await clickSketch(page, 10, 10);
   await clickSketch(page, 15, 10);
+  await page.getByTestId("grid-auto").click();
   await page.keyboard.press("Escape");
   await page.getByTestId("finish-sketch").click();
   // Build through the rest of the history to see the downstream effect.

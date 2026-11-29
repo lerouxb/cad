@@ -6,6 +6,7 @@ import {
 } from "./support/app";
 import {
   fitView,
+  modelScreenPoint,
   scanVisibleEdges,
   findHoverNear,
   selectedEdgeRefs,
@@ -104,15 +105,9 @@ test("box and lasso select model edges", async ({ app: page }) => {
   const errors = collectErrors(page);
   await fitView(page);
 
-  const visible = await scanVisibleEdges(page);
-  const left = visible.find(
-    (edge) => Math.abs(edge.length - 12) < 0.6 && edge.x < 600,
-  )!;
-  const right = visible.find(
-    (edge) => Math.abs(edge.length - 12) < 0.6 && edge.x > 800,
-  )!;
-  expect(left).toBeDefined();
-  expect(right).toBeDefined();
+  // Project the upper corners of the two front vertical edges after fit.
+  const left = await modelScreenPoint(page, [-30, -20, 12]);
+  const right = await modelScreenPoint(page, [30, -20, 12]);
 
   const drag = async (
     points: Array<{ x: number; y: number }>,
@@ -309,9 +304,10 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   await fitView(page);
 
   // Hover and click a top face.
-  await page.mouse.move(700, 330);
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.move(top.x, top.y);
   await expect(canvas).toHaveAttribute("data-hover-kind", "face");
-  await page.mouse.click(700, 330);
+  await page.mouse.click(top.x, top.y);
   await expect(page.getByTestId("body-pick")).toHaveAttribute(
     "data-kind",
     "face",
@@ -342,9 +338,10 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   await page.getByTestId("support-cancel").click();
 
   // A visible top edge wins over the face underneath it.
-  await page.mouse.move(600, 356);
+  const edge = await modelScreenPoint(page, [0, -20, 12]);
+  await page.mouse.move(edge.x, edge.y);
   await expect(canvas).toHaveAttribute("data-hover-kind", "edge");
-  await page.mouse.click(600, 356);
+  await page.mouse.click(edge.x, edge.y);
   await expect(page.getByTestId("body-pick")).toHaveAttribute(
     "data-kind",
     "edge",

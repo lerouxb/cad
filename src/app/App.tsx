@@ -7,6 +7,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { FeatureDrawing } from "./FeatureDrawing";
+import { TimelinePanel } from "./TimelinePanel";
+import { useTimelineDrag } from "./useTimelineDrag";
 import { copyDocument, createBlankDocument } from "../core/doc/create";
 import { createExampleDocument } from "../core/doc/example";
 import {
@@ -265,7 +268,13 @@ interface TreeFeatureState {
   cached: boolean;
 }
 
-/** Timeline cards stay to the operation; full bases live in the selected-step line. */
+function sketchGeometryLabel(sketch: Sketch): string {
+  const curves = sketch.curves.length;
+  if (curves) return `${curves} curve${curves === 1 ? "" : "s"}`;
+  const points = sketch.points.filter(point => !point.reference).length;
+  return points ? `${points} point${points === 1 ? "" : "s"}` : "empty";
+}
+
 function datumDefinitionLabel(definition: DatumPlaneDefinition): string {
   return definition.kind === "offset"
     ? `offset ${definition.distance} mm`
@@ -911,10 +920,11 @@ export function App() {
   const [supportFaceFlipped, setSupportFaceFlipped] = useState(false);
   const [creationAnchorId, setCreationAnchorId] = useState<string | null>(null);
   const [creationAtStart, setCreationAtStart] = useState(false);
-  const [insertMenu, setInsertMenu] = useState<{
+  const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    left: number;
+    kind: "insert" | "actions" | "delete";
+    trigger: HTMLButtonElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
     null,
@@ -923,9 +933,6 @@ export function App() {
     x: 22,
     y: 138,
   });
-  const [draggingFeatureId, setDraggingFeatureId] = useState<string | null>(
-    null,
-  );
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [exampleMenuOpen, setExampleMenuOpen] = useState(false);
@@ -1867,7 +1874,7 @@ export function App() {
       shellDraft !== null ||
       offsetDraft !== null ||
       projectDraft !== null ||
-      insertMenu !== null ||
+      timelineMenu !== null ||
       exportOpen ||
       measureOpen
     ) {
@@ -1895,7 +1902,7 @@ export function App() {
     editorOpen,
     exportOpen,
     extrudeDraft,
-    insertMenu,
+    timelineMenu,
     kernelError,
     kernelState,
     measureOpen,
@@ -3661,6 +3668,8 @@ export function App() {
   };
 
   const handleDeleteFeature = (feature: Feature): void => {
+    // Delete the committed feature so undo restores its pre-editor parameters.
+    clearActiveFeature(false);
     const current = getState();
     const result = deleteFeature(current.doc, feature.id);
     if (result.removedIds.length === 0) return;
@@ -3669,11 +3678,6 @@ export function App() {
       solved: current.solved,
       solvedFor: current.solvedFor,
     });
-    if (activeFeatureId && result.removedIds.includes(activeFeatureId)) {
-      const fallback =
-        result.doc.features[result.doc.features.length - 1] ?? null;
-      setActiveFeatureId(fallback?.id ?? null);
-    }
     if (result.removedIds.length > 1) {
       setHistoryNotice(
         `Deleted ${result.removedIds.length} features including dependants.`,
@@ -3688,6 +3692,7 @@ export function App() {
       setHistoryNotice(result.error);
       return;
     }
+    if (result.doc === current.doc) return;
     commit({
       doc: result.doc,
       solved: current.solved,
@@ -3697,14 +3702,14 @@ export function App() {
   };
 
   /** Clear the history cursor: keep the whole document, select no step. */
-  const clearActiveFeature = (): void => {
+  const clearActiveFeature = (scrollToEnd = true): void => {
     clearTransientSolve();
     setSelectedConstraintId(null);
     setProfileSelection([]);
     cancelOpenOperationRef.current();
     endMeasure();
     setExportOpen(false);
-    setInsertMenu(null);
+    setTimelineMenu(null);
     setFileMenuOpen(false);
     setDatumDraft(null);
     setSupportOpen(false);
@@ -3726,10 +3731,10 @@ export function App() {
     viewportRef.current?.setFaceSelection([]);
     // Abort any hidden sketch gesture (MODES F4/R6).
     setCancelToken((token) => token + 1);
-    scrollTimelineToEnd();
+    if (scrollToEnd) scrollTimelineToEnd();
   };
 
-  const activateFeature = (feature: Feature): void => {
+  const activateFeature = (feature: Feature, openEditor = true): void => {
     clearTransientSolve();
     setSelectedConstraintId(null);
     setProfileSelection([]);
@@ -3738,7 +3743,7 @@ export function App() {
     cancelOpenOperationRef.current();
     endMeasure();
     setExportOpen(false);
-    setInsertMenu(null);
+    setTimelineMenu(null);
     setFileMenuOpen(false);
     setDatumDraft(null);
     setSupportOpen(false);
@@ -3763,6 +3768,7 @@ export function App() {
       setCancelToken((token) => token + 1);
       return;
     }
+    if (!openEditor) return;
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
@@ -3954,33 +3960,78 @@ export function App() {
     setSelection([]);
   };
 
-  const insertMenuLeft = (target: HTMLElement): number => {
-    const timeline = target.closest(".timeline")?.getBoundingClientRect();
-    const rect = target.getBoundingClientRect();
-    const width = timeline?.width ?? 600;
-    return Math.max(
-      8,
-      Math.min(
-        rect.left + rect.width / 2 - (timeline?.left ?? 0) - 90,
-        width - 200,
-      ),
+  const cancelTimelineDrag = useTimelineDrag(
+    timelineTrackRef,
+    doc,
+    handleMoveFeature,
+    () => setTimelineMenu(null),
+    setHistoryNotice,
+  );
+  const menuFeature = doc.features.find((feature) => feature.id === timelineMenu?.anchorId);
+  const removedSteps = useMemo(() => {
+    if (timelineMenu?.kind !== "delete" || !timelineMenu.anchorId) return [];
+    const { removedIds } = deleteFeature(doc, timelineMenu.anchorId);
+    return doc.features.filter((feature) => removedIds.includes(feature.id));
+  }, [doc, timelineMenu]);
+  const closeTimelineMenu = (): void => {
+    setTimelineMenu(null);
+    timelineMenu?.trigger.focus({ preventScroll: true });
+  };
+  const openStepMenu = (feature: Feature, trigger: HTMLButtonElement): void => {
+    if (timelineMenu?.trigger === trigger) {
+      closeTimelineMenu();
+      return;
+    }
+    if (activeFeatureId !== feature.id) activateFeature(feature, false);
+    setTimelineMenu({ kind: "actions", anchorId: feature.id, atStart: false, trigger });
+  };
+  const paperPress = useRef<{ x: number; y: number; scroll: number } | null>(null);
+  const gapButton = (index: number, before?: Feature) => {
+    const edge = index === 0 || index === doc.features.length;
+    const open = timelineMenu?.kind === "insert" && timelineMenu.anchorId === (before?.id ?? null);
+    return (
+      <button
+        className={`insert-gap${edge ? " endpoint" : ""}${open ? " is-open" : ""}`}
+        type="button"
+        data-insert-index={index}
+        data-gap={before?.id ?? "start"}
+        data-testid={before ? "insert-gap" : "insert-gap-start"}
+        aria-expanded={open}
+        aria-label={before ? `Insert after ${before.name}` : "Insert before first step"}
+        title="Insert a step here"
+        onClick={(event) => {
+          if (open) closeTimelineMenu();
+          else if (before) openInsertMenu(before, event.currentTarget);
+          else openStartInsertMenu(event.currentTarget);
+        }}
+      >
+        <span className="pencil-join" aria-hidden="true">
+          {!edge && (
+            <svg viewBox="0 0 84 12">
+              <path d="M1 7 81 5m-7-4 7 4-7 5" />
+            </svg>
+          )}
+          <span className="insert-mark" />
+        </span>
+      </button>
     );
   };
 
-  const openInsertMenu = (feature: Feature, target: HTMLElement): void => {
+  const openInsertMenu = (feature: Feature, target: HTMLButtonElement): void => {
     cancelOpenOperationRef.current();
     endMeasure();
     setExportOpen(false);
     setCancelToken((token) => token + 1);
     moveCursor(feature);
-    setInsertMenu({
+    setTimelineMenu({
       anchorId: feature.id,
       atStart: false,
-      left: insertMenuLeft(target),
+      kind: "insert",
+      trigger: target,
     });
   };
 
-  const openStartInsertMenu = (target: HTMLElement): void => {
+  const openStartInsertMenu = (target: HTMLButtonElement): void => {
     // The start gap has no step before it: keep the cursor where it is, but
     // leave the sketch canvas so the support picker is visible.
     cancelOpenOperationRef.current();
@@ -3992,10 +4043,11 @@ export function App() {
     setSupportOpen(false);
     setSelection([]);
     setMode("model");
-    setInsertMenu({
+    setTimelineMenu({
       anchorId: null,
       atStart: true,
-      left: insertMenuLeft(target),
+      kind: "insert",
+      trigger: target,
     });
   };
 
@@ -4018,7 +4070,7 @@ export function App() {
     viewportRef.current?.setFaceSelection([]);
     setSupportOpen(true);
     setFileMenuOpen(false);
-    setInsertMenu(null);
+    setTimelineMenu(null);
   };
 
   const openInsertPlane = (
@@ -4026,7 +4078,7 @@ export function App() {
     atStart = false,
   ): void => {
     openDatumDraft(anchorId, atStart);
-    setInsertMenu(null);
+    setTimelineMenu(null);
   };
 
   const commitDatumDraft = (): void => {
@@ -5571,19 +5623,15 @@ export function App() {
   // The insert menu is transient: Escape or a click outside dismisses it.
   // The gap that opened it is exempt so its own click can toggle it.
   useEffect(() => {
-    if (!insertMenu) return;
+    if (!timelineMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Element | null;
-      if (target?.closest("[data-insert-menu]")) return;
-      const gapSelector = insertMenu.atStart
-        ? '[data-gap="start"]'
-        : `[data-gap="${insertMenu.anchorId}"]`;
-      if (target?.closest(gapSelector)) return;
-      setInsertMenu(null);
+      if (target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
+      setTimelineMenu(null);
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     return () => window.removeEventListener("pointerdown", onPointerDown, true);
-  }, [insertMenu]);
+  }, [timelineMenu]);
 
   useEffect(() => {
     viewportRef.current?.setDatumPlanes(datumPlaneOverlays);
@@ -6236,7 +6284,7 @@ export function App() {
     setActiveFeatureId(null);
     dismissEditor();
     setSupportOpen(false);
-    setInsertMenu(null);
+    setTimelineMenu(null);
     setCreationAnchorId(null);
     setCreationAtStart(false);
     setMode("model");
@@ -6571,8 +6619,9 @@ export function App() {
       if (event.key === "Escape") {
         if (textField || event.defaultPrevented) return;
         // R1: one press pops one layer: menu, operation, gesture, tool, selection.
-        if (insertMenu) {
-          setInsertMenu(null);
+        if (cancelTimelineDrag.current()) return;
+        if (timelineMenu) {
+          closeTimelineMenu();
           return;
         }
         if (fileMenuOpen) {
@@ -6689,7 +6738,7 @@ export function App() {
         viewportRef.current?.clearPick();
         viewportRef.current?.setFaceSelection([]);
         if (hadSelection) return;
-        // R1 step 7: at rest, Escape is the end tail. No active step is a no-op.
+        // R1 step 7: at rest, Escape shows the finished model. No active step is a no-op.
         if (activeFeatureId) clearActiveFeature();
         return;
       }
@@ -6699,7 +6748,7 @@ export function App() {
       if (textField || event.defaultPrevented) return;
       if (event.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
       // Menus own their content; Enter activates a focused menu item natively.
-      if (insertMenu || fileMenuOpen || exampleMenuOpen) return;
+      if (timelineMenu || fileMenuOpen || exampleMenuOpen) return;
 
       const meta = event.metaKey || event.ctrlKey;
       if (meta && event.key.toLowerCase() === "z") {
@@ -8683,46 +8732,48 @@ export function App() {
           data-active-sketch={activeSketchFeature?.id ?? ""}
           data-active-extrude={activeExtrude?.id ?? ""}
           data-lost-supports={activeLostFaceRefs.size}
+          onPointerDown={(event) => {
+            const target = event.target as Element;
+            const control = target.closest(
+              "button, input, [role=button], [role=dialog], .detail-actions",
+            );
+            paperPress.current =
+              event.button === 0 && !control
+                ? {
+                    x: event.clientX,
+                    y: event.clientY,
+                    scroll: timelineTrackRef.current?.scrollLeft ?? 0,
+                  }
+                : null;
+          }}
+          onPointerCancel={() => {
+            paperPress.current = null;
+          }}
+          onClick={(event) => {
+            const press = paperPress.current;
+            paperPress.current = null;
+            if (
+              press &&
+              !(event.target as Element).closest(
+                "button, input, [role=button], [role=dialog], .detail-actions",
+              ) &&
+              press.scroll === timelineTrackRef.current?.scrollLeft &&
+              Math.hypot(event.clientX - press.x, event.clientY - press.y) < 6
+            ) {
+              clearActiveFeature(false);
+              timelineTrackRef.current?.focus({ preventScroll: true });
+            }
+          }}
         >
-          <div className="timeline-track" ref={timelineTrackRef}>
-            <button
-              className="timeline-empty"
-              type="button"
-              title="Clear step selection"
-              aria-label="Clear step selection"
-              data-testid="timeline-empty-start"
-              onClick={clearActiveFeature}
-            />
-            <button
-              className="insert-gap"
-              type="button"
-              title="Insert a step here"
-              aria-label="Insert a step here"
-              data-gap="start"
-              data-testid="insert-gap-start"
-              onClick={(event) => openStartInsertMenu(event.currentTarget)}
-            />
+          <div className="timeline-track" ref={timelineTrackRef} tabIndex={-1}>
+            {gapButton(0)}
             {doc.features.map((feature, index) => {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
-              const kind = isSketchFeature(feature)
-                ? "sketch"
-                : isDatumPlaneFeature(feature)
-                  ? "plane"
-                  : isFilletFeature(feature)
-                    ? "fillet"
-                    : isChamferFeature(feature)
-                      ? "chamfer"
-                      : isShellFeature(feature)
-                        ? "shell"
-                        : isOffsetFaceFeature(feature)
-                          ? "offset"
-                          : isRevolveFeature(feature)
-                            ? "revolve"
-                            : "extrude";
+              const kind = feature.type === "datum" ? "plane" : feature.type;
               const meta = isSketchFeature(feature)
-                ? `${supportLabel(feature.support)} · ${feature.sketch.curves.length} curves`
+                ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
                   : isFilletFeature(feature)
@@ -8736,12 +8787,8 @@ export function App() {
                           : isRevolveFeature(feature)
                             ? `${feature.regions.length} profile${feature.regions.length === 1 ? "" : "s"} · ${feature.angle}° · ${feature.operation === "new" ? "new body" : feature.operation}`
                             : `${
-                          feature.end === "throughAll"
-                            ? "through all"
-                            : `${feature.height} mm`
-                        } · ${feature.operation} · ${
-                          feature.symmetric ? "symmetric" : "one side"
-                        }`;
+                                feature.end === "throughAll" ? "through all" : `${feature.height} mm`
+                              } · ${feature.operation} · ${feature.symmetric ? "symmetric" : "one side"}`;
               // State (paused, suppressed, hidden, skipped) is conveyed by
               // dimming/underline only. Extra meta text would appear and
               // disappear as the cursor and visibility change, making the
@@ -8756,10 +8803,7 @@ export function App() {
                       : feature.suppressed
                         ? " is-suppressed"
                         : "";
-              const hiddenClass =
-                isDatumPlaneFeature(feature) && feature.hidden
-                  ? " is-hidden"
-                  : "";
+              const hiddenClass = isDatumPlaneFeature(feature) && feature.hidden ? " is-hidden" : "";
               const testId =
                 feature.id === primarySketchId
                   ? "timeline-sketch"
@@ -8770,7 +8814,7 @@ export function App() {
               return (
                 <Fragment key={feature.id}>
                   <div
-                    className={`timeline-item${feature.id === activeFeature?.id ? " is-active" : ""}${statusClass}${hiddenClass}${draggingFeatureId === feature.id ? " is-dragging" : ""}`}
+                    className={`timeline-item${feature.id === activeFeature?.id ? " is-active" : ""}${statusClass}${hiddenClass}`}
                     role="button"
                     tabIndex={0}
                     aria-pressed={feature.id === activeFeature?.id}
@@ -8780,32 +8824,15 @@ export function App() {
                       // A pointer selection should not leave keyboard focus on
                       // the step or on a control from the previous stage: Enter
                       // then belongs to the stage it opened. Keyboard users
-                      // still Tab here and activate with Enter; the grip and
+                      // still Tab here and activate with Enter; the menu and
                       // the eye keep their own pointer behaviour.
                       const target = event.target as Element;
-                      if (
-                        target.closest(
-                          "button, input, select, textarea, a, .step-grip",
-                        )
-                      ) {
+                      if (target.closest("button, input, select, textarea, a")) {
                         return;
                       }
                       const active = document.activeElement as HTMLElement | null;
                       if (active && active !== document.body) active.blur();
                       event.preventDefault();
-                    }}
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const sourceId =
-                        event.dataTransfer.getData("text/plain") ||
-                        draggingFeatureId;
-                      setDraggingFeatureId(null);
-                      if (!sourceId || sourceId === feature.id) return;
-                      handleMoveFeature(sourceId, index);
                     }}
                     onKeyDown={(event) => {
                       if (event.target !== event.currentTarget) return;
@@ -8821,11 +8848,7 @@ export function App() {
                     data-feature-id={feature.id}
                     data-feature-type={feature.type}
                     data-status={status}
-                    data-hidden={
-                      isDatumPlaneFeature(feature) && feature.hidden
-                        ? "true"
-                        : undefined
-                    }
+                    data-hidden={isDatumPlaneFeature(feature) && feature.hidden ? "true" : undefined}
                     title={
                       paused
                         ? "Paused: select this step to build through it"
@@ -8834,27 +8857,32 @@ export function App() {
                           : "Double-click to rename"
                     }
                   >
+                    <FeatureDrawing feature={feature} />
+                    <button
+                      type="button"
+                      className="step-menu-trigger"
+                      aria-label={`Actions for ${feature.name}`}
+                      title={`Actions for ${feature.name}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={
+                        timelineMenu?.anchorId === feature.id && timelineMenu.kind !== "insert"
+                      }
+                      data-testid="step-menu-trigger"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openStepMenu(feature, event.currentTarget);
+                      }}
+                      onDoubleClick={(event) => event.stopPropagation()}
+                    >
+                      ···
+                    </button>
                     <span className="step-head">
-                      <span className="timeline-index">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
+                      <span className="timeline-index">{String(index + 1).padStart(2, "0")}</span>
                       <span className="step-sep" aria-hidden="true">
                         ·
                       </span>
                       <span className="step-type">{kind}</span>
                     </span>
-                    <span
-                      className="step-grip"
-                      draggable
-                      aria-hidden="true"
-                      title="Drag to reorder"
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", feature.id);
-                        setDraggingFeatureId(feature.id);
-                      }}
-                      onDragEnd={() => setDraggingFeatureId(null)}
-                    />
                     {renaming?.id === feature.id ? (
                       <input
                         className="timeline-rename"
@@ -8898,11 +8926,7 @@ export function App() {
                         className={`body-chip is-${output.kind}`}
                         data-output-op={output.op}
                         data-output-kind={output.kind}
-                        title={
-                          output.kind === "body"
-                            ? "body"
-                            : "Double-click to rename"
-                        }
+                        title={output.kind === "body" ? "body" : "Double-click to rename"}
                         onDoubleClick={
                           output.kind === "body"
                             ? undefined
@@ -8913,184 +8937,198 @@ export function App() {
                         }
                       >
                         <span className="body-op">{output.op}</span>
-                        <span
-                          className={`body-dot is-${output.kind}`}
-                          aria-hidden="true"
-                        />
+                        <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
                         <span className="body-name">{output.name}</span>
                         {isDatumPlaneFeature(feature) ? (
                           <button
                             className={`chip-eye${feature.hidden ? " is-hidden" : ""}`}
                             type="button"
-                            title={
-                              feature.hidden ? "Show plane" : "Hide plane"
-                            }
-                            aria-label={
-                              feature.hidden ? "Show plane" : "Hide plane"
-                            }
+                            title={feature.hidden ? "Show plane" : "Hide plane"}
+                            aria-label={feature.hidden ? "Show plane" : "Hide plane"}
                             aria-pressed={feature.hidden === true}
                             data-testid="toggle-datum-visibility"
                             onClick={(event) => {
                               event.stopPropagation();
                               handleToggleDatumVisibility(feature);
                             }}
-                            onDoubleClick={(event) =>
-                              event.stopPropagation()
-                            }
+                            onDoubleClick={(event) => event.stopPropagation()}
                           >
-                            <span
-                              className="chip-eye-shape"
-                              aria-hidden="true"
-                            />
+                            <span className="chip-eye-shape" aria-hidden="true" />
                           </button>
                         ) : null}
                       </span>
+                      {feature.id === activeFeatureId &&
+                        (isSketchFeature(feature)
+                          ? !extrudeDraft && (
+                              <button
+                                className="step-output-action"
+                                type="button"
+                                data-testid="new-extrude"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleNewExtrude();
+                                }}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                              >
+                                extrude
+                              </button>
+                            )
+                          : activeSketchFeature && (
+                              <button
+                                className="step-output-action"
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  activateFeature(activeSketchFeature);
+                                }}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                              >
+                                open sketch
+                              </button>
+                            ))}
                     </span>
                   </div>
-                  <button
-                    className="insert-gap"
-                    type="button"
-                    title="Insert a step here"
-                    aria-label="Insert a step here"
-                    data-gap={feature.id}
-                    data-testid="insert-gap"
-                    onClick={(event) =>
-                      openInsertMenu(feature, event.currentTarget)
-                    }
-                  />
+                  {gapButton(index + 1, feature)}
                 </Fragment>
               );
             })}
-            <button
-              className="timeline-empty"
-              type="button"
-              title="Clear step selection"
-              aria-label="Clear step selection"
-              data-testid="timeline-empty"
-              onClick={clearActiveFeature}
-            />
           </div>
 
-          {insertMenu ? (
-            <div
-              className="insert-menu"
-              role="menu"
-              data-insert-menu=""
-              style={{ left: `${insertMenu.left}px` }}
+          {timelineMenu && (
+            <TimelinePanel
+              anchor={timelineMenu.trigger}
+              focusKey={timelineMenu.kind}
+              label={
+                timelineMenu.kind === "insert"
+                  ? "Insert step"
+                  : `Actions for ${menuFeature?.name ?? "step"}`
+              }
             >
-              <div className="insert-menu-head" data-testid="insert-menu-head">
-                {insertMenu.atStart
-                  ? "insert at the start"
-                  : `insert after ${String(
-                      doc.features.findIndex(
-                        (feature) => feature.id === insertMenu.anchorId,
-                      ) + 1,
-                    ).padStart(2, "0")}`}
-              </div>
-              <button
-                className="grid-option"
-                type="button"
-                role="menuitem"
-                data-testid="insert-sketch"
-                onClick={() =>
-                  openInsertSketch(insertMenu.anchorId, insertMenu.atStart)
-                }
-              >
-                <span>sketch</span>
-                <span className="grid-option-note">on a support</span>
-              </button>
-              <button
-                className="grid-option"
-                type="button"
-                role="menuitem"
-                data-testid="insert-plane"
-                onClick={() =>
-                  openInsertPlane(insertMenu.anchorId, insertMenu.atStart)
-                }
-              >
-                <span>plane</span>
-                <span className="grid-option-note">datum plane</span>
-              </button>
-            </div>
-          ) : null}
+              {timelineMenu.kind === "insert" ? (
+                <>
+                  <div className="insert-menu-head" data-testid="insert-menu-head">
+                    {timelineMenu.atStart
+                      ? "insert at the start"
+                      : `insert after ${menuFeature?.name ?? "step"}`}
+                  </div>
+                  <button
+                    className="grid-option"
+                    type="button"
+                    data-testid="insert-sketch"
+                    onClick={() => openInsertSketch(timelineMenu.anchorId, timelineMenu.atStart)}
+                  >
+                    <span>sketch</span>
+                    <span className="grid-option-note">on a support</span>
+                  </button>
+                  <button
+                    className="grid-option"
+                    type="button"
+                    data-testid="insert-plane"
+                    onClick={() => openInsertPlane(timelineMenu.anchorId, timelineMenu.atStart)}
+                  >
+                    <span>plane</span>
+                    <span className="grid-option-note">datum plane</span>
+                  </button>
+                </>
+              ) : (
+                menuFeature &&
+                (timelineMenu.kind === "actions" ? (
+                  <>
+                    <div className="insert-menu-head">{menuFeature.name}</div>
+                    <button
+                      type="button"
+                      className="grid-option"
+                      data-testid="feature-suppress"
+                      onClick={() => {
+                        handleToggleSuppress(menuFeature);
+                        closeTimelineMenu();
+                      }}
+                    >
+                      {menuFeature.suppressed ? "unsuppress" : "suppress"}
+                    </button>
+                    <button
+                      type="button"
+                      className="grid-option"
+                      data-testid="feature-delete"
+                      onClick={() => setTimelineMenu({ ...timelineMenu, kind: "delete" })}
+                    >
+                      delete…
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="insert-menu-head">Delete {menuFeature.name}?</div>
+                    {removedSteps.length > 1 ? (
+                      <>
+                        <p>Also removes</p>
+                        <ul>
+                          {removedSteps
+                            .filter((f) => f.id !== menuFeature.id)
+                            .map((f) => (
+                              <li key={f.id}>{f.name}</li>
+                            ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p>Only this step will be removed.</p>
+                    )}
+                    <button
+                      type="button"
+                      className="grid-option"
+                      data-testid="cancel-step-delete"
+                      onClick={closeTimelineMenu}
+                    >
+                      cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="grid-option"
+                      data-testid="confirm-step-delete"
+                      onClick={() => {
+                        handleDeleteFeature(menuFeature);
+                        setTimelineMenu(null);
+                        timelineTrackRef.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      Delete {removedSteps.length} {removedSteps.length === 1 ? "step" : "steps"}
+                    </button>
+                  </>
+                ))
+              )}
+            </TimelinePanel>
+          )}
 
           <div className="timeline-detail" data-testid="timeline-detail">
-            {activeFeature ? (
+            {activeFeature && activeSupportLost && (
               <>
-                {activeSupportLost ? (
-                  <span className="detail-item">
-                    <span className="detail-key">support</span>
-                    <span className="detail-value">lost · cached frame</span>
-                  </span>
-                ) : null}
+                <span className="detail-item">
+                  <span className="detail-key">support</span>
+                  <span className="detail-value">lost · cached frame</span>
+                </span>
                 <span className="detail-actions">
-                  {activeSupportLost ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={reselectActiveSupport}
-                      data-testid="reselect-support"
-                    >
-                      reselect
-                    </button>
-                  ) : null}
-                  {activeSupportLost ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={goBack}
-                      data-testid="revert-support"
-                    >
-                      revert
-                    </button>
-                  ) : null}
-                  {isSketchFeature(activeFeature) && !extrudeDraft ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={handleNewExtrude}
-                      data-testid="new-extrude"
-                    >
-                      extrude
-                    </button>
-                  ) : null}
-                  {activeSketchFeature ? (
-                    <button
-                      className="text-action"
-                      type="button"
-                      onClick={() => activateFeature(activeSketchFeature)}
-                    >
-                      open sketch
-                    </button>
-                  ) : null}
                   <button
                     className="text-action"
                     type="button"
-                    onClick={() => handleToggleSuppress(activeFeature)}
-                    aria-pressed={activeFeature.suppressed === true}
-                    data-testid="feature-suppress"
+                    onClick={reselectActiveSupport}
+                    data-testid="reselect-support"
                   >
-                    {activeFeature.suppressed ? "unsuppress" : "suppress"}
+                    reselect
                   </button>
                   <button
                     className="text-action"
                     type="button"
-                    onClick={() => handleDeleteFeature(activeFeature)}
-                    data-testid="feature-delete"
+                    onClick={goBack}
+                    data-testid="revert-support"
                   >
-                    delete
+                    revert
                   </button>
                 </span>
               </>
-            ) : null}
+            )}
             {activeState?.messages.length ? (
-              <span className="timeline-note is-error">
-                {activeState.messages.join(" · ")}
-              </span>
+              <span className="timeline-note is-error">{activeState.messages.join(" · ")}</span>
             ) : null}
-            {historyNotice ? (
-              <span className="timeline-note is-error">{historyNotice}</span>
-            ) : null}
+            {historyNotice ? <span className="timeline-note is-error">{historyNotice}</span> : null}
             <span
               className={`timeline-note${firstRebuildError ? " is-error" : ""}`}
               data-testid="rebuild-status"
@@ -9098,17 +9136,12 @@ export function App() {
               title={
                 allDiagnostics.length > 0
                   ? allDiagnostics
-                      .map(
-                        ({ feature, diagnostic }) =>
-                          `${feature}: ${diagnostic.message}`,
-                      )
+                      .map(({ feature, diagnostic }) => `${feature}: ${diagnostic.message}`)
                       .join("\n")
                   : undefined
               }
             >
-              {firstRebuildError
-                ? firstRebuildError.diagnostic.message
-                : "Autosaved locally"}
+              {firstRebuildError ? firstRebuildError.diagnostic.message : "Autosaved locally"}
             </span>
           </div>
         </footer>

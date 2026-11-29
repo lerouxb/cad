@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { collectErrors, resetExample, test } from "./support/app";
-import { fitView, scanVisibleEdges } from "./support/model";
+import { fitView, modelScreenPoint, scanVisibleEdges } from "./support/model";
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
@@ -14,6 +14,8 @@ test("measures the body, a face, an edge and two targets", async ({
   const measure = page.getByTestId("measure-popover");
   await expect(measure).toBeVisible();
   await fitView(page);
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  const front = await modelScreenPoint(page, [0, -20, 6]);
 
   // Whole body: exact volume, surface area and centre of mass.
   await expect(page.getByTestId("measure-volume")).toHaveText("26387.3 mm³");
@@ -31,11 +33,11 @@ test("measures the body, a face, an edge and two targets", async ({
   );
 
   // A face: exact area and perimeter; clicking it again removes the target.
-  await page.mouse.click(700, 330);
+  await page.mouse.click(top.x, top.y);
   await expect(page.getByTestId("measure-area")).toHaveText("2198.9 mm²");
   await expect(page.getByTestId("measure-perimeter")).toHaveText("250.3 mm");
   await expect(measure).toHaveAttribute("data-count", "1");
-  await page.mouse.click(700, 330);
+  await page.mouse.click(top.x, top.y);
   await expect(measure).toHaveAttribute("data-count", "0");
   await expect(page.getByTestId("measure-volume")).toBeVisible();
 
@@ -62,8 +64,8 @@ test("measures the body, a face, an edge and two targets", async ({
   await page.getByTestId("measure-clear").click();
 
   // Two planar faces: 90° and zero minimum distance (they meet).
-  await page.mouse.click(700, 330);
-  await page.mouse.click(730, 380);
+  await page.mouse.click(top.x, top.y);
+  await page.mouse.click(front.x, front.y);
   await expect(page.getByTestId("measure-angle")).toHaveText("90°");
   await expect(page.getByTestId("measure-distance")).toHaveText("0 mm");
 
