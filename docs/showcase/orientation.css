@@ -1,0 +1,221 @@
+.orientation-study {
+  min-height: 100%;
+  height: auto;
+  --nav-pad: clamp(14px, 2.6vw, 36px);
+}
+.orientation-study .study-head,
+.part-head,
+.stage-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px var(--nav-pad);
+  border-bottom: 1px solid var(--rule);
+}
+.study-head,
+.part-head > span,
+.stage-readout,
+.orbit-tools,
+#navigator {
+  font-family: var(--font-mono);
+  font-size: var(--type-prose);
+}
+.study-head,
+.part-head > span,
+.stage-readout {
+  color: var(--ink-2);
+}
+.study-head a:hover {
+  text-decoration: underline;
+}
+.study-head span,
+.part-head > span {
+  margin-left: auto;
+}
+.orientation-study main {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 39px);
+}
+.part-head {
+  align-items: center;
+  padding-block: 15px;
+  border-color: var(--rule-strong);
+}
+.part-head h1 {
+  font: var(--type-display)/var(--leading-display) var(--font-serif);
+  margin: 0;
+}
+.part-head h1 span {
+  font: var(--type-prose) var(--font-mono);
+  color: var(--ink-3);
+}
+.model-stage {
+  position: relative;
+  flex: 1;
+  min-height: 395px;
+  isolation: isolate;
+}
+#model {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#model:active {
+  cursor: grabbing;
+}
+#model:focus-visible {
+  outline: 1px dotted var(--ink-3);
+  outline-offset: -4px;
+}
+.orientation-study button {
+  background: var(--bg);
+  color: var(--ink-2);
+  border: 0;
+  padding: 4px 7px;
+}
+.orientation-study button:hover,
+#cube [role="button"]:hover polygon {
+  background: var(--bg-3);
+  fill: var(--marker-soft);
+}
+.orientation-study button[aria-pressed="true"] {
+  background: var(--marker);
+  color: var(--marker-ink);
+}
+.orbit-tools {
+  position: absolute;
+  top: 20px;
+  left: var(--nav-pad);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.kicker {
+  font-size: var(--type-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-right: 5px;
+}
+#navigator {
+  position: absolute;
+  right: var(--nav-pad);
+  top: 12px;
+  width: 112px;
+  text-align: center;
+}
+.cube-tools {
+  display: flex;
+  justify-content: space-between;
+}
+.cube-tools button {
+  font-size: var(--type-name);
+  line-height: var(--leading-control);
+}
+#cube {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+}
+#cube polygon {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+#cube text {
+  fill: var(--ink);
+  font: var(--type-value) var(--font-mono);
+  pointer-events: none;
+}
+#cube [role="button"] {
+  cursor: pointer;
+}
+#cube [role="button"]:focus-visible polygon {
+  fill: var(--marker);
+}
+.plane-jumps {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+#guides {
+  margin-top: 5px;
+  border-block-start: 1px solid var(--rule);
+  width: 100%;
+}
+#guide-panel {
+  position: absolute;
+  right: 0;
+  width: 182px;
+  text-align: left;
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--rule-strong);
+}
+#guide-panel legend {
+  font: var(--type-name) var(--font-serif);
+  background: var(--bg);
+  padding: 0 4px;
+}
+#guide-panel label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 5px 0;
+  min-height: 22px;
+}
+#guide-panel input {
+  accent-color: var(--ink);
+  margin: 0;
+}
+#guide-panel select {
+  margin-left: auto;
+  color: var(--ink);
+  background: var(--bg);
+  font: inherit;
+  border: 1px solid var(--rule-strong);
+}
+.stage-readout {
+  border-top: 1px solid var(--rule-strong);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.stage-readout strong {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+.stage-readout .units {
+  margin-left: auto;
+}
+#restore {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .model-stage {
+    min-height: 445px;
+  }
+  #navigator {
+    width: 94px;
+  }
+  #guide-panel {
+    top: 47px;
+    right: calc(100% + 10px);
+    width: min(182px, calc(100vw - 146px));
+  }
+  .stage-readout #gesture {
+    order: 1;
+    width: 100%;
+  }
+  .orbit-tools {
+    gap: 0;
+  }
+}

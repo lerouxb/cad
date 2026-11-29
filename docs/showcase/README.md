@@ -4,7 +4,7 @@ The [interactive history workspace](../mockups/01-history.html) is the design re
 stage tools, status lines and timeline. The step menu owns Suppress/Unsuppress
 and Delete…. The app uses the drawing strip, anchored insert and step menus, and drag-to-reorder. The next design tasks are in [NEXT_STEPS.md](../NEXT_STEPS.md).
 
-Interactive design targets for tools and input surfaces, including ones not built yet, split into seventeen pages.
+Interactive design targets for tools and input surfaces, including ones not built yet, split into eighteen pages.
 
 This folder and [`../mockups/`](../mockups/) are the two halves of one design
 system:
@@ -47,6 +47,7 @@ a selection means and where its actions live is in
 | **Extrude options** | [`extrude.html`](extrude.html) | start offset, to-object / to-next / all, taper, operation | **M3/M4** |
 | **Revolve** | [`revolve.html`](revolve.html) | profile + in-plane axis, 1–360°, cylinder/tube/cone/sphere/torus, partial end faces, history step | M5 v1 (see REVOLVE.md) |
 | **Feature drafts** | [`draft-view.html`](draft-view.html) | the draft opens on the **model**, 3D preview, profiles and axis picked in the same view, `look at sketch` as a camera preset | study (see DRAFT_VIEW.md) |
+| **Model navigation** | [Orientation widget and view guides](orientation.html) | Free and upright orbit, six cube faces, plane jumps, origin, grid and checkerboard on one asymmetric part | model workspace study |
 | **Inspect** | [`inspect.html`](inspect.html) | **section analysis** | M5 |
 
 The decisions behind these (what to keep, drop, defer) are in
@@ -234,3 +235,12 @@ README.md            this file
 The typography contract in [`../mockups/TYPOGRAPHY.md`](../mockups/TYPOGRAPHY.md)
 still applies; this folder follows it but is not yet part of
 `check-typography.mjs`.
+
+
+## Model navigation
+
+Open the [orientation study](orientation.html) and drag near the centre of the rocker arm to turn it. In **Free**, drag around the outside of the viewport to roll it. In **Upright**, the same drag keeps the world Z axis vertical. Click a cube face or XY/XZ/YZ for a square-on view. Home returns to isometric and preserves zoom. Keyboard users can focus the stage, orbit with the arrows, roll with Q/E in Free, and press Home.
+
+The proposed starting view has the cube visible, Free orbit selected and all guides off. Under **Guides**, try the origin by itself, then add the world plane outlines. Compare a line grid with a checkerboard while looking at the same face. Jumping to a plane moves the surface guide to that plane. It stays there as you orbit, and the plane selector lets you move it independently. Hiding the widget preserves the current view and guide settings. **Show view widget** in the stage footer restores it.
+
+The comparison follows Fusion’s distinction between free orbit and constrained upright orbit. The placement and guide defaults are proposals for this app. [Fusion navigation preferences](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GS-PREFS-SETTINGS.htm)

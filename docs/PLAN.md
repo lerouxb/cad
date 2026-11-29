@@ -716,6 +716,8 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       module, and authoritative `data-*` readouts instead of guessed pixel state.
       New ephemeral modes go into the shared reset, not individual tests. Blends live in
       `blends.spec.ts`.
+- [x] Interactive [model orientation and guides study](showcase/orientation.html) covering cube snaps, free and upright orbit, world references, guide surfaces and hiding the widget.
+- [ ] Bring the reviewed orientation widget, orbit modes and optional view guides to the model viewport. Preserve the camera target, history cursor and active draft while navigating.
 - [ ] Section Analysis: a view-only inspect overlay (never in history), with the
       visibility questions resolved first
 - [x] Feature selection highlights the geometry that feature created (mockup 03:

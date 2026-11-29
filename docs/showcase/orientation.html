@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rocker arm · Model navigation study</title>
+    <link rel="stylesheet" href="../mockups/mockup.css" />
+    <link rel="stylesheet" href="orientation.css" />
+    <script src="../mockups/theme-init.js"></script>
+  </head>
+  <body class="orientation-study">
+    <header class="study-head">
+      <a href="../mockups/index.html">← Studies</a><span>Model navigation</span>
+    </header>
+    <main>
+      <header class="part-head">
+        <h1>Rocker arm<span>.cad</span></h1>
+        <span>Model view</span>
+      </header>
+      <section class="model-stage" aria-label="Model navigation workspace">
+        <canvas
+          id="model"
+          tabindex="0"
+          aria-label="Rocker arm model. Drag or use the arrow keys to orbit. In free orbit, Q and E roll the view. Home returns to isometric."
+        ></canvas>
+        <div class="orbit-tools" role="group" aria-label="Orbit mode">
+          <span class="kicker">Orbit</span>
+          <button type="button" data-mode="free" aria-pressed="true">Free</button>
+          <button type="button" data-mode="upright" aria-pressed="false">Upright</button>
+        </div>
+        <aside id="navigator" aria-label="View navigation">
+          <div class="cube-tools">
+            <button
+              id="home"
+              type="button"
+              aria-label="Home isometric view"
+              title="Home · isometric"
+            >
+              ⌂
+            </button>
+            <button id="hide" type="button" aria-label="Hide view widget" title="Hide view widget">
+              ×
+            </button>
+          </div>
+          <svg id="cube" viewBox="0 0 110 106" aria-label="Orientation cube"></svg>
+          <div class="plane-jumps" role="group" aria-label="Look at plane">
+            <button data-plane="XY" title="Look at XY · Top">XY</button>
+            <button data-plane="XZ" title="Look at XZ · Front">XZ</button>
+            <button data-plane="YZ" title="Look at YZ · Right">YZ</button>
+          </div>
+          <button id="guides" type="button" aria-expanded="false" aria-controls="guide-panel">
+            Guides ▾
+          </button>
+          <fieldset id="guide-panel" hidden>
+            <legend>View guides</legend>
+            <label><input id="origin" type="checkbox" /> Origin &amp; axes</label>
+            <label><input id="planes" type="checkbox" /> World planes</label>
+            <label for="surface"
+              >Surface
+              <select id="surface">
+                <option value="none">None</option>
+                <option value="grid">Line grid</option>
+                <option value="checks">Checkerboard</option>
+              </select></label
+            >
+            <label for="guide-plane"
+              >On plane
+              <select id="guide-plane">
+                <option>XY</option>
+                <option>XZ</option>
+                <option>YZ</option>
+              </select></label
+            >
+          </fieldset>
+        </aside>
+      </section>
+      <footer class="stage-readout">
+        <strong id="view-name">Isometric</strong
+        ><span id="gesture">Drag to orbit · drag around the rim to roll</span>
+        <button id="restore" type="button" hidden>Show view widget</button
+        ><span class="units">Z-up · mm</span>
+      </footer>
+    </main>
+    <script src="orientation.js"></script>
+  </body>
+</html>
