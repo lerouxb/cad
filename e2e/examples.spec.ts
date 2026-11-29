@@ -109,3 +109,14 @@ test("the example menu closes on Escape and an outside click", async ({
   await page.mouse.click(1100, 180);
   await expect(page.getByTestId("example-menu")).toHaveCount(0);
 });
+
+test("solid step drawings show successive results and survive history rollback", async ({ app: page }) => {
+  await loadExample(page, "cathedral-radio");
+  const drawings = page.locator('.step-drawing [data-drawing="result"]');
+  await expect(drawings).toHaveCount(4);
+  const readPaths = () => drawings.evaluateAll(nodes => nodes.map(node => node.getAttribute("d")));
+  const fullHistory = await readPaths();
+  expect(new Set(fullHistory).size).toBe(4);
+  await page.locator('[data-feature-type="sketch"]').first().click();
+  await expect.poll(readPaths).toEqual(fullHistory);
+});

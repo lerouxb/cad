@@ -126,7 +126,7 @@ import type {
 } from "../core/kernel/protocol";
 import { edgeRefKey } from "../core/kernel/protocol";
 import { formatArea, formatLength } from "../core/format";
-import { extractKernelFeatures, rebuildDocument } from "../core/rebuild/engine";
+import { extractKernelFeatures, featureCacheKey, rootCacheKey, rebuildDocument } from "../core/rebuild/engine";
 import { canonicalJson, stableHash } from "../core/rebuild/hash";
 import {
   RebuildCache,
@@ -887,6 +887,7 @@ export function App() {
   const [kernelState, setKernelState] = useState<LoadState>("loading");
   const [kernelError, setKernelError] = useState<string | null>(null);
   const [workerStatuses, setWorkerStatuses] = useState<FeatureBuildStatus[]>([]);
+  const [stepDrawings, setStepDrawings] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [kernelVersion, setKernelVersion] = useState(0);
   const [bodyPick, setBodyPick] = useState<BodyPick | null>(null);
   /** Ephemeral model edge multi-selection; App owns the policy. */
@@ -1120,6 +1121,40 @@ export function App() {
     rebuildCache,
     activeLostFaceRefs,
   ]);
+  // Paused steps keep their drawings. An upstream geometry change gives every
+  // dependent drawing a new key, even before that step is built again.
+  const drawingKeys = useMemo(() => {
+    let key = rootCacheKey(activeLostFaceRefs);
+    const keys: string[] = [];
+    for (const feature of doc.features) {
+      key = featureCacheKey(feature, key);
+      keys.push(key);
+    }
+    return keys;
+  }, [doc.features, activeLostFaceRefs]);
+  const wantedDrawingKeys = useMemo(() => new Set(drawingKeys), [drawingKeys]);
+  const acceptStepDrawing = useEffectEvent((rawKey: string, path: string | null) => {
+    const key = rawKey.replace(/\|preview$/, "");
+    if (!wantedDrawingKeys.has(key)) return;
+    setStepDrawings(previous => {
+      const next = new Map([...previous].filter(([k]) => wantedDrawingKeys.has(k)));
+      next.set(key, path);
+      return next;
+    });
+  });
+  // Let the stage present the new solid first. Request one hidden-line drawing
+  // at a time and give fresh handle/slider input priority over the next one.
+  useEffect(() => {
+    for (const status of workerStatuses) {
+      const rawKey = status.drawingKey;
+      if (!rawKey) continue;
+      const key = rawKey.replace(/\|preview$/, "");
+      if (!wantedDrawingKeys.has(key) || stepDrawings.has(key)) continue;
+      const timer = window.setTimeout(() => clientRef.current?.requestStepDrawing(rawKey), 100);
+      return () => window.clearTimeout(timer);
+    }
+  }, [workerStatuses, stepDrawings, wantedDrawingKeys]);
+
   const activeSketchBuild = activeSketchFeature
     ? rebuild?.sketchById.get(activeSketchFeature.id) ?? null
     : null;
@@ -4870,6 +4905,7 @@ export function App() {
 
     const client = new KernelClient({
       onReady: () => setKernelState("ready"),
+      onStepDrawing: (key, path) => acceptStepDrawing(key, path),
       onMesh: (nextMesh, elapsed, features) => {
         setMesh(nextMesh);
         setRoundTripMs(elapsed);
@@ -8803,7 +8839,7 @@ export function App() {
                           : "Double-click to rename"
                     }
                   >
-                    <FeatureDrawing feature={feature} />
+                    <FeatureDrawing feature={feature} outline={status === "error" ? undefined : stepDrawings.get(drawingKeys[index]!)} />
                     <button
                       type="button"
                       className="step-menu-trigger"

@@ -78,16 +78,12 @@ export function rebuildDocument(
   const sketchById = new Map<string, SketchRebuildOutput>();
   // Support-loss changes are derived input, not document content. Fold them into
   // the root key so a cached successful result cannot mask a newly lost face.
-  let upstreamKey =
-    inputs.lostFaceRefs && inputs.lostFaceRefs.size > 0
-      ? stableHash(`lost:${[...inputs.lostFaceRefs].sort().join(",")}`)
-      : "root";
+  let upstreamKey = rootCacheKey(inputs.lostFaceRefs);
   let params: RebuildResult["params"] = null;
   let sketch: SketchRebuildOutput | null = null;
 
   for (const feature of doc.features) {
-    const contentKey = stableHash(canonicalJson(cacheContent(feature)));
-    const cacheKey = stableHash(`${contentKey}|${upstreamKey}`);
+    const cacheKey = featureCacheKey(feature, upstreamKey);
     const cached = cache.get(cacheKey);
 
     let result: FeatureResult;
@@ -151,6 +147,14 @@ export function rebuildDocument(
 interface Keys {
   cacheKey: string;
   upstreamKey: string;
+}
+
+export function rootCacheKey(lost?: ReadonlySet<string>): string {
+  return lost?.size ? stableHash(`lost:${[...lost].sort().join(",")}`) : "root";
+}
+
+export function featureCacheKey(feature: Feature, upstreamKey: string): string {
+  return stableHash(`${stableHash(canonicalJson(cacheContent(feature)))}|${upstreamKey}`);
 }
 
 /** Presentation-only fields must not invalidate the geometry cache. */

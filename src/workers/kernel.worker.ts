@@ -127,6 +127,9 @@ let kernelReady: Promise<void> | null = null;
 /** Retained for the isolated same-domain merge below. */
 let kernelAdapter: OcctWasmAdapter | null = null;
 let rawKernel: OcctKernel | null = null;
+// A live preview is absent from the committed prefix cache. Hold just its last
+// result so an idle drawing request can use it, then dispose it on the next build.
+let lastPreview: { key: string; solid: Solid } | null = null;
 
 function ensureKernel(): Promise<void> {
   kernelReady ??= (async () => {
@@ -149,6 +152,21 @@ async function handle(request: KernelRequest): Promise<void> {
 
     if (request.type === "init") {
       reply({ type: "ready", kernel: "occt-wasm" });
+      return;
+    }
+
+    if (request.type === "stepDrawing") {
+      const solid = lastPreview?.key === request.key
+        ? lastPreview.solid : solidCache.get(request.key)?.solid;
+      let path: string | null = null;
+      if (solid && rawKernel && kernelAdapter) {
+        try {
+          path = stepDrawingPath(rawKernel, kernelAdapter.shapeId(solid.wrapped) as ShapeHandle);
+        } catch {
+          // Drawing is optional. The build and its diagnostics stay authoritative.
+        }
+      }
+      reply({ type: "stepDrawing", key: request.key, path });
       return;
     }
 
@@ -463,6 +481,8 @@ function buildFeatures(features: KernelFeature[]): {
   mesh: BodyMesh | null;
   features: FeatureBuildStatus[];
 } {
+  lastPreview?.solid.delete();
+  lastPreview = null;
   const statuses: FeatureBuildStatus[] = [];
   let diff: BodyDiff | null = null;
   const protectedKeys = new Set<string>();
@@ -735,6 +755,15 @@ function buildFeatures(features: KernelFeature[]): {
     solidCache.trim(protectedKeys);
   }
 
+  if (base && baseKey && features.some(feature => feature.preview && feature.cacheKey === baseKey)) {
+    lastPreview = { key: baseKey, solid: base };
+  }
+  for (const [index, status] of statuses.entries()) {
+    const key = features[index]!.cacheKey;
+    if (status.status === "ok" && (solidCache.get(key) || lastPreview?.key === key)) {
+      status.drawingKey = key;
+    }
+  }
   if (mesh && diff) mesh.diff = diff;
   return { mesh, features: statuses };
 }
@@ -2860,6 +2889,42 @@ function diffMesh(solid: Solid): DiffMesh | null {
     };
   } catch {
     return null;
+  }
+}
+
+/** Project a built prefix from the same front quarter as the workshop camera. */
+function stepDrawingPath(kernel: OcctKernel, handle: ShapeHandle): string | null {
+  const projected = kernel.projectEdges(handle, { x: 0, y: 0, z: 0 },
+    { x: 0.75, y: -1.15, z: 0.7 }, { x: 1.15, y: 0.75, z: 0 });
+  try {
+    const lines = [projected.visibleOutline, projected.visibleSharp, projected.visibleSmooth]
+      .filter(id => id !== 0)
+      .map(id => kernel.wireframe(id));
+    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    for (const { points } of lines) {
+      for (let i = 0; i < points.length; i += 3) {
+        left = Math.min(left, points[i]!);
+        right = Math.max(right, points[i]!);
+        bottom = Math.min(bottom, points[i + 1]!);
+        top = Math.max(top, points[i + 1]!);
+      }
+    }
+    if (!Number.isFinite(left)) return null;
+    const scale = Math.min(58 / Math.max(right - left, 1e-6), 28 / Math.max(top - bottom, 1e-6));
+    const path: string[] = [];
+    for (const { points, edgeGroups } of lines) {
+      for (let i = 0; i < edgeGroups.length; i += 3) {
+        const start = edgeGroups[i]!, end = start + edgeGroups[i + 1]!;
+        for (let j = start; j < end; j += 3) {
+          const x = 33 + scale * (points[j]! - (left + right) / 2);
+          const y = 18 - scale * (points[j + 1]! - (top + bottom) / 2);
+          path.push(`${j === start ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`);
+        }
+      }
+    }
+    return path.join("") || null;
+  } finally {
+    for (const id of Object.values(projected)) if (id) kernel.release(id);
   }
 }
 

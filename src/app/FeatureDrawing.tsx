@@ -1,10 +1,38 @@
 import { memo } from "react";
-import type { Feature } from "../core/doc/types";
+import { supportFrame } from "../core/doc/support";
+import type { DatumPlaneFeature, Feature } from "../core/doc/types";
 import { sampleArc, sketchGeometry } from "../core/sketch/geometry";
 import type { Sketch } from "../core/sketch/types";
-import type { Vec2 } from "../core/types";
+import type { PlaneFrame, Vec2, Vec3 } from "../core/types";
 
-function SketchDrawing({ sketch }: { sketch: Sketch }) {
+function projectDirection([x, y, z]: Vec3): Vec2 {
+  return [0.84 * x + 0.55 * y, 0.25 * x - 0.38 * y - 0.89 * z];
+}
+
+function planeProjection(frame: PlaneFrame) {
+  const u = projectDirection(frame.xAxis);
+  const v = projectDirection(frame.yAxis);
+  return ([x, y]: Vec2): Vec2 => [x * u[0] + y * v[0], x * u[1] + y * v[1]];
+}
+
+function DatumDrawing({ feature }: { feature: DatumPlaneFeature }) {
+  const project = planeProjection(feature.frame);
+  const corners: Vec2[] = [[-17, -8], [17, -8], [17, 8], [-17, 8]];
+  const points = corners.map(p => project(p).join(",")).join(" ");
+  const normal = projectDirection(feature.frame.normal);
+  const sign = feature.definition.kind === "offset" ? Math.sign(feature.definition.distance) : 1;
+  const dx = 4 * sign * normal[0], dy = 4 * sign * normal[1];
+  return (
+    <g transform="translate(33 18)">
+      {sign !== 0 && <polygon points={points} transform={`translate(${-dx} ${-dy})`} opacity="0.35" />}
+      {feature.definition.kind === "midplane" &&
+        <polygon points={points} transform={`translate(${dx} ${dy})`} opacity="0.35" />}
+      <polygon points={points} strokeDasharray="3 2" />
+    </g>
+  );
+}
+
+function SketchDrawing({ sketch, frame }: { sketch: Sketch; frame: PlaneFrame }) {
   const { points } = sketchGeometry(sketch);
   const strokes: { vertices: Vec2[]; construction?: boolean }[] = [];
   const dots: Vec2[] = [];
@@ -34,7 +62,7 @@ function SketchDrawing({ sketch }: { sketch: Sketch }) {
   }
   for (const p of sketch.points) if (!p.reference && !used.has(p.id)) dots.push([p.x, p.y]);
   // Project into the same oblique view as the solid stamps, then fit once.
-  const project = ([x, y]: Vec2): Vec2 => [x + y * 0.45, x * 0.14 - y * 0.55];
+  const project = planeProjection(frame);
   let left = Infinity,
     right = -Infinity,
     top = Infinity,
@@ -73,7 +101,6 @@ function SketchDrawing({ sketch }: { sketch: Sketch }) {
 
 const plate = "M4 20 39 8 62 14 26 27Z M4 20v5l22 8 36-13v-6 M26 27v6";
 const paths = {
-  datum: "M3 21 39 7 63 14 27 28Z M11 23 48 10",
   extrude: plate,
   revolve:
     "M16 10a15 5 0 1 0 30 0 15 5 0 1 0-30 0 M16 10v16a15 5 0 0 0 30 0V10 M23 10a8 2.5 0 1 0 16 0 8 2.5 0 1 0-16 0",
@@ -84,7 +111,7 @@ const paths = {
   offset: plate + " M36 16V2m-4 4 4-4 4 4",
 };
 
-export const FeatureDrawing = memo(function FeatureDrawing({ feature }: { feature: Feature }) {
+export const FeatureDrawing = memo(function FeatureDrawing({ feature, outline }: { feature: Feature; outline?: string | null }) {
   return (
     <svg
       className="step-drawing"
@@ -97,12 +124,13 @@ export const FeatureDrawing = memo(function FeatureDrawing({ feature }: { featur
       strokeLinecap="round"
     >
       {feature.type === "sketch" ? (
-        <SketchDrawing sketch={feature.sketch} />
+        <SketchDrawing sketch={feature.sketch} frame={supportFrame(feature.support)} />
+      ) : feature.type === "datum" ? (
+        <DatumDrawing feature={feature} />
+      ) : outline ? (
+        <path d={outline} data-drawing="result" />
       ) : (
-        <path
-          d={paths[feature.type]}
-          strokeDasharray={feature.type === "datum" ? "3 2" : undefined}
-        />
+        <path d={paths[feature.type]} />
       )}
     </svg>
   );

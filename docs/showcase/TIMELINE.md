@@ -140,7 +140,11 @@ same action. Keep the menu pointer aligned with the centre of the visible mark.
 
 ## The baseline (heights and alignment)
 
-Keep the small workshop drawings as the visual identity of each operation.
+Sketch drawings use the actual curves and points on their support plane. A datum
+shows its orientation and supporting planes. A built solid step shows an oblique
+hidden-line drawing of the body at that point in history. The app requests the
+drawing after the model preview and reuses it when later steps pause. A step
+without a built solid uses its operation symbol.
 Reserve the same drawing, name, and output space in every focus state.
 Selecting a step moves history to that step. Its drawing, neighbours and
 insert gaps keep their positions when the editor opens or later steps pause.

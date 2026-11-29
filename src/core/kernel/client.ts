@@ -13,6 +13,7 @@ import type { Vec3 } from "../types";
 
 export interface KernelClientHandlers {
   onReady?: () => void;
+  onStepDrawing?: (key: string, path: string | null) => void;
   onMesh?: (
     mesh: BodyMesh,
     roundTripMs: number,
@@ -97,6 +98,10 @@ export class KernelClient {
     this.previewStream = previewStream;
     this.pending = features.length ? [...features] : null;
     this.pump();
+  }
+
+  requestStepDrawing(key: string): void {
+    this.post({ type: "stepDrawing", key });
   }
 
   /**
@@ -198,6 +203,9 @@ export class KernelClient {
 
   private receive(message: KernelResponse): void {
     switch (message.type) {
+      case "stepDrawing":
+        this.handlers.onStepDrawing?.(message.key, message.path);
+        break;
       case "ready":
         this.ready = true;
         this.handlers.onReady?.();

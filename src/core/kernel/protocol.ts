@@ -259,6 +259,8 @@ export interface FeatureBuildStatus {
   message?: string;
   /** Shell openings that could not be resolved on the input solid. */
   missingFaceKeys?: string[];
+  /** Retained worker solid available for a timeline drawing. */
+  drawingKey?: string;
 }
 
 /** File formats the worker can derive from a cached prefix solid. */
@@ -292,6 +294,7 @@ export interface MeasureResult {
 export type KernelRequest =
   | { type: "init" }
   | { type: "rebuild"; gen: number; features: KernelFeature[] }
+  | { type: "stepDrawing"; key: string }
   | {
       type: "faceBoundary";
       requestId: number;
@@ -321,6 +324,7 @@ export type KernelRequest =
 
 export type KernelResponse =
   | { type: "ready"; kernel: string }
+  | { type: "stepDrawing"; key: string; path: string | null }
   | {
       type: "result";
       gen: number;
