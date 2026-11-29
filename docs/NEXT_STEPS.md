@@ -12,9 +12,7 @@ of truth; this file is the step-by-step list of what to do next.
 
 ## Now
 
-- [ ] Implement the agreed new-sketch support row. Pick a face on the model or
-  choose a world plane or named datum in the picker. Verify switching between
-  supports, preview, Escape and creating a sketch.
+The ordered queue is complete. Candidates below are available for prioritization.
 
 ## Model-stage feature drafts
 
@@ -141,6 +139,9 @@ UX slice is blocked.
 - Nothing in progress.
 
 ## Done
+
+- [x] 2026-11-29 — Tried world, face and datum sketch creation on one plate and chose the single support row with Pick (`bcd9b6e`).
+- [x] 2026-11-29 — Shipped that row, including model-face picking, world and named datum choices, preview and Escape (`9284bcf`).
 
 - [x] 2026-11-29 — Separate B-rep validity, shell count and build-volume fit (`8f56be4`).
 - [x] 2026-11-29 — Start a revolve draft from the sketch step and pick its profile and axis (`17c95f5`).
