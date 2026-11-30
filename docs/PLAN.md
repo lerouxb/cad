@@ -721,7 +721,9 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
 - [x] Orthographic and Perspective share framing at the orbit target. Projection changes preserve selection and the active feature preview. Navigation preferences persist across documents. [Camera decision](decisions/0008-model-navigation.md)
 - [x] Look at a selected planar face, visible sketch profile or datum on the model stage. Frame selection beside Fit centers the selected faces, edges, profiles or datum and sets the orbit pivot. Display → Body edges toggles the ink outlines.
 - [ ] Section Analysis: once visibility and isolate interactions are defined, start a section from a selected planar face or datum, offset or flip the cut plane and show the interior as a view-only overlay.
-- [ ] Compare a timeline step with its preceding result at a fixed camera angle. Use the interaction study to choose a transient control. Resolve how to request and restore two evaluated prefixes across suppressed or failed steps before wiring the viewer.
+- Deferred view ideas:
+  - [ ] **Previous view** beside Home. Restore angle, pivot and magnification after Look at, Frame selection, Fit or a plane jump. Treat each orbit, pan or wheel-zoom gesture as one move. Check both projections.
+  - [ ] **Compare with previous step.** Study pressing and holding on a focused chamfer or cut, with keyboard and touch equivalents. Keep the camera fixed and preserve the selected step and open editor. Before implementing, resolve how to request and restore both history prefixes across suppressed or failed steps.
 - [x] Feature selection highlights the geometry that feature created (mockup 03:
       selecting the gusset extrude washes the gusset, not the whole body). Extrude
       steps wash the faces whose `TopoRef.source` is that feature; a join/cut therefore
@@ -818,8 +820,12 @@ added, removed and discarded material without repainting the result body.
 
 **Status** — In progress
 
-Sketch layout operations, multi-body modeling and timeline groups are separate
-parts of this milestone. Step grouping can ship on the current single-body model.
+Timeline groups have shipped. Start multi-body modeling with a plate and a loose
+pin in the same document. Each has a stable identity through edits, rollback
+and save/reopen. A cut aimed at the plate must leave the pin intact, even if
+the cutter crosses both. This first slice uses the existing extrude, revolve
+and timeline controls. Per-body appearance, Combine, Split Body and body
+patterns can build on it. Sketch layout operations can proceed independently.
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
