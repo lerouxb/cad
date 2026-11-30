@@ -129,40 +129,50 @@
   justify-content: center;
   gap: 2px;
 }
-.nav-tabs {
-  display: flex;
-  justify-content: space-between;
+#view-options-trigger {
+  white-space: nowrap;
+  padding-inline: 2px;
   margin-top: 5px;
   border-block-start: 1px solid var(--rule);
   width: 100%;
 }
-:is(#guide-panel, #orbit-panel) {
+#view-options {
   position: absolute;
   right: 0;
-  width: 182px;
+  width: max-content;
+  max-height: 40vh;
+  overflow: auto;
   text-align: left;
   margin: 8px 0;
   padding: 10px 12px;
   background: var(--bg);
   border: 1px solid var(--rule-strong);
 }
-:is(#guide-panel, #orbit-panel) legend {
-  font: var(--type-name) var(--font-serif);
-  background: var(--bg);
-  padding: 0 4px;
+#view-options fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-#guide-panel label {
+#view-options fieldset + fieldset {
+  margin-top: 8px;
+}
+#view-options legend {
+  padding: 0;
+  margin-bottom: 3px;
+  color: var(--ink-3);
+}
+#view-options label {
   display: flex;
   align-items: center;
   gap: 7px;
   margin: 5px 0;
   min-height: 22px;
 }
-#guide-panel input {
+#view-options input {
   accent-color: var(--ink);
   margin: 0;
 }
-#guide-panel select {
+#view-options select {
   margin-left: auto;
   color: var(--ink);
   background: var(--bg);
@@ -196,9 +206,6 @@
 #cube [role="button"]:focus-visible polygon {
   stroke-width: 2;
 }
-#orbit-panel {
-  width: max-content;
-}
 @media (max-width: 600px) {
   .model-stage {
     min-height: 445px;
@@ -206,18 +213,13 @@
   #navigator {
     width: 94px;
   }
-  :is(#guide-panel, #orbit-panel) {
+  #view-options {
     top: 47px;
     right: calc(100% + 10px);
-    width: min(182px, calc(100vw - 146px));
+    max-width: calc(100vw - 146px);
   }
   .stage-readout #gesture {
     order: 1;
     width: 100%;
   }
-}
-
-.nav-tabs button {
-  white-space: nowrap;
-  padding-inline: 2px;
 }

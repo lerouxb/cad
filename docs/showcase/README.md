@@ -241,7 +241,7 @@ still applies; this folder follows it but is not yet part of
 
 Open the [orientation study](orientation.html) and drag near the centre of the rocker arm to turn it. In **Free**, drag around the outside of the viewport to roll it. In **Upright**, the same drag keeps the world Z axis vertical. Click a cube face or XY/XZ/YZ for a square-on view. Home returns to isometric and preserves zoom. Keyboard users can focus the stage, orbit with the arrows, roll with Q/E in Free, and press Home.
 
-The app and study open with **Upright**, **Perspective**, the cube visible and all guides off. Upright carries the heading through top and bottom during a drag. Clicking a cube face or plane label gives an exact view. **Orbit**, beside **Guides**, holds the orbit and projection preferences. Switching projection keeps the scale at the orbit target. **Iso** sets the camera direction in either projection.
+The app and study open with **Upright**, **Perspective**, the cube visible and all guides off. Upright carries the heading through top and bottom during a drag. Clicking a cube face or plane label gives an exact view. **View options** groups the settings under Orbit, Projection and Guides. Switching projection keeps the scale at the orbit target. The home icon returns to the isometric direction in either projection.
 
 Under **Guides**, try the origin by itself, then add the world planes. Compare a line grid with a checkerboard on the same plane. A plane jump moves the surface guide to that plane. Hiding the widget keeps guides in place and leaves a small **View** control in the top-right to restore it. The app remembers these choices across documents.
 

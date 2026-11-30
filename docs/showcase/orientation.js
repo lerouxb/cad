@@ -309,6 +309,7 @@
     animation = requestAnimationFrame(tick);
   }
   function snap(side) {
+    showOptions(false);
     $("guide-plane").value = side.plane;
     moveTo(frame(side.normal, side.top));
   }
@@ -436,17 +437,17 @@
     .forEach((btn) =>
       btn.addEventListener("click", () => snap(sides.find((s) => s.plane === btn.dataset.plane))),
     );
-  $("home").addEventListener("click", () => moveTo(home));
-  const panels = { guides: $("guide-panel"), orbit: $("orbit-panel") };
-  function showPanel(key) {
-    for (const [name, panel] of Object.entries(panels)) {
-      panel.hidden = name !== key;
-      $(name).setAttribute("aria-expanded", String(!panel.hidden));
-    }
+  $("home").addEventListener("click", () => {
+    showOptions(false);
+    moveTo(home);
+  });
+  const options = $("view-options"), trigger = $("view-options-trigger");
+  function showOptions(open) {
+    options.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
   }
-  for (const [name, panel] of Object.entries(panels))
-    $(name).onclick = () => showPanel(panel.hidden ? name : null);
-  $("guide-panel").addEventListener("change", draw);
+  trigger.onclick = () => showOptions(options.hidden);
+  options.addEventListener("change", draw);
   document.querySelectorAll("[data-projection]").forEach(
     (btn) =>
       (btn.onclick = () => {
@@ -458,17 +459,16 @@
       }),
   );
   document.addEventListener("pointerdown", (event) => {
-    if (!$("navigator").contains(event.target)) showPanel(null);
+    if (!$("navigator").contains(event.target)) showOptions(false);
   });
   document.addEventListener("keydown", (event) => {
-    const open = Object.keys(panels).find((name) => !panels[name].hidden);
-    if (event.key === "Escape" && open) {
-      showPanel(null);
-      $(open).focus();
+    if (event.key === "Escape" && !options.hidden) {
+      showOptions(false);
+      trigger.focus();
     }
   });
   function widget(visible) {
-    showPanel(null);
+    showOptions(false);
     $("navigator").hidden = !visible;
     $("restore").hidden = visible;
     $(visible ? "home" : "restore").focus();

@@ -3899,7 +3899,6 @@ body {
   background: var(--marker-soft);
 }
 .navigation-tools,
-.navigation-tabs,
 .navigation-planes {
   display: flex;
   justify-content: space-between;
@@ -3950,7 +3949,10 @@ body {
   justify-content: center;
   gap: 4px;
 }
-.navigation-tabs button {
+.model-navigation .navigation-options-trigger {
+  width: 100%;
+  margin-top: 2px;
+  border-top: 1px solid var(--rule);
   white-space: nowrap;
   padding-inline: 2px;
 }
@@ -3960,10 +3962,6 @@ body {
 .viewport-canvas:focus-visible {
   outline: 1px dotted var(--ink-3);
   outline-offset: -3px;
-}
-.navigation-tabs {
-  border-top: 1px solid var(--rule);
-  margin-top: 2px;
 }
 .navigation-panel {
   position: absolute;
@@ -3979,13 +3977,24 @@ body {
   max-height: 40vh;
   overflow: auto;
 }
-.navigation-panel > span {
+.navigation-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.navigation-panel legend {
+  padding: 0;
+  margin-bottom: 3px;
   color: var(--ink-3);
 }
 .navigation-panel label {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+.navigation-panel label + label {
+  margin-top: 4px;
 }
 .navigation-panel input {
   accent-color: var(--ink);

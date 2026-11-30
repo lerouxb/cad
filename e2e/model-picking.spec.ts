@@ -375,13 +375,15 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   const nav = page.getByRole("complementary", { name: "Model navigation" });
   const canvas = page.locator("canvas.viewport-canvas");
   const toggle = (label: string) => nav.getByRole("button", { name: label, exact: true });
-  const orbit = toggle("Orbit ▾"),
-    guides = toggle("Guides ▾");
+  const options = toggle("View options");
   await fitView(page);
   await page.getByTestId("timeline-extrude").click();
   const editor = page.getByTestId("feature-popover");
   await expect(editor).toBeVisible();
-  await orbit.click();
+  await options.click();
+  for (const name of ["Orbit", "Projection", "Guides"]) {
+    await expect(nav.getByRole("group", { name, exact: true })).toBeVisible();
+  }
   await expect(toggle("Upright")).toHaveAttribute("aria-pressed", "true");
   const height = () => canvas.evaluate((el) => Number(el.dataset.visibleHeight));
   const original = await height();
@@ -390,6 +392,7 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   expect(await height()).toBeCloseTo(original, 2);
   await toggle("Free").click();
   await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
   await expect(editor).toBeVisible();
   await toggle("XY").click();
   await expect(nav.locator("[data-side=Top]")).toBeVisible();
@@ -397,7 +400,7 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   await canvas.focus();
   await page.keyboard.press("Home");
   await expect(nav.locator("[data-side]")).toHaveCount(3);
-  await guides.click();
+  await options.click();
   await nav.getByLabel("Origin & axes").check();
   await nav.getByLabel("World planes").check();
   await nav.getByLabel("Surface").selectOption("checks");
@@ -405,7 +408,7 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   await toggle("Hide view widget").click();
   await expect(nav.locator(".navigation-cube")).toHaveCount(0);
   await toggle("Show view widget").click();
-  await guides.click();
+  await options.click();
   await expect(nav.getByLabel("Origin & axes")).toBeChecked();
   await nav.getByLabel("Origin & axes").uncheck();
   await nav.getByLabel("World planes").uncheck();
@@ -417,7 +420,7 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   const point = await modelScreenPoint(page, [18, 0, 12]);
   await page.mouse.click(point.x, point.y);
   await expect(page.getByTestId("body-pick")).toHaveAttribute("data-kind", "face");
-  await orbit.click();
+  await options.click();
   await toggle("Perspective").click();
   await toggle("Upright").click();
   await expect(canvas).toHaveAttribute("data-projection", "perspective");

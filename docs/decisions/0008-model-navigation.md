@@ -13,7 +13,7 @@ visible height at the target, so a part stays framed while its foreshortening
 changes. Both projections use the active camera for drawing, picking and draft
 handles. The sketch editor keeps its existing plane-local view.
 
-The widget starts visible with guides off. Orbit mode, projection, guides and
+The widget starts visible with guides off. One View options menu groups Orbit, Projection and Guides. Orbit mode, projection, guides and
 widget visibility are browser preferences. Hiding the widget leaves a small
 View button in the same corner. Preferences survive opening another part and
 do not add document history. [Interactive study](../showcase/orientation.html)

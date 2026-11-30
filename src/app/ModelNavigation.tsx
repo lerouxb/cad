@@ -182,15 +182,14 @@ function OrientationCube({
   );
 }
 
-export type NavigationPanel = "orbit" | "guides" | null;
 export function ModelNavigation({
   viewport,
-  panel,
-  setPanel,
+  optionsOpen,
+  setOptionsOpen,
 }: {
   viewport: Viewport;
-  panel: NavigationPanel;
-  setPanel: (panel: NavigationPanel) => void;
+  optionsOpen: boolean;
+  setOptionsOpen: (open: boolean) => void;
 }) {
   const [prefs, setPrefs] = useState(loadPreferences);
   const root = useRef<HTMLElement>(null);
@@ -213,23 +212,23 @@ export function ModelNavigation({
     }
   }, [prefs]);
   useEffect(() => {
-    if (!panel) return;
+    if (!optionsOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setPanel(null);
+      if (!root.current?.contains(event.target as Node)) setOptionsOpen(false);
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
-  }, [panel, setPanel]);
+  }, [optionsOpen, setOptionsOpen]);
   function guides(patch: Partial<ViewGuides>) {
     setPrefs((old) => ({ ...old, guides: { ...old.guides, ...patch } }));
   }
   function snap(side: CubeFace) {
-    setPanel(null);
+    setOptionsOpen(false);
     guides({ plane: side.plane });
     viewport.navigateTo(side);
   }
   function visibility(hidden: boolean) {
-    setPanel(null);
+    setOptionsOpen(false);
     setPrefs((old) => ({ ...old, hidden }));
     requestAnimationFrame(() => (hidden ? restore : home).current?.focus({ preventScroll: true }));
   }
@@ -253,11 +252,11 @@ export function ModelNavigation({
               aria-label="Home isometric view"
               title="Isometric view"
               onClick={() => {
-                setPanel(null);
+                setOptionsOpen(false);
                 viewport.navigateTo();
               }}
             >
-              ⌂ Iso
+              ⌂
             </button>
             <button
               aria-label="Hide view widget"
@@ -268,22 +267,19 @@ export function ModelNavigation({
             </button>
           </div>
           <OrientationCube viewport={viewport} snap={snap} />
-          <div className="navigation-tabs">
-            {(["orbit", "guides"] as const).map((key) => (
-              <button
-                key={key}
-                aria-expanded={panel === key}
-                data-nav-trigger={key}
-                onClick={() => setPanel(panel === key ? null : key)}
-              >
-                {key === "orbit" ? "Orbit" : "Guides"} ▾
-              </button>
-            ))}
-          </div>
-          {panel === "orbit" && (
-            <div className="navigation-panel" role="group" aria-label="View settings">
-              <span>Orbit</span>
-              <div>
+          <button
+            id="view-options-trigger"
+            className="navigation-options-trigger"
+            aria-controls={optionsOpen ? "view-options" : undefined}
+            aria-expanded={optionsOpen}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            View options <span aria-hidden="true">▾</span>
+          </button>
+          {optionsOpen && (
+            <div id="view-options" className="navigation-panel" role="group" aria-labelledby="view-options-trigger">
+              <fieldset>
+                <legend>Orbit</legend>
                 {(["upright", "free"] as const).map((orbit) => (
                   <button
                     key={orbit}
@@ -293,9 +289,9 @@ export function ModelNavigation({
                     {orbit === "free" ? "Free" : "Upright"}
                   </button>
                 ))}
-              </div>
-              <span>Projection</span>
-              <div>
+              </fieldset>
+              <fieldset>
+                <legend>Projection</legend>
                 {(["perspective", "orthographic"] as const).map((projection) => (
                   <button
                     key={projection}
@@ -305,49 +301,48 @@ export function ModelNavigation({
                     {projection === "perspective" ? "Perspective" : "Orthographic"}
                   </button>
                 ))}
-              </div>
-            </div>
-          )}
-          {panel === "guides" && (
-            <div className="navigation-panel" role="group" aria-label="View guides">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={prefs.guides.origin}
-                  onChange={(e) => guides({ origin: e.target.checked })}
-                />{" "}
-                Origin &amp; axes
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={prefs.guides.planes}
-                  onChange={(e) => guides({ planes: e.target.checked })}
-                />{" "}
-                World planes
-              </label>
-              <label>
-                Surface{" "}
-                <select
-                  value={prefs.guides.surface}
-                  onChange={(e) => guides({ surface: e.target.value as ViewGuides["surface"] })}
-                >
-                  <option value="none">None</option>
-                  <option value="grid">Line grid</option>
-                  <option value="checks">Checkerboard</option>
-                </select>
-              </label>
-              <label>
-                On plane{" "}
-                <select
-                  value={prefs.guides.plane}
-                  onChange={(e) => guides({ plane: e.target.value as ViewGuides["plane"] })}
-                >
-                  {["XY", "XZ", "YZ"].map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
+              </fieldset>
+              <fieldset>
+                <legend>Guides</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={prefs.guides.origin}
+                    onChange={(e) => guides({ origin: e.target.checked })}
+                  />{" "}
+                  Origin &amp; axes
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={prefs.guides.planes}
+                    onChange={(e) => guides({ planes: e.target.checked })}
+                  />{" "}
+                  World planes
+                </label>
+                <label>
+                  Surface{" "}
+                  <select
+                    value={prefs.guides.surface}
+                    onChange={(e) => guides({ surface: e.target.value as ViewGuides["surface"] })}
+                  >
+                    <option value="none">None</option>
+                    <option value="grid">Line grid</option>
+                    <option value="checks">Checkerboard</option>
+                  </select>
+                </label>
+                <label>
+                  On plane{" "}
+                  <select
+                    value={prefs.guides.plane}
+                    onChange={(e) => guides({ plane: e.target.value as ViewGuides["plane"] })}
+                  >
+                    {["XY", "XZ", "YZ"].map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
+              </fieldset>
             </div>
           )}
         </>

@@ -1,4 +1,4 @@
-import { ModelNavigation, type NavigationPanel } from "./ModelNavigation";
+import { ModelNavigation } from "./ModelNavigation";
 import {
   useCallback,
   useEffect,
@@ -1056,7 +1056,7 @@ export function App() {
   const clientRef = useRef<KernelClient | null>(null);
   const viewportRef = useRef<Viewport | null>(null);
   const [navigationViewport, setNavigationViewport] = useState<Viewport | null>(null);
-  const [navigationPanel, setNavigationPanel] = useState<NavigationPanel>(null);
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const handleBodyPickRef = useRef<
     (pick: BodyPick | null, additive: boolean, info?: PickInfo) => void
   >(() => {});
@@ -6809,9 +6809,9 @@ export function App() {
             target.isContentEditable),
       );
       if (event.key === "Escape") {
-        if (navigationPanel && mode === "model") {
-          setNavigationPanel(null);
-          document.querySelector<HTMLButtonElement>(`[data-nav-trigger="${navigationPanel}"]`)?.focus();
+        if (viewOptionsOpen && mode === "model") {
+          setViewOptionsOpen(false);
+          document.getElementById("view-options-trigger")?.focus();
           return;
         }
         if (textField || event.defaultPrevented) return;
@@ -6959,7 +6959,7 @@ export function App() {
 
       // R7: text fields own every key. A focused button or link still activates
       // natively on Enter (R2 step 1) but must not block the letter shortcuts.
-      if (textField || event.defaultPrevented || (navigationPanel && mode === "model")) return;
+      if (textField || event.defaultPrevented || (viewOptionsOpen && mode === "model")) return;
       if (event.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
       // Menus own their content; Enter activates a focused menu item natively.
       if (timelineMenu || fileMenuOpen || exampleMenuOpen) return;
@@ -7861,7 +7861,7 @@ export function App() {
                 }
               }}
             />
-            {navigationViewport && <ModelNavigation viewport={navigationViewport} panel={navigationPanel} setPanel={setNavigationPanel} />}
+            {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen} setOptionsOpen={setViewOptionsOpen} />}
 
             <div className="model-tools">
               <div className="tool-line" role="toolbar" aria-label="Model tools">

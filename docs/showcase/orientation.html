@@ -32,7 +32,7 @@
               aria-label="Home isometric view"
               title="Home · isometric"
             >
-              ⌂ Iso
+              ⌂
             </button>
             <button id="hide" type="button" aria-label="Hide view widget" title="Hide view widget">
               ×
@@ -44,44 +44,42 @@
             <button data-plane="XZ" title="Look at XZ · Front">XZ</button>
             <button data-plane="YZ" title="Look at YZ · Right">YZ</button>
           </div>
-          <div class="nav-tabs">
-            <button id="orbit" type="button" aria-expanded="false" aria-controls="orbit-panel">
-              Orbit ▾
-            </button>
-            <button id="guides" type="button" aria-expanded="false" aria-controls="guide-panel">
-              Guides ▾
-            </button>
+          <button id="view-options-trigger" type="button" aria-expanded="false" aria-controls="view-options">
+            View options <span aria-hidden="true">▾</span>
+          </button>
+          <div id="view-options" role="group" aria-labelledby="view-options-trigger" hidden>
+            <fieldset>
+              <legend>Orbit</legend>
+              <button data-mode="upright" aria-pressed="true">Upright</button>
+              <button data-mode="free" aria-pressed="false">Free</button>
+            </fieldset>
+            <fieldset>
+              <legend>Projection</legend>
+              <button data-projection="perspective" aria-pressed="true">Perspective</button>
+              <button data-projection="orthographic" aria-pressed="false">Orthographic</button>
+            </fieldset>
+            <fieldset>
+              <legend>Guides</legend>
+              <label><input id="origin" type="checkbox" /> Origin &amp; axes</label>
+              <label><input id="planes" type="checkbox" /> World planes</label>
+              <label for="surface"
+                >Surface
+                <select id="surface">
+                  <option value="none">None</option>
+                  <option value="grid">Line grid</option>
+                  <option value="checks">Checkerboard</option>
+                </select></label
+              >
+              <label for="guide-plane"
+                >On plane
+                <select id="guide-plane">
+                  <option>XY</option>
+                  <option>XZ</option>
+                  <option>YZ</option>
+                </select></label
+              >
+            </fieldset>
           </div>
-          <fieldset id="orbit-panel" hidden>
-            <legend>View settings</legend>
-            <div>Orbit</div>
-            <button data-mode="upright" aria-pressed="true">Upright</button
-            ><button data-mode="free" aria-pressed="false">Free</button>
-            <div>Projection</div>
-            <button data-projection="perspective" aria-pressed="true">Perspective</button
-            ><button data-projection="orthographic" aria-pressed="false">Orthographic</button>
-          </fieldset>
-          <fieldset id="guide-panel" hidden>
-            <legend>View guides</legend>
-            <label><input id="origin" type="checkbox" /> Origin &amp; axes</label>
-            <label><input id="planes" type="checkbox" /> World planes</label>
-            <label for="surface"
-              >Surface
-              <select id="surface">
-                <option value="none">None</option>
-                <option value="grid">Line grid</option>
-                <option value="checks">Checkerboard</option>
-              </select></label
-            >
-            <label for="guide-plane"
-              >On plane
-              <select id="guide-plane">
-                <option>XY</option>
-                <option>XZ</option>
-                <option>YZ</option>
-              </select></label
-            >
-          </fieldset>
         </aside>
       </section>
       <footer class="stage-readout">
