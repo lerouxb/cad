@@ -1,5 +1,5 @@
 import type {
-  BodyMesh,
+  RenderedBody,
   ExportFormat,
   FeatureBuildStatus,
   MeasureResult,
@@ -15,7 +15,7 @@ export interface KernelClientHandlers {
   onReady?: () => void;
   onStepDrawing?: (key: string, path: string | null) => void;
   onMesh?: (
-    mesh: BodyMesh,
+    bodies: RenderedBody[],
     roundTripMs: number,
     features: FeatureBuildStatus[],
   ) => void;
@@ -218,7 +218,7 @@ export class KernelClient {
         if (message.gen === this.latestGen ||
             (this.previewStream !== null && message.gen >= this.streamStart)) {
           this.handlers.onMesh?.(
-            message.mesh,
+            message.bodies,
             performance.now() - this.sentAt,
             message.features,
           );

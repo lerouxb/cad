@@ -37,7 +37,7 @@ function pad(
   profileName: string,
   stepName: string,
   height: number,
-  options: Partial<Pick<ExtrudeFeature, "operation" | "symmetric" | "end">> = {},
+  options: Partial<Pick<ExtrudeFeature, "operation" | "symmetric" | "end" | "targetBodyId">> = {},
 ) {
   const profile = createSketchFeature(sketch, {
     name: profileName,
@@ -257,5 +257,181 @@ export function bishop(): Doc {
         end: "throughAll",
       }),
     ],
+  };
+}
+
+/** A miniature open-front room. The rear wall is pierced after the lamp and
+ * sofa exist; cutting through the room must leave the furnishings intact. */
+export function listeningRoom(): Doc {
+  const floor = pad(
+    outline(
+      [-55, -2],
+      [
+        [55, -2],
+        [55, 0],
+        [-55, 0],
+      ],
+    ),
+    "XZ",
+    "Floor section",
+    "Room shell",
+    78,
+    { symmetric: true },
+  );
+  const walls = pad(
+    outline(
+      [-55, -39],
+      [
+        [-52, -39],
+        [-52, 36],
+        [55, 36],
+        [55, 39],
+        [-55, 39],
+      ],
+    ),
+    "XY",
+    "Corner walls",
+    "Raise the walls",
+    48,
+    { operation: "join", targetBodyId: floor[1].id },
+  );
+  const sofa = pad(
+    outline(
+      [-46, 0],
+      [
+        [-42, 0],
+        [-42, 3],
+        [-17, 3],
+        [-17, 0],
+        [-13, 0],
+        [-13, 15],
+        { via: [-15, 17], to: [-17, 15] },
+        [-17, 10],
+        [-42, 10],
+        [-42, 15],
+        { via: [-44, 17], to: [-46, 15] },
+      ],
+    ),
+    "XZ",
+    "Arms and seat",
+    "Settee",
+    16,
+  );
+  const back = pad(
+    outline(
+      [-46, -3],
+      [
+        [-13, -3],
+        [-13, 0],
+        [-46, 0],
+      ],
+    ),
+    "XY",
+    "Back cushion",
+    "Raise the back",
+    21,
+    { operation: "join", targetBodyId: sofa[1].id },
+  );
+  const lamp = turn(
+    outline(
+      [0, 0],
+      [
+        [6, 0],
+        [6, 1.5],
+        [2, 2.5],
+        [1, 3],
+        [1, 25],
+        [8, 25],
+        [4.5, 34],
+        [0, 34],
+      ],
+    ),
+    "Lamp silhouette",
+    "Reading lamp",
+  );
+  const consoleTable = pad(
+    outline(
+      [15, 0],
+      [
+        [17.5, 0],
+        [17.5, 13],
+        [40.5, 13],
+        [40.5, 0],
+        [43, 0],
+        [43, 16],
+        [15, 16],
+      ],
+    ),
+    "XZ",
+    "Bentwood section",
+    "Console table",
+    10,
+  );
+  const window = pad(
+    addCircle(emptySketch(), { point: [-28, 32] }, 10),
+    "XZ",
+    "Round window",
+    "Pierce the rear wall",
+    1,
+    { operation: "cut", end: "throughAll", targetBodyId: floor[1].id },
+  );
+  const features = [...floor, ...walls, ...sofa, ...back, ...lamp, ...consoleTable, ...window];
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-listening-room",
+    name: "Listening room",
+    features: features.map((f) => (f.type === "sketch" ? { ...f, hidden: true } : f)),
+  };
+}
+
+/** The counterbore starts on the underside. Its tool passes through the
+ * locating pin too, but belongs to the plate. */
+export function locatingPlate(): Doc {
+  let footprint = outline(
+    [-25, -16],
+    [
+      [25, -16],
+      [28, -13],
+      [28, 13],
+      [25, 16],
+      [-25, 16],
+      [-28, 13],
+      [-28, -13],
+    ],
+  );
+  footprint = addCircle(footprint, { point: [0, 0] }, 4.5);
+  for (const x of [-19, 19]) footprint = addCircle(footprint, { point: [x, 0] }, 2.5);
+  const plate = pad(footprint, "XY", "Drilled outline", "Locating plate", 12);
+  const pin = turn(
+    outline(
+      [0, 0],
+      [
+        [3, 0],
+        [4, 1],
+        [4, 13],
+        [7, 13],
+        [7, 16],
+        [6, 17],
+        [0, 17],
+      ],
+    ),
+    "Shouldered section",
+    "Loose pin",
+  );
+  const seat = pad(
+    addCircle(emptySketch(), { point: [0, 0] }, 8),
+    "XY",
+    "Counterbore rim",
+    "Counterbore the plate",
+    3,
+    { operation: "cut", targetBodyId: plate[1].id },
+  );
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: "doc-locating-plate",
+    name: "Locating plate and pin",
+    features: [...plate, ...pin, ...seat].map((f) =>
+      f.type === "sketch" ? { ...f, hidden: true } : f,
+    ),
   };
 }

@@ -55,6 +55,7 @@ export interface ExtrudeRebuildOutput {
   /** True when the largest material face was used instead of stored ids. */
   auto: boolean;
   operation: ExtrudeOperation;
+  targetBodyId?: string;
   symmetric: boolean;
   end: "blind" | "throughAll";
 }
@@ -66,6 +67,7 @@ export interface RevolveRebuildOutput {
   regionIds: string[];
   auto: boolean;
   operation: ExtrudeOperation;
+  targetBodyId?: string;
   angle: number;
   direction: "ccw" | "cw";
   axis: RevolveAxis;

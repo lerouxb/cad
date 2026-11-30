@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 20;
+export const CURRENT_SCHEMA_VERSION = 21;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -80,6 +80,7 @@ export type RevolveAxis =
 export interface RevolveFeature {
   /** Visibility of the body created by a new-body operation. */
   bodyHidden?: boolean;
+  targetBodyId?: string;
   id: string;
   type: "revolve";
   name: string;
@@ -96,6 +97,7 @@ export interface RevolveFeature {
 export interface ExtrudeFeature {
   /** Visibility of the body created by a new-body operation. */
   bodyHidden?: boolean;
+  targetBodyId?: string;
   id: string;
   type: "extrude";
   name: string;

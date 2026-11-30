@@ -536,6 +536,7 @@ function evaluateExtrude(
     regionIds: selection.ids,
     auto: selection.auto,
     operation: feature.operation,
+    ...(feature.targetBodyId ? {targetBodyId: feature.targetBodyId} : {}),
     symmetric: feature.symmetric,
     end: feature.end,
   };
@@ -602,7 +603,7 @@ function evaluateRevolve(
         result.output.kind !== "sketch" &&
         result.output.kind !== "datum",
     );
-    if (!hasBody) {
+    if (!hasBody && !feature.targetBodyId) {
       return {
         ...base,
         status: "error",
@@ -708,6 +709,7 @@ function evaluateRevolve(
     regionIds: selection.ids,
     auto: selection.auto,
     operation: feature.operation,
+    ...(feature.targetBodyId ? {targetBodyId: feature.targetBodyId} : {}),
     angle: feature.angle,
     direction: feature.direction,
     axis: feature.axis,
@@ -1122,6 +1124,7 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
           cacheKey: feature.cacheKey,
           params: feature.output.params,
           operation: feature.output.operation,
+          ...(feature.output.targetBodyId ? {targetBodyId: feature.output.targetBodyId} : {}),
         },
       ];
     }
@@ -1133,6 +1136,7 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
           cacheKey: feature.cacheKey,
           params: feature.output.params,
           operation: feature.output.operation,
+          ...(feature.output.targetBodyId ? {targetBodyId: feature.output.targetBodyId} : {}),
         },
       ];
     }

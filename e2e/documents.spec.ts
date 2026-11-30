@@ -13,6 +13,7 @@ import {
   enterSketch,
 } from "./support/sketch";
 import { examplePlateVolume, exampleSolidPlateVolume } from "../src/core/doc/exampleMetrics";
+import { createExampleDocument } from "../src/core/doc/example";
 import { CURRENT_SCHEMA_VERSION } from "../src/core/doc/types";
 import { multiFeatureDoc } from "./support/fixtures";
 
@@ -455,4 +456,49 @@ test("opens and saves a v16 radio with all five grille cuts", async ({ app: page
   await resetExample(page);
   await input.setInputFiles({ name: "Grille.cad", mimeType: "application/json", buffer: readFileSync(file) });
   await expect.poll(() => volume(page)).toBeCloseTo(expected, 0);
+});
+
+test("a v20 hidden plate keeps its mounting-face cut through a height edit and file round trip", async ({
+  app: page,
+}) => {
+  const old = createExampleDocument();
+  const creator = old.features.find((step) => step.type === "extrude")!;
+  const cut = old.features.find((step) => step.type === "extrude" && step.operation === "cut")!;
+  creator.bodyHidden = true;
+  cut.suppressed = false;
+  const input = page.getByTestId("file-open-input");
+  await input.setInputFiles({
+    name: "Legacy plate.cad",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ ...old, schemaVersion: 20 })),
+  });
+  const step = page.getByTestId("timeline-extrude");
+  await step.click();
+  await expect(step.getByTestId("toggle-body-visibility")).toHaveAccessibleName("Show body");
+  await page.getByTestId("extrude-height").fill("18");
+  await page.getByTestId("feature-popover-apply").click();
+  await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+  // This saved cut has an empty profile list. Legacy Auto selects one
+  // material region from the two equal circles on the mounting face.
+  expect(cut).toMatchObject({ regions: [] });
+  const expected = examplePlateVolume(18) - Math.PI * 3 ** 2 * 18;
+  await expect.poll(() => volume(page)).toBeCloseTo(expected, 1);
+  const cutChip = page.locator(`[data-feature-id="${cut.id}"] .body-chip`);
+  await expect(cutChip).toHaveAttribute("data-body-id", creator.id);
+  await page.getByTestId("file-menu").click();
+  const downloading = page.waitForEvent("download");
+  await page.getByTestId("download-doc").click();
+  const file = await (await downloading).path();
+  if (!file) throw new Error("Missing migrated .cad download");
+  await input.setInputFiles({
+    name: "Migrated plate.cad",
+    mimeType: "application/json",
+    buffer: readFileSync(file),
+  });
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-body-visible",
+    "false",
+  );
+  await expect(cutChip).toHaveAttribute("data-body-id", creator.id);
+  await expect.poll(() => volume(page)).toBeCloseTo(expected, 1);
 });

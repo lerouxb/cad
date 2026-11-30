@@ -200,14 +200,14 @@ step menu. Further uses of the lower line remain open.
 
 ## Implementation status
 
-The app implements the single-body drawing strip, discrete history cursor, paused
+The app implements the drawing strip, discrete history cursor, paused
 steps, output labels, pencil-arrow insert menus and background deselection. Lift a
 drawing to reorder. A blocked drop names the dependency. The step menu offers
 suppression and a named cascade-delete preview. Undo restores deletions and moves.
-The sketch and datum eyes control their own output. All references to the current body share the creator’s visibility. Hiding an output leaves the history cursor and solid geometry intact.
+The sketch and datum eyes control their own output. Each New body extrude or revolve owns a body eye. Later references share that creator’s visibility, and other bodies remain independently pickable. Hiding an output leaves the history cursor and solid geometry intact.
 Groups support adjacent-step drops, Lift out, disclosure and anchored rename/disband.
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
-Stable multi-body identities remain in [M6](../PLAN.md#timeline-bodies-and-groups).
+Count pills for several bodies created by one step, body appearance and Combine/Split remain in [M6](../PLAN.md#timeline-bodies-and-groups).
 
 ## Decided
 

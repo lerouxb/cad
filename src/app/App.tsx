@@ -1,3 +1,6 @@
+import { createsBody } from "../core/doc/bodies";
+import { meshForBodies } from "../core/kernel/bodyMeshes";
+import type { RenderedBody } from "../core/kernel/protocol";
 import { ModelNavigation } from "./ModelNavigation";
 import {
   useCallback,
@@ -13,7 +16,6 @@ import { disbandGroup, groupSteps, liftFromGroup, renameGroup } from "../core/do
 import { TimelinePanel } from "./TimelinePanel";
 import { useTimelineDrag } from "./useTimelineDrag";
 import { copyDocument, createBlankDocument } from "../core/doc/create";
-import { createExampleDocument } from "../core/doc/example";
 import {
   DEFAULT_EXAMPLE_ID,
   WORKSHOP_PARTS,
@@ -366,6 +368,7 @@ interface ExtrudeDraft {
   height: number;
   symmetric: boolean;
   operation: ExtrudeFeature["operation"];
+  targetBodyId?: string;
   end: ExtrudeFeature["end"];
 }
 
@@ -378,6 +381,7 @@ interface RevolveDraft {
   angle: number;
   direction: "ccw" | "cw";
   operation: ExtrudeFeature["operation"];
+  targetBodyId?: string;
   anchorId: string | null;
 }
 
@@ -388,7 +392,7 @@ function insertDraftExtrude(doc: Doc, draft: ExtrudeDraft) {
 function insertDraftRevolve(doc: Doc, draft: RevolveDraft) {
   if (!draft.axis || !draft.regions.length) return null;
   return addRevolveFeature(doc, draft.sketchId, draft.regions, draft.axis, draft.angle,
-    draft.operation, draft.direction, { id: draft.featureId, afterFeatureId: draft.anchorId });
+    draft.operation, draft.direction, { id: draft.featureId, afterFeatureId: draft.anchorId, targetBodyId: draft.targetBodyId });
 }
 
 /**
@@ -816,7 +820,7 @@ export function App() {
     const saved = loadDoc();
     if (saved) return { doc: saved, solved: null, solvedFor: null };
     return {
-      doc: createExampleDocument(),
+      doc: createExampleDocumentById(DEFAULT_EXAMPLE_ID),
       solved: null,
       solvedFor: null,
     };
@@ -939,7 +943,13 @@ export function App() {
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [solverState, setSolverState] = useState<LoadState>("loading");
   const [solverError, setSolverError] = useState<string | null>(null);
-  const [mesh, setMesh] = useState<BodyMesh | null>(null);
+  const [renderedBodies, setRenderedBodies] = useState<RenderedBody[]>([]);
+  const mesh = useMemo(() => meshForBodies(renderedBodies), [renderedBodies]);
+  const visibleMesh = useMemo(() => {
+    const hiddenIds = new Set(doc.features.filter(createsBody).filter(f => f.bodyHidden).map(f => f.id));
+    const visible = renderedBodies.filter(body => !hiddenIds.has(body.id));
+    return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
+  }, [mesh, renderedBodies, doc.features]);
   const [roundTripMs, setRoundTripMs] = useState<number | null>(null);
   const [kernelState, setKernelState] = useState<LoadState>("loading");
   const [kernelError, setKernelError] = useState<string | null>(null);
@@ -1890,39 +1900,6 @@ export function App() {
     supportOpen,
   ]);
 
-  const hasBaseForForm = useMemo(() => {
-    const exclude =
-      activeFeature &&
-      (activeFeature.type === "extrude" || activeFeature.type === "revolve")
-        ? activeFeature.id
-        : null;
-    return buildDoc.features.some(
-      (feature) =>
-        feature.id !== exclude &&
-        feature.suppressed !== true &&
-        (isExtrudeFeature(feature) ||
-          isRevolveFeature(feature) ||
-          isFilletFeature(feature) ||
-          isChamferFeature(feature) ||
-          isShellFeature(feature) ||
-          isOffsetFaceFeature(feature)),
-    );
-  }, [buildDoc, activeFeature]);
-  /**
-   * A new extrude appends to the end of history, so its base is the document's
-   * body, not only the prefix through the selected sketch. A new revolve is
-   * inserted after its sketch and uses `hasBaseForForm` instead.
-   */
-  const documentHasBody = useMemo(
-    () =>
-      doc.features.some(
-        (feature) =>
-          feature.suppressed !== true &&
-          (isExtrudeFeature(feature) || isRevolveFeature(feature)),
-      ),
-    [doc],
-  );
-
   // While editing a sketch on a world or datum plane there is no supporting
   // face to project. Show the body that exists at this step as faint projected
   // edges, so the sketch has a spatial reference. Face sketches already get
@@ -1948,7 +1925,8 @@ export function App() {
     const origin = frame?.origin ?? [0, 0, 0];
     const xAxis = frame?.xAxis ?? [1, 0, 0];
     const yAxis = frame?.yAxis ?? [0, 1, 0];
-    const positions = mesh.edgePositions;
+    const positions = visibleMesh?.edgePositions;
+    if (!positions) return [];
     const edges: Array<[number, number, number, number]> = [];
     const project = (
       x: number,
@@ -1983,6 +1961,7 @@ export function App() {
     activeSketchFeature,
     activeSketchBuild,
     mesh,
+    visibleMesh,
     solidFeatures,
   ]);
   const rebuildDiagnostics = useMemo(
@@ -2037,23 +2016,44 @@ export function App() {
     }
     return states;
   }, [doc.features, rebuild, activeWorkerStatuses]);
+  const availableBodyCreators = (features: readonly Feature[]) =>
+    features.filter(createsBody).filter(step => {
+      const status = featureStates.get(step.id)?.status;
+      return !step.suppressed && status !== "error" && status !== "skipped";
+    });
   const bodyOwners = useMemo(() => {
     const owners = new Map<string, ExtrudeFeature | RevolveFeature>();
-    let owner: ExtrudeFeature | RevolveFeature | undefined;
     for (const step of doc.features) {
-      if (step.type === "sketch" || step.type === "datum") continue;
-      if ((step.type === "extrude" || step.type === "revolve") && step.operation === "new") {
-        const status = featureStates.get(step.id)?.status;
-        if (!owner && !step.suppressed && status !== "error" && status !== "skipped") owner = step;
+      if (createsBody(step)) {
         owners.set(step.id, step);
-      } else if (owner) owners.set(step.id, owner);
+        continue;
+      }
+      let source = featureStates.get(step.id)?.worker?.bodyId;
+      if (!source && (step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
+      // Paused and suppressed refinements have no current worker status. Their
+      // face references still identify which earlier body owns the chip.
+      if (!source && ("edges" in step || "faces" in step)) {
+        const refs = "edges" in step ? step.edges.flatMap(edge => edge.faces) : step.faces;
+        const ids = new Set(refs.map(ref => owners.get(ref.source)?.id));
+        if (ids.size === 1) source = ids.values().next().value;
+      }
+      const owner = source && owners.get(source);
+      if (owner) owners.set(step.id, owner);
     }
     return owners;
   }, [doc.features, featureStates]);
-  const builtCreator = buildDoc.features.find(step =>
-    (step.type === "extrude" || step.type === "revolve") && step.operation === "new" &&
-    !step.suppressed && featureStates.get(step.id)?.status === "ok");
-  const bodyVisible = !(builtCreator && bodyOwners.get(builtCreator.id)?.bodyHidden);
+
+  // A new extrude appends, while revolve inserts just after its anchor.
+  // Existing editors see only bodies created before their step.
+  const formId = extrudeDraft?.id ?? revolveDraft?.featureId ?? activeFeatureId;
+  const index = previewDoc.features.findIndex(step => step.id === formId);
+  const formPrefix = index >= 0 ? previewDoc.features.slice(0, index) : previewDoc.features;
+  const targetBodies = availableBodyCreators(formPrefix);
+  const onlyTarget = targetBodies.length === 1 ? targetBodies[0]!.id : undefined;
+  const formSolid = extrudeDraft ?? revolveDraft ?? (activeFeature?.type === "extrude" ? activeFeature : null);
+  const targetId = formSolid?.targetBodyId;
+  const targetLost = Boolean(targetId && !targetBodies.some(step => step.id === targetId));
+  const targetRequired = formSolid?.operation !== "new" && (targetLost || (targetBodies.length > 1 && !targetId));
 
   const toggleBodyVisibility = (owner: ExtrudeFeature | RevolveFeature): void => {
     const current = getState();
@@ -3683,6 +3683,7 @@ export function App() {
         regions: original.regions,
         height: original.height,
         operation: original.operation,
+        targetBodyId: original.targetBodyId,
         end: original.end,
         symmetric: original.symmetric,
       }),
@@ -3709,6 +3710,7 @@ export function App() {
     updateActiveExtrude((feature) => ({
       ...feature,
       operation,
+      targetBodyId: operation === "new" ? undefined : feature.targetBodyId ?? onlyTarget,
       // Through-all is only meaningful for a cut.
       end: operation === "cut" ? feature.end : "blind",
     }));
@@ -3736,6 +3738,7 @@ export function App() {
       updateActiveExtrude((feature) => ({
         ...feature,
         operation: "cut",
+        targetBodyId: feature.targetBodyId ?? onlyTarget,
         end,
       }));
       return;
@@ -3940,6 +3943,7 @@ export function App() {
       return;
     }
     if (activeFeature?.type === "extrude" || activeFeature?.type === "revolve") {
+      if (targetRequired) return;
       dismissEditor();
       setCancelToken((token) => token + 1);
       setTool("select");
@@ -4453,14 +4457,15 @@ export function App() {
     setActiveFeatureId(source.id);
     // A new extrude appends to the end of history, so "is there a body to join"
     // is a document-level question (and a revolve body counts).
-    const hasBody = documentHasBody;
+    const bodies = availableBodyCreators(current.doc.features);
     setExtrudeDraft({
       id: newId("feat"),
       sketchId: source.id,
       regions: [...regions],
       height: primaryExtrudeFeature(current.doc)?.height ?? 12,
       symmetric: false,
-      operation: hasBody ? "join" : "new",
+      operation: bodies.length ? "join" : "new",
+      targetBodyId: bodies.length === 1 ? bodies[0]!.id : undefined,
       end: "blind",
     });
     setDraftProfilePicking(false);
@@ -4513,9 +4518,9 @@ export function App() {
     const draft = extrudeDraft;
     // A profile is the one thing a new extrude cannot infer. Do not create the
     // feature until the user has explicitly chosen at least one region.
-    if (!draft || draft.regions.length === 0) return;
+    if (!draft || draft.regions.length === 0 || targetRequired) return;
     const current = getState();
-    const result = insertDraftExtrude(current.doc, draft);
+    const result = insertDraftExtrude(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
     if (!result) return;
     commit({ doc: result.doc, solved: current.solved, solvedFor: current.solvedFor });
     setExtrudeDraft(null);
@@ -4549,12 +4554,12 @@ export function App() {
     setCancelToken((token) => token + 1);
     // A new revolve is inserted after its sketch, so the prefix through that
     // sketch is its base. A join with no base is disabled in the form.
-    const hasBody = modelSource ? doc.features.slice(0, doc.features.indexOf(modelSource)).some(
-      feature => !feature.suppressed && (feature.type === "extrude" || feature.type === "revolve")
-    ) : hasBaseForForm;
     setSupportOpen(false);
     setDatumDraft(null);
     setHistoryNotice(null);
+    const anchor = modelSource?.id ?? activeFeatureId;
+    const prefix = anchor ? doc.features.slice(0, doc.features.findIndex(f => f.id === anchor) + 1) : doc.features;
+    const bodies = availableBodyCreators(prefix);
     setRevolveDraft({
       mode: "new",
       featureId: newId("feat"),
@@ -4563,8 +4568,9 @@ export function App() {
       axis: null,
       angle: 360,
       direction: "ccw",
-      operation: hasBody ? "join" : "new",
-      anchorId: modelSource?.id ?? activeFeatureId,
+      operation: bodies.length ? "join" : "new",
+      targetBodyId: bodies.length === 1 ? bodies[0]!.id : undefined,
+      anchorId: anchor,
     });
     setRevolveAxisPicking(false);
     setDraftProfilePicking(regions.length === 0);
@@ -4604,6 +4610,7 @@ export function App() {
         angle: next.angle,
         direction: next.direction,
         operation: next.operation,
+        targetBodyId: next.targetBodyId,
       }),
     );
     if (doc !== current.doc) {
@@ -4743,6 +4750,7 @@ export function App() {
         angle: baseline.angle,
         direction: baseline.direction,
         operation: baseline.operation,
+        targetBodyId: baseline.targetBodyId,
       }));
       if (doc !== current.doc) {
         const state = {
@@ -4782,6 +4790,7 @@ export function App() {
       angle: feature.angle,
       direction: feature.direction,
       operation: feature.operation,
+      targetBodyId: feature.targetBodyId,
       anchorId: null,
     });
     setRevolveAxisPicking(false);
@@ -4803,10 +4812,10 @@ export function App() {
     const draft = revolveDraft;
     if (!draft || draft.regions.length === 0 || draft.axis === null) return;
     if (!(draft.angle >= 1 && draft.angle <= 360)) return;
-    if (revolveDraftError) return;
+    if (revolveDraftError || targetRequired) return;
     const current = getState();
     if (draft.mode === "new") {
-      const result = insertDraftRevolve(current.doc, draft);
+      const result = insertDraftRevolve(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
       if (!result) return;
       commit({
         doc: result.doc,
@@ -5078,16 +5087,16 @@ export function App() {
     const client = new KernelClient({
       onReady: () => setKernelState("ready"),
       onStepDrawing: (key, path) => acceptStepDrawing(key, path),
-      onMesh: (nextMesh, elapsed, features) => {
-        setMesh(nextMesh);
+      onMesh: (bodies, elapsed, features) => {
+        setRenderedBodies(bodies);
         setRoundTripMs(elapsed);
         setKernelState("ready");
         setKernelError(null);
         setWorkerStatuses(features);
         setKernelVersion((version) => version + 1);
-        viewport.setMesh(nextMesh);
       },
       onError: (message, features) => {
+        if (features && !features.some(feature => feature.status === "ok")) setRenderedBodies([]);
         setKernelError(message);
         setKernelState("error");
         setWorkerStatuses(features ?? []);
@@ -5104,8 +5113,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    viewportRef.current?.setBodyVisible(bodyVisible);
-  }, [bodyVisible]);
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.setBodyVisible(Boolean(visibleMesh));
+    if (visibleMesh && solidFeatures.length) viewport.setMesh(visibleMesh);
+  }, [visibleMesh, solidFeatures.length]);
 
   useEffect(() => {
     const last = solidFeatures.at(-1);
@@ -6542,7 +6554,7 @@ export function App() {
     setFaceSelection([]);
     setSelectOther(null);
     setExportOpen(false);
-    setMesh(null);
+    setRenderedBodies([]);
     viewportRef.current?.clearPick();
     viewportRef.current?.clearMesh();
     viewportRef.current?.setFaceSelection([]);
@@ -6570,7 +6582,7 @@ export function App() {
     setSelection([]);
     setSolveError(null);
     setExportOpen(false);
-    setMesh(null);
+    setRenderedBodies([]);
     setFaceSelection([]);
     viewportRef.current?.clearMesh();
     viewportRef.current?.setFaceSelection([]);
@@ -6582,7 +6594,7 @@ export function App() {
     setFaceSelection([]);
     setSelectOther(null);
     setExportOpen(false);
-    setMesh(null);
+    setRenderedBodies([]);
     viewportRef.current?.clearPick();
     viewportRef.current?.clearMesh();
     viewportRef.current?.setFaceSelection([]);
@@ -7323,11 +7335,46 @@ export function App() {
         regions: extrudeDraft.regions,
         height: extrudeDraft.height,
         operation: extrudeDraft.operation,
+        targetBodyId: extrudeDraft.targetBodyId,
         symmetric: extrudeDraft.symmetric,
         end: extrudeDraft.end,
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
+  const hasMultipleBodyCreators = doc.features.filter(createsBody).length > 1;
+  const targetRow =
+    formSolid && formSolid.operation !== "new" && (targetBodies.length > 1 || targetLost) ? (
+      <label className="feature-row">
+        <span className="detail-key">target</span>
+        <select
+          className="detail-select"
+          aria-label="Target body"
+          value={targetId ?? ""}
+          onChange={(event) => {
+            const targetBodyId = event.target.value;
+            if (extrudeDraft) updateExtrudeDraft((draft) => ({ ...draft, targetBodyId }));
+            else if (revolveDraft) updateRevolveDraft((draft) => ({ ...draft, targetBodyId }));
+            else updateActiveExtrude((feature) => ({ ...feature, targetBodyId }));
+          }}
+        >
+          {!targetId && (
+            <option value="" disabled>
+              Choose a body
+            </option>
+          )}
+          {targetLost && (
+            <option value={targetId} disabled>
+              Missing target body
+            </option>
+          )}
+          {targetBodies.map((step) => (
+            <option key={step.id} value={step.id}>
+              {step.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
   const supportFace =
     bodyPick?.kind === "face" ? (bodyPick.ref ?? null) : null;
   const supportFaceFrame = supportFace
@@ -8269,7 +8316,7 @@ export function App() {
                   tone={tone}
                   palette={palette}
                   regions={regions}
-                  bodyReference={bodyVisible ? bodyReferenceEdges : []}
+                  bodyReference={bodyReferenceEdges}
                   selectedRegions={selectedRegions}
                   regionsSelectable={
                     !revolveAxisPicking && tool === "select"
@@ -8706,6 +8753,8 @@ export function App() {
           {formExtrude && (
             <FeaturePopover
               feature={formExtrude}
+              targetRow={targetRow}
+              primaryDisabled={targetRequired}
               sketches={sourceSketches}
               profiles={activeRegions}
               position={popoverPosition}
@@ -8721,16 +8770,16 @@ export function App() {
                 : handleToggleSymmetric}
               onOperation={extrudeDraft
                 ? operation => updateExtrudeDraft(draft => ({
-                    ...draft, operation, end: operation === "cut" ? draft.end : "blind",
+                    ...draft, operation, targetBodyId: operation === "new" ? undefined : draft.targetBodyId ?? onlyTarget, end: operation === "cut" ? draft.end : "blind",
                   }))
                 : handleExtrudeOperation}
               onEnd={extrudeDraft
                 ? end => updateExtrudeDraft(draft => ({
-                    ...draft, end, operation: end === "throughAll" ? "cut" : draft.operation,
+                    ...draft, end, targetBodyId: draft.targetBodyId ?? onlyTarget, operation: end === "throughAll" ? "cut" : draft.operation,
                   }))
                 : handleExtrudeEnd}
-              hasBase={extrudeDraft ? documentHasBody : hasBaseForForm}
-              canJoin={!extrudeDraft || documentHasBody}
+              hasBase={targetBodies.length > 0}
+              canJoin={!extrudeDraft || targetBodies.length > 0}
               onSelectProfiles={selectExtrudeProfiles}
               onRemoveProfile={removeExtrudeProfile}
               modelProfilePick
@@ -8759,6 +8808,8 @@ export function App() {
                 sketchName={
                   findFeature(doc, revolveDraft.sketchId)?.name ?? "Sketch"
                 }
+                targetRow={targetRow}
+                targetRequired={targetRequired}
                 profiles={revolveSelectedRegions}
                 axis={revolveDraft.axis}
                 axisCandidates={revolveAxisCandidates}
@@ -8766,9 +8817,9 @@ export function App() {
                 angles={revolveDraft.angle}
                 direction={revolveDraft.direction}
                 operation={revolveDraft.operation}
-                hasBase={hasBaseForForm}
+                hasBase={targetBodies.length > 0}
                 canJoin={
-                  revolveDraft.mode === "new" ? hasBaseForForm : true
+                  revolveDraft.mode !== "new" || targetBodies.length > 0
                 }
                 isDraft={revolveDraft.mode === "new"}
                 error={revolveDraftError ?? revolvePreviewError}
@@ -8801,7 +8852,7 @@ export function App() {
                   updateRevolveDraft((draft) => ({ ...draft, direction }))
                 }
                 onOperation={(operation) =>
-                  updateRevolveDraft((draft) => ({ ...draft, operation }))
+                  updateRevolveDraft((draft) => ({ ...draft, operation, targetBodyId: operation === "new" ? undefined : draft.targetBodyId ?? onlyTarget }))
                 }
                 onApply={commitRevolveDraft}
                 onCancel={cancelRevolveEditor}
@@ -9220,6 +9271,7 @@ export function App() {
                     <span className="step-bodies">
                       <span
                         className={`body-chip is-${output.kind}`}
+                        data-body-id={bodyOwner?.id}
                         data-output-op={output.op}
                         data-output-kind={output.kind}
                         title={output.kind === "body" ? "body" : "Double-click to rename"}
@@ -9235,7 +9287,7 @@ export function App() {
                         <span className="chip-label" title={output.name}>
                           <span className="body-op">{output.op}</span>
                           <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
-                          <span className="body-name">{output.name}</span>
+                          <span className="body-name">{bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name}</span>
                         </span>
                         {eyeOwner ? (
                           <button

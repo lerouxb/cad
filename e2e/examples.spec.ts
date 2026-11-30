@@ -89,7 +89,10 @@ for (const example of EXAMPLES) {
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
-    await expect(page.getByTestId("body-health")).toContainText("1 body · 1 shell · valid B-rep");
+    const bodyCount = doc.features.filter(feature => !feature.suppressed &&
+      (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
+    await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
+      ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

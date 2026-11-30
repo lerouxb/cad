@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatArea, formatEditable } from "../core/format";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { ExtrudeOperation, RevolveAxis } from "../core/doc/types";
@@ -40,6 +41,8 @@ interface RevolvePopoverProps {
   onAngle: (value: number) => void;
   onAngleEnd: () => void;
   onDirection: (direction: "ccw" | "cw") => void;
+  targetRequired: boolean;
+  targetRow: ReactNode;
   onOperation: (operation: ExtrudeOperation) => void;
   onApply: () => void;
   onCancel: () => void;
@@ -78,6 +81,8 @@ export function RevolvePopover({
   onAngle,
   onAngleEnd,
   onDirection,
+  targetRequired,
+  targetRow,
   onOperation,
   onApply,
   onCancel,
@@ -127,7 +132,7 @@ export function RevolvePopover({
         onClick: onApply,
         testId: "revolve-apply",
         disabled:
-          profileCount === 0 ||
+          targetRequired || profileCount === 0 ||
           axis === null ||
           !(angles >= 1 && angles <= 360) ||
           Boolean(error),
@@ -249,6 +254,7 @@ export function RevolvePopover({
           testIdPrefix="revolve-operation"
         />
       </div>
+      {targetRow}
 
       {error ? (
         <p className="feature-error" data-testid="revolve-error">

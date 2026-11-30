@@ -14,6 +14,7 @@ import {
   cylinder,
   clearMeshCache,
   clone,
+  compound,
   createRef,
   curveLength,
   curvePointAt,
@@ -87,6 +88,7 @@ import type { PlaneFrame, Vec3 } from "../core/types";
 import type {
   BodyDiff,
   BodyMesh,
+  RenderedBody,
   DiffMesh,
   EdgeRef,
   ExtrudeParams,
@@ -157,7 +159,7 @@ async function handle(request: KernelRequest): Promise<void> {
 
     if (request.type === "stepDrawing") {
       const solid = lastPreview?.key === request.key
-        ? lastPreview.solid : solidCache.get(request.key)?.solid;
+        ? lastPreview.solid : solidCache.get(request.key)?.changed.solid;
       let path: string | null = null;
       if (solid && rawKernel && kernelAdapter) {
         try {
@@ -171,7 +173,8 @@ async function handle(request: KernelRequest): Promise<void> {
     }
 
     if (request.type === "faceBoundary") {
-      const entry = solidCache.get(request.cacheKey);
+      const prefix = solidCache.get(request.cacheKey);
+      const entry = prefix && bodyForSource(prefix, request.ref.source);
       if (!entry) {
         reply({
           type: "faceBoundary",
@@ -207,7 +210,8 @@ async function handle(request: KernelRequest): Promise<void> {
     }
 
     if (request.type === "edgeBoundary") {
-      const entry = solidCache.get(request.cacheKey);
+      const prefix = solidCache.get(request.cacheKey);
+      const entry = prefix && bodyForSource(prefix, request.ref.faces[0].source);
       if (!entry) {
         reply({
           type: "edgeBoundary",
@@ -255,7 +259,7 @@ async function handle(request: KernelRequest): Promise<void> {
           type: "measured",
           requestId: request.requestId,
           ok: true,
-          result: measureTargets(entry.solid, entry.roles, request.targets),
+          result: withPrefixShape(entry, (solid, roles) => measureTargets(solid, roles, request.targets)),
         });
       } catch (error) {
         reply({
@@ -283,11 +287,11 @@ async function handle(request: KernelRequest): Promise<void> {
         // The export meshes the solid itself; drop cached tessellations whose
         // buffers may have been transferred to the main thread.
         if (request.format === "stl") clearMeshCache();
-        const blob = unwrap(
+        const blob = withPrefixShape(entry, solid => unwrap(
           request.format === "stl"
-            ? exportSTL(entry.solid, { binary: true, tolerance: 0.05 })
-            : exportSTEP(entry.solid),
-        );
+            ? exportSTL(solid, { binary: true, tolerance: 0.05 })
+            : exportSTEP(solid),
+        ));
         const data = await blob.arrayBuffer();
         reply(
           {
@@ -310,7 +314,7 @@ async function handle(request: KernelRequest): Promise<void> {
 
     const started = performance.now();
     const built = buildFeatures(request.features);
-    if (!built.mesh) {
+    if (!built.bodies.length) {
       reply({
         type: "error",
         gen: request.gen,
@@ -319,24 +323,17 @@ async function handle(request: KernelRequest): Promise<void> {
       });
       return;
     }
-    const mesh = built.mesh;
-    mesh.stats.buildMs = performance.now() - started;
-    const transfer: ArrayBuffer[] = [
-      mesh.positions.buffer as ArrayBuffer,
-      mesh.normals.buffer as ArrayBuffer,
-      mesh.indices.buffer as ArrayBuffer,
-      mesh.edgePositions.buffer as ArrayBuffer,
-    ];
-    for (const part of [mesh.diff?.added, mesh.diff?.removed]) {
-      if (!part) continue;
-      transfer.push(
-        part.positions.buffer as ArrayBuffer,
-        part.normals.buffer as ArrayBuffer,
-        part.indices.buffer as ArrayBuffer,
-      );
+    const transfer: ArrayBuffer[] = [];
+    for (const {mesh} of built.bodies) {
+      mesh.stats.buildMs = performance.now() - started;
+      transfer.push(mesh.positions.buffer as ArrayBuffer, mesh.normals.buffer as ArrayBuffer,
+        mesh.indices.buffer as ArrayBuffer, mesh.edgePositions.buffer as ArrayBuffer);
+      for (const part of [mesh.diff?.added, mesh.diff?.removed, mesh.diff?.ghost]) {
+        if (part) transfer.push(part.positions.buffer as ArrayBuffer, part.normals.buffer as ArrayBuffer, part.indices.buffer as ArrayBuffer);
+      }
     }
     reply(
-      { type: "result", gen: request.gen, mesh, features: built.features },
+      { type: "result", gen: request.gen, bodies: built.bodies, features: built.features },
       transfer,
     );
   } catch (error) {
@@ -352,7 +349,7 @@ function reply(message: KernelResponse, transfer?: Transferable[]): void {
 
 /** Measure the body, one face/edge, or the distance/angle between two. */
 function measureTargets(
-  solid: Solid,
+  solid: Shape3D,
   roles: RoleTable,
   targets: readonly MeasureTarget[],
 ): MeasureResult {
@@ -477,80 +474,177 @@ function circumradius(a: Vec3, b: Vec3, c: Vec3): number | null {
   return (ab * bc * ca) / (4 * area);
 }
 
+interface BodyState {
+  id: string;
+  solid: Solid;
+  roles: RoleTable;
+}
+
+interface PrefixEntry {
+  changed: BodyState;
+  bodies: ReadonlyMap<string, BodyState>;
+}
+
+/** Older single-body parts can have a stale role recovered from its geometric hint. */
+function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefined {
+  if (prefix.bodies.size === 1) return prefix.changed;
+  return [...prefix.bodies.values()].find(body => body.roles.has(source));
+}
+
+function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>): string {
+  if ("operation" in feature) {
+    if (feature.operation === "new") return feature.featureId;
+    if (feature.targetBodyId) {
+      if (!bodies.has(feature.targetBodyId))
+        throw new Error(
+          `Missing target body for ${feature.operation}. Reselect its body or restore the creating step.`,
+        );
+      return feature.targetBodyId;
+    }
+  }
+  if (bodies.size === 1) return bodies.keys().next().value!;
+  if (bodies.size === 0)
+    throw new Error(
+      `Nothing exists to ${"operation" in feature ? feature.operation : feature.kind}.`,
+    );
+  if ("operation" in feature) throw new Error("Choose a target body.");
+  const sources =
+    "edges" in feature
+      ? feature.edges.flatMap((edge) => edge.faces.map((f) => f.source))
+      : feature.faces.map((f) => f.source);
+  const owner = [...bodies.values()].find(
+    (body) => sources.length && sources.every((id) => body.roles.has(id)),
+  );
+  if (!owner) throw new Error("Select inputs on one existing body.");
+  return owner.id;
+}
+
+function evaluateBody(
+  feature: KernelFeature,
+  id: string,
+  before: BodyState | undefined,
+  statuses: FeatureBuildStatus[],
+): { body: BodyState; diff?: BodyDiff | null } {
+  if (!("operation" in feature)) {
+    if (!before) throw new Error(`Nothing exists to ${feature.kind}.`);
+    const { solid, roles } = before;
+    const next =
+      feature.kind === "shell"
+        ? buildShellFeature(feature, solid, roles, statuses)
+        : feature.kind === "offsetFace"
+          ? buildOffsetFaceFeature(feature, solid, roles, statuses)
+          : buildEdgeBlendFeature(feature, solid, roles, statuses);
+    return {
+      body: { id, ...next },
+      diff:
+        feature.preview && feature.kind === "offsetFace"
+          ? buildOffsetDiff(solid, next.solid)
+          : null,
+    };
+  }
+  if (
+    feature.kind === "extrude" &&
+    feature.params.end === "throughAll" &&
+    feature.operation !== "cut"
+  )
+    throw new Error("Through-all is only available for a cut extrude.");
+  const tool =
+    feature.kind === "extrude"
+      ? buildSolid(feature.params, before?.solid ?? null)
+      : buildRevolveSolid(feature.params);
+  let resultSolid: Solid | undefined;
+  let retained: Solid | undefined;
+  try {
+    const toolRoles: RoleTable = new Map([[feature.featureId, assignRoles(tool, feature.kind)]]);
+    if (feature.operation === "new") {
+      retained = tool;
+      return { body: { id, solid: tool, roles: toolRoles } };
+    }
+    if (!before) throw new Error(`Nothing exists to ${feature.operation}.`);
+    const base = before.solid;
+    const result = unwrap(
+      feature.operation === "cut"
+        ? cutWithEvolution(base, tool)
+        : feature.operation === "intersect"
+          ? intersectWithEvolution(base, tool)
+          : fuseWithEvolution(base, tool),
+    );
+    resultSolid = result.shape as Solid;
+    if (
+      feature.operation === "cut" &&
+      (isEmpty(resultSolid) ||
+        unwrap(measureVolume(resultSolid)) >= unwrap(measureVolume(base)) - 1e-7)
+    )
+      throw new Error("The cutter does not intersect the body.");
+    if (
+      feature.operation === "intersect" &&
+      (isEmpty(resultSolid) || unwrap(measureVolume(resultSolid)) <= 1e-9)
+    )
+      throw new Error("The intersection is empty.");
+    let roles: RoleTable = new Map([...before.roles, ...toolRoles]);
+    for (const origin of [...roles.keys()]) roles = updateRoles(roles, origin, result.evolution);
+    roles = adoptUntrackedFaces(resultSolid, tool, feature.featureId, toolRoles, roles);
+    const diff = feature.preview
+      ? buildBooleanDiff(base, tool, resultSolid, feature.operation)
+      : null;
+    retained = resultSolid;
+    return { body: { id, solid: resultSolid, roles }, diff };
+  } finally {
+    if (retained !== tool) tool.delete();
+    if (resultSolid && retained !== resultSolid) resultSolid.delete();
+  }
+}
+
+/** Export and whole-part measurements use a compound without fusing the bodies. */
+function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: RoleTable) => T): T {
+  if (entry.bodies.size === 1) return read(entry.changed.solid, entry.changed.roles);
+  const bodies = [...entry.bodies.values()];
+  const part = compound(bodies.map((body) => body.solid));
+  try {
+    return read(part, new Map(bodies.flatMap((body) => [...body.roles])));
+  } finally {
+    part.delete();
+  }
+}
+
 function buildFeatures(features: KernelFeature[]): {
-  mesh: BodyMesh | null;
+  bodies: RenderedBody[];
   features: FeatureBuildStatus[];
 } {
   lastPreview?.solid.delete();
   lastPreview = null;
   const statuses: FeatureBuildStatus[] = [];
-  let diff: BodyDiff | null = null;
+  let bodies: ReadonlyMap<string, BodyState> = new Map();
   const protectedKeys = new Set<string>();
-  const pending: Array<PrefixEntry & { key: string }> = [];
-  let base: Solid | null = null;
-  let baseKey: string | null = null;
-  let baseRoles: RoleTable = new Map();
+  const temporary: Solid[] = [];
   let cacheInvalid = false;
-
-  for (const feature of features) {
-    // Preview diffs are request-time state, not solid state. Never satisfy a
-    // preview from the prefix cache: the cached solid has no diff meshes.
-    const cached = feature.preview ? undefined : solidCache.get(feature.cacheKey);
-    if (cached) {
-      base = cached.solid;
-      baseRoles = cached.roles;
-      baseKey = feature.cacheKey;
-      protectedKeys.add(feature.cacheKey);
-      statuses.push({
-        featureId: feature.featureId,
-        status: "ok",
-        cached: true,
-      });
-      continue;
-    }
-
-    if (
-      feature.kind === "fillet" ||
-      feature.kind === "chamfer" ||
-      feature.kind === "shell" ||
-      feature.kind === "offsetFace"
-    ) {
-      if (!base) {
-        cacheInvalid = true;
-        statuses.push({
-          featureId: feature.featureId,
-          status: "error",
-          cached: false,
-          message: `Nothing exists to ${feature.kind}.`,
-        });
-        continue;
-      }
+  let preview = false;
+  let previewDiff: { id: string; value: BodyDiff } | undefined;
+  try {
+    for (const feature of features) {
+      preview ||= !!feature.preview;
+      const cached = preview || cacheInvalid ? undefined : solidCache.get(feature.cacheKey);
       try {
-        const result: { solid: Solid; roles: RoleTable } =
-          feature.kind === "shell"
-            ? buildShellFeature(feature, base, baseRoles, statuses)
-            : feature.kind === "offsetFace"
-              ? buildOffsetFaceFeature(feature, base, baseRoles, statuses)
-              : buildEdgeBlendFeature(feature, base, baseRoles, statuses);
-        if (feature.kind === "offsetFace" && feature.preview) {
-          diff = buildOffsetDiff(base, result.solid);
+        let entry = cached;
+        if (!entry) {
+          const id = targetBodyId(feature, bodies);
+          const { body, diff } = evaluateBody(feature, id, bodies.get(id), statuses);
+          if (diff) previewDiff = { id, value: diff };
+          entry = { changed: body, bodies: new Map(bodies).set(id, body) };
+          if (preview || cacheInvalid) temporary.push(body.solid);
+          else solidCache.set(feature.cacheKey, entry);
         }
-        base = result.solid;
-        baseRoles = result.roles;
-        baseKey = feature.cacheKey;
+        bodies = entry.bodies;
         protectedKeys.add(feature.cacheKey);
-        if (!feature.preview) {
-          pending.push({
-            key: feature.cacheKey,
-            solid: result.solid,
-            roles: result.roles,
-          });
-        }
         statuses.push({
           featureId: feature.featureId,
+          bodyId: entry.changed.id,
           status: "ok",
-          cached: false,
+          cached: !!cached,
+          drawingKey: feature.cacheKey,
         });
+        if (feature.preview && feature === features.at(-1))
+          lastPreview = { key: feature.cacheKey, solid: entry.changed.solid };
       } catch (error) {
         cacheInvalid = true;
         statuses.push({
@@ -561,214 +655,22 @@ function buildFeatures(features: KernelFeature[]): {
           ...(error instanceof UnresolvedInputs ? error.inputs : {}),
         });
       }
-      continue;
     }
-
-    let tool: Solid;
-    try {
-      if (feature.kind === "revolve") {
-        tool = buildRevolveSolid(feature.params);
-      } else {
-        if (feature.params.end === "throughAll" && feature.operation !== "cut") {
-          throw new Error("Through-all is only available for a cut extrude.");
-        }
-        tool = buildSolid(feature.params, base);
-      }
-    } catch (error) {
-      cacheInvalid = true;
-      statuses.push({
-        featureId: feature.featureId,
-        status: "error",
-        cached: false,
-        message: errorMessage(error),
-      });
-      continue;
-    }
-
-    try {
-      if (!base) {
-        if (feature.operation === "cut" || feature.operation === "intersect") {
-          tool.delete();
-          cacheInvalid = true;
-          statuses.push({
-            featureId: feature.featureId,
-            status: "error",
-            cached: false,
-            message:
-              feature.operation === "cut"
-                ? "Nothing exists to cut."
-                : "Nothing exists to intersect.",
-          });
-          continue;
-        }
-        if (feature.operation === "join") {
-          // No silent fallback: a join with nothing to join is an error the
-          // user sees, not an implicit first body.
-          tool.delete();
-          cacheInvalid = true;
-          statuses.push({
-            featureId: feature.featureId,
-            status: "error",
-            cached: false,
-            message: "Nothing exists to join.",
-          });
-          continue;
-        }
-        base = tool;
-        baseRoles = new Map([
-          [
-            feature.featureId,
-            assignRoles(tool, feature.kind === "revolve" ? "revolve" : "extrude"),
-          ],
-        ]);
-        baseKey = feature.cacheKey;
-        protectedKeys.add(feature.cacheKey);
-        if (!feature.preview) {
-          pending.push({
-            key: feature.cacheKey,
-            solid: tool,
-            roles: baseRoles,
-          });
-        }
-        statuses.push({
-          featureId: feature.featureId,
-          status: "ok",
-          cached: false,
-        });
-        continue;
-      }
-
-      if (feature.operation === "new") {
-        tool.delete();
-        cacheInvalid = true;
-        statuses.push({
-          featureId: feature.featureId,
-          status: "error",
-          cached: false,
-          message: "Only the first solid feature can create a new body.",
-        });
-        continue;
-      }
-
-      const toolRoles = new Map([
-        [
-          feature.featureId,
-          assignRoles(tool, feature.kind === "revolve" ? "revolve" : "extrude"),
-        ],
-      ]);
-      const result = unwrap(
-        feature.operation === "cut"
-          ? cutWithEvolution(base, tool)
-          : feature.operation === "intersect"
-            ? intersectWithEvolution(base, tool)
-            : fuseWithEvolution(base, tool),
-      );
-      // Advance every origin's role table through the boolean. This is what
-      // keeps a face's role stable when an upstream join/cut re-hashes it.
-      let roles: RoleTable = new Map([...baseRoles, ...toolRoles]);
-      for (const origin of [...roles.keys()]) {
-        roles = updateRoles(roles, origin, result.evolution);
-      }
-      // A boolean of two solids is a solid; brepjs's widest overload returns
-      // Shape3D, so narrow it here before caching.
-      const resultSolid = result.shape as Solid;
-      if (feature.operation === "cut") {
-        const before = unwrap(measureVolume(base));
-        const after = isEmpty(resultSolid)
-          ? 0
-          : unwrap(measureVolume(resultSolid));
-        if (isEmpty(resultSolid) || after >= before - 1e-7) {
-          throw new Error("The cutter does not intersect the body.");
-        }
-      }
-      if (feature.operation === "intersect") {
-        if (
-          isEmpty(resultSolid) ||
-          getSolids(resultSolid).length === 0 ||
-          unwrap(measureVolume(resultSolid)) <= 1e-9
-        ) {
-          throw new Error("The intersection is empty.");
-        }
-      }
-      if (feature.preview) {
-        diff = buildBooleanDiff(base, tool, resultSolid, feature.operation);
-      }
-      // OCCT does not report every boolean-made face as "modified": a tool wall
-      // that keeps only part of its length (or a cut's new hole wall) can arrive
-      // with no role at all. Name those faces against the tool they lie on, so
-      // selections and the feature highlight still see the geometry this
-      // operation created.
-      roles = adoptUntrackedFaces(
-        resultSolid,
-        tool,
-        feature.featureId,
-        toolRoles,
-        roles,
-      );
-      tool.delete();
-      base = resultSolid;
-      baseRoles = roles;
-      baseKey = feature.cacheKey;
-      protectedKeys.add(feature.cacheKey);
-      if (!feature.preview) {
-        pending.push({
-          key: feature.cacheKey,
-          solid: resultSolid,
-          roles,
-        });
-      }
-      statuses.push({
-        featureId: feature.featureId,
-        status: "ok",
-        cached: false,
-      });
-    } catch (error) {
-      tool.delete();
-      cacheInvalid = true;
-      statuses.push({
-        featureId: feature.featureId,
-        status: "error",
-        cached: false,
-        message: errorMessage(error),
-      });
-      // A failed feature is skipped; later features use the last good base.
-    }
+    const rendered = [...bodies.values()].map((body) => {
+      const mesh = meshSolid(body.solid, body.roles);
+      if (previewDiff?.id === body.id) mesh.diff = previewDiff.value;
+      return { id: body.id, mesh };
+    });
+    if (cacheInvalid) {
+      for (const status of statuses) delete status.drawingKey;
+      solidCache.clear();
+    } else solidCache.trim(protectedKeys);
+    return { bodies: rendered, features: statuses };
+  } finally {
+    for (const solid of temporary) if (solid !== lastPreview?.solid) solid.delete();
   }
-
-  if (baseKey) protectedKeys.add(baseKey);
-  const mesh = base ? meshSolid(base, baseRoles) : null;
-
-  if (cacheInvalid) {
-    // A transient boolean failure must not leave downstream prefix solids that
-    // were built as if the failed feature had been skipped. Dispose everything
-    // and force a clean retry next time.
-    for (const entry of pending) entry.solid.delete();
-    solidCache.clear();
-  } else {
-    for (const entry of pending) {
-      solidCache.set(
-        entry.key,
-        { solid: entry.solid, roles: entry.roles },
-        protectedKeys,
-      );
-    }
-    solidCache.trim(protectedKeys);
-  }
-
-  if (base && baseKey && features.some(feature => feature.preview && feature.cacheKey === baseKey)) {
-    lastPreview = { key: baseKey, solid: base };
-  }
-  for (const [index, status] of statuses.entries()) {
-    const key = features[index]!.cacheKey;
-    if (status.status === "ok" && (solidCache.get(key) || lastPreview?.key === key)) {
-      status.drawingKey = key;
-    }
-  }
-  if (mesh && diff) mesh.diff = diff;
-  return { mesh, features: statuses };
 }
 
-/** Build one tool solid and return an independently owned clone. */
 /**
  * Name boolean-result faces that the kernel's history did not track.
  *
@@ -909,7 +811,7 @@ function hintAgrees(
 
 /** Best geometric face match for a support hint; tolerant of centroid drift. */
 function matchFaceByHint(
-  solid: Solid,
+  solid: Shape3D,
   ref: TopoRef,
 ): Parameters<typeof captureHint>[0] | null {
   const wantedNormal = ref.hint.normal;
@@ -2398,7 +2300,7 @@ function adoptShellFaces(
  * geometric-fallback policy the projected references use.
  */
 function resolveFaceOnSolid(
-  solid: Solid,
+  solid: Shape3D,
   roles: RoleTable,
   ref: TopoRef,
 ):
@@ -2449,7 +2351,7 @@ function resolveFaceOnSolid(
 
 /** Resolve an edge as the shared boundary of its two recorded faces. */
 function resolveEdgeOnSolid(
-  solid: Solid,
+  solid: Shape3D,
   roles: RoleTable,
   ref: EdgeRef,
 ): ResolvedEdge | { broken: string } {
@@ -3284,54 +3186,44 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-interface PrefixEntry {
-  solid: Solid;
-  /** Stable face roles, propagated through each boolean with `updateRoles`. */
-  roles: RoleTable;
-}
-
+// A prefix owns references to all its bodies. Unchanged bodies are shared
+// across snapshots, including when the prefix that created them is evicted.
 class SolidCache {
-  private readonly entries = new Map<string, PrefixEntry>();
+  private entries = new Map<string, PrefixEntry>();
+  private references = new Map<Solid, number>();
   private readonly limit: number;
-
   constructor(limit: number) {
     this.limit = limit;
   }
-
-  get(key: string): PrefixEntry | undefined {
+  get(key: string) {
     return this.entries.get(key);
   }
-
-  set(
-    key: string,
-    entry: PrefixEntry,
-    protectedKeys: ReadonlySet<string>,
-  ): void {
-    const existing = this.entries.get(key);
-    if (existing?.solid === entry.solid) return;
-    if (existing && !protectedKeys.has(key)) existing.solid.delete();
+  set(key: string, entry: PrefixEntry): void {
+    for (const { solid } of entry.bodies.values())
+      this.references.set(solid, (this.references.get(solid) ?? 0) + 1);
+    this.release(key);
     this.entries.set(key, entry);
-    this.trim(protectedKeys);
   }
-
-  clear(): void {
-    for (const entry of this.entries.values()) entry.solid.delete();
-    this.entries.clear();
-  }
-
-  trim(protectedKeys: ReadonlySet<string>): void {
-    while (this.entries.size > this.limit) {
-      let victim: string | null = null;
-      for (const key of this.entries.keys()) {
-        if (!protectedKeys.has(key)) {
-          victim = key;
-          break;
-        }
+  private release(key: string): void {
+    const entry = this.entries.get(key);
+    if (!entry) return;
+    for (const { solid } of entry.bodies.values()) {
+      const count = this.references.get(solid)! - 1;
+      if (count) this.references.set(solid, count);
+      else {
+        this.references.delete(solid);
+        solid.delete();
       }
-      if (victim === null) return;
-      const entry = this.entries.get(victim);
-      this.entries.delete(victim);
-      entry?.solid.delete();
+    }
+    this.entries.delete(key);
+  }
+  clear(): void {
+    for (const key of this.entries.keys()) this.release(key);
+  }
+  trim(protectedKeys: ReadonlySet<string>): void {
+    for (const key of this.entries.keys()) {
+      if (this.entries.size <= this.limit) return;
+      if (!protectedKeys.has(key)) this.release(key);
     }
   }
 }

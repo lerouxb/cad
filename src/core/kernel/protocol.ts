@@ -187,6 +187,11 @@ export interface BodyMesh {
   stats: BodyStats;
 }
 
+export interface RenderedBody {
+  id: string;
+  mesh: BodyMesh;
+}
+
 export type KernelOperation = "new" | "join" | "cut" | "intersect";
 
 interface KernelFeatureBase {
@@ -202,6 +207,7 @@ export interface KernelExtrudeFeature extends KernelFeatureBase {
   kind: "extrude";
   params: ExtrudeParams;
   operation: KernelOperation;
+  targetBodyId?: string;
 }
 
 /** A profile revolved around an in-plane sketch axis. */
@@ -209,6 +215,7 @@ export interface KernelRevolveFeature extends KernelFeatureBase {
   kind: "revolve";
   params: RevolveParams;
   operation: KernelOperation;
+  targetBodyId?: string;
 }
 
 /** A constant-radius fillet on selected edges of the current body. */
@@ -263,6 +270,7 @@ export interface FeatureBuildStatus {
   missingEdgeKeys?: string[];
   /** Retained worker solid available for a timeline drawing. */
   drawingKey?: string;
+  bodyId?: string;
 }
 
 /** File formats the worker can derive from a cached prefix solid. */
@@ -330,7 +338,7 @@ export type KernelResponse =
   | {
       type: "result";
       gen: number;
-      mesh: BodyMesh;
+      bodies: RenderedBody[];
       features: FeatureBuildStatus[];
     }
   | {

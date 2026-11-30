@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatArea, formatLength } from "../core/format";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { ExtrudeFeature, SketchFeature } from "../core/doc/types";
@@ -25,6 +26,7 @@ interface FeaturePopoverProps {
   onHeightEnd: () => void;
   onSketchChange?: (sketchId: string) => void;
   onToggleSymmetric: () => void;
+  targetRow: ReactNode;
   onOperation: (operation: ExtrudeFeature["operation"]) => void;
   hasBase?: boolean;
   /** A new draft with no body cannot join; an editor keeps join to show loss. */
@@ -66,6 +68,7 @@ export function FeaturePopover({
   onHeightEnd,
   onSketchChange,
   onToggleSymmetric,
+  targetRow,
   onOperation,
   hasBase = true,
   canJoin = true,
@@ -199,6 +202,7 @@ export function FeaturePopover({
           testIdPrefix="extrude-operation"
         />
       </div>
+      {targetRow}
 
       <label className="feature-row">
         <span className="detail-key">end</span>

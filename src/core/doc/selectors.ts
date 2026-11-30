@@ -382,6 +382,7 @@ export function addExtrudeFeature(
     name?: string;
     id?: string;
     height?: number;
+    targetBodyId?: string;
     operation?: ExtrudeOperation;
     regions?: string[];
     symmetric?: boolean;
@@ -403,6 +404,7 @@ export function addExtrudeFeature(
       : "new");
   const feature = {
     ...base,
+    ...(options.targetBodyId && operation !== "new" ? {targetBodyId: options.targetBodyId} : {}),
     operation,
     regions: [...(options.regions ?? base.regions)],
     symmetric: options.symmetric ?? base.symmetric,
@@ -474,6 +476,7 @@ export function addRevolveFeature(
   options: {
     name?: string;
     id?: string;
+    targetBodyId?: string;
     afterFeatureId?: string | null;
     atStart?: boolean;
   } = {},
@@ -486,6 +489,7 @@ export function addRevolveFeature(
       direction,
       ...(options.id ? { id: options.id } : {}),
     }),
+    ...(options.targetBodyId && operation !== "new" ? {targetBodyId: options.targetBodyId} : {}),
     regions: [...regions],
     operation,
   };
@@ -730,7 +734,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         break;
       case "extrude":
       case "revolve":
-        sources = [feature.sketchId];
+        sources = feature.operation !== "new" && feature.targetBodyId ? [feature.sketchId, feature.targetBodyId] : [feature.sketchId];
         break;
       case "datum": {
         const d = feature.definition;

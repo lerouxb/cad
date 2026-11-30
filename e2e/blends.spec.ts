@@ -40,12 +40,11 @@ async function createPlateFillet(page: Page, radius = 2) {
 
   let vertical = await addVisibleEdges(page, isVerticalPlateEdge);
   if (vertical.length < 4) {
-    const stage = (await page.locator("canvas.viewport-canvas").boundingBox())!;
-    const orbitY = stage.y + stage.height - 20;
-    await page.mouse.move(stage.x + stage.width * 0.85, orbitY);
-    await page.mouse.down();
-    await page.mouse.move(stage.x + stage.width * 0.67, orbitY, { steps: 12 });
-    await page.mouse.up();
+    // Rotate exactly half a turn about Z. A drag expressed as a fraction of
+    // the stage width depends on the orbit sensitivity and aspect ratio.
+    const face = page.getByRole("group", { name: "Orientation cube" }).getByRole("button").first();
+    await face.focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
     await waitForCameraSettled(page);
     vertical = await addVisibleEdges(page, isVerticalPlateEdge);
   }

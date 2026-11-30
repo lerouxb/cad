@@ -436,14 +436,15 @@ docs/
   `status` + diagnostics; App extracts the successful solid features and sends them to the
   worker. The cache is bounded and in-memory. `selectExtrudeRegions` is shared by App and
   the engine so the auto/largest material fallback cannot drift.
-- **The worker builds an ordered single body.** `KernelFeature` is a discriminated union
-  of extrude and fillet, each carrying its cacheKey. The worker caches the prefix solid
-  per cacheKey, applies new body/join/cut/intersect or a constant-size fillet/chamfer, and returns
-  `FeatureBuildStatus[]`. A failed feature is skipped and later features use the last good
-  base; a failed first feature returns an error with statuses. The first feature may be
-  new or join; cut needs a base; new after a base is an error; an edge blend needs a base.
-  Any worker feature error clears the prefix cache after the last-good mesh is produced,
-  so a later successful retry cannot reuse downstream solids built past a skipped feature.
+- **The worker builds an ordered set of bodies.** Each New body extrude or revolve
+  owns a body identified by its immutable feature ID. Schema v21 records
+  `targetBodyId` on booleans. Migrations bind the sole earlier body in legacy files.
+  Each prefix shares unchanged solids and their roles with earlier snapshots.
+  A modification replaces its target alone. A failed step reports a diagnostic,
+  preserves the last good bodies and invalidates cached downstream results.
+  Apply visibility at rendering and picking time. Keep hidden bodies available
+  for rebuilds and document export.
+
 - **Measure is a mode with exact kernel properties, not a selection.** The model tool row
   has `select / box / lasso / measure` (Escape or the tool keys leave it). `m` toggles it.
   Picks feed an ephemeral target list of up to two faces/edges (click again to remove, a

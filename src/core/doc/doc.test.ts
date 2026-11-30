@@ -59,6 +59,18 @@ function exampleDoc(): Doc {
 }
 
 describe("document schema", () => {
+  it("binds legacy boolean targets without changing hidden bodies or face references", () => {
+    const old = createExampleDocument();
+    const creator = primaryExtrudeFeature(old)!;
+    creator.bodyHidden = true;
+    const migrated = migrateDoc({ ...old, schemaVersion: 20 })!;
+    const boolean = migrated.features.find(f => f.type === "extrude" && f.operation === "cut");
+    expect(boolean).toMatchObject({ targetBodyId: creator.id });
+    expect(primaryExtrudeFeature(migrated)).toMatchObject({ id: creator.id, bodyHidden: true });
+    expect(migrated.features.filter(isFilletFeature)).toEqual(old.features.filter(isFilletFeature));
+    expect(deserializeDoc(serializeDoc(migrated))).toEqual(migrated);
+  });
+
   it("creates a two-feature part with stable ids", () => {
     const doc = exampleDoc();
     expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);

@@ -1,3 +1,4 @@
+import { bindSingleBodyTargets } from "./bodies";
 import type { Sketch, SketchConstraint, SketchCurve, SketchPoint } from "../sketch/types";
 import type { PlaneFrame } from "../types";
 import type { EdgeRef, EdgeHint, TopoRef } from "../kernel/protocol";
@@ -29,12 +30,17 @@ type UnknownRecord = Record<string, unknown>;
  */
 export function migrateDoc(raw: unknown): Doc | null {
   if (!isRecord(raw)) return null;
+  const doc = readDocument(raw);
+  return doc && raw.schemaVersion !== CURRENT_SCHEMA_VERSION ? bindSingleBodyTargets(doc) : doc;
+}
+
+function readDocument(raw: UnknownRecord): Doc | null {
   const version = raw.schemaVersion;
 
   // v18 adds optional timeline groups. Older files open with every step ungrouped.
   // v19 adds sketch visibility. An absent hidden flag means visible.
   // v20 stores visibility on the creating solid feature. Older bodies are visible.
-  if (version === 19 || version === 18) return validateDoc(raw);
+  if (version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -230,6 +236,8 @@ function validateFeature(raw: unknown): Feature | null {
   const name = typeof raw.name === "string" ? raw.name : null;
   if (!id || !name) return null;
 
+  if (raw.targetBodyId !== undefined && (typeof raw.targetBodyId !== "string" || !raw.targetBodyId)) return null;
+
   if (raw.type === "sketch") {
     const sketch = isSketch(raw.sketch) ? raw.sketch : null;
     if (!sketch) return null;
@@ -257,6 +265,7 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "extrude",
+      ...(typeof raw.targetBodyId === "string" ? {targetBodyId: raw.targetBodyId} : {}),
       ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
       name,
       sketchId: raw.sketchId,
@@ -308,6 +317,7 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "revolve",
+      ...(typeof raw.targetBodyId === "string" ? {targetBodyId: raw.targetBodyId} : {}),
       ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
       name,
       sketchId: raw.sketchId,

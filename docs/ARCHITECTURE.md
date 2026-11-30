@@ -437,14 +437,15 @@ symmetric). The sketch is no longer React component state.
   hash(canonical(feature) + upstreamKey)` gives prefix reuse: height/region edits keep the
   sketch result; sketch edits invalidate the extrude. The cache is bounded and in-memory.
   `selectExtrudeRegions` is the single source of the auto/largest-material fallback.
-- **Worker multi-feature rebuild is in.** The kernel request carries the ordered successful
-  extrudes as `KernelFeature[]` (cacheKey, params, operation). The worker caches the
-  prefix solid per cacheKey, applies new/join/cut, and returns per-feature build
-  statuses. It is still a single body: `new` after a base is an error, a first `join` or
-  `cut` with no base is an error ("Nothing exists to join/cut"), and multiple bodies are
-  later. A new draft defaults to `join` only when a body exists (an unsuppressed extrude
-  or revolve) and disables `join` otherwise; a stored join with no base remains a visible
-  error. No operation silently falls back to a different one.
+- **Multi-body rebuild.** Each worker cache entry maps creating feature IDs to exact
+  solids and face roles. A New body extrude or revolve introduces an ID. Join, Cut
+  and Intersect replace the target's solid under the same ID. Refinements resolve
+  their selected faces or edges on the owning body. Unchanged solids are shared
+  between prefixes and released when the last cached reference disappears. The
+  viewer combines tessellations for visible bodies. Measurements and exports
+  use the bodies at the requested history position, including hidden ones.
+  A missing or ambiguous boolean target produces a feature diagnostic.
+
 - **The history is a real feature tree.** The timeline renders `doc.features` in order.
   Clicking a feature makes it active and opens its editor: a sketch opens the sketch
   canvas, an extrude opens the model plus its `FeaturePopover`, and a datum plane opens

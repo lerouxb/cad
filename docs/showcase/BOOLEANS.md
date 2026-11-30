@@ -47,6 +47,7 @@ signed-distance modification, not a boolean. Components are out of scope
   visible at once so the user can see the operation they are in and the ones they
   are not. A dropdown hides the alternatives and is the source of the current
   drift.
+- When several bodies exist before this step, Join, Cut and Intersect show a **Target** field below the operation row. A single candidate is assigned automatically. Hidden bodies remain available. Suppressing a chosen body’s creator shows **Missing target body** and lets the user choose a replacement. New body creates an independent body.
 - The row label is `operation`. The footer summary repeats only the chosen word.
 - **Default:** when the draft opens, `join` if a body exists to join, otherwise
   `new body`. A body is an unsuppressed extrude **or revolve**. A new extrude

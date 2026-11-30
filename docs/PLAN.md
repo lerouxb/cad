@@ -820,12 +820,10 @@ added, removed and discarded material without repainting the result body.
 
 **Status** — In progress
 
-Timeline groups have shipped. Start multi-body modeling with a plate and a loose
-pin in the same document. Each has a stable identity through edits, rollback
-and save/reopen. A cut aimed at the plate must leave the pin intact, even if
-the cutter crosses both. This first slice uses the existing extrude, revolve
-and timeline controls. Per-body appearance, Combine, Split Body and body
-patterns can build on it. Sketch layout operations can proceed independently.
+Named timeline groups and the first multi-body workflow have shipped. The
+**Locating plate and pin** example exercises a cut crossing two solids. The
+**Listening room** example uses four independently visible bodies. Per-body
+appearance, Combine, Split Body and patterns can build on stable body IDs.
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
@@ -903,11 +901,13 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 ### Timeline: bodies and groups
 
 The [workspace](mockups/01-history.html) defines the shell and the
-[timeline contract](showcase/TIMELINE.md) defines its interactions. M3 shipped
-the single-body workshop timeline, including the step cursor, drawing-based reorder,
-anchored insertion and step management. Groups can use the existing ordered feature IDs
-on a single-body document. Body lists, appearance inheritance across bodies and
-follow-the-merge recovery depend on stable body identity.
+[timeline contract](showcase/TIMELINE.md) defines its interactions. The workshop timeline includes the step cursor, drawing-based
+reorder, anchored insertion and group management.
+
+- [x] A New body extrude or revolve creates an independent body. Its creator ID
+      and eye survive editing, rollback and file round trips.
+- [x] Join, Cut and Intersect target one body. Losing that body reports an error
+      and offers reselection. An intersecting cutter leaves adjacent bodies intact.
 
 - [ ] **Bodies in the timeline.** One step can produce a set of bodies; disjoint results
       stay separate and shared-edge results fuse. Steps show bodies, sketches and planes,
@@ -958,7 +958,7 @@ collaboration, plugin API.
 
 ### Assemblies (largest structural gap)
 
-Multi-component assemblies are the largest structural gap between the current single-body
+Multi-component assemblies are the largest structural gap between the current multi-body document
 scope and the kind of part this app is for. This is a layer, not one feature, and needs
 its own design pass before scope is fixed.
 
@@ -975,7 +975,7 @@ its own design pass before scope is fixed.
 
 ### Other M8 work
 
-- [ ] Extend the shipped sketch, datum and single-body eyes to individual bodies, constraints, construction,
+- [ ] Extend the shipped sketch, datum and individual body eyes to constraints, construction,
       dimensions; isolate; opacity. This is a coherent surface of its own — design it
       before bolting it onto the timeline/panel (deferred design pass).
 

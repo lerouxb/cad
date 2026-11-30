@@ -1,3 +1,4 @@
+import { bindSingleBodyTargets } from "./bodies";
 import {
   addArc,
   addCircle,
@@ -19,13 +20,15 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { bishop, cantileverChair, cathedralRadio, flywheel } from "./workshopExamples";
+import { bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate } from "./workshopExamples";
 
 export type ExampleId =
   | "cathedral-radio"
   | "cantilever-chair"
   | "spoked-flywheel"
   | "mitre-bishop"
+  | "listening-room"
+  | "locating-plate"
   | "plate"
   | "revolve-tube"
   | "revolve-half"
@@ -289,6 +292,8 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
   { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
   { id: "spoked-flywheel", label: "Spoked flywheel", description: "Five swept spokes connect a keyed hub to a turned rim", create: flywheel },
+  { id: "listening-room", label: "Listening room", description: "A miniature corner room with a settee, reading lamp and bentwood console", create: listeningRoom },
+  { id: "locating-plate", label: "Locating plate and pin", description: "A turned pin slips through a plate with a targeted counterbore", create: locatingPlate },
   { id: "mitre-bishop", label: "Mitre bishop", description: "Turn a chess piece, then slit its crown on the diagonal", create: bishop },
   {
     id: "plate",
@@ -472,5 +477,5 @@ export function createExampleDocumentById(id: string): Doc {
   const example =
     EXAMPLES.find((candidate) => candidate.id === id) ??
     EXAMPLES.find((candidate) => candidate.id === DEFAULT_EXAMPLE_ID)!;
-  return example.create();
+  return bindSingleBodyTargets(example.create());
 }
