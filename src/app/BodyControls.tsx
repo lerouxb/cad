@@ -1,12 +1,10 @@
 import { objectNameInput } from "../ui/objectNameInput";
 import type {
   BodyAppearance,
-  ExtrudeFeature,
   MoveBodyFeature,
-  RevolveFeature,
 } from "../core/doc/types";
 
-type Owner = ExtrudeFeature | RevolveFeature;
+import type { BodyOwner } from "../core/doc/bodies";
 
 export function BodyControls({
   owner,
@@ -18,8 +16,9 @@ export function BodyControls({
   onIsolate,
   onMove,
   onCombine,
+  onSplit,
 }: {
-  owner: Owner;
+  owner: BodyOwner;
   creatorChip: boolean;
   isolated: boolean;
   canMove: boolean;
@@ -28,6 +27,7 @@ export function BodyControls({
   onIsolate: () => void;
   onMove: () => void;
   onCombine?: () => void;
+  onSplit?: () => void;
 }) {
   const name = owner.bodyName ?? owner.name;
   return (
@@ -62,6 +62,7 @@ export function BodyControls({
           Appearance…
         </button>
       )}
+      {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
       <div className="body-actions">
         <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
@@ -158,6 +159,7 @@ export function AppearanceControls({
 }
 export function MoveBodyControls({
   move,
+  bodies,
   ready,
   error,
   onChange,
@@ -165,6 +167,7 @@ export function MoveBodyControls({
   onCancel,
 }: {
   move: MoveBodyFeature;
+  bodies: BodyOwner[];
   ready: boolean;
   error?: string;
   onChange: (move: MoveBodyFeature) => void;
@@ -180,6 +183,15 @@ export function MoveBodyControls({
         if (valid) onApply();
       }}
     >
+      {!bodies.some(body => body.id === move.targetBodyId) && (
+        <label className="feature-row"><span className="detail-key">Body</span>
+          <select className="detail-select" aria-label="Replace missing body" value={move.targetBodyId}
+            onChange={event => onChange({ ...move, targetBodyId: event.target.value })}>
+            <option value={move.targetBodyId}>Missing body</option>
+            {bodies.map(body => <option key={body.id} value={body.id}>{body.bodyName ?? body.name}</option>)}
+          </select>
+        </label>
+      )}
       {(["X", "Y", "Z"] as const).map((axis, i) => (
         <label className="feature-row" key={axis}>
           <span className="detail-key">{axis}</span>

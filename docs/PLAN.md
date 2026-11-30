@@ -858,8 +858,7 @@ reopened, tweaked, and the solid updates — with no materialised copies in the 
 
 ### Feature/body patterns and shape
 
-Feature/body patterns, mirror and Split Body are the next shape work after the
-boolean contract. Loft and sweep remain deferred until a real part needs them.
+Plane-based Split Body is available. Patterns, mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
 
 - [ ] Feature/body linear and circular patterns (reuse the M6.0 popup/preview grammar)
 - [ ] Feature/body mirror (sketch mirror lives in M6.0; this one uses `TopoRef` evolution)
@@ -872,10 +871,8 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
       in-plane sketch lines.
 - [ ] Helix (threads, springs) — optional
 - [x] **Combine.** Select an existing target and tool in the feature popover. Join, Cut and Intersect preserve the target ID. Keep tool preserves the tool ID and appearance. Consume ends the tool at this step. Later steps that need it report the missing input. The same editor previews new and existing steps.
-- [ ] **Split Body** — split with a plane / face / body, keep both halves as independent
-      bodies with stable references; a split mints new body ids carrying a role +
-      geometry `TopoRef`, and a lost splitting plane/face uses the lost-support
-      precedent (error + reselect/revert, never a silent fallback).
+- [x] **Plane-based Split Body.** A world plane or earlier named datum divides one body into two independently addressable solids. The datum owns its offset. Each half retains its identity when the plane moves. A failed split leaves the original body available and reports the error.
+- [ ] Extend Split Body to planar model faces and body tools. Study keeping just one side and recovery when the tool face changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
 - [ ] **Copy and rotate bodies.** Copy produces a new body chip (`+`) with independent identity and appearance. Define the rotation pivot and axis.
 - [ ] **Align** — line up bodies/faces without hand-measuring
@@ -920,9 +917,10 @@ reorder, anchored insertion and group management.
       sketch, and recovery **offers follow-the-merge** (never automatic). Body ids must be
       namespacable later as `componentId/bodyId`.
 - [x] Assign colour, material and finish independently by stable body ID. The locating plate retains its appearance after its counterbore and when reopened.
-- [ ] Give a copied or split body its source appearance and allow it to be edited independently.
+- [x] Split halves inherit their source appearance and accept independent overrides.
+- [ ] Give a copied body its source appearance when Copy lands.
 - [x] Combine references its target (`→`) and records a kept (`→`) or consumed (`−`) tool. A disconnected result leaves both inputs intact and surfaces an error.
-- [ ] Extend the connected-result check to sketch-driven joins, and define output identity for Split Body.
+- [ ] Extend the connected-result check to sketch-driven joins.
 - [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)
 - [x] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
@@ -1084,8 +1082,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
-- Feature/body patterns and mirror, and Split Body (M6), including stable body
-  identity and `TopoRef` evolution.
+- Feature/body patterns and mirror, plus face and body tools for Split Body (M6).
 - Drawings, STEP import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
 - Full projection/import of arbitrary solid geometry; M4 projects the supporting face

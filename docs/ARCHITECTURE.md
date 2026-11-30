@@ -445,6 +445,7 @@ symmetric). The sketch is no longer React component state.
   viewer combines tessellations for visible bodies. Measurements and exports
   use the bodies at the requested history position, including hidden ones.
   A missing or ambiguous boolean target produces a feature diagnostic.
+  A plane-based split intersects one target with complementary half-spaces. Both results must be valid single solids before either replaces the input. [Split body identity](decisions/0010-plane-split-identity.md)
   A multi-profile New body extrude builds connected regions together and gives each disconnected output its own body ID. [Profile body identity](decisions/0009-profile-body-identity.md)
 
 - **The history is a real feature tree.** The timeline renders `doc.features` in order.

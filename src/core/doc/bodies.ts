@@ -1,5 +1,14 @@
 import type { BodyProperties, Doc, ExtrudeFeature, Feature, RevolveFeature } from "./types";
 
+/** Presentation resolved for one live or historical output in the timeline. */
+export interface BodyOwner extends BodyProperties {
+  inheritedAppearance?: BodyProperties["appearance"];
+  id: string;
+  type: "body";
+  name: string;
+  suppressed?: boolean;
+}
+
 export function createsBody(
   feature: Feature,
 ): feature is (ExtrudeFeature | RevolveFeature) & { operation: "new" } {
@@ -56,10 +65,14 @@ export function bodyCreatorId(id: string): string {
 export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperties): Doc {
   const creatorId = bodyCreatorId(id);
   return { ...doc, features: doc.features.map(feature => {
-    if (feature.id !== creatorId || !createsBody(feature)) return feature;
+    if (feature.id !== creatorId || (!createsBody(feature) && feature.type !== "split")) return feature;
     if (id === creatorId) return { ...feature, ...changes };
-    if (feature.type !== "extrude") return feature;
+    if (feature.type !== "extrude" && feature.type !== "split") return feature;
     return { ...feature, outputProperties: { ...feature.outputProperties,
       [id]: { ...feature.outputProperties?.[id], ...changes } } };
   }) };
+}
+
+export function splitOutputId(step: string, side: "positive" | "negative"): string {
+  return `output:${encodeURIComponent(step)}/${side}`;
 }

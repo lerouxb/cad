@@ -253,6 +253,12 @@ export type KernelEdgeBlendFeature =
   | KernelFilletFeature
   | KernelChamferFeature;
 
+export interface KernelSplitFeature extends KernelFeatureBase {
+  kind: "split";
+  targetBodyId: string;
+  frame: PlaneFrame;
+}
+
 export interface KernelCombineFeature extends KernelFeatureBase {
   kind: "combine";
   operation: Exclude<KernelOperation, "new">;
@@ -268,6 +274,7 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
 }
 
 export type KernelFeature =
+  | KernelSplitFeature
   | KernelCombineFeature
   | KernelMoveBodyFeature
   | KernelExtrudeFeature

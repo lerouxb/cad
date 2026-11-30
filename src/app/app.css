@@ -4073,7 +4073,7 @@ button.body-trigger {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.timeline-item[data-feature-type="combine"] { max-width: min(290px, 80vw); }
+.timeline-item:is([data-feature-type="combine"], [data-feature-type="split"]) { max-width: min(290px, 80vw); }
 
 .body-count { padding: 1px 6px; cursor: pointer; }
 .body-count:is(:hover, [aria-expanded="true"]) { background: var(--marker-soft); }

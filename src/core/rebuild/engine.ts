@@ -122,7 +122,7 @@ export function rebuildDocument(
         deps,
       );
       if (lostBody) result = { ...result, status: "error", diagnostics: [...result.diagnostics,
-        { severity: "error", code: "support-lost", message: "The referenced body was consumed by Combine. Choose Keep tool or reselect the support." }] };
+        { severity: "error", code: "support-lost", message: "The referenced body was consumed by an earlier operation. Restore the body or reselect the support." }] };
       cache.set(cacheKey, result);
     }
     const consumedHere = inputs.consumedAt?.get(cacheKey);
@@ -168,6 +168,10 @@ export function featureCacheKey(feature: Feature, upstreamKey: string): string {
 
 /** Presentation-only fields must not invalidate the geometry cache. */
 function cacheContent(feature: Feature): unknown {
+  if (feature.type === "split") {
+    const { outputProperties: _properties, ...geometry } = feature;
+    return geometry;
+  }
   if (feature.type === "extrude" || feature.type === "revolve") {
     const { bodyHidden: _hidden, bodyName: _name, appearance: _appearance, ...geometry } = feature;
     if ("outputProperties" in geometry) {
@@ -202,6 +206,16 @@ function evaluateFeature(
     }
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
+    }
+    if (feature.type === "split") {
+      const plane = feature.plane;
+      const datum = plane.kind === "datum" ? byId.get(plane.featureId) : undefined;
+      const frame = plane.kind === "world" ? supportFrame(plane)
+        : datum?.status === "ok" && datum.output?.kind === "datum" ? datum.output.frame : undefined;
+      if (!frame) return { ...base, status: "error", output: null, diagnostics: [{
+        severity: "error", code: "lost-split-plane", message: "The splitting plane is unavailable. Restore it or choose another plane.",
+      }] };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "split", frame, targetBodyId: feature.targetBodyId } };
     }
     if (feature.type === "combine") {
       const { targetBodyId, toolBodyId, operation, keepTool } = feature;
@@ -795,7 +809,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine"]);
+const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1130,7 +1144,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "move" || feature.output.kind === "combine") {
+    if (feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

@@ -14,6 +14,8 @@ Open either part from the **Example** menu and click through its timeline to see
 
 In **Punch and die**, select **Pierce the die** to edit a real Combine. Choose **Consume**, apply, and select **Retract punch** to see its missing target. Returning to **Keep tool** restores the punch and its retraction.
 
+In **Gauge pins**, one extrude makes two pins. Open **+ 2 bodies** on **Ground pins**, choose **Large pin**, then **Split body…**. The XZ plane passes through the pin’s axis. Apply to keep both semicylinders alongside the smaller pin.
+
 ## Run it
 
 ```bash

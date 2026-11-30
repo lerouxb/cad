@@ -1,6 +1,7 @@
+import { SplitBodyControls } from "./SplitBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
-import { bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { type BodyOwner, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -115,6 +116,7 @@ import {
   type OffsetFaceFeature,
   type MoveBodyFeature,
   type CombineFeature,
+  type SplitBodyFeature,
   type BodyAppearance,
   type PlaneRef,
   type RevolveAxis,
@@ -331,6 +333,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   ) {
     return { op: "→", kind: "body", name: "body" };
   }
+  if (feature.type === "split") return { op: "+", kind: "body", name: "body" };
   if (isRevolveFeature(feature)) {
     return {
       op: feature.operation === "new" ? "+" : "→",
@@ -1011,11 +1014,11 @@ export function App() {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "appearance";
+    kind: "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
-    bodyOperation?: MoveBodyFeature | CombineFeature;
+    bodyOperation?: MoveBodyFeature | CombineFeature | SplitBodyFeature;
     trigger: HTMLElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -1148,12 +1151,13 @@ export function App() {
   const bodyOperation = timelineMenu?.bodyOperation;
   const moveDraft = bodyOperation?.type === "move" ? bodyOperation : undefined;
   const combineDraft = bodyOperation?.type === "combine" ? bodyOperation : undefined;
+  const splitDraft = bodyOperation?.type === "split" ? bodyOperation : undefined;
   const combineTargetId = combineDraft?.targetBodyId;
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
   const visibleMesh = useMemo(() => {
-    const hiddenIds = new Set(doc.features.filter(createsBody).flatMap(f => [
-      ...(f.bodyHidden ? [f.id] : []),
-      ...Object.entries(f.type === "extrude" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
+    const hiddenIds = new Set(doc.features.flatMap(f => [
+      ...(createsBody(f) && f.bodyHidden ? [f.id] : []),
+      ...Object.entries(f.type === "extrude" || f.type === "split" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
@@ -1860,7 +1864,7 @@ export function App() {
         feature.output.kind === "fillet" ||
         feature.output.kind === "chamfer" ||
         feature.output.kind === "shell" ||
-        feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine"
+        feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
       ) {
         return feature.cacheKey;
       }
@@ -2048,9 +2052,21 @@ export function App() {
     return states;
   }, [doc.features, rebuild, activeWorkerStatuses]);
   const createdBodies = useMemo(() => {
-    const map = new Map<string, (ExtrudeFeature | RevolveFeature)[]>();
-    for (const step of doc.features.filter(createsBody)) {
-      if (step.type !== "extrude" || !step.primaryRegion) { map.set(step.id, [step]); continue; }
+    const map = new Map<string, BodyOwner[]>();
+    for (const step of doc.features) {
+      if (step.type === "split") {
+        const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
+        map.set(step.id, (["positive", "negative"] as const).map(side => {
+          const id = splitOutputId(step.id, side);
+          const base = input?.bodyName ?? input?.name ?? step.name;
+          const properties = step.outputProperties?.[id];
+          return { type: "body", id, name: `${base} · ${side}`, suppressed: step.suppressed,
+            ...properties, inheritedAppearance: input?.appearance, appearance: properties?.appearance ?? input?.appearance };
+        }));
+        continue;
+      }
+      if (!createsBody(step)) continue;
+      if (step.type !== "extrude" || !step.primaryRegion) { map.set(step.id, [{ ...step, type: "body" }]); continue; }
       const result = featureStates.get(step.id)?.result?.output;
       let ids = result?.kind === "extrude" ? result.outputs?.map(o => o.id) : undefined;
       if (!ids) {
@@ -2060,7 +2076,7 @@ export function App() {
       }
       ids.sort((a, b) => a === step.id ? -1 : b === step.id ? 1 : a.localeCompare(b));
       map.set(step.id, ids.map((id, i) => ({
-        ...step, id, name: ids.length > 1 ? `${step.name} · ${i + 1}` : step.name,
+        ...step, type: "body", id, name: ids.length > 1 ? `${step.name} · ${i + 1}` : step.name,
         ...(id !== step.id && { bodyHidden: false, bodyName: undefined, appearance: undefined, ...step.outputProperties?.[id] }),
       })));
     }
@@ -2068,8 +2084,8 @@ export function App() {
   }, [doc, featureStates]);
   const availableBodyCreators = (features: readonly Feature[]) => {
     const consumed = new Set(features.flatMap(step =>
-      step.type === "combine" && !step.keepTool && !step.suppressed && featureStates.get(step.id)?.worker?.status === "ok"
-        ? [step.toolBodyId] : []));
+      (step.type === "split" || (step.type === "combine" && !step.keepTool)) && !step.suppressed && featureStates.get(step.id)?.worker?.status === "ok"
+        ? [step.type === "split" ? step.targetBodyId : step.toolBodyId] : []));
     return features.flatMap(step => {
       const status = featureStates.get(step.id)?.status;
       if (step.suppressed || status === "error" || status === "skipped") return [];
@@ -2077,9 +2093,9 @@ export function App() {
     });
   };
   const bodyOwners = useMemo(() => {
-    const owners = new Map<string, ExtrudeFeature | RevolveFeature>();
+    const owners = new Map<string, BodyOwner>();
     for (const step of doc.features) {
-      if (createsBody(step)) {
+      if (createsBody(step) || step.type === "split") {
         for (const body of createdBodies.get(step.id) ?? []) owners.set(body.id, body);
         continue;
       }
@@ -2110,7 +2126,7 @@ export function App() {
   const targetLost = Boolean(targetId && !targetBodies.some(step => step.id === targetId));
   const targetRequired = formSolid?.operation !== "new" && (targetLost || (targetBodies.length > 1 && !targetId));
 
-  const toggleBodyVisibility = (owner: ExtrudeFeature | RevolveFeature): void => {
+  const toggleBodyVisibility = (owner: BodyOwner): void => {
     setIsolatedBody(null);
     const current = getState();
     const next = updateBodyProperties(current.doc, owner.id, { bodyHidden: !owner.bodyHidden });
@@ -3949,7 +3965,7 @@ export function App() {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
-    if (feature.type === "move" || feature.type === "combine") {
+    if (feature.type === "move" || feature.type === "combine" || feature.type === "split") {
       const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
         `[data-feature-id="${CSS.escape(feature.id)}"]`);
       if (trigger) {
@@ -4166,7 +4182,8 @@ export function App() {
   const selectedBodyId = timelineMenu?.kind === "body" ? menuBody?.id ?? null : null;
   const bodyPreviewKey = bodyOperation && solidFeatures.find(f => f.featureId === bodyOperation.id)?.cacheKey;
   const bodyPreviewIndex = bodyOperation ? previewDoc.features.findIndex(f => f.id === bodyOperation.id) : -1;
-  const combineBodies = availableBodyCreators(bodyPreviewIndex >= 0 ? previewDoc.features.slice(0, bodyPreviewIndex) : buildDoc.features);
+  const bodyOperationPrefix = bodyPreviewIndex >= 0 ? previewDoc.features.slice(0, bodyPreviewIndex) : buildDoc.features;
+  const combineBodies = availableBodyCreators(bodyOperationPrefix);
   const beginCombine = (targetId?: string) => {
     if (!timelineMenu || combineBodies.length < 2) return;
     const target = combineBodies.find(body => body.id === targetId) ?? combineBodies[0]!;
@@ -4175,6 +4192,16 @@ export function App() {
     setTimelineMenu({ ...timelineMenu, kind: "combine", bodyOperation: {
       type: "combine", id: newId("feat"), name: "Combine", targetBodyId: target.id,
       toolBodyId: tool.id, operation: "cut", keepTool: false,
+    } });
+  };
+  const splitDatums = bodyOperationPrefix.filter(isDatumPlaneFeature).filter(d => !d.suppressed);
+  const beginSplit = (targetId: string) => {
+    if (!timelineMenu) return;
+    setMode("model");
+    const datum = splitDatums.at(-1);
+    setTimelineMenu({ ...timelineMenu, kind: "split", bodyOperation: {
+      type: "split", id: newId("feat"), name: "Split body", targetBodyId: targetId,
+      plane: datum ? { kind: "datum", featureId: datum.id } : { kind: "world", plane: "XZ" },
     } });
   };
   const affectedByCombine = combineDraft ? doc.features.slice(bodyPreviewIndex + (doc.features[bodyPreviewIndex]?.id === combineDraft.id ? 1 : 0))
@@ -5860,18 +5887,26 @@ export function App() {
 
   const appearanceOwner = timelineMenu?.kind === "appearance" ? menuBody?.id : undefined;
   useEffect(() => {
-    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner || combineTargetId ? null : featureHighlightId, selectedBodyId);
-  }, [featureHighlightId, selectedBodyId, appearanceOwner, combineTargetId]);
+    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner || combineTargetId || splitDraft ? null : featureHighlightId, selectedBodyId);
+  }, [featureHighlightId, selectedBodyId, appearanceOwner, combineTargetId, splitDraft]);
 
-  const previewAppearance = timelineMenu?.appearance;
+  const previewAppearance = timelineMenu?.appearance ?? menuBody?.inheritedAppearance;
   useEffect(() => {
     const looks = new Map<string, BodyAppearance>();
     for (const feature of [...createdBodies.values()].flat()) {
       const look = feature.id === appearanceOwner ? previewAppearance : feature.appearance;
       if (look) looks.set(feature.id, look);
     }
+    if (splitDraft) {
+      for (const side of ["positive", "negative"] as const) {
+        const id = splitOutputId(splitDraft.id, side);
+        const appearance = splitDraft.outputProperties?.[id]?.appearance ?? looks.get(splitDraft.targetBodyId);
+        if (appearance) looks.set(id, appearance);
+        else looks.delete(id);
+      }
+    }
     viewportRef.current?.setBodyAppearances(looks, previewToolId);
-  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId]);
+  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -6941,7 +6976,7 @@ export function App() {
           document.getElementById("view-options-trigger")?.focus();
           return;
         }
-        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "move")) {
+        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
           event.preventDefault();
           closeTimelineMenu();
           return;
@@ -7542,6 +7577,10 @@ export function App() {
   }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
+    if (splitDraft) {
+      const result = rebuild?.features.find(step => step.featureId === splitDraft.id)?.output;
+      return result?.kind === "split" ? result.frame : null;
+    }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
       const definition: DatumPlaneDefinition =
@@ -7570,6 +7609,8 @@ export function App() {
     }
     return worldPlaneFrame(supportPlane);
   }, [
+    splitDraft,
+    rebuild,
     supportPreviewActive,
     supportOpen,
     datumDraft,
@@ -9213,7 +9254,9 @@ export function App() {
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
               const kind = feature.type === "datum" ? "plane" : feature.type;
-              const meta = feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const plane = feature.type === "split" ? feature.plane : undefined;
+              const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
+              const meta = feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9267,7 +9310,7 @@ export function App() {
                     data-body-id={bodyOwner?.id}
                     data-output-op={consumed ? "−" : output.op}
                     data-output-kind={output.kind}
-                    title={consumed ? `${bodyLabel} consumed by Combine` : bodyOwner ? bodyLabel : "Double-click to rename"}
+                    title={consumed ? `${bodyLabel} consumed by ${feature.name}` : bodyOwner ? bodyLabel : "Double-click to rename"}
                     onDoubleClick={
                       output.kind === "body"
                         ? undefined
@@ -9477,6 +9520,7 @@ export function App() {
                           + {createdBodies.get(feature.id)!.length} bodies
                         </button>
                       ) : renderOutput(createdBodies.get(feature.id)?.[0] ?? bodyOwners.get(feature.id))}
+                      {feature.type === "split" && !feature.suppressed && (status === "ok" || paused) && renderOutput(bodyOwners.get(feature.targetBodyId), true)}
                       {feature.type === "combine" && renderOutput(bodyOwners.get(feature.toolBodyId),
                         !feature.keepTool && !feature.suppressed && status !== "error")}
                     </span>
@@ -9490,12 +9534,12 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={combineDraft ? "Combine" : moveDraft ? `Move ${menuBody?.bodyName ?? menuBody?.name ?? "body"}` : undefined}
+              dragTitle={splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `Move ${menuBody?.bodyName ?? menuBody?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? "Move body"
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9532,6 +9576,7 @@ export function App() {
                   isolated={isolatedBody === menuBody.id}
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
+                  onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginSplit(menuBody.id) : undefined}
                   onCombine={combineBodies.length > 1 && combineBodies.some(body => body.id === menuBody.id) ? () => beginCombine(menuBody.id) : undefined}
                   onAppearance={() => setTimelineMenu({
                     ...timelineMenu, kind: "appearance", appearance: menuBody.appearance,
@@ -9556,7 +9601,7 @@ export function App() {
               ) : timelineMenu.kind === "appearance" && menuBody ? (
                 <AppearanceControls
                   name={menuBody.bodyName ?? menuBody.name}
-                  value={timelineMenu.appearance}
+                  value={previewAppearance}
                   onPreview={appearance => setTimelineMenu({ ...timelineMenu, appearance })}
                   onCancel={closeTimelineMenu}
                   onApply={() => {
@@ -9566,6 +9611,14 @@ export function App() {
                     closeTimelineMenu();
                   }}
                 />
+              ) : splitDraft ? (
+                <SplitBodyControls feature={splitDraft} datums={splitDatums}
+                  bodies={combineBodies.map(body => ({ id: body.id, name: body.bodyName ?? body.name }))}
+                  ready={bodyPreviewReady}
+                  error={rebuild?.features.find(f => f.featureId === splitDraft.id)?.diagnostics.find(d => d.severity === "error")?.message ??
+                    workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
+                  onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
+                  onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
               ) : combineDraft ? (
                 <CombineControls feature={combineDraft}
                   bodies={combineBodies.map(body => ({ id: body.id, name: body.bodyName ?? body.name }))}
@@ -9578,6 +9631,7 @@ export function App() {
                 <MoveBodyControls
                   key={moveDraft.id}
                   move={moveDraft}
+                  bodies={combineBodies}
                   ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.featureId === moveDraft.id)?.message}
                   onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
@@ -9626,6 +9680,8 @@ export function App() {
                     <span>plane</span>
                     <span className="grid-option-note">datum plane</span>
                   </button>
+                  {!timelineMenu.atStart && combineBodies.length > 0 &&
+                    <button type="button" className="grid-option" onClick={() => beginSplit(combineBodies[0]!.id)}>Split body…</button>}
                   {!timelineMenu.atStart && combineBodies.length >= 2 &&
                     <button type="button" className="grid-option" onClick={() => beginCombine()}>
                       Combine…

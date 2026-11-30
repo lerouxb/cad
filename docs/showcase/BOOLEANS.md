@@ -261,11 +261,13 @@ Implemented today:
 
 - Combine uses two existing body IDs and three operations. Its separate **Keep tool / Consume** control defaults to Consume. Apply updates one target and ends or preserves the original tool. A failed Combine preserves both bodies. Any resulting target must be one valid connected solid.
 
+Plane-based Split Body consumes the input only after both halves build successfully. The output count pill exposes independent controls for each side. Move an offset datum to change the split position.
+
 Remaining:
 
 - A disjoint sketch-driven `join` still relies on the current worker behaviour; the contract
   does not decide whether it becomes a second body or an error (O2).
-- Split Body remains M6 work.
+- Face and body splitting tools remain in M6.
 - Move/share the tool/result ghost treatment with `booleans.html` when the
   visual companion is finalized.
 

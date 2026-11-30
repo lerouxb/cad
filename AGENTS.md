@@ -436,6 +436,10 @@ docs/
   `status` + diagnostics; App extracts the successful solid features and sends them to the
   worker. The cache is bounded and in-memory. `selectExtrudeRegions` is shared by App and
   the engine so the auto/largest material fallback cannot drift.
+- **Independent outputs (v24–25).** Use `bodyCreatorId` to resolve an output’s creating step.
+  A multi-profile extrude groups connected regions. A plane split creates two signed
+  output IDs and consumes its input only when both sides succeed. Later features reference
+  a particular body ID. See ADR 0009 and ADR 0010.
 - **Combine (v23).** A Combine feature stores existing target and tool IDs, the
   boolean operation and `keepTool`. Only a successful boolean replaces the target
   and optionally consumes the tool. The prefix owns both input solids. Rebuild,

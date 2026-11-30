@@ -46,6 +46,7 @@ import {
   type Doc,
   type ExtrudeFeature,
   type SketchFeature,
+  type SplitBodyFeature,
 } from "./types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
@@ -76,6 +77,16 @@ describe("document schema", () => {
     expect(withTool(step.targetBodyId)).toBeNull();
     expect(withTool(part.features.at(-1)!.id)).toBeNull();
     expect(withTool("lost-tool")?.features).toContainEqual({ ...step, toolBodyId: "lost-tool" });
+  });
+
+  it("upgrades v24 and validates split dependencies while retaining a missing datum for repair", () => {
+    const doc = exampleDoc();
+    expect(migrateDoc({ ...doc, schemaVersion: 24 })).toEqual(doc);
+    const step: SplitBodyFeature = { id: "split", type: "split", name: "Parting cut",
+      targetBodyId: "extrude-1", plane: { kind: "datum", featureId: "lost-plane" } };
+    expect(validateDoc({ ...doc, features: [...doc.features, step] })?.features.at(-1)).toEqual(step);
+    expect(validateDoc({ ...doc, features: [step, ...doc.features] })).toBeNull();
+    expect(validateDoc({ ...doc, features: [...doc.features, { ...step, plane: { kind: "world", plane: "ZX" } }] })).toBeNull();
   });
 
   it("binds legacy boolean targets without changing hidden bodies or face references", () => {

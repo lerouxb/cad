@@ -9,6 +9,7 @@ import type {
   ExtrudeParams,
   KernelMoveBodyFeature,
   KernelCombineFeature,
+  KernelSplitFeature,
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
@@ -103,6 +104,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
+  | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "delta" | "targetBodyId">
   | SketchRebuildOutput

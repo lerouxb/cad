@@ -29,6 +29,8 @@ e2e/
   support.spec.ts      face/plane/datum sketches, projections, support loss
   blends.spec.ts       fillet/chamfer create, edit, fail, recover
   multiple-bodies.spec.ts    independent previews, target recovery, per-body picking and STEP solids
+  independent-outputs.spec.ts    profile edits, named outputs, visibility and downstream Move
+  split-body.spec.ts     signed halves, downstream references, failed splits and explicit repair
   model-picking.spec.ts filters, Select Other, box/lasso, shared-face-pair edges, cube and projection changes during a feature preview
   measure.spec.ts      body/face/edge/two-target measurements
   modes.spec.ts        Enter/Escape exits, leave-as-cancel, editor reversion

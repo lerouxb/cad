@@ -1,5 +1,5 @@
-import type { KernelExtrudeFeature } from "../core/kernel/protocol";
-import { bodyCreatorId } from "../core/doc/bodies";
+import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import { bodyCreatorId, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -489,7 +489,7 @@ interface BodyState {
 
 interface PrefixEntry {
   created?: BodyState[];
-  consumedSources: ReadonlySet<string>;
+  consumedSources: ReadonlyMap<string, "combine" | "split">;
   changed: BodyState;
   bodies: ReadonlyMap<string, BodyState>;
 }
@@ -502,10 +502,16 @@ function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefin
   return [...prefix.bodies.values()].find(body => body.roles.has(source));
 }
 
-function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlySet<string>): string {
+function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlyMap<string, "combine" | "split">): string {
   if ("targetBodyId" in feature && feature.targetBodyId && consumedSources.has(feature.targetBodyId) &&
       !("operation" in feature && feature.operation === "new")) {
-    throw new Error("The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.");
+    const split = consumedSources.get(feature.targetBodyId) === "split";
+    throw new Error(split ? "Split Body consumed the original target. Choose a surviving half or restore the input."
+      : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.");
+  }
+  if (feature.kind === "split") {
+    if (!bodies.has(feature.targetBodyId)) throw new Error("The body to split is missing. Restore or reselect it.");
+    return feature.targetBodyId;
   }
   if (feature.kind === "combine") {
     if (feature.targetBodyId === feature.toolBodyId) throw new Error("Choose two different bodies.");
@@ -530,7 +536,7 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   const sources = "edges" in feature ? feature.edges.flatMap(edge => edge.faces.map(face => face.source))
     : "faces" in feature ? feature.faces.map(face => face.source) : [];
   if (sources.some(source => consumedSources.has(source))) {
-    throw new Error("The input body was consumed by Combine. Choose Keep tool or reselect the inputs.");
+    throw new Error("The input body was consumed by an earlier operation. Reselect the inputs or restore the body.");
   }
   if (bodies.size === 1 && sources.every(source => bodyCreatorId(source) === source || bodies.values().next().value!.roles.has(source)))
     return bodies.keys().next().value!;
@@ -544,7 +550,7 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
 }
 
 function evaluateBody(
-  feature: KernelFeature,
+  feature: Exclude<KernelFeature, KernelSplitFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
@@ -682,6 +688,48 @@ function buildProfileBodies(feature: KernelExtrudeFeature): BodyState[] {
   }
 }
 
+/** Intersect with complementary infinite half-spaces. The plane normal names
+ * the halves independently of OCCT enumeration or their relative volumes. */
+function splitBody(feature: KernelSplitFeature, target: BodyState): BodyState[] {
+  if (!rawKernel || !kernelAdapter) throw new Error("The kernel is not ready.");
+  const { origin, normal } = feature.frame;
+  const faces = getFaces(target.solid).map(face => getHashCode(face));
+  const outputs: BodyState[] = [];
+  try {
+    for (const side of ["positive", "negative"] as const) {
+      const [x, y, z] = side === "positive" ? normal : scale(normal, -1);
+      const handle = rawKernel.halfSpace({ x: origin[0], y: origin[1], z: origin[2] }, { x, y, z });
+      using half = castShape(kernelAdapter.adoptShape(handle));
+      const result = kernelAdapter.intersectWithHistory(target.solid.wrapped, half.wrapped, faces, HASH_CODE_MAX);
+      const solid = castShape(result.shape) as Solid;
+      const id = splitOutputId(feature.featureId, side);
+      const roles = new Map<string, ReadonlyMap<string, readonly number[]>>();
+      outputs.push({ id, solid, roles });
+      const count = getSolids(solid).length;
+      if (!count || Math.abs(unwrap(measureVolume(solid))) < 1e-8)
+        throw new Error("Choose a plane that passes through the interior of the body.");
+      if (count !== 1 || !isValid(solid)) throw new Error("The split must leave one valid solid on each side.");
+      const named = new Map<string, readonly number[]>();
+      for (const source of target.roles.keys()) {
+        const evolved = updateRoles(target.roles, source, result.evolution).get(source);
+        for (const [role, hashes] of evolved ?? []) named.set(JSON.stringify([source, role]), hashes);
+      }
+      const section = (getFaces(solid) as Parameters<typeof captureHint>[0][]).filter(face => {
+        const hint = captureHint(face);
+        return hint.surfaceType === "PLANE" && hint.normal && hint.centroid &&
+          Math.abs(dot(hint.normal, normal)) > 1 - 1e-7 &&
+          Math.abs(dot(hint.centroid, normal) - dot(origin, normal)) < 1e-7;
+      });
+      named.set("split:section", section.map(face => getHashCode(face)));
+      roles.set(id, named);
+    }
+    return outputs;
+  } catch (error) {
+    for (const output of outputs) output.solid.delete();
+    throw error;
+  }
+}
+
 /** Export and whole-part measurements use a compound without fusing the bodies. */
 function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: RoleTable) => T): T {
   if (entry.bodies.size === 1) return read(entry.changed.solid, entry.changed.roles);
@@ -704,7 +752,7 @@ function buildFeatures(features: KernelFeature[]): {
   let bodies: ReadonlyMap<string, BodyState> = new Map();
   const protectedKeys = new Set<string>();
   const temporary: Solid[] = [];
-  let consumedSources: ReadonlySet<string> = new Set();
+  let consumedSources: ReadonlyMap<string, "combine" | "split"> = new Map();
   let cacheInvalid = false;
   let preview = false;
   let previewDiff: { id: string; value: BodyDiff } | undefined;
@@ -716,15 +764,26 @@ function buildFeatures(features: KernelFeature[]): {
         let entry = cached;
         if (!entry) {
           const id = targetBodyId(feature, bodies, consumedSources);
-          const created = feature.kind === "extrude" && feature.operation === "new" && feature.outputs?.length
-            ? buildProfileBodies(feature) : undefined;
-          const { body, diff } = created ? { body: created[0]!, diff: null } : evaluateBody(feature, id, bodies, statuses);
+          let created: BodyState[] | undefined;
+          let body: BodyState;
+          let diff: BodyDiff | null | undefined;
+          if (feature.kind === "split") {
+            created = splitBody(feature, bodies.get(id)!);
+            body = created[0]!;
+          } else if (feature.kind === "extrude" && feature.operation === "new" && feature.outputs?.length) {
+            created = buildProfileBodies(feature);
+            body = created[0]!;
+          } else {
+            ({ body, diff } = evaluateBody(feature, id, bodies, statuses));
+          }
           if (diff) previewDiff = { id, value: diff };
           const next = new Map(bodies);
           for (const output of created ?? [body]) next.set(output.id, output);
-          if (feature.kind === "combine" && !feature.keepTool) {
-            const tool = bodies.get(feature.toolBodyId)!;
-            consumedSources = new Set([...consumedSources, tool.id, ...tool.roles.keys()]);
+          if (feature.kind === "split" || (feature.kind === "combine" && !feature.keepTool)) {
+            const tool = bodies.get(feature.kind === "split" ? feature.targetBodyId : feature.toolBodyId)!;
+            const consumed = new Map(consumedSources);
+            for (const source of [tool.id, ...tool.roles.keys()]) consumed.set(source, feature.kind);
+            consumedSources = consumed;
             next.delete(tool.id);
           }
           entry = { changed: body, bodies: next, consumedSources, created };
@@ -741,7 +800,7 @@ function buildFeatures(features: KernelFeature[]): {
           cached: !!cached,
           drawingKey: feature.cacheKey,
           buildKey: feature.cacheKey,
-          ...(feature.kind === "combine" && !feature.keepTool && { consumedSources: [...consumedSources] }),
+          ...((feature.kind === "split" || (feature.kind === "combine" && !feature.keepTool)) && { consumedSources: [...consumedSources.keys()] }),
         });
         if (feature.preview && feature === features.at(-1))
           lastPreview = { key: feature.cacheKey, solid: entry.created && entry.created.length > 1

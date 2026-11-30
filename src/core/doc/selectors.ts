@@ -1,3 +1,4 @@
+import type { SplitBodyFeature } from "./types";
 import { bodyCreatorId } from "./bodies";
 import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
@@ -304,9 +305,10 @@ function insertFeature(
   return insertIntoGroup(doc, features, index);
 }
 
-export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature, afterId: string | null): Doc {
+export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | SplitBodyFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
+  if (feature.type === "split" && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
   return insertFeature(doc, feature, afterId, inputs.map(bodyCreatorId));
 }
 
@@ -747,6 +749,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
             ...edgeSourceIds(p.edge ? [p.edge] : []),
           ]),
         ];
+        break;
+      case "split":
+        sources = [feature.targetBodyId, ...(feature.plane.kind === "datum" ? [feature.plane.featureId] : [])];
         break;
       case "combine":
         sources = [feature.targetBodyId, feature.toolBodyId];

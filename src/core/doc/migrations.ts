@@ -45,7 +45,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v22 adds optional creator-owned names, appearances and translation steps.
   // v23 adds Combine. Existing body IDs and target references are unchanged.
   // Older extrudes without a primary region keep their original compound body.
-  if (version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // v25 adds a plane-based Split Body feature. v24 identity and presentation carry over.
+  if (version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -148,7 +149,8 @@ export function validateDoc(raw: unknown): Doc | null {
     if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
-    if (feature.type === "move" && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
+    if (feature.type === "split" && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
+    if ((feature.type === "move" || feature.type === "split") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -284,17 +286,28 @@ function validateFeature(raw: unknown): Feature | null {
     };
   }
 
+  const outputProperties: Record<string, BodyProperties> = {};
+  if (raw.outputProperties !== undefined) {
+    if (!isRecord(raw.outputProperties)) return null;
+    for (const [key, value] of Object.entries(raw.outputProperties)) {
+      const props = isRecord(value) && readBodyProperties(value);
+      if (!props || key === id || bodyCreatorId(key) !== id) return null;
+      outputProperties[key] = props;
+    }
+  }
+  if (raw.type === "split") {
+    const plane = raw.plane;
+    if (typeof raw.targetBodyId !== "string" || !raw.targetBodyId || !isRecord(plane)) return null;
+    const support = plane.kind === "world" && isWorldPlane(plane.plane)
+      ? { kind: "world" as const, plane: plane.plane }
+      : plane.kind === "datum" && typeof plane.featureId === "string" && plane.featureId
+        ? { kind: "datum" as const, featureId: plane.featureId } : null;
+    if (!support) return null;
+    return { type: "split", id, name, targetBodyId: raw.targetBodyId, plane: support,
+      ...(raw.suppressed === true && { suppressed: true }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }) };
+  }
   if (raw.type === "extrude") {
     if (raw.primaryRegion !== undefined && (typeof raw.primaryRegion !== "string" || !raw.primaryRegion)) return null;
-    const outputProperties: Record<string, BodyProperties> = {};
-    if (raw.outputProperties !== undefined) {
-      if (!isRecord(raw.outputProperties)) return null;
-      for (const [key, value] of Object.entries(raw.outputProperties)) {
-        const props = isRecord(value) && readBodyProperties(value);
-        if (!props || key === id || bodyCreatorId(key) !== id) return null;
-        outputProperties[key] = props;
-      }
-    }
     if (typeof raw.sketchId !== "string") return null;
     if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) {
       return null;
