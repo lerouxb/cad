@@ -252,6 +252,14 @@ export type KernelEdgeBlendFeature =
   | KernelFilletFeature
   | KernelChamferFeature;
 
+export interface KernelCombineFeature extends KernelFeatureBase {
+  kind: "combine";
+  operation: Exclude<KernelOperation, "new">;
+  targetBodyId: string;
+  toolBodyId: string;
+  keepTool: boolean;
+}
+
 export interface KernelMoveBodyFeature extends KernelFeatureBase {
   kind: "move";
   targetBodyId: string;
@@ -259,6 +267,7 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
 }
 
 export type KernelFeature =
+  | KernelCombineFeature
   | KernelMoveBodyFeature
   | KernelExtrudeFeature
   | KernelRevolveFeature
@@ -279,6 +288,10 @@ export interface FeatureBuildStatus {
   missingEdgeKeys?: string[];
   /** Retained worker solid available for a timeline drawing. */
   drawingKey?: string;
+  /** Input key actually evaluated, even when an earlier failure invalidated drawings. */
+  buildKey?: string;
+  /** At a successful Consume, the face origins unavailable at this prefix. */
+  consumedSources?: string[];
   bodyId?: string;
 }
 

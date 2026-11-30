@@ -331,6 +331,9 @@
             })
             .join("") +
           "</div>";
+      } else if (row.type === "checkbox") {
+        ctrl = '<input type="checkbox" data-check="' + row.key + '" aria-label="Keep tool"' +
+          (v ? " checked" : "") + '>';
       } else if (row.type === "toggle") {
         ctrl =
           '<button type="button" class="toggle" data-key="' + row.key +
@@ -411,6 +414,8 @@
       split: { tool: "plane1", offset: 40, keepBoth: true }
     }
   };
+  // A later Move already targets the cylinder. Insert Combine immediately before it.
+  var combineStudy = { variant: "explicit", cursor: "edit", saved: null };
   var BO_DEFAULTS = JSON.parse(JSON.stringify(bo.params));
 
   function boSpec(tool) {
@@ -422,9 +427,13 @@
           { type: "seg", key: "op", label: "operation", options: [["join", "join"], ["cut", "cut"], ["intersect", "intersect"]] },
           { type: "static", label: "target", value: "plate" },
           { type: "static", label: "tool", value: "cylinder" },
-          { type: "toggle", key: "keepTools", label: "keep tool bodies" }
+          combineStudy.variant === "explicit"
+            ? { type: "seg", key: "keepTools", label: "after combine", options: [["true", "keep tool"], ["false", "consume"]] }
+            : { type: "checkbox", key: "keepTools", label: "keep tool" }
         ],
-        hint: "the tool body is consumed unless it is kept",
+        hint: bo.params.combine.keepTools
+          ? "Move cylinder will keep its target."
+          : "Move cylinder will lose its target. Edit Combine to restore it.",
         summary: function (p) {
           return p.op + " \u00b7 " + (p.keepTools ? "keep tools" : "consume tool");
         }
@@ -484,16 +493,47 @@
     return { axis: t.axis, pos: t.plane ? p.offset : t.at };
   }
 
+  function combineResult(iso, op, keep, moved) {
+    var html = "";
+    if (op === "intersect") {
+      html = cylinderSolid(iso, CYL.x, CYL.y, CYL.r, PLATE.z0, PLATE.z1, "bo-face-x", "bo-face-top");
+    } else if (op === "cut") {
+      html = boreWall(iso, CYL.x, CYL.y, CYL.r, PLATE.z1, PLATE.z0) +
+        drawBoxHole(iso, PLATE, { x: CYL.x, y: CYL.y, r: CYL.r });
+    } else {
+      html = drawBox(iso, PLATE, null, false);
+      if (op === "join") html += cylinderSolid(iso, CYL.x, CYL.y, CYL.r, PLATE.z1, CYL.z1, "bo-face-x", "bo-face-top");
+    }
+    if (keep) {
+      // Lift the retained cylinder clear of the plate at the later Move step.
+      var lift = moved ? 70 : 0;
+      var bottom = !moved && op !== "intersect" ? PLATE.z1 : CYL.z0 + lift;
+      html += cylinderSolid(iso, CYL.x, CYL.y, CYL.r, bottom, CYL.z1 + lift, "bo-tool-side", "bo-tool-top");
+    }
+    return html;
+  }
+
   function boRender(iso, layer, footEl) {
     var tool = bo.tool;
     var p = bo.params[tool];
     var html = "";
     if (tool === "combine") {
       var op = p.op;
+      if (combineStudy.cursor !== "edit") {
+        var later = combineStudy.cursor === "later";
+        var applied = combineStudy.cursor !== "before" && combineStudy.saved;
+        var kept = !applied || applied.keepTools;
+        layer.innerHTML = combineResult(iso, applied && applied.op, kept, later && kept);
+        footEl.textContent = (kept ? "2 bodies" : "1 body") + " · " + (later
+          ? (kept ? "Cylinder moved 70 mm" : "Move cylinder skipped · target consumed by Combine")
+          : applied ? "Combine applied · " + applied.op : "Before Combine");
+        return;
+      }
       if (op === "join") {
         html += drawBox(iso, PLATE, null, false);
         // only the boss above the plate is added material (BOOLEANS.md)
         html += cylinderSolid(iso, CYL.x, CYL.y, CYL.r, PLATE.z1, CYL.z1, "op-add-side", "op-add-top");
+        html += cylinderGhost(iso, CYL.x, CYL.y, CYL.r, PLATE.z0, CYL.z1, p.keepTools ? "bo-kept-outline" : "bo-ghost");
       } else if (op === "cut") {
         // a real bore through the top face; the removed plug is cut red, the
         // tool above is a ghost (BOOLEANS.md)
@@ -698,15 +738,55 @@
     ShowcaseUI.makeDraggable(panel, document.getElementById("viewport"));
     var foot = document.getElementById("bo-foot");
     var iso = makeIso(540, 400, 2.6);
+    var history = document.getElementById("combine-history");
+    var variant = document.getElementById("combine-variant");
+
+    function editCombine() {
+      bo.params.combine = Object.assign({}, combineStudy.saved || BO_DEFAULTS.combine);
+      combineStudy.cursor = "edit";
+    }
+
+    function renderHistory() {
+      history.hidden = variant.hidden = bo.tool !== "combine";
+      if (history.hidden) return;
+      var cursor = combineStudy.cursor;
+      var p = cursor === "edit" ? bo.params.combine : combineStudy.saved;
+      var chips = document.getElementById("combine-chips");
+      chips.innerHTML = p ? '<span>→ ○ Plate</span>' + (p.keepTools
+        ? '<span>→ ○ Cylinder</span>' : '<span>− ○ <s>Cylinder</s></span>') : "Insert before Move";
+      document.getElementById("move-reference").textContent = p && !p.keepTools
+        ? (cursor === "edit" ? "Will lose Cylinder" : "! Cylinder consumed by Combine")
+        : "↑ 70 mm · Cylinder";
+      history.querySelectorAll("[data-cursor]").forEach(function (button) {
+        var step = button.dataset.cursor;
+        button.setAttribute("aria-pressed", String(cursor === step || (cursor === "result" && step === "edit")));
+      });
+    }
+    variant.querySelector("select").addEventListener("change", function (e) {
+      combineStudy.variant = e.target.value;
+      if (combineStudy.cursor !== "edit") editCombine();
+      render();
+    });
+    history.addEventListener("click", function (e) {
+      var button = e.target.closest("[data-cursor]");
+      if (!button) return;
+      if (button.dataset.cursor === "edit") editCombine();
+      else combineStudy.cursor = button.dataset.cursor;
+      render();
+    });
 
     function render() {
+      renderHistory();
       boRender(iso, layer, foot);
+      panel.hidden = bo.tool === "combine" && combineStudy.cursor !== "edit";
       panel.innerHTML = panelHtml(boSpec(bo.tool), bo.params[bo.tool]);
       layoutPanel(panel);
     }
 
     function setTool(tool) {
       bo.tool = tool;
+      bo.msg = "";
+      if (tool === "combine") editCombine();
       Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
         var on = b.getAttribute("data-tool") === tool;
         b.classList.toggle("is-active", on);
@@ -723,8 +803,11 @@
     panel.addEventListener("click", function (e) {
       var act = e.target.closest("[data-action]");
       if (act) {
-        if (act.getAttribute("data-action") === "cancel") {
-          bo.params = JSON.parse(JSON.stringify(BO_DEFAULTS));
+        if (bo.tool === "combine") {
+          if (act.dataset.action === "apply") combineStudy.saved = Object.assign({}, bo.params.combine);
+          combineStudy.cursor = combineStudy.saved ? "result" : "before";
+        } else if (act.getAttribute("data-action") === "cancel") {
+          bo.params.split = Object.assign({}, BO_DEFAULTS.split);
           bo.msg = "";
         } else {
           bo.msg = "applied";
@@ -745,7 +828,7 @@
       if (seg) {
         var key = seg.closest(".seg").getAttribute("data-key");
         var val = seg.getAttribute("data-value");
-        bo.params[bo.tool][key] = val;
+        bo.params[bo.tool][key] = key === "keepTools" ? val === "true" : val;
         render();
         return;
       }
@@ -754,6 +837,13 @@
         var k = tog.getAttribute("data-key");
         bo.params[bo.tool][k] = !bo.params[bo.tool][k];
         render();
+      }
+    });
+    panel.addEventListener("change", function (e) {
+      if (e.target.dataset.check === "keepTools") {
+        bo.params.combine.keepTools = e.target.checked;
+        render();
+        panel.querySelector("[data-check]").focus();
       }
     });
     panel.addEventListener("input", function (e) {

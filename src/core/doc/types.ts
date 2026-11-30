@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 22;
+export const CURRENT_SCHEMA_VERSION = 23;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -177,6 +177,17 @@ export interface OffsetFaceFeature {
   suppressed?: boolean;
 }
 
+export interface CombineFeature {
+  id: string;
+  type: "combine";
+  name: string;
+  targetBodyId: string;
+  toolBodyId: string;
+  operation: Exclude<ExtrudeOperation, "new">;
+  keepTool: boolean;
+  suppressed?: boolean;
+}
+
 export interface MoveBodyFeature {
   id: string;
   type: "move";
@@ -188,6 +199,7 @@ export interface MoveBodyFeature {
 }
 
 export type Feature =
+  | CombineFeature
   | MoveBodyFeature
   | SketchFeature
   | ExtrudeFeature

@@ -208,7 +208,7 @@ suppression and a named cascade-delete preview. Undo restores deletions and move
 The sketch and datum eyes control their own output. Each New body extrude or revolve owns a body eye. Later references share that creator’s visibility, and other bodies remain independently pickable. Hiding an output leaves the history cursor and solid geometry intact.
 Groups support adjacent-step drops, Lift out, disclosure and anchored rename/disband.
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
-Count pills for several bodies created by one step, body appearance and Combine/Split remain in [M6](../PLAN.md#timeline-bodies-and-groups).
+Count pills for several bodies created by one step and Split Body remain in [M6](../PLAN.md#timeline-bodies-and-groups).
 
 ## Decided
 
@@ -254,7 +254,8 @@ Count pills for several bodies created by one step, body appearance and Combine/
   thing. See [`index.html`](index.html) and [`README.md`](README.md).
 - **A body move / copy is a re-editable feature**, like every other step. (Sketch
   move / copy stays a sketch object.) See [`transform.html`](transform.html).
-- **Body identity across a split or combine** follows the backlog decision: a
+- **Combine** starts from an insert gap with two available bodies or from a body chip. Its chips share one row. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
+- **Body identity across a split** follows the backlog decision: a
   split mints **new body ids** carrying a role + geometry `TopoRef`, so downstream
   references can recover. See [`BACKLOG.md`](BACKLOG.md).
 - **Only the body-creating step owns appearance.** It lives in that chip's

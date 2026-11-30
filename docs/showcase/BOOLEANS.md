@@ -259,11 +259,13 @@ Implemented today:
 - Cut with no overlap and intersect with an empty result are visible errors.
 - Timeline meta uses `new body`; the output chip stays `+`/`→`.
 
+- Combine uses two existing body IDs and three operations. Its separate **Keep tool / Consume** control defaults to Consume. Apply updates one target and ends or preserves the original tool. A failed Combine preserves both bodies. Any resulting target must be one valid connected solid.
+
 Remaining:
 
-- A disjoint `join` still relies on the current worker behaviour; the contract
+- A disjoint sketch-driven `join` still relies on the current worker behaviour; the contract
   does not decide whether it becomes a second body or an error (O2).
-- Combine/Split Body and `intersect` between bodies remain M6 work.
+- Split Body remains M6 work.
 - Move/share the tool/result ghost treatment with `booleans.html` when the
   visual companion is finalized.
 

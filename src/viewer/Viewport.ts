@@ -265,6 +265,7 @@ export class Viewport {
   private readonly canvas: HTMLCanvasElement;
 
   private mesh: BodyMesh | null = null;
+  private previewToolId?: string;
   private bodyAppearances: ReadonlyMap<string, BodyAppearance> = new Map();
   private highlightedBody: string | null = null;
   private solid: THREE.Mesh | null = null;
@@ -2599,7 +2600,8 @@ export class Viewport {
     }
   }
 
-  setBodyAppearances(appearances: ReadonlyMap<string, BodyAppearance>): void {
+  setBodyAppearances(appearances: ReadonlyMap<string, BodyAppearance>, previewToolId?: string): void {
+    this.previewToolId = previewToolId;
     this.bodyAppearances = appearances;
     this.applyBodyTheme();
     this.dirty = true;
@@ -2616,9 +2618,10 @@ export class Viewport {
           material.color.set(look?.color ?? this.bodyColor());
           material.roughness = look?.finish === "gloss" ? 0.22 : look?.finish === "satin" ? 0.53 : 0.94;
           material.metalness = look?.material === "metal" ? 0.55 : 0;
-          material.transparent = this.dimmed;
-          material.opacity = this.dimmed ? 0.32 : 1;
-          material.depthWrite = !this.dimmed;
+          const dim = this.dimmed || (this.previewToolId !== undefined && range?.id === this.previewToolId);
+          material.transparent = dim;
+          material.opacity = dim ? 0.32 : 1;
+          material.depthWrite = !dim;
           material.needsUpdate = true;
         }
       } else if (child instanceof THREE.LineSegments) {

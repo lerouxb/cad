@@ -42,7 +42,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v19 adds sketch visibility. An absent hidden flag means visible.
   // v20 stores visibility on the creating solid feature. Older bodies are visible.
   // v22 adds optional creator-owned names, appearances and translation steps.
-  if (version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // v23 adds Combine. Existing body IDs and target references are unchanged.
+  if (version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -142,6 +143,9 @@ export function validateDoc(raw: unknown): Doc | null {
     );
   };
   for (const feature of features) {
+    if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
+      id => ids.has(id) && !before(id, feature.id),
+    )) return null;
     if (feature.type === "move" && ids.has(feature.targetBodyId) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
@@ -344,6 +348,15 @@ function validateFeature(raw: unknown): Feature | null {
       operation: raw.operation,
       ...(raw.suppressed === true ? { suppressed: true } : {}),
     };
+  }
+
+  if (raw.type === "combine") {
+    const { targetBodyId, toolBodyId, operation, keepTool } = raw;
+    if (typeof targetBodyId !== "string" || !targetBodyId || typeof toolBodyId !== "string" ||
+        !toolBodyId || toolBodyId === targetBodyId || typeof keepTool !== "boolean" ||
+        !isOperation(operation) || operation === "new") return null;
+    return { id, name, type: "combine", targetBodyId, toolBodyId, operation, keepTool,
+      ...(raw.suppressed === true ? { suppressed: true } : {}) };
   }
 
   if (raw.type === "move") {

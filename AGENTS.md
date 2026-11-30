@@ -436,6 +436,11 @@ docs/
   `status` + diagnostics; App extracts the successful solid features and sends them to the
   worker. The cache is bounded and in-memory. `selectExtrudeRegions` is shared by App and
   the engine so the auto/largest material fallback cannot drift.
+- **Combine (v23).** A Combine feature stores existing target and tool IDs, the
+  boolean operation and `keepTool`. Only a successful boolean replaces the target
+  and optionally consumes the tool. The prefix owns both input solids. Rebuild,
+  measurement and export follow body IDs. Keep tool retains the tool’s own face
+  roles, while faces it contributes to the target use Combine’s origin.
 - **Body controls and Move (v22).** Store `bodyName`, `bodyHidden` and `appearance` on
   the creator. Exclude them from geometry cache keys. Isolate and appearance previews
   are view state. A Move feature stores the creator’s ID and a world-space delta in

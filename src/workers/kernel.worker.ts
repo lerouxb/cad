@@ -482,17 +482,29 @@ interface BodyState {
 }
 
 interface PrefixEntry {
+  consumedSources: ReadonlySet<string>;
   changed: BodyState;
   bodies: ReadonlyMap<string, BodyState>;
 }
 
 /** Older single-body parts can have a stale role recovered from its geometric hint. */
 function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefined {
+  if (prefix.consumedSources.has(source)) return undefined;
   if (prefix.bodies.size === 1) return prefix.changed;
   return [...prefix.bodies.values()].find(body => body.roles.has(source));
 }
 
-function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>): string {
+function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlySet<string>): string {
+  if ("targetBodyId" in feature && feature.targetBodyId && consumedSources.has(feature.targetBodyId) &&
+      !("operation" in feature && feature.operation === "new")) {
+    throw new Error("The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.");
+  }
+  if (feature.kind === "combine") {
+    if (feature.targetBodyId === feature.toolBodyId) throw new Error("Choose two different bodies.");
+    if (!bodies.has(feature.targetBodyId)) throw new Error("The target body is missing. Reselect it or restore its earlier step.");
+    if (!bodies.has(feature.toolBodyId)) throw new Error("The tool body is missing. Reselect it or restore its earlier step.");
+    return feature.targetBodyId;
+  }
   if (feature.kind === "move") {
     if (!bodies.has(feature.targetBodyId)) throw new Error("The body to move is missing. Restore its creating step.");
     return feature.targetBodyId;
@@ -507,29 +519,28 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
       return feature.targetBodyId;
     }
   }
+  const sources = "edges" in feature ? feature.edges.flatMap(edge => edge.faces.map(face => face.source))
+    : "faces" in feature ? feature.faces.map(face => face.source) : [];
+  if (sources.some(source => consumedSources.has(source))) {
+    throw new Error("The input body was consumed by Combine. Choose Keep tool or reselect the inputs.");
+  }
   if (bodies.size === 1) return bodies.keys().next().value!;
-  if (bodies.size === 0)
-    throw new Error(
-      `Nothing exists to ${"operation" in feature ? feature.operation : feature.kind}.`,
-    );
+  if (bodies.size === 0) throw new Error(`Nothing exists to ${"operation" in feature ? feature.operation : feature.kind}.`);
   if ("operation" in feature) throw new Error("Choose a target body.");
-  const sources =
-    "edges" in feature
-      ? feature.edges.flatMap((edge) => edge.faces.map((f) => f.source))
-      : feature.faces.map((f) => f.source);
   const owner = [...bodies.values()].find(
     (body) => sources.length && sources.every((id) => body.roles.has(id)),
   );
-  if (!owner) throw new Error("Select inputs on one existing body.");
+  if (!owner) throw new Error("Select inputs on one existing body. Their source may have been consumed.");
   return owner.id;
 }
 
 function evaluateBody(
   feature: KernelFeature,
   id: string,
-  before: BodyState | undefined,
+  bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
 ): { body: BodyState; diff?: BodyDiff | null } {
+  const before = bodies.get(id);
   if (feature.kind === "move") {
     if (!before || !kernelAdapter) throw new Error("The body to move is unavailable.");
     const hashes = getFaces(before.solid).map(face => getHashCode(face));
@@ -581,14 +592,22 @@ function evaluateBody(
     feature.operation !== "cut"
   )
     throw new Error("Through-all is only available for a cut extrude.");
-  const tool =
+  // The prefix owns a Combine tool. Sketch booleans own their temporary tools.
+  const existingTool = feature.kind === "combine" ? bodies.get(feature.toolBodyId) : undefined;
+  const tool = feature.kind === "combine" ? existingTool!.solid :
     feature.kind === "extrude"
       ? buildSolid(feature.params, before?.solid ?? null)
       : buildRevolveSolid(feature.params);
   let resultSolid: Solid | undefined;
   let retained: Solid | undefined;
   try {
-    const toolRoles: RoleTable = new Map([[feature.featureId, assignRoles(tool, feature.kind)]]);
+    // Newly exposed tool faces belong to Combine on the target. Existing references
+    // to the original tool must continue to resolve only on that separate body.
+    const toolFaceRoles = existingTool
+      ? new Map([...existingTool.roles].flatMap(([origin, roles]) =>
+          [...roles].map(([role, hashes]) => [JSON.stringify([origin, role]), hashes] as const)))
+      : assignRoles(tool, feature.kind);
+    const toolRoles: RoleTable = new Map([[feature.featureId, toolFaceRoles]]);
     if (feature.operation === "new") {
       retained = tool;
       return { body: { id, solid: tool, roles: toolRoles } };
@@ -603,6 +622,13 @@ function evaluateBody(
           : fuseWithEvolution(base, tool),
     );
     resultSolid = result.shape as Solid;
+    if (feature.kind === "combine") {
+      const count = getSolids(resultSolid).length;
+      if (count === 0) throw new Error(feature.operation === "intersect"
+        ? "The bodies have no solid overlap." : "Combine would leave an empty target.");
+      if (count !== 1) throw new Error("Combine must produce one connected target body.");
+      if (!isValid(resultSolid)) throw new Error("Combine produced an invalid solid.");
+    }
     if (
       feature.operation === "cut" &&
       (isEmpty(resultSolid) ||
@@ -623,7 +649,7 @@ function evaluateBody(
     retained = resultSolid;
     return { body: { id, solid: resultSolid, roles }, diff };
   } finally {
-    if (retained !== tool) tool.delete();
+    if (!existingTool && retained !== tool) tool.delete();
     if (resultSolid && retained !== resultSolid) resultSolid.delete();
   }
 }
@@ -650,6 +676,7 @@ function buildFeatures(features: KernelFeature[]): {
   let bodies: ReadonlyMap<string, BodyState> = new Map();
   const protectedKeys = new Set<string>();
   const temporary: Solid[] = [];
+  let consumedSources: ReadonlySet<string> = new Set();
   let cacheInvalid = false;
   let preview = false;
   let previewDiff: { id: string; value: BodyDiff } | undefined;
@@ -660,14 +687,21 @@ function buildFeatures(features: KernelFeature[]): {
       try {
         let entry = cached;
         if (!entry) {
-          const id = targetBodyId(feature, bodies);
-          const { body, diff } = evaluateBody(feature, id, bodies.get(id), statuses);
+          const id = targetBodyId(feature, bodies, consumedSources);
+          const { body, diff } = evaluateBody(feature, id, bodies, statuses);
           if (diff) previewDiff = { id, value: diff };
-          entry = { changed: body, bodies: new Map(bodies).set(id, body) };
+          const next = new Map(bodies).set(id, body);
+          if (feature.kind === "combine" && !feature.keepTool) {
+            const tool = bodies.get(feature.toolBodyId)!;
+            consumedSources = new Set([...consumedSources, tool.id, ...tool.roles.keys()]);
+            next.delete(tool.id);
+          }
+          entry = { changed: body, bodies: next, consumedSources };
           if (preview || cacheInvalid) temporary.push(body.solid);
           else solidCache.set(feature.cacheKey, entry);
         }
         bodies = entry.bodies;
+        consumedSources = entry.consumedSources;
         protectedKeys.add(feature.cacheKey);
         statuses.push({
           featureId: feature.featureId,
@@ -675,6 +709,8 @@ function buildFeatures(features: KernelFeature[]): {
           status: "ok",
           cached: !!cached,
           drawingKey: feature.cacheKey,
+          buildKey: feature.cacheKey,
+          ...(feature.kind === "combine" && !feature.keepTool && { consumedSources: [...consumedSources] }),
         });
         if (feature.preview && feature === features.at(-1))
           lastPreview = { key: feature.cacheKey, solid: entry.changed.solid };
@@ -684,6 +720,7 @@ function buildFeatures(features: KernelFeature[]): {
           featureId: feature.featureId,
           status: "error",
           cached: false,
+          buildKey: feature.cacheKey,
           message: errorMessage(error),
           ...(error instanceof UnresolvedInputs ? error.inputs : {}),
         });

@@ -2872,3 +2872,53 @@ html[data-theme="night"] {
   padding: 6px;
   background: var(--bg);
 }
+
+/* Two presentations of the same Combine decision, with a later dependent Move. */
+#combine-variant {
+  margin-inline-start: 12px;
+  color: var(--ink-2);
+  font: var(--type-micro) var(--font-mono);
+}
+#combine-variant select {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  font: inherit;
+}
+#combine-history {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3vw, 42px);
+  padding: 12px 26px;
+  border-top: 1px solid var(--rule-strong);
+  overflow-x: auto;
+}
+#combine-history[hidden], #combine-variant[hidden] { display: none; }
+#combine-history > div { flex: none; }
+#combine-history button {
+  display: block;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: var(--type-display) var(--font-serif);
+}
+#combine-history button[aria-pressed=true] { text-decoration: underline var(--marker) 2px; }
+#combine-history small, #combine-chips {
+  display: block;
+  margin-top: 5px;
+  color: var(--ink-2);
+  font: var(--type-micro) var(--font-mono);
+}
+#combine-chips span {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  margin-right: 3px;
+}
+.bo-tool-side, .bo-tool-top { stroke: var(--model-edge); stroke-width: 1.1; }
+.bo-tool-side { fill: #ad916f; }
+.bo-tool-top { fill: #d8c4a4; }
+.bo-kept-outline { fill: none; stroke: var(--ink-2); stroke-width: 1.3; }

@@ -823,7 +823,7 @@ added, removed and discarded material without repainting the result body.
 Named timeline groups and the first multi-body workflow have shipped. The
 **Locating plate and pin** example exercises a cut crossing two solids. The
 **Listening room** example uses four independently visible bodies. Each body can be named,
-isolated, styled and translated from its timeline chip. Combine and Split Body are next.
+isolated, styled and translated from its timeline chip. In **Punch and die**, Combine cuts the plate and keeps the punch for a later Move.
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
@@ -858,7 +858,7 @@ reopened, tweaked, and the solid updates — with no materialised copies in the 
 
 ### Feature/body patterns and shape
 
-Feature/body patterns, mirror, Combine and Split Body are the next shape work after the
+Feature/body patterns, mirror and Split Body are the next shape work after the
 boolean contract. Loft and sweep remain deferred until a real part needs them.
 
 - [ ] Feature/body linear and circular patterns (reuse the M6.0 popup/preview grammar)
@@ -871,9 +871,7 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
 - [ ] Loft/sweep — deferred until a real part needs them; the revolve axes are already
       in-plane sketch lines.
 - [ ] Helix (threads, springs) — optional
-- [ ] **Combine** — join / cut / intersect, keep tool bodies, use a body as a tool
-      (elevate general body booleans to a real feature). Target and tool are a selection
-      in the feature popover, not a second document list.
+- [x] **Combine.** Select an existing target and tool in the feature popover. Join, Cut and Intersect preserve the target ID. Keep tool preserves the tool ID and appearance. Consume ends the tool at this step. Later steps that need it report the missing input. The same editor previews new and existing steps.
 - [ ] **Split Body** — split with a plane / face / body, keep both halves as independent
       bodies with stable references; a split mints new body ids carrying a role +
       geometry `TopoRef`, and a lost splitting plane/face uses the lost-support
@@ -922,11 +920,8 @@ reorder, anchored insertion and group management.
       namespacable later as `componentId/bodyId`.
 - [x] Assign colour, material and finish independently by stable body ID. The locating plate retains its appearance after its counterbore and when reopened.
 - [ ] Give a copied or split body its source appearance and allow it to be edited independently.
-- [ ] **Body identity through booleans.** A join/cut references (`→`) an existing body;
-      Combine/Split Body (above) create, consume and split body identities, and downstream
-      references surface a lost body visibly. A join whose result is disjoint must surface
-      (not become a second body); detecting that reliably needs the multi-body/Combine
-      work because OCCT can return a touching fuse as a compound.
+- [x] Combine references its target (`→`) and records a kept (`→`) or consumed (`−`) tool. A disconnected result leaves both inputs intact and surfaces an error.
+- [ ] Extend the connected-result check to sketch-driven joins, and define output identity for Split Body.
 - [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)
 - [x] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
@@ -1088,7 +1083,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
-- Feature/body patterns and mirror, Combine and Split Body (M6), including stable body
+- Feature/body patterns and mirror, and Split Body (M6), including stable body
   identity and `TopoRef` evolution.
 - Drawings, STEP import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
@@ -1112,7 +1107,7 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
 - **Projection grammar:** projection feature, sketch import or view transform.
 - **Disjoint join:** `BOOLEANS.md` leaves it open; M6 says the result must surface rather
-  than become a second body. Decide when multi-body/Combine lands.
+  than become a second body. Combine rejects disconnected results. Extend this rule to extrude and revolve joins.
 
 ## Risks
 

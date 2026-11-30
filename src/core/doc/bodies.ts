@@ -23,3 +23,19 @@ export function bindSingleBodyTargets(doc: Doc): Doc {
     }),
   };
 }
+
+/** Body geometry referenced directly by a sketch support, projection, or datum. */
+export function supportBodySources(feature: Feature): string[] {
+  if (feature.type === "sketch") {
+    return [
+      ...(feature.support.kind === "face" ? [feature.support.ref.source] : []),
+      ...(feature.projections ?? []).flatMap(p => [p.source.source, ...(p.edge?.faces.map(f => f.source) ?? [])]),
+    ];
+  }
+  if (feature.type === "datum") {
+    const d = feature.definition;
+    return (d.kind === "offset" ? [d.base] : [d.a, d.b]).flatMap(ref =>
+      ref.kind === "face" ? [ref.ref.source] : []);
+  }
+  return [];
+}

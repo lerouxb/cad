@@ -4043,3 +4043,19 @@ button.body-trigger {
 .body-controls .feature-row { margin: 0; }
 .body-actions { display: flex; gap: 5px; }
 .body-controls input[type=color] { width: 40px; height: 22px; padding: 1px; }
+
+.combine-controls {
+  width: 248px;
+  max-width: 100%;
+}
+.combine-controls > .detail-key { margin-top: 3px; }
+.combine-controls .feature-row { grid-template-columns: 76px minmax(0, 1fr); }
+.combine-controls .seg { display: flex; }
+.combine-controls .seg-option { flex: 1; }
+.combine-feedback {
+  color: var(--ink-2);
+  font: var(--type-value)/var(--leading-control) var(--font-mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.timeline-item[data-feature-type="combine"] { max-width: min(290px, 80vw); }

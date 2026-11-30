@@ -435,3 +435,18 @@ export function locatingPlate(): Doc {
     ),
   };
 }
+
+/** The punch cuts its matching die, then retracts as a separate body. */
+export function punchAndDie(): Doc {
+  const [blank, die] = pad(outline([-30,-20], [[30,-20],[30,20],[-30,20]]), "XY", "Die blank", "Die plate", 12);
+  const [circle, punch] = pad(addCircle(emptySketch(), {point:[0,0]}, 8), "XY", "Punch section", "Round punch", 24);
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION, id:"doc-punch-and-die", name:"Punch and die",
+    features:[
+      {...blank,hidden:true}, die, {...circle,hidden:true},
+      {...punch, appearance:{material:"metal", color:"#c29c66", finish:"satin"}},
+      {id:"cut-die", name:"Pierce the die", type:"combine", targetBodyId:die.id, toolBodyId:punch.id, operation:"cut", keepTool:true},
+      {id:"retract-punch", name:"Retract punch", type:"move", targetBodyId:punch.id, delta:[0,0,28]},
+    ],
+  };
+}

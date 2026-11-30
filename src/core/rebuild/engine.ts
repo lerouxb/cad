@@ -1,3 +1,4 @@
+import { supportBodySources } from "../doc/bodies";
 import {
   isChamferFeature,
   isDatumPlaneFeature,
@@ -82,8 +83,12 @@ export function rebuildDocument(
   let params: RebuildResult["params"] = null;
   let sketch: SketchRebuildOutput | null = null;
 
+  let consumed: ReadonlySet<string> = new Set();
   for (const feature of doc.features) {
-    const cacheKey = featureCacheKey(feature, upstreamKey);
+    // Only a successful worker boolean consumes geometry. Earlier sketches on
+    // the same face remain valid when a later one loses its support.
+    const lostBody = consumed.size > 0 && supportBodySources(feature).some(source => consumed.has(source));
+    const cacheKey = featureCacheKey(feature, upstreamKey) + (lostBody ? "|consumed" : "");
     const cached = cache.get(cacheKey);
 
     let result: FeatureResult;
@@ -116,8 +121,12 @@ export function rebuildDocument(
         inputs,
         deps,
       );
+      if (lostBody) result = { ...result, status: "error", diagnostics: [...result.diagnostics,
+        { severity: "error", code: "support-lost", message: "The referenced body was consumed by Combine. Choose Keep tool or reselect the support." }] };
       cache.set(cacheKey, result);
     }
+    const consumedHere = inputs.consumedAt?.get(cacheKey);
+    if (consumedHere) consumed = consumedHere;
 
     results.push(result);
     byId.set(feature.id, result);
@@ -189,6 +198,11 @@ function evaluateFeature(
     }
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
+    }
+    if (feature.type === "combine") {
+      const { targetBodyId, toolBodyId, operation, keepTool } = feature;
+      return { ...base, status: "ok", diagnostics: [],
+        output: { kind: "combine", targetBodyId, toolBodyId, operation, keepTool } };
     }
     if (feature.type === "move") {
       return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta}};
@@ -771,7 +785,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move"]);
+const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1106,7 +1120,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "move") {
+    if (feature.output.kind === "move" || feature.output.kind === "combine") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

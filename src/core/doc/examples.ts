@@ -20,7 +20,7 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate } from "./workshopExamples";
+import { bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
   | "cathedral-radio"
@@ -29,6 +29,7 @@ export type ExampleId =
   | "mitre-bishop"
   | "listening-room"
   | "locating-plate"
+  | "punch-and-die"
   | "plate"
   | "revolve-tube"
   | "revolve-half"
@@ -293,6 +294,7 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
   { id: "spoked-flywheel", label: "Spoked flywheel", description: "Five swept spokes connect a keyed hub to a turned rim", create: flywheel },
   { id: "listening-room", label: "Listening room", description: "A miniature corner room with a settee, reading lamp and bentwood console", create: listeningRoom },
+  { id: "punch-and-die", label: "Punch and die", description: "A round punch cuts its die plate and retracts", create: punchAndDie },
   { id: "locating-plate", label: "Locating plate and pin", description: "A turned pin slips through a plate with a targeted counterbore", create: locatingPlate },
   { id: "mitre-bishop", label: "Mitre bishop", description: "Turn a chess piece, then slit its crown on the diagonal", create: bishop },
   {

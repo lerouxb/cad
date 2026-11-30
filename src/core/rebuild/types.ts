@@ -8,6 +8,7 @@ import type {
   EdgeRef,
   ExtrudeParams,
   KernelMoveBodyFeature,
+  KernelCombineFeature,
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
@@ -101,6 +102,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
+  | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "delta" | "targetBodyId">
   | SketchRebuildOutput
   | ExtrudeRebuildOutput
@@ -151,6 +153,7 @@ export interface RebuildInputs {
   sketchOutcomes?: ReadonlyMap<string, SolveOutcome>;
   /** Face refs the live resolver could not find on the source prefix solid. */
   lostFaceRefs?: ReadonlySet<string>;
+  consumedAt?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 export interface RebuildDeps {

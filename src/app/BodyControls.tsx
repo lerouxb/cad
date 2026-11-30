@@ -16,6 +16,7 @@ export function BodyControls({
   onAppearance,
   onIsolate,
   onMove,
+  onCombine,
 }: {
   owner: Owner;
   creatorChip: boolean;
@@ -25,6 +26,7 @@ export function BodyControls({
   onAppearance: () => void;
   onIsolate: () => void;
   onMove: () => void;
+  onCombine?: () => void;
 }) {
   const name = owner.bodyName ?? owner.name;
   return (
@@ -58,6 +60,7 @@ export function BodyControls({
           Appearance…
         </button>
       )}
+      {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
       <div className="body-actions">
         <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
           {isolated ? "End isolation" : "Isolate"}

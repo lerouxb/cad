@@ -72,6 +72,12 @@
             <div class="tool-line" role="toolbar" aria-label="Body operations">
               <button class="tool" type="button" data-tool="combine">combine</button>
               <button class="tool" type="button" data-tool="split">split body</button>
+              <label id="combine-variant">Study
+                <select aria-label="Combine study variant">
+                  <option value="explicit">Keep / Consume</option>
+                  <option value="checkbox">Keep checkbox</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -102,6 +108,16 @@
             </div>
           </div>
         </section>
+        <nav id="combine-history" aria-label="Combine study timeline">
+          <div><button type="button" data-cursor="before">Plate and cylinder</button>
+            <small>Two source bodies</small></div>
+          <span aria-hidden="true">→</span>
+          <div><button type="button" data-cursor="edit">Combine</button>
+            <span id="combine-chips"></span></div>
+          <span aria-hidden="true">→</span>
+          <div><button type="button" data-cursor="later">Move cylinder</button>
+            <small id="move-reference"></small></div>
+        </nav>
       </main>
     </div>
 
@@ -134,10 +150,10 @@
         <li><b>A lost splitting plane or face follows the face-support precedent</b>: surfaced as an error with reselect / revert, never a silent fallback.</li>
         <li><b>Intersect has its own preview grammar:</b> the kept overlap stays normal and the discarded target/tool are ghosts. It is not a cut with a different icon. See <a href="BOOLEANS.md">BOOLEANS.md</a>.</li>
       </ul>
-      <h3>Open questions</h3>
+      <h3>Combine study decision</h3>
       <ul>
-        <li>Should the tool body stay ghosted after apply when it is consumed?</li>
-        <li>Do combine's keep-tools and the feature operation row share one segmented grammar, or does combine remain a two-body form?</li>
+        <li>The app uses Keep tool / Consume. Both outcomes are visible before Apply. The checkbox remains here for comparison.</li>
+        <li>Apply, then select Move cylinder. Keeping the tool lets its later move rebuild. Consuming it leaves a missing target. Select Combine to change the decision, or Plate and cylinder to inspect the earlier bodies.</li>
       </ul>
       <div class="mini-note">
         This is stylised geometry for a design decision, not a real B-rep. The

@@ -3,6 +3,7 @@ import { addCircle, addPoint, addRectangle, emptySketch } from "../sketch/create
 import { createDemoModel } from "../sketch/demo";
 import { createDocument } from "./create";
 import { createExampleDocument } from "./example";
+import { punchAndDie } from "./workshopExamples";
 import { migrateDoc, validateDoc } from "./migrations";
 import { datumDefinitionFrame } from "./support";
 import { deserializeDoc, serializeDoc } from "./persistence";
@@ -59,6 +60,24 @@ function exampleDoc(): Doc {
 }
 
 describe("document schema", () => {
+  it("preserves v22 body identities and appearances when opening a multi-body part", () => {
+    const part = punchAndDie();
+    part.features = part.features.filter(feature => feature.type !== "combine");
+    expect(migrateDoc({ ...part, schemaVersion: 22 })).toEqual(part);
+  });
+
+  it("requires distinct Combine bodies created before the step and preserves lost references", () => {
+    const part = punchAndDie();
+    const step = part.features.find(feature => feature.type === "combine")!;
+    const withTool = (toolBodyId: string) => validateDoc({
+      ...part,
+      features: part.features.map(feature => feature === step ? { ...step, toolBodyId } : feature),
+    });
+    expect(withTool(step.targetBodyId)).toBeNull();
+    expect(withTool(part.features.at(-1)!.id)).toBeNull();
+    expect(withTool("lost-tool")?.features).toContainEqual({ ...step, toolBodyId: "lost-tool" });
+  });
+
   it("binds legacy boolean targets without changing hidden bodies or face references", () => {
     const old = createExampleDocument();
     const creator = primaryExtrudeFeature(old)!;

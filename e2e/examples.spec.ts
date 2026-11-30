@@ -31,6 +31,7 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  "punch-and-die": 60 * 40 * 12 + Math.PI * 8 ** 2 * (24 - 12),
   // The five capsule cutouts pass through the cabinet. Only the 4 mm of each
   // tuning knob proud of its face contributes material.
   "cathedral-radio": (52 * 38 + Math.PI * 26 ** 2 / 2) * 18
