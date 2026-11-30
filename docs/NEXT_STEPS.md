@@ -2,5 +2,5 @@
 
 Work from the top. Remove each item once verified and committed. Longer-term work lives in [PLAN.md](PLAN.md).
 
-1. Review the [model navigation study](showcase/orientation.html) on the same part in Free and Upright orbit. The proposed default is Free with the cube visible and guides off. Confirm the defaults for the app.
-2. Apply the chosen navigation to the model stage. Start with a camera-synchronised cube, plane jumps, Home and the two orbit modes. Then add the chosen guide controls and widget hide/restore. Verify navigation through a normal model view and an open feature preview.
+1. Bring the reviewed orientation cube to the model stage. Default to Upright with continuous orbit, preserve Free, and keep Orbit, Guides and the collapsed restore control together in the top-right. Verify navigation during a feature preview.
+2. Add orthographic and perspective projection to the widget. Keep Isometric as a separate view direction and preserve framing, picking and zoom through a projection change.
