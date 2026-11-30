@@ -1,3 +1,4 @@
+import { objectNameInput } from "../ui/objectNameInput";
 import type {
   BodyAppearance,
   ExtrudeFeature,
@@ -35,7 +36,7 @@ export function BodyControls({
         key={name}
         onSubmit={(event) => {
           event.preventDefault();
-          const value = new FormData(event.currentTarget).get("name");
+          const value = new FormData(event.currentTarget).get("bodyLabel");
           if (typeof value === "string" && value.trim() && value.trim() !== name)
             onRename(value.trim());
         }}
@@ -45,7 +46,8 @@ export function BodyControls({
           <input
             data-initial-focus
             aria-label="Body name"
-            name="name"
+            {...objectNameInput}
+            name="bodyLabel"
             className="detail-input"
             defaultValue={name}
             required
@@ -155,7 +157,6 @@ export function AppearanceControls({
   );
 }
 export function MoveBodyControls({
-  name,
   move,
   ready,
   error,
@@ -163,7 +164,6 @@ export function MoveBodyControls({
   onApply,
   onCancel,
 }: {
-  name: string;
   move: MoveBodyFeature;
   ready: boolean;
   error?: string;
@@ -180,7 +180,6 @@ export function MoveBodyControls({
         if (valid) onApply();
       }}
     >
-      <div className="insert-menu-head">Move {name}</div>
       {(["X", "Y", "Z"] as const).map((axis, i) => (
         <label className="feature-row" key={axis}>
           <span className="detail-key">{axis}</span>

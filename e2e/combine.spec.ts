@@ -3,6 +3,7 @@ import { createSketchFeature } from "../src/core/doc/create";
 import type { PlaneRef } from "../src/core/doc/types";
 import { createExampleDocumentById } from "../src/core/doc/examples";
 import { expect, loadExample, resetExample, test, volume } from "./support/app";
+import { fitView, modelScreenPoint } from "./support/model";
 
 const base = 60 * 40 * 12;
 const overlap = Math.PI * 8 ** 2 * 12;
@@ -14,6 +15,75 @@ test.beforeEach(async ({ app }) => {
   await loadExample(app, "punch-and-die");
   await expect.poll(() => volume(app)).toBeCloseTo(result.cut + punch, 2);
 });
+
+test("the upper rim of the die is drawn as a pickable circular edge", async ({ app }) => {
+  await fitView(app);
+  await app.getByTestId("model-tool-measure").click();
+  const rim = await modelScreenPoint(app, [0, -8, 12]);
+  await app.mouse.move(rim.x, rim.y);
+  const canvas = app.locator("canvas.viewport-canvas");
+  await expect(canvas).toHaveAttribute("data-hover-kind", "edge");
+  const ref = JSON.parse((await canvas.getAttribute("data-hover-edge-ref"))!);
+  expect(ref.hint.midpoint[2]).toBeCloseTo(12);
+  await app.mouse.click(rim.x, rim.y);
+  await expect(app.getByTestId("measure-radius")).toHaveText("8 mm");
+});
+
+for (const [kind, body, title] of [
+  ["combine", "Die plate", "Combine bodies"],
+  ["move", "Round punch", "Move body"],
+] as const) {
+  test(`the ${kind} editor anchors to its body chip and can be dragged clear`, async ({ app }) => {
+    const original = app.viewportSize()!;
+    try {
+      await app.setViewportSize({ width: 640, height: original.height });
+      const step = app.locator(`[data-feature-type="${kind}"]`);
+      const chip = step.locator(".body-chip").filter({
+        has: app.getByRole("button", { name: `Body controls for ${body}`, exact: true }),
+      });
+      const dialog = app.getByRole("dialog", { name: title });
+      const checkPointer = async () => {
+        await expect.poll(async () => {
+          const box = (await chip.boundingBox())!;
+          const tip = await dialog.evaluate(panel => panel.getBoundingClientRect().left +
+            panel.clientLeft + parseFloat(getComputedStyle(panel, "::after").left));
+          return Math.abs(tip - (box.x + box.width / 2));
+        }).toBeLessThan(1);
+        const panel = (await dialog.boundingBox())!;
+        expect(panel.y + panel.height).toBeLessThan((await chip.boundingBox())!.y);
+      };
+      await step.locator(".step-drawing").click();
+      await checkPointer();
+      const track = app.locator(".timeline-track");
+      await track.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+      await checkPointer();
+      const handle = dialog.locator(".body-editor-handle");
+      await handle.click();
+      await expect(dialog).not.toHaveAttribute("data-detached", "");
+      const grip = (await handle.boundingBox())!;
+      const anchored = (await dialog.boundingBox())!;
+      await app.mouse.move(grip.x + 8, grip.y + 5);
+      await app.mouse.down();
+      await app.mouse.move(45, 150, { steps: 5 });
+      await app.mouse.up();
+      await expect(dialog).toHaveAttribute("data-detached", "");
+      const moved = (await dialog.boundingBox())!;
+      expect(Math.abs(moved.x - (anchored.x + 45 - grip.x - 8))).toBeLessThan(1);
+      expect(Math.abs(moved.y - (anchored.y + 150 - grip.y - 5))).toBeLessThan(1);
+      await track.evaluate(el => { el.scrollLeft = 0; });
+      if (kind === "move") await dialog.getByLabel("Move Z").fill("32");
+      else await dialog.getByRole("button", { name: "Consume" }).click();
+      await expect(dialog.getByRole("button", { name: "Apply" })).toBeEnabled();
+      expect((await dialog.boundingBox())!.x).toBe(moved.x);
+      await app.keyboard.press("Escape");
+      await step.locator(".step-drawing").click();
+      await expect(dialog).not.toHaveAttribute("data-detached", "");
+      await checkPointer();
+    } finally {
+      await app.setViewportSize(original);
+    }
+  });
+}
 
 for (const operation of ["join", "cut", "intersect"] as const) {
   test(`Combine ${operation} previews both tool outcomes and restores the downstream Move`, async ({

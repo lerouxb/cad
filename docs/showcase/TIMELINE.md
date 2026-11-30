@@ -191,7 +191,8 @@ step menu. Further uses of the lower line remain open.
 
 ## Chip anatomy
 
-- The op, dot and name sit inline inside the label. The eye has its own space beside the label. The type dot uses
+- The label and the eye share one thin pill outline. A vertical rule separates their hit targets. The eye keeps its width when a long label truncates. Hover and keyboard focus mark the individual segment.
+- The op, dot and name sit inline inside the label. The type dot uses
   `vertical-align: middle` — which by definition aligns the dot's midpoint to the
   baseline plus half the parent's x-height. That is correct for whatever monospace
   the viewer has; **do not replace it with a tuned `top` offset** (that was tried
@@ -254,6 +255,8 @@ Count pills for several bodies created by one step and Split Body remain in [M6]
   thing. See [`index.html`](index.html) and [`README.md`](README.md).
 - **A body move / copy is a re-editable feature**, like every other step. (Sketch
   move / copy stays a sketch object.) See [`transform.html`](transform.html).
+- Selecting an existing **Move** step opens its editor above the moved body's chip. **Combine** points to the target body's chip, first in the pair. The pointer stays centered on the whole chip as the timeline scrolls. Creating from a gap or body chip anchors the draft to that control.
+- Drag either editor by its header to clear the model or timeline. The pointer disappears and the editor stays where placed while the timeline scrolls. Reopening the editor anchors it again.
 - **Combine** starts from an insert gap with two available bodies or from a body chip. Its chips share one row. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
 - **Body identity across a split** follows the backlog decision: a
   split mints **new body ids** carrying a role + geometry `TopoRef`, so downstream

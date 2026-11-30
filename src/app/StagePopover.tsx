@@ -1,8 +1,8 @@
 import {
   useRef,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { usePopoverDrag } from "../ui/usePopoverDrag";
 
 export interface PopoverPosition {
   x: number;
@@ -59,40 +59,18 @@ export function StagePopover({
   dataAttributes,
 }: StagePopoverProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number } | null>(null);
-
-  const startDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
+  const drag = usePopoverDrag(rootRef, (left, top) => {
     const root = rootRef.current;
     const parent = root?.parentElement;
     if (!root || !parent) return;
-    const rect = root.getBoundingClientRect();
-    drag.current = {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const moveDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const start = drag.current;
-    const root = rootRef.current;
-    const parent = root?.parentElement;
-    if (!start || !root || !parent) return;
     const parentRect = parent.getBoundingClientRect();
     const maxX = Math.max(8, parentRect.width - root.offsetWidth - 8);
     const maxY = Math.max(8, parentRect.height - root.offsetHeight - 8);
     onMove({
-      x: Math.max(8, Math.min(maxX, event.clientX - parentRect.left - start.x)),
-      y: Math.max(8, Math.min(maxY, event.clientY - parentRect.top - start.y)),
+      x: Math.max(8, Math.min(maxX, left - parentRect.left)),
+      y: Math.max(8, Math.min(maxY, top - parentRect.top)),
     });
-  };
-
-  const endDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    drag.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
+  });
 
   return (
     <div
@@ -107,10 +85,7 @@ export function StagePopover({
     >
       <div
         className="stage-popover-head"
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        {...drag}
       >
         <div className="stage-popover-head-top">
           <span className="stage-popover-kicker">{kicker}</span>

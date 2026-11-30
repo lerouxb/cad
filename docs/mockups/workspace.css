@@ -333,11 +333,20 @@
   text-underline-offset: 4px;
 }
 .paper-history .chip {
-  border: none;
+  border-radius: 999px;
   margin: 0;
 }
+.paper-history .chip button:first-child {
+  border-radius: 999px 0 0 999px;
+  padding-inline: 6px;
+}
 .paper-history .chip .eye {
-  border: 0;
+  flex: none;
+  border-radius: 0 999px 999px 0;
+}
+.paper-history .chip button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
 }
 .paper-history .active:after {
   display: none;

@@ -2972,7 +2972,9 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
     const ref = edgeRefs.get(edgeId);
     if (!ref) continue;
     const [a, b] = ref.faces;
-    if (a.source === b.source && a.role === b.role) continue;
+    // topoRefs shares one canonical ref across a same-surface seam. Distinct
+    // faces can inherit the same history role and still have a real rim.
+    if (a === b) continue;
     const start = edgePositions.length / 6;
     for (let j = first + 3; j < end; j += 3) {
       edgePositions.push(

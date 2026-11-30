@@ -1,3 +1,4 @@
+import { objectNameInput } from "../ui/objectNameInput";
 import { CombineControls } from "./CombineControls";
 import { createsBody, supportBodySources } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
@@ -1014,7 +1015,7 @@ export function App() {
     bodyId?: string;
     appearance?: BodyAppearance;
     bodyOperation?: MoveBodyFeature | CombineFeature;
-    trigger: HTMLButtonElement;
+    trigger: HTMLElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
     null,
@@ -3923,8 +3924,8 @@ export function App() {
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
     if (feature.type === "move" || feature.type === "combine") {
-      const trigger = timelineTrackRef.current?.querySelector<HTMLButtonElement>(
-        `[data-feature-id="${CSS.escape(feature.id)}"] [data-testid="step-menu-trigger"]`);
+      const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
+        `[data-feature-id="${CSS.escape(feature.id)}"]`);
       if (trigger) {
         trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
         setTimelineMenu({ kind: feature.type, anchorId: feature.id, atStart: false, trigger, bodyOperation: feature });
@@ -7646,6 +7647,7 @@ export function App() {
             <div className="file-menu" data-testid="file-menu-popover">
               {docRename !== null ? (
                 <input
+                  {...objectNameInput}
                   className="file-rename"
                   value={docRename}
                   autoFocus
@@ -9375,6 +9377,8 @@ export function App() {
                     </span>
                     {renaming?.id === feature.id ? (
                       <input
+                        {...objectNameInput}
+                        aria-label="Step name"
                         className="timeline-rename"
                         value={renaming.value}
                         autoFocus
@@ -9449,6 +9453,7 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
+              dragTitle={combineDraft ? "Combine" : moveDraft ? `Move ${menuBody?.bodyName ?? menuBody?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
@@ -9513,7 +9518,6 @@ export function App() {
               ) : moveDraft ? (
                 <MoveBodyControls
                   key={moveDraft.id}
-                  name={menuBody?.bodyName ?? menuBody?.name ?? "body"}
                   move={moveDraft}
                   ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.featureId === moveDraft.id)?.message}
@@ -9524,12 +9528,12 @@ export function App() {
               ) : timelineMenu.kind === "group" ? (
                 <form key={timelineMenu.anchorId} onSubmit={event => {
                   event.preventDefault();
-                  const name = new FormData(event.currentTarget).get("name");
+                  const name = new FormData(event.currentTarget).get("groupLabel");
                   if (typeof name !== "string" || !name.trim()) return;
                   editGroups(part => renameGroup(part, timelineMenu.anchorId!, name));
                   closeTimelineMenu();
                 }}>
-                  <label>Group name <input name="name" required aria-label="Group name"
+                  <label>Group name <input {...objectNameInput} name="groupLabel" required aria-label="Group name"
                     defaultValue={doc.groups?.find(g => g.id === timelineMenu.anchorId)?.name} /></label>
                   <button type="submit" className="grid-option">Rename</button>
                   <button type="button" className="grid-option" onClick={() => {

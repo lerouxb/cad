@@ -1830,15 +1830,18 @@ body {
   display: flex;
   flex-wrap: nowrap;
   align-items: baseline;
-  gap: 3px 8px;
+  gap: 3px;
   margin-top: 4px;
 }
 
 .body-chip {
-  display: inline-block;
-  margin: 0;
-  padding: 1px 5px;
-  border: 0;
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
   background: none;
   color: var(--ink-2);
   font-family: var(--font-mono);
@@ -1846,10 +1849,25 @@ body {
   letter-spacing: var(--tracking-value);
 }
 
-.step-bodies .body-chip {
+/* Both segments share one outline. Only the label can shrink. */
+.step-bodies .chip-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 5px;
+  border-radius: 999px 0 0 999px;
+  align-content: center;
+}
+.body-chip:focus-within { border-color: var(--ink-2); }
+.body-chip button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+.body-chip .chip-label:is(:hover, [aria-pressed="true"]),
+.body-chip .chip-eye:hover {
+  background: var(--marker-soft);
+  color: var(--ink);
 }
 .step-output-action {
   flex: none;
@@ -1898,11 +1916,13 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 3px;
+  flex: none;
+  width: 21px;
+  min-height: 16px;
   padding: 0;
   border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0 999px 999px 0;
   background: none;
   color: var(--ink-3);
   vertical-align: middle;
@@ -2099,6 +2119,17 @@ body {
   border-width: 0 1px 1px 0;
   background: var(--bg);
 }
+.insert-menu[data-detached] { position: fixed; }
+.insert-menu[data-detached]::after { display: none; }
+.body-editor-handle {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.body-editor-handle:active { cursor: grabbing; }
 .insert-menu ul {
   max-height: 25vh;
   overflow: auto;
@@ -3859,18 +3890,6 @@ body {
   stroke-linecap: round;
 }
 .timeline-item .step-bodies { align-items: center; }
-.step-bodies .body-chip {
-  display: inline-flex;
-  align-items: baseline;
-  overflow: visible;
-}
-.chip-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.chip-eye { flex: none; align-self: center; }
-
 /* View-only controls stay with their model, including while a feature is open. */
 .model-navigation {
   position: absolute;
@@ -4034,10 +4053,6 @@ button.body-trigger {
   background: transparent;
   font: inherit;
   cursor: pointer;
-}
-.body-trigger:is(:hover, :focus-visible, [aria-pressed="true"]) .body-name {
-  text-decoration: underline;
-  text-decoration-color: var(--ink-2);
 }
 .body-controls { display: grid; gap: 6px; min-width: 190px; }
 .body-controls .feature-row { margin: 0; }

@@ -53,7 +53,6 @@ export function CombineControls({
         if (ready) onApply();
       }}
     >
-      <div className="insert-menu-head">Combine</div>
       {bodyRow("Target body", "targetBodyId")}
       {bodyRow("Tool body", "toolBodyId")}
       <button

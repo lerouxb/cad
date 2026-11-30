@@ -830,7 +830,7 @@
 .step-bodies {
   display: flex;
   align-items: baseline;
-  gap: 3px 8px;
+  gap: 3px;
   margin-top: 5px;
 }
 
