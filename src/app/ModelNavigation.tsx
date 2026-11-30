@@ -1,0 +1,357 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Quaternion, Vector3 } from "three";
+import type { Viewport } from "../viewer/Viewport";
+import {
+  cubeFaces,
+  defaultGuides,
+  type CubeFace,
+  type OrbitMode,
+  type Projection,
+  type ViewGuides,
+} from "../viewer/navigation";
+
+interface Preferences {
+  orbit: OrbitMode;
+  projection: Projection;
+  hidden: boolean;
+  guides: ViewGuides;
+}
+const storageKey = "cad.modelNavigation";
+function loadPreferences(): Preferences {
+  let saved: Partial<Preferences> | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+  } catch {
+    /* use defaults */
+  }
+  const guides = saved?.guides;
+  return {
+    orbit: saved?.orbit === "free" ? "free" : "upright",
+    projection: saved?.projection === "orthographic" ? "orthographic" : "perspective",
+    hidden: saved?.hidden === true,
+    guides: {
+      origin: guides?.origin === true,
+      planes: guides?.planes === true,
+      surface: guides?.surface === "grid" || guides?.surface === "checks" ? guides.surface : "none",
+      plane: guides?.plane === "XZ" || guides?.plane === "YZ" ? guides.plane : defaultGuides.plane,
+    },
+  };
+}
+
+function OrientationCube({
+  viewport,
+  snap,
+}: {
+  viewport: Viewport;
+  snap: (side: CubeFace) => void;
+}) {
+  const [pose, setPose] = useState(() => new Quaternion());
+  useEffect(() => {
+    viewport.listenToOrientation(setPose);
+    return () => viewport.listenToOrientation();
+  }, [viewport]);
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean; side?: CubeFace } | null>(
+    null,
+  );
+  const inverse = pose.clone().invert();
+  const project = (v: Vector3) => v.clone().applyQuaternion(inverse);
+  function start(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    const name = (event.target as Element).closest("[data-side]")?.getAttribute("data-side");
+    drag.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      side: cubeFaces.find((face) => face.name === name),
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  const aligned = cubeFaces.find((face) => project(face.normal).z > 0.99999);
+  return (
+    <>
+      <svg
+        className="navigation-cube"
+        viewBox="0 0 110 106"
+        role="group"
+        aria-label="Orientation cube"
+        onKeyDown={(event) => {
+          if (
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            viewport.navigateKey(event.key)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onPointerDown={start}
+        onPointerMove={(event) => {
+          const d = drag.current;
+          if (!d || d.id !== event.pointerId) return;
+          const next = { x: event.clientX, y: event.clientY };
+          if (!d.moved && Math.hypot(next.x - d.x, next.y - d.y) < 3) return;
+          viewport.orbit(d, next, event.currentTarget.getBoundingClientRect());
+          Object.assign(d, next, { moved: true });
+        }}
+        onPointerUp={(event) => {
+          const d = drag.current;
+          if (d?.id !== event.pointerId) return;
+          drag.current = null;
+          if (!d.moved && d.side) snap(d.side);
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+      >
+        {cubeFaces.map((face) => {
+          const normal = project(face.normal);
+          if (normal.z < 0.015) return null;
+          const right = project(new Vector3().crossVectors(face.up, face.normal));
+          const up = project(face.up);
+          const points = [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ]
+            .map(([a, b]) =>
+              [
+                55 + 29 * (normal.x + a! * right.x + b! * up.x),
+                53 - 29 * (normal.y + a! * right.y + b! * up.y),
+              ].join(","),
+            )
+            .join(" ");
+          const cx = 55 + 29 * normal.x,
+            cy = 53 - 29 * normal.y;
+          const slope = (((Math.atan2(-right.y, right.x) * 180) / Math.PI + 270) % 180) - 90;
+          return (
+            <g
+              key={face.name}
+              role="button"
+              tabIndex={0}
+              aria-label={face.name + " · " + face.plane}
+              data-side={face.name}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  snap(face);
+                }
+              }}
+              onClick={(event) => {
+                if (event.detail === 0) snap(face);
+              }}
+            >
+              <title>
+                {face.name} · {face.plane}
+              </title>
+              <polygon points={points} data-plane={face.plane} />
+              {normal.z > 0.3 && (
+                <text
+                  x={cx}
+                  y={cy}
+                  transform={`rotate(${slope} ${cx} ${cy})`}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {face.name.toUpperCase()}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="navigation-planes">
+        {cubeFaces
+          .filter((_, i) => i % 2 === 0)
+          .map((face) => (
+            <button
+              key={face.name}
+              aria-pressed={aligned?.plane === face.plane}
+              title={`Look at ${face.plane} · ${face.name}`}
+              onClick={() => snap(face)}
+            >
+              {face.plane}
+            </button>
+          ))}
+      </div>
+    </>
+  );
+}
+
+export type NavigationPanel = "orbit" | "guides" | null;
+export function ModelNavigation({
+  viewport,
+  panel,
+  setPanel,
+}: {
+  viewport: Viewport;
+  panel: NavigationPanel;
+  setPanel: (panel: NavigationPanel) => void;
+}) {
+  const [prefs, setPrefs] = useState(loadPreferences);
+  const root = useRef<HTMLElement>(null);
+  const restore = useRef<HTMLButtonElement>(null),
+    home = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    viewport.setOrbitMode(prefs.orbit);
+  }, [prefs.orbit, viewport]);
+  useEffect(() => {
+    viewport.setProjection(prefs.projection);
+  }, [prefs.projection, viewport]);
+  useEffect(() => {
+    viewport.setGuides(prefs.guides);
+  }, [prefs.guides, viewport]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(prefs));
+    } catch {
+      /* Private browsing can disable storage. */
+    }
+  }, [prefs]);
+  useEffect(() => {
+    if (!panel) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setPanel(null);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [panel, setPanel]);
+  function guides(patch: Partial<ViewGuides>) {
+    setPrefs((old) => ({ ...old, guides: { ...old.guides, ...patch } }));
+  }
+  function snap(side: CubeFace) {
+    setPanel(null);
+    guides({ plane: side.plane });
+    viewport.navigateTo(side);
+  }
+  function visibility(hidden: boolean) {
+    setPanel(null);
+    setPrefs((old) => ({ ...old, hidden }));
+    requestAnimationFrame(() => (hidden ? restore : home).current?.focus({ preventScroll: true }));
+  }
+  return (
+    <aside className="model-navigation" aria-label="Model navigation" ref={root}>
+      {prefs.hidden ? (
+        <button
+          ref={restore}
+          className="restore-navigation"
+          onClick={() => visibility(false)}
+          title="Show view widget"
+          aria-label="Show view widget"
+        >
+          ◇ View
+        </button>
+      ) : (
+        <>
+          <div className="navigation-tools">
+            <button
+              ref={home}
+              aria-label="Home isometric view"
+              title="Isometric view"
+              onClick={() => {
+                setPanel(null);
+                viewport.navigateTo();
+              }}
+            >
+              ⌂ Iso
+            </button>
+            <button
+              aria-label="Hide view widget"
+              title="Hide view widget"
+              onClick={() => visibility(true)}
+            >
+              ×
+            </button>
+          </div>
+          <OrientationCube viewport={viewport} snap={snap} />
+          <div className="navigation-tabs">
+            {(["orbit", "guides"] as const).map((key) => (
+              <button
+                key={key}
+                aria-expanded={panel === key}
+                data-nav-trigger={key}
+                onClick={() => setPanel(panel === key ? null : key)}
+              >
+                {key === "orbit" ? "Orbit" : "Guides"} ▾
+              </button>
+            ))}
+          </div>
+          {panel === "orbit" && (
+            <div className="navigation-panel" role="group" aria-label="View settings">
+              <span>Orbit</span>
+              <div>
+                {(["upright", "free"] as const).map((orbit) => (
+                  <button
+                    key={orbit}
+                    aria-pressed={prefs.orbit === orbit}
+                    onClick={() => setPrefs((old) => ({ ...old, orbit }))}
+                  >
+                    {orbit === "free" ? "Free" : "Upright"}
+                  </button>
+                ))}
+              </div>
+              <span>Projection</span>
+              <div>
+                {(["perspective", "orthographic"] as const).map((projection) => (
+                  <button
+                    key={projection}
+                    aria-pressed={prefs.projection === projection}
+                    onClick={() => setPrefs((old) => ({ ...old, projection }))}
+                  >
+                    {projection === "perspective" ? "Perspective" : "Orthographic"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {panel === "guides" && (
+            <div className="navigation-panel" role="group" aria-label="View guides">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={prefs.guides.origin}
+                  onChange={(e) => guides({ origin: e.target.checked })}
+                />{" "}
+                Origin &amp; axes
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={prefs.guides.planes}
+                  onChange={(e) => guides({ planes: e.target.checked })}
+                />{" "}
+                World planes
+              </label>
+              <label>
+                Surface{" "}
+                <select
+                  value={prefs.guides.surface}
+                  onChange={(e) => guides({ surface: e.target.value as ViewGuides["surface"] })}
+                >
+                  <option value="none">None</option>
+                  <option value="grid">Line grid</option>
+                  <option value="checks">Checkerboard</option>
+                </select>
+              </label>
+              <label>
+                On plane{" "}
+                <select
+                  value={prefs.guides.plane}
+                  onChange={(e) => guides({ plane: e.target.value as ViewGuides["plane"] })}
+                >
+                  {["XY", "XZ", "YZ"].map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}

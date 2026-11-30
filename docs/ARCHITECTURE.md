@@ -709,8 +709,7 @@ solver has no 3D sketch representation.
 
 ## 9. Rendering and picking
 
-- **Model space is Z-up.** `camera.up.set(0, 0, 1)`. OrbitControls handles an arbitrary
-  up vector.
+- **Model space is Z-up.** The stage and orientation cube share the active camera. Upright and Free rotate about its target. OrbitControls handles pan and zoom for both the perspective and orthographic cameras. [Navigation decision](decisions/0008-model-navigation.md)
 - Kernel output per body: triangle positions + normals, `faceGroups` (index range +
   `faceId`/`origin`) and `edgeGroups` (range + `edgeId`). All transferred as typed arrays.
 - **Face picking:** raycast the mesh, take `intersection.faceIndex` (triangle index), and

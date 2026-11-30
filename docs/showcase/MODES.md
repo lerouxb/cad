@@ -33,6 +33,12 @@ holding input state.
 | L4 | **Operation** | none / draft / edit (extrude, datum, fillet, chamfer, shell, support, sketch fillet, export, measure) | a form with a primary and a cancel, or an immediate palette | `App` |
 | L5 | **Overlay** | insert menu / file menu / rename / readouts | transient menus and status chips | `App` |
 
+The model widget’s Orbit and Guides controls are view overlays. Enter activates a
+focused control. Escape closes the open panel first and returns focus to its
+trigger. A background or timeline click dismisses the panel and follows the
+usual action for that surface. Delete has no action inside a panel. Changing
+the camera, guides or widget visibility preserves the active feature preview.
+
 A stage is not a mode in the sense of owning Escape. A sketch stage can have
 *no* operation, a *draft* extrude, an *existing* extrude editor, a selected
 entity, or a line draft — all different answers to "what does Escape do?".

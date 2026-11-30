@@ -3865,3 +3865,150 @@ body {
   text-overflow: ellipsis;
 }
 .chip-eye { flex: none; align-self: center; }
+
+/* View-only controls stay with their model, including while a feature is open. */
+.model-navigation {
+  position: absolute;
+  z-index: 7;
+  top: 10px;
+  right: clamp(10px, 2vw, 26px);
+  width: 112px;
+  text-align: center;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--type-value);
+}
+.model-navigation button,
+.model-navigation select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: var(--bg);
+  padding: 4px;
+  cursor: pointer;
+}
+.model-navigation button:is(:hover, :focus-visible) {
+  background: var(--bg-2);
+}
+.model-navigation button:focus-visible,
+.model-navigation select:focus-visible {
+  outline: 1px solid var(--ink-2);
+}
+.model-navigation button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--marker-soft);
+}
+.navigation-tools,
+.navigation-tabs,
+.navigation-planes {
+  display: flex;
+  justify-content: space-between;
+}
+.navigation-tools button {
+  font-size: var(--type-row);
+}
+.navigation-cube {
+  display: block;
+  width: 100%;
+  height: 89px;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.navigation-cube,
+.navigation-cube [role="button"]:focus {
+  outline: none;
+}
+.navigation-cube g {
+  cursor: grab;
+}
+.navigation-cube polygon {
+  fill: var(--bg);
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.navigation-cube [data-plane="XZ"] {
+  fill: var(--bg-2);
+}
+.navigation-cube [data-plane="YZ"] {
+  fill: var(--bg-3);
+}
+.navigation-cube g:hover polygon,
+.navigation-cube g:focus-visible polygon {
+  fill: var(--marker-soft);
+}
+.navigation-cube g:focus-visible polygon {
+  stroke-width: 2;
+}
+.navigation-cube text {
+  fill: var(--ink);
+  font-size: var(--type-value);
+  pointer-events: none;
+}
+.navigation-planes {
+  justify-content: center;
+  gap: 4px;
+}
+.navigation-tabs button {
+  white-space: nowrap;
+  padding-inline: 2px;
+}
+.model-navigation:has(.restore-navigation) {
+  width: auto;
+}
+.viewport-canvas:focus-visible {
+  outline: 1px dotted var(--ink-3);
+  outline-offset: -3px;
+}
+.navigation-tabs {
+  border-top: 1px solid var(--rule);
+  margin-top: 2px;
+}
+.navigation-panel {
+  position: absolute;
+  right: 0;
+  margin-top: 4px;
+  padding: 10px;
+  width: max-content;
+  background: var(--bg);
+  border: 1px solid var(--rule-strong);
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.navigation-panel > span {
+  color: var(--ink-3);
+}
+.navigation-panel label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.navigation-panel input {
+  accent-color: var(--ink);
+}
+.navigation-panel select {
+  border: 1px solid var(--rule);
+  margin-left: auto;
+}
+.model-navigation .restore-navigation {
+  float: right;
+}
+@media (max-width: 660px) {
+  .model-navigation {
+    width: 94px;
+  }
+  .navigation-cube {
+    height: 76px;
+  }
+  .navigation-panel {
+    top: 44px;
+    right: 100%;
+  }
+  .model-tools {
+    max-width: calc(100% - 135px);
+  }
+}

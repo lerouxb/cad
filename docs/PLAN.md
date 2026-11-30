@@ -717,7 +717,8 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       New ephemeral modes go into the shared reset, not individual tests. Blends live in
       `blends.spec.ts`.
 - [x] Interactive [model orientation and guides study](showcase/orientation.html) covering cube snaps, free and upright orbit, world references, guide surfaces and hiding the widget.
-- [ ] Bring the reviewed orientation widget, orbit modes and optional view guides to the model viewport. Preserve the camera target, history cursor and active draft while navigating.
+- [x] The model viewport has a camera-synchronised cube, explicit plane and isometric views, continuous Upright and Free orbit, and optional origin, world planes, grid and checkerboard. Orbit and Guides sit together. The widget hides and restores in the top-right.
+- [x] Orthographic and Perspective share framing at the orbit target. Projection changes preserve selection and the active feature preview. Navigation preferences persist across documents. [Camera decision](decisions/0008-model-navigation.md)
 - [ ] Section Analysis: a view-only inspect overlay (never in history), with the
       visibility questions resolved first
 - [x] Feature selection highlights the geometry that feature created (mockup 03:

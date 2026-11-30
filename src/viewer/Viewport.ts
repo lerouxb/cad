@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { defaultGuides, makeGuides, orbitRotation, worldZ, type CubeFace, type OrbitMode, type Projection, type ViewGuides } from "./navigation";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
@@ -182,7 +183,15 @@ export interface DatumPlaneOverlay {
 export class Viewport {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
+  private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  private readonly fieldOfView = 42;
+  private readonly guidesGroup = new THREE.Group();
+  private guides = defaultGuides;
+  private orbitMode: OrbitMode = "upright";
+  private orbitDrag: { id: number; x: number; y: number; moved: boolean } | null = null;
+  private transition: { from: THREE.Quaternion; to: THREE.Quaternion; start: number } | null = null;
+  private cameraListener?: (orientation: THREE.Quaternion) => void;
+  private publishedOrientation = new THREE.Quaternion();
   private controls: OrbitControls;
   private body = new THREE.Group();
   private sketch = new THREE.Group();
@@ -307,7 +316,7 @@ export class Viewport {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(this.background());
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 10_000);
+    this.camera = new THREE.PerspectiveCamera(this.fieldOfView, 1, 0.1, 10_000);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(110, -150, 95);
     this.canvas.dataset.cameraFov = String(this.camera.fov);
@@ -324,6 +333,7 @@ export class Viewport {
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.addEventListener("change", this.onCameraChange);
+    this.controls.enableRotate = false; // Rotation is shared by the cube and canvas.
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
     this.controls.rotateSpeed = 0.8;
@@ -337,7 +347,7 @@ export class Viewport {
     this.scene.add(this.sketch);
     this.scene.add(this.datums);
     this.scene.add(this.supportPreviewGroup);
-    this.scene.add(this.environment);
+    this.scene.add(this.environment, this.guidesGroup);
     this.scene.add(this.hoverGroup);
     this.scene.add(this.selectionGroup);
     this.scene.add(this.edgeSelectionGroup);
@@ -368,6 +378,7 @@ export class Viewport {
     this.theme = theme;
     this.scene.background = new THREE.Color(this.background());
     this.addEnvironment();
+    this.setGuides(this.guides);
     this.applyBodyTheme();
     this.rebuildSketchOverlay();
     this.setDatumPlanes(this.datumPlanes);
@@ -1313,6 +1324,135 @@ export class Viewport {
     this.dirty = true;
   }
 
+  listenToOrientation(listener?: (orientation: THREE.Quaternion) => void): void {
+    this.cameraListener = listener;
+    listener?.(this.camera.quaternion.clone());
+  }
+
+  setGuides(settings: ViewGuides): void {
+    this.guides = settings;
+    this.clearGroup(this.guidesGroup);
+    const objects = makeGuides(settings, this.theme === "night");
+    for (const object of objects) this.guidesGroup.add(object);
+    this.dirty = true;
+  }
+
+  setOrbitMode(mode: OrbitMode): void {
+    if (this.orbitMode === mode) return;
+    this.orbitMode = mode;
+    this.transition = null;
+    if (mode === "upright") {
+      const eye = this.camera.position.clone().sub(this.controls.target).normalize();
+      if (Math.abs(eye.z) < 0.99999) this.turnTo(eye, worldZ);
+    }
+  }
+
+  private visibleHeight(): number {
+    if (this.camera instanceof THREE.OrthographicCamera)
+      return (this.camera.top - this.camera.bottom) / this.camera.zoom;
+    return (
+      this.camera.position.distanceTo(this.controls.target) *
+      2 *
+      Math.tan(THREE.MathUtils.degToRad(this.fieldOfView / 2))
+    );
+  }
+
+  setProjection(type: Projection): void {
+    const old = this.camera;
+    if (old instanceof THREE.OrthographicCamera === (type === "orthographic")) return;
+    const h = this.visibleHeight();
+    const aspect = this.canvas.clientWidth / (this.canvas.clientHeight || 1) || 1;
+    const next =
+      type === "orthographic"
+        ? new THREE.OrthographicCamera(
+            (-h * aspect) / 2,
+            (h * aspect) / 2,
+            h / 2,
+            -h / 2,
+            old.near,
+            old.far,
+          )
+        : new THREE.PerspectiveCamera(this.fieldOfView, aspect, old.near, old.far);
+    next.up.copy(old.up);
+    next.position.copy(old.position);
+    next.quaternion.copy(old.quaternion);
+    if (next instanceof THREE.PerspectiveCamera) {
+      const distance = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.fieldOfView / 2)));
+      next.position.sub(this.controls.target).setLength(distance).add(this.controls.target);
+    } else {
+      const distance = old.position.distanceTo(this.controls.target);
+      this.controls.minZoom = distance / this.controls.maxDistance;
+      this.controls.maxZoom = distance / this.controls.minDistance;
+    }
+    this.camera = next;
+    this.controls.object = next;
+    this.controls.update();
+    this.dirty = true;
+  }
+
+  private orient(q: THREE.Quaternion): void {
+    const radius = this.camera.position.distanceTo(this.controls.target);
+    this.camera.position.set(0, 0, radius).applyQuaternion(q).add(this.controls.target);
+    this.camera.up.set(0, 1, 0).applyQuaternion(q);
+    this.camera.quaternion.copy(q);
+    this.camera.updateMatrixWorld();
+    this.dirty = true;
+  }
+
+  private turnTo(eye: THREE.Vector3, up: THREE.Vector3): void {
+    const to = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(eye, new THREE.Vector3(), up),
+    );
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.transition = null;
+      this.orient(to);
+    } else this.transition = { from: this.camera.quaternion.clone(), to, start: performance.now() };
+  }
+
+  navigateTo(face?: CubeFace): void {
+    this.turnTo(face?.normal ?? new THREE.Vector3(1, -1, 1), face?.up ?? worldZ);
+  }
+
+  orbit(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    rect: DOMRect,
+    speed = 3.3,
+  ): void {
+    this.transition = null;
+    this.orient(orbitRotation(this.camera.quaternion, this.orbitMode, from, to, rect, speed));
+  }
+
+  navigateKey(key: string): boolean {
+    if (key === "Home") {
+      this.navigateTo();
+      return true;
+    }
+    const angles: Record<string, number> = {
+      ArrowLeft: 1,
+      ArrowRight: -1,
+      ArrowUp: 1,
+      ArrowDown: -1,
+    };
+    const step = Math.PI / 12;
+    const pose = this.camera.quaternion.clone();
+    if (key in angles) {
+      const horizontal = key === "ArrowLeft" || key === "ArrowRight";
+      const axis =
+        horizontal && this.orbitMode === "upright"
+          ? worldZ
+          : new THREE.Vector3(horizontal ? 0 : 1, horizontal ? 1 : 0, 0).applyQuaternion(pose);
+      pose.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angles[key]! * step));
+    } else if (this.orbitMode === "free" && ["q", "e"].includes(key.toLowerCase())) {
+      pose.multiply(
+        new THREE.Quaternion().setFromAxisAngle(worldZ, key.toLowerCase() === "q" ? step : -step),
+      );
+    } else return false;
+    this.transition = null;
+    this.orient(pose);
+    return true;
+  }
+
   frameAll(): void {
     // Fit always returns to the modeling convention, even after a normal-view
     // preset used the plane's Y as camera up.
@@ -1361,6 +1501,7 @@ export class Viewport {
 
   private frameContents(direction: THREE.Vector3): void {
     if (direction.lengthSq() === 0) direction.set(0.9, -1.15, 0.75);
+    this.transition = null;
     const box = new THREE.Box3().setFromObject(this.body);
     const sketchBox = new THREE.Box3().setFromObject(this.sketch);
     if (box.isEmpty()) box.copy(sketchBox);
@@ -1369,7 +1510,13 @@ export class Viewport {
 
     const center = box.getCenter(new THREE.Vector3());
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
-    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.6;
+    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.fieldOfView / 2))) * 1.6;
+    if (this.camera instanceof THREE.OrthographicCamera) {
+      this.camera.zoom = (this.camera.top-this.camera.bottom) / (2*distance*Math.tan(THREE.MathUtils.degToRad(this.fieldOfView/2)));
+      this.camera.updateProjectionMatrix();
+      this.controls.minZoom = this.camera.zoom*distance/this.controls.maxDistance;
+      this.controls.maxZoom = this.camera.zoom*distance/this.controls.minDistance;
+    }
 
     this.camera.position
       .copy(center)
@@ -1399,11 +1546,23 @@ export class Viewport {
     this.clearGroup(this.extrudeHandleGroup);
     this.clearSketchOverlay();
     this.clearEnvironment();
+    this.clearGroup(this.guidesGroup);
     this.renderer.dispose();
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    if (!this.active || event.button !== 0) return;
+    if (!this.active) return;
+    this.transition = null;
+    if (!event.isPrimary && event.pointerType === "touch") {
+      this.orbitDrag = null;
+      this.pointerStart = null;
+      return;
+    }
+    const modified = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (event.button === 2 && modified && this.pickTool === "select") {
+      this.orbitDrag = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+    }
+    if (event.button !== 0) return;
     if (
       this.angleHandle &&
       this.pickTool === "select" &&
@@ -1444,6 +1603,7 @@ export class Viewport {
       this.updateMarquee();
       return;
     }
+    if (!modified) this.orbitDrag = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
     this.pointerStart = {
       x: event.clientX,
       y: event.clientY,
@@ -1469,6 +1629,16 @@ export class Viewport {
       this.updateMarquee(this.localPoint(event));
       return;
     }
+    const drag = this.orbitDrag;
+    if (drag && drag.id === event.pointerId && event.buttons) {
+      const next = { x:event.clientX, y:event.clientY };
+      if (drag.moved || Math.hypot(next.x-drag.x,next.y-drag.y) > 4) {
+        this.pointerStart = null;
+        this.orbit(drag, next, this.canvas.getBoundingClientRect(), Math.PI*2*this.controls.rotateSpeed);
+        this.orbitDrag = {id:event.pointerId,...next,moved:true};
+      }
+      return;
+    }
     if (this.profilePickFrame !== undefined) {
       // Region hover is region-aware in App; never show a body face/edge
       // behind the draft while the profile pick owns the canvas.
@@ -1486,6 +1656,7 @@ export class Viewport {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (this.orbitDrag?.id === event.pointerId) this.orbitDrag = null;
     if (!this.active || this.disposed) return;
     if (this.angleHandleDrag) {
       if (event.pointerId !== this.angleHandleDrag.pointerId) return;
@@ -1597,6 +1768,7 @@ export class Viewport {
   }
 
   private onPointerCancel = (): void => {
+    this.orbitDrag = null;
     if (this.angleHandleDrag) {
       this.angleHandleDrag = null;
       this.controls.enabled = this.pickTool === "select";
@@ -1631,7 +1803,7 @@ export class Viewport {
     // Orbit must not fight the marquee drag (it listens on the same canvas),
     // but the wheel still zooms while a marquee tool is active.
     const select = tool === "select";
-    this.controls.enableRotate = select;
+    this.orbitDrag = null;
     this.controls.enablePan = select;
     this.cancelMarquee();
     this.setHover(null);
@@ -1797,12 +1969,7 @@ export class Viewport {
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(ndc, this.camera);
 
-    const distance = this.camera.position.distanceTo(this.controls.target);
-    const pixelSize =
-      (2 *
-        Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) *
-        distance) /
-      Math.max(1, rect.height);
+    const pixelSize = this.visibleHeight() / Math.max(1,rect.height);
     const threshold = Math.max(0.35, pixelSize * 8);
     this.raycaster.params.Line.threshold = threshold;
 
@@ -2285,7 +2452,10 @@ export class Viewport {
   private clearGroup(group: THREE.Group): void {
     for (const child of [...group.children]) {
       group.remove(child);
-      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+      if (child instanceof THREE.Sprite) {
+        child.material.map?.dispose();
+        child.material.dispose();
+      } else if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
         child.geometry.dispose();
         if (Array.isArray(child.material)) {
           child.material.forEach((material) => material.dispose());
@@ -2322,9 +2492,7 @@ export class Viewport {
     fill.position.set(-140, 120, 40);
     this.environment.add(fill);
 
-    // The model is a drawing on paper, not a viewport with wallpaper. The
-    // sketch grid is the snap grid; the 3D stage keeps only the body and its
-    // B-rep edges. Orientation is stated in the stage foot (Z-up · mm).
+    // The optional world guides have their own layer and never enter model picking.
   }
 
   private clearEnvironment(): void {
@@ -2771,6 +2939,12 @@ export class Viewport {
    */
   private startLoop(): void {
     this.renderer.setAnimationLoop(() => {
+      if (this.transition) {
+        const {from,to,start} = this.transition;
+        const t = Math.min(1,(performance.now()-start)/200);
+        this.orient(from.clone().slerp(to,t*t*(3-2*t)));
+        if (t === 1) this.transition = null;
+      }
       const moved = this.controls.update();
       if (!moved && !this.dirty) return;
       this.dirty = false;
@@ -2787,6 +2961,12 @@ export class Viewport {
         .toArray()
         .map((value) => value.toFixed(3))
         .join(",");
+      this.canvas.dataset.projection = this.camera instanceof THREE.OrthographicCamera ? "orthographic" : "perspective";
+      this.canvas.dataset.visibleHeight = String(this.visibleHeight());
+      if (this.publishedOrientation.angleTo(this.camera.quaternion)>1e-6) {
+        this.publishedOrientation.copy(this.camera.quaternion);
+        this.cameraListener?.(this.camera.quaternion.clone());
+      }
       this.updateExtrudeHandleTip();
       this.updateAngleHandlePoints();
       this.renderer.render(this.scene, this.camera);
@@ -2798,7 +2978,11 @@ export class Viewport {
     const height = this.canvas.clientHeight;
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
+    if (this.camera instanceof THREE.PerspectiveCamera) this.camera.aspect = width / height;
+    else {
+      this.camera.right = this.camera.top * width/height;
+      this.camera.left = -this.camera.right;
+    }
     this.camera.updateProjectionMatrix();
     for (const material of this.sketchLineMaterials) {
       material.resolution.set(width, height);

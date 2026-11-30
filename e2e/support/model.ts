@@ -54,16 +54,17 @@ export async function modelScreenPoint(page: Page, point: [number, number, numbe
     camera: el.dataset.camera ?? "",
     cameraUp: el.dataset.cameraUp ?? "0,0,1",
     fov: Number(el.dataset.cameraFov ?? "42"),
+    orthographic: el.dataset.projection === "orthographic",
+    height: Number(el.dataset.visibleHeight),
   }));
   if (!data.camera) throw new Error("The model camera is not ready");
   const [px, py, pz, tx, ty, tz] = data.camera.split(",").map(Number);
   const [ux, uy, uz] = data.cameraUp.split(",").map(Number);
-  const camera = new THREE.PerspectiveCamera(
-    data.fov,
-    box.width / box.height,
-    0.1,
-    10_000,
-  );
+  const half = data.height / 2;
+  const aspect = box.width / box.height;
+  const camera = data.orthographic
+    ? new THREE.OrthographicCamera(-half*aspect, half*aspect, half, -half, 0.1, 10_000)
+    : new THREE.PerspectiveCamera(data.fov, aspect, 0.1, 10_000);
   camera.up.set(ux!, uy!, uz!);
   camera.position.set(px!, py!, pz!);
   camera.lookAt(tx!, ty!, tz!);

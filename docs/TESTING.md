@@ -28,7 +28,7 @@ e2e/
   example.spec.ts      the example document, region selection, timeline basics
   support.spec.ts      face/plane/datum sketches, projections, support loss
   blends.spec.ts       fillet/chamfer create, edit, fail, recover
-  model-picking.spec.ts filters, Select Other, box/lasso, shared-face-pair edges
+  model-picking.spec.ts filters, Select Other, box/lasso, shared-face-pair edges, cube and projection changes during a feature preview
   measure.spec.ts      body/face/edge/two-target measurements
   modes.spec.ts        Enter/Escape exits, leave-as-cancel, editor reversion
   extrude.spec.ts      extrude create/edit/cancel, symmetric, through-all

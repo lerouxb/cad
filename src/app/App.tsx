@@ -1,3 +1,4 @@
+import { ModelNavigation, type NavigationPanel } from "./ModelNavigation";
 import {
   useCallback,
   useEffect,
@@ -1054,6 +1055,8 @@ export function App() {
   }, [scrollTimelineToEnd]);
   const clientRef = useRef<KernelClient | null>(null);
   const viewportRef = useRef<Viewport | null>(null);
+  const [navigationViewport, setNavigationViewport] = useState<Viewport | null>(null);
+  const [navigationPanel, setNavigationPanel] = useState<NavigationPanel>(null);
   const handleBodyPickRef = useRef<
     (pick: BodyPick | null, additive: boolean, info?: PickInfo) => void
   >(() => {});
@@ -5070,6 +5073,7 @@ export function App() {
       },
     });
     viewportRef.current = viewport;
+    setNavigationViewport(viewport);
 
     const client = new KernelClient({
       onReady: () => setKernelState("ready"),
@@ -6805,6 +6809,11 @@ export function App() {
             target.isContentEditable),
       );
       if (event.key === "Escape") {
+        if (navigationPanel && mode === "model") {
+          setNavigationPanel(null);
+          document.querySelector<HTMLButtonElement>(`[data-nav-trigger="${navigationPanel}"]`)?.focus();
+          return;
+        }
         if (textField || event.defaultPrevented) return;
         // R1: one press pops one layer: menu, operation, gesture, tool, selection.
         if (cancelTimelineDrag.current()) return;
@@ -6950,7 +6959,7 @@ export function App() {
 
       // R7: text fields own every key. A focused button or link still activates
       // natively on Enter (R2 step 1) but must not block the letter shortcuts.
-      if (textField || event.defaultPrevented) return;
+      if (textField || event.defaultPrevented || (navigationPanel && mode === "model")) return;
       if (event.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
       // Menus own their content; Enter activates a focused menu item natively.
       if (timelineMenu || fileMenuOpen || exampleMenuOpen) return;
@@ -7769,7 +7778,7 @@ export function App() {
             if (target.closest(".stage-popover")) return;
             if (target.closest(".tool-line")) return;
             if (target.closest(".tool-options")) return;
-            if (target.closest(".model-tools")) return;
+            if (target.closest(".model-tools, .model-navigation")) return;
             if (target.closest(".select-other")) return;
             if (target.closest(".stage-foot")) return;
             const canvas = Boolean(target.closest(".viewport-canvas"));
@@ -7843,7 +7852,16 @@ export function App() {
           }}
         >
           <div className={`model-layer${mode === "model" ? "" : " is-hidden"}`}>
-            <canvas ref={canvasRef} className="viewport-canvas" />
+            <canvas ref={canvasRef} className="viewport-canvas" tabIndex={0}
+              aria-label="Model viewport. Arrow keys orbit, Home shows isometric, and Q or E rolls in Free orbit."
+              onKeyDown={event=>{
+                if (!event.altKey && !event.ctrlKey && !event.metaKey && viewportRef.current?.navigateKey(event.key)) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+              }}
+            />
+            {navigationViewport && <ModelNavigation viewport={navigationViewport} panel={navigationPanel} setPanel={setNavigationPanel} />}
 
             <div className="model-tools">
               <div className="tool-line" role="toolbar" aria-label="Model tools">

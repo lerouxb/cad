@@ -40,7 +40,8 @@
   ];
   const planeAxes = { XY: [X, Y], XZ: [X, Z], YZ: [Y, Z] };
   let camera = home,
-    mode = "free",
+    mode = "upright",
+    projection = "perspective",
     zoom = 1,
     animation = 0;
   let width, height, scale;
@@ -53,9 +54,11 @@
 
   function project(p) {
     const delta = add(p, mul(focus, -1));
+    const projectedScale =
+      projection === "perspective" ? (scale * 270) / (270 - dot(camera.eye, delta)) : scale;
     return [
-      width * (width < 600 ? 0.47 : 0.48) + scale * dot(camera.right, delta),
-      height * (width < 600 ? 0.6 : 0.51) - scale * dot(camera.up, delta),
+      width * (width < 600 ? 0.47 : 0.48) + projectedScale * dot(camera.right, delta),
+      height * (width < 600 ? 0.6 : 0.51) - projectedScale * dot(camera.up, delta),
     ];
   }
   function path(points, close = true) {
@@ -314,13 +317,9 @@
     return frame(eye, up);
   }
   function upright(start, dx, dy) {
-    const az = Math.atan2(start.eye[1], start.eye[0]) - dx;
-    const el = clamp(
-      Math.asin(clamp(start.eye[2], -1, 1)) + dy,
-      -Math.PI / 2 + 0.001,
-      Math.PI / 2 - 0.001,
-    );
-    return level([Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]);
+    const right = turn(start.right, Z, -dx);
+    const eye = turn(turn(start.eye, Z, -dx), right, -dy);
+    return frame(eye, cross(eye, right));
   }
   function trackball(x, y, rect) {
     const radius = Math.min(rect.width, rect.height) * 0.44;
@@ -343,7 +342,8 @@
     element.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || drag) return;
       cancelAnimationFrame(animation);
-      element.focus({ preventScroll: true });
+      if (element === cube) event.preventDefault();
+      else element.focus({ preventScroll: true });
       const box = element.getBoundingClientRect();
       const side = sides.find((s) => s.elements.group.contains(event.target));
       drag = {
@@ -427,10 +427,8 @@
         .querySelectorAll("[data-mode]")
         .forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       $("gesture").textContent =
-        mode === "free"
-          ? "Drag to orbit · drag around the rim to roll"
-          : "Drag to orbit · Z stays upright";
-      if (mode === "upright") moveTo(level(camera.eye));
+        mode === "free" ? "Drag to orbit · drag around the rim to roll" : "Drag to orbit · Upright";
+      if (mode === "upright" && Math.abs(camera.eye[2]) < 0.99999) moveTo(level(camera.eye));
     }),
   );
   document
@@ -439,23 +437,38 @@
       btn.addEventListener("click", () => snap(sides.find((s) => s.plane === btn.dataset.plane))),
     );
   $("home").addEventListener("click", () => moveTo(home));
-  function showGuides(open) {
-    $("guide-panel").hidden = !open;
-    $("guides").setAttribute("aria-expanded", String(open));
+  const panels = { guides: $("guide-panel"), orbit: $("orbit-panel") };
+  function showPanel(key) {
+    for (const [name, panel] of Object.entries(panels)) {
+      panel.hidden = name !== key;
+      $(name).setAttribute("aria-expanded", String(!panel.hidden));
+    }
   }
-  $("guides").addEventListener("click", () => showGuides($("guide-panel").hidden));
+  for (const [name, panel] of Object.entries(panels))
+    $(name).onclick = () => showPanel(panel.hidden ? name : null);
   $("guide-panel").addEventListener("change", draw);
+  document.querySelectorAll("[data-projection]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        projection = btn.dataset.projection;
+        document
+          .querySelectorAll("[data-projection]")
+          .forEach((b) => b.setAttribute("aria-pressed", String(btn === b)));
+        draw();
+      }),
+  );
   document.addEventListener("pointerdown", (event) => {
-    if (!$("navigator").contains(event.target)) showGuides(false);
+    if (!$("navigator").contains(event.target)) showPanel(null);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !$("guide-panel").hidden) {
-      showGuides(false);
-      $("guides").focus();
+    const open = Object.keys(panels).find((name) => !panels[name].hidden);
+    if (event.key === "Escape" && open) {
+      showPanel(null);
+      $(open).focus();
     }
   });
   function widget(visible) {
-    showGuides(false);
+    showPanel(null);
     $("navigator").hidden = !visible;
     $("restore").hidden = visible;
     $(visible ? "home" : "restore").focus();

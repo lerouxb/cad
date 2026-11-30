@@ -368,3 +368,58 @@ test("wheel zoom redraws a settled model with the pointer stationary", async ({ 
   await page.mouse.wheel(0, 100);
   await expect.poll(distance).toBeCloseTo(fitted, 2);
 });
+
+test("navigates an open preview, preserves projected scale and picks in orthographic view", async ({
+  app: page,
+}) => {
+  const nav = page.getByRole("complementary", { name: "Model navigation" });
+  const canvas = page.locator("canvas.viewport-canvas");
+  const toggle = (label: string) => nav.getByRole("button", { name: label, exact: true });
+  const orbit = toggle("Orbit ▾"),
+    guides = toggle("Guides ▾");
+  await fitView(page);
+  await page.getByTestId("timeline-extrude").click();
+  const editor = page.getByTestId("feature-popover");
+  await expect(editor).toBeVisible();
+  await orbit.click();
+  await expect(toggle("Upright")).toHaveAttribute("aria-pressed", "true");
+  const height = () => canvas.evaluate((el) => Number(el.dataset.visibleHeight));
+  const original = await height();
+  await toggle("Orthographic").click();
+  await expect(canvas).toHaveAttribute("data-projection", "orthographic");
+  expect(await height()).toBeCloseTo(original, 2);
+  await toggle("Free").click();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeVisible();
+  await toggle("XY").click();
+  await expect(nav.locator("[data-side=Top]")).toBeVisible();
+  await expect(nav.locator("[data-side]")).toHaveCount(1);
+  await canvas.focus();
+  await page.keyboard.press("Home");
+  await expect(nav.locator("[data-side]")).toHaveCount(3);
+  await guides.click();
+  await nav.getByLabel("Origin & axes").check();
+  await nav.getByLabel("World planes").check();
+  await nav.getByLabel("Surface").selectOption("checks");
+  await expect(nav.getByLabel("On plane")).toHaveValue("XY");
+  await toggle("Hide view widget").click();
+  await expect(nav.locator(".navigation-cube")).toHaveCount(0);
+  await toggle("Show view widget").click();
+  await guides.click();
+  await expect(nav.getByLabel("Origin & axes")).toBeChecked();
+  await nav.getByLabel("Origin & axes").uncheck();
+  await nav.getByLabel("World planes").uncheck();
+  await nav.getByLabel("Surface").selectOption("none");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("feature-popover-apply").click();
+  await fitView(page);
+  await page.getByTestId("model-filter-faces").click();
+  const point = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId("body-pick")).toHaveAttribute("data-kind", "face");
+  await orbit.click();
+  await toggle("Perspective").click();
+  await toggle("Upright").click();
+  await expect(canvas).toHaveAttribute("data-projection", "perspective");
+  await page.keyboard.press("Escape");
+});

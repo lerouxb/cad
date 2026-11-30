@@ -23,11 +23,7 @@
           tabindex="0"
           aria-label="Rocker arm model. Drag or use the arrow keys to orbit. In free orbit, Q and E roll the view. Home returns to isometric."
         ></canvas>
-        <div class="orbit-tools" role="group" aria-label="Orbit mode">
-          <span class="kicker">Orbit</span>
-          <button type="button" data-mode="free" aria-pressed="true">Free</button>
-          <button type="button" data-mode="upright" aria-pressed="false">Upright</button>
-        </div>
+        <button id="restore" type="button" hidden aria-label="Show view widget">◇ View</button>
         <aside id="navigator" aria-label="View navigation">
           <div class="cube-tools">
             <button
@@ -36,7 +32,7 @@
               aria-label="Home isometric view"
               title="Home · isometric"
             >
-              ⌂
+              ⌂ Iso
             </button>
             <button id="hide" type="button" aria-label="Hide view widget" title="Hide view widget">
               ×
@@ -48,9 +44,23 @@
             <button data-plane="XZ" title="Look at XZ · Front">XZ</button>
             <button data-plane="YZ" title="Look at YZ · Right">YZ</button>
           </div>
-          <button id="guides" type="button" aria-expanded="false" aria-controls="guide-panel">
-            Guides ▾
-          </button>
+          <div class="nav-tabs">
+            <button id="orbit" type="button" aria-expanded="false" aria-controls="orbit-panel">
+              Orbit ▾
+            </button>
+            <button id="guides" type="button" aria-expanded="false" aria-controls="guide-panel">
+              Guides ▾
+            </button>
+          </div>
+          <fieldset id="orbit-panel" hidden>
+            <legend>View settings</legend>
+            <div>Orbit</div>
+            <button data-mode="upright" aria-pressed="true">Upright</button
+            ><button data-mode="free" aria-pressed="false">Free</button>
+            <div>Projection</div>
+            <button data-projection="perspective" aria-pressed="true">Perspective</button
+            ><button data-projection="orthographic" aria-pressed="false">Orthographic</button>
+          </fieldset>
           <fieldset id="guide-panel" hidden>
             <legend>View guides</legend>
             <label><input id="origin" type="checkbox" /> Origin &amp; axes</label>
@@ -75,10 +85,8 @@
         </aside>
       </section>
       <footer class="stage-readout">
-        <strong id="view-name">Isometric</strong
-        ><span id="gesture">Drag to orbit · drag around the rim to roll</span>
-        <button id="restore" type="button" hidden>Show view widget</button
-        ><span class="units">Z-up · mm</span>
+        <strong id="view-name">Isometric</strong><span id="gesture">Drag to orbit · Upright</span>
+        <span class="units">Z-up · mm</span>
       </footer>
     </main>
     <script src="orientation.js"></script>

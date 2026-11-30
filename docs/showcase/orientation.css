@@ -15,7 +15,7 @@
 .study-head,
 .part-head > span,
 .stage-readout,
-.orbit-tools,
+#restore,
 #navigator {
   font-family: var(--font-mono);
   font-size: var(--type-prose);
@@ -87,21 +87,6 @@
   background: var(--marker);
   color: var(--marker-ink);
 }
-.orbit-tools {
-  position: absolute;
-  top: 20px;
-  left: var(--nav-pad);
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.kicker {
-  font-size: var(--type-label);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin-right: 5px;
-}
 #navigator {
   position: absolute;
   right: var(--nav-pad);
@@ -144,12 +129,14 @@
   justify-content: center;
   gap: 2px;
 }
-#guides {
+.nav-tabs {
+  display: flex;
+  justify-content: space-between;
   margin-top: 5px;
   border-block-start: 1px solid var(--rule);
   width: 100%;
 }
-#guide-panel {
+:is(#guide-panel, #orbit-panel) {
   position: absolute;
   right: 0;
   width: 182px;
@@ -159,7 +146,7 @@
   background: var(--bg);
   border: 1px solid var(--rule-strong);
 }
-#guide-panel legend {
+:is(#guide-panel, #orbit-panel) legend {
   font: var(--type-name) var(--font-serif);
   background: var(--bg);
   padding: 0 4px;
@@ -196,8 +183,21 @@
   margin-left: auto;
 }
 #restore {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  position: absolute;
+  top: 12px;
+  right: var(--nav-pad);
+  font-family: var(--font-mono);
+}
+#cube,
+#cube [role="button"]:focus {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#cube [role="button"]:focus-visible polygon {
+  stroke-width: 2;
+}
+#orbit-panel {
+  width: max-content;
 }
 @media (max-width: 600px) {
   .model-stage {
@@ -206,7 +206,7 @@
   #navigator {
     width: 94px;
   }
-  #guide-panel {
+  :is(#guide-panel, #orbit-panel) {
     top: 47px;
     right: calc(100% + 10px);
     width: min(182px, calc(100vw - 146px));
@@ -215,7 +215,9 @@
     order: 1;
     width: 100%;
   }
-  .orbit-tools {
-    gap: 0;
-  }
+}
+
+.nav-tabs button {
+  white-space: nowrap;
+  padding-inline: 2px;
 }
