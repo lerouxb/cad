@@ -1155,6 +1155,7 @@ export function App() {
   const splitDraft = bodyOperation?.type === "split" ? bodyOperation : undefined;
   const combineTargetId = combineDraft?.targetBodyId;
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
+  const movePreviewId = moveDraft?.copy ? copyOutputId(moveDraft.id) : moveDraft?.targetBodyId;
   const visibleMesh = useMemo(() => {
     const hiddenIds = new Set(doc.features.flatMap(f => [
       ...(createsBody(f) && f.bodyHidden ? [f.type === "move" ? copyOutputId(f.id) : f.id] : []),
@@ -1162,9 +1163,9 @@ export function App() {
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      body.id === combineTargetId || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      body.id === combineTargetId || body.id === movePreviewId || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId]);
   const previewDoc = useMemo(() => {
     if (bodyOperation) {
       const part = placeBodyOperation(buildDoc, bodyOperation, activeFeatureId);

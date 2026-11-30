@@ -344,13 +344,22 @@ test("copy the reading lamp by translation and edit its independent output", asy
   const source = app.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
   const lampId = await source.getAttribute("data-body-trigger");
   const start = await volume(app);
+  const canvas = app.locator("canvas.viewport-canvas");
+  const visibleIds = async (): Promise<string[]> => JSON.parse((await canvas.getAttribute("data-visible-bodies"))!);
+  await source.click();
+  await app.getByRole("button", { name: "Isolate", exact: true }).click();
+  await expect.poll(visibleIds).toEqual([lampId]);
   await source.click();
   await app.getByRole("button", { name: "Move…", exact: true }).click();
   await app.getByRole("group", { name: "Translation operation" }).getByRole("button", { name: "Copy" }).click();
   const dialog = app.getByRole("dialog", { name: "Copy body" });
   await dialog.getByLabel("Move X").fill("32");
   await expect(app.getByTestId("body-health")).toContainText("5 bodies");
+  await expect.poll(visibleIds).toHaveLength(2);
+  expect(await visibleIds()).toContain(lampId);
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(visibleIds).toEqual([lampId]);
+  await app.getByRole("button", { name: "End isolation", exact: true }).click();
   await expect.poll(() => volume(app)).toBeCloseTo(start, 2);
   await source.click();
   await app.getByRole("button", { name: "Move…", exact: true }).click();
@@ -363,7 +372,7 @@ test("copy the reading lamp by translation and edit its independent output", asy
   const copiedVolume = await volume(app);
   expect(copiedVolume).toBeGreaterThan(start);
   await step.getByRole("button", { name: "Hide body" }).click();
-  const visible = JSON.parse((await app.locator("canvas.viewport-canvas").getAttribute("data-visible-bodies"))!);
+  const visible = await visibleIds();
   expect(visible).toContain(lampId);
   expect(visible).not.toContain(copyOutputId(id));
   await step.getByRole("button", { name: "Show body" }).click();
@@ -387,4 +396,25 @@ test("copy the reading lamp by translation and edit its independent output", asy
   await expect.poll(() => volume(app)).toBeCloseTo(copiedVolume, 2);
   await expect(step.getByRole("button", { name: "Body controls for Desk lamp", exact: true })).toBeVisible();
   await expect(source).toBeVisible();
+
+  // A dependent step follows the copy across edits, including a temporary loss.
+  await step.locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = app.getByRole("dialog", { name: "Move body", exact: true });
+  await move.getByLabel("Move Y").fill("10");
+  await move.getByRole("button", { name: "Apply" }).click();
+  const dependent = app.locator('[data-feature-type="move"]').filter({ hasText: "Move Desk lamp" });
+  await expect(dependent).toHaveAttribute("data-status", "ok");
+  const creator = app.locator(`[data-feature-id="${id}"]`);
+  await creator.locator(".step-drawing").click();
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  await move.getByRole("button", { name: "Apply" }).click();
+  await app.keyboard.press("Escape");
+  await expect(dependent).toHaveAttribute("data-status", "error");
+  await creator.locator(".step-drawing").click();
+  await move.getByRole("button", { name: "Copy", exact: true }).click();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await app.keyboard.press("Escape");
+  await expect(dependent).toHaveAttribute("data-status", "ok");
+  await expect(dependent.locator(".body-chip")).toHaveAttribute("data-body-id", copyOutputId(id));
 });
