@@ -1,15 +1,16 @@
 # cad
 
-The [interactive history workspace](docs/mockups/01-history.html) is the design reference for the document header,
-stage tools, status lines and timeline. The step menu owns Suppress/Unsuppress
-and Delete…. The app uses the drawing strip, anchored insert and step menus, and drag-to-reorder. The next design tasks are in [NEXT_STEPS.md](docs/NEXT_STEPS.md).
+A browser-based parametric CAD app for constrained 2D sketches, exact 3D solids and editable feature history. Pick a step in the timeline to roll the model back, edit its dimensions and rebuild everything downstream.
 
-A browser-based parametric CAD app: constrained 2D sketches → 3D features → an editable
-history, including sketches made on faces of the resulting solid.
+**Cathedral radio** · An arched cabinet with five grille openings and twin tuning knobs.
 
-Think "the core loop of Fusion 360", not a mesh editor.
+![Cathedral radio in the model workspace with its sketch and extrusion history](docs/images/cathedral-radio.png)
 
-![The example sketch: constraints, the contextual selection popover and the feature history](docs/images/spike.png)
+**Mitre bishop** · A revolved chess piece with a diagonal through-cut across its crown.
+
+![Mitre bishop with the turned profile and crown cut in the timeline](docs/images/mitre-bishop.png)
+
+Open either part from the **Example** menu and click through its timeline to see how it was built.
 
 ## Run it
 
