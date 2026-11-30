@@ -266,9 +266,12 @@ test("edits, suppresses and deletes an extrude", async ({ app: page }) => {
   await expect(page.getByTestId("extrude-symmetric")).toContainText("symmetric");
   await expect.poll(() => meshBounds(page)).toBe("-30,-20,-15,30,20,15");
 
+  // Editing the only creator into a join leaves no valid body in the prefix.
   await page.getByTestId("extrude-operation-join").click();
-  await expect.poll(() => volume(page)).toBeCloseTo(plate30, -1);
+  await expect(page.getByTestId("timeline-extrude")).toHaveAttribute("data-status", "error");
+  await expect(page.getByTestId("mesh-stats")).toHaveCount(0);
   await page.getByTestId("extrude-operation-new").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(plate30, -1);
 
   await page.getByTestId("feature-popover-apply").click();
   await toggleStepSuppression(page);
