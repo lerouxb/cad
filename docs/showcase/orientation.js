@@ -264,7 +264,8 @@
     const size = 29;
     for (const side of sides) {
       const { group, face, text } = side.elements;
-      const visible = dot(side.normal, camera.eye) > 0.015;
+      const facing = dot(side.normal, camera.eye);
+      const visible = facing > 0.015;
       group.style.display = visible ? "" : "none";
       if (!visible) continue;
       const basis = frame(side.normal, side.top);
@@ -281,12 +282,11 @@
         color(side.plane === "XY" ? "--bg" : side.plane === "XZ" ? "--bg-2" : "--bg-3"),
       );
       const [cx, cy] = screen(side.normal);
-      // Keep the lettering readable even when a face is foreshortened or rolled.
-      const slope =
-        (Math.atan2(-dot(basis.right, camera.up), dot(basis.right, camera.right)) * 180) / Math.PI;
-      const angle = ((slope + 270) % 180) - 90;
-      text.setAttribute("transform", "translate(" + cx + " " + cy + ") rotate(" + angle + ")");
-      text.style.display = dot(side.normal, camera.eye) > 0.3 ? "" : "none";
+      const rx = dot(basis.right, camera.right), ry = -dot(basis.right, camera.up);
+      const ux = dot(basis.up, camera.right), uy = -dot(basis.up, camera.up);
+      const sign = rx < 0 ? -1 : 1;
+      text.setAttribute("transform", `matrix(${sign * rx} ${sign * ry} ${-sign * ux} ${-sign * uy} ${cx} ${cy})`);
+      text.setAttribute("opacity", clamp((facing - 0.28) / 0.22, 0, 1));
     }
   }
   function moveTo(end) {

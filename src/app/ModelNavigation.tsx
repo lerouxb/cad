@@ -128,7 +128,11 @@ function OrientationCube({
             .join(" ");
           const cx = 55 + 29 * normal.x,
             cy = 53 - 29 * normal.y;
-          const slope = (((Math.atan2(-right.y, right.x) * 180) / Math.PI + 270) % 180) - 90;
+          // Map the lettering onto the same face as the polygon. Flip both
+          // axes together when rolled so the name stays upright and unmirrored.
+          const sign = right.x < 0 ? -1 : 1;
+          const labelTransform = `matrix(${sign * right.x} ${-sign * right.y} ${-sign * up.x} ${sign * up.y} ${cx} ${cy})`;
+          const labelOpacity = Math.min(1, (normal.z - 0.28) / 0.22);
           return (
             <g
               key={face.name}
@@ -151,11 +155,10 @@ function OrientationCube({
                 {face.name} · {face.plane}
               </title>
               <polygon points={points} data-plane={face.plane} />
-              {normal.z > 0.3 && (
+              {labelOpacity > 0 && (
                 <text
-                  x={cx}
-                  y={cy}
-                  transform={`rotate(${slope} ${cx} ${cy})`}
+                  transform={labelTransform}
+                  opacity={labelOpacity}
                   textAnchor="middle"
                   dominantBaseline="central"
                 >
