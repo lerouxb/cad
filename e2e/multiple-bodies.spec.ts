@@ -162,7 +162,14 @@ testWithExample("listening-room")("body chips name and isolate the output indepe
     "data-feature-faces",
     /^[1-9]/,
   );
-  await panel.getByLabel("Body name").fill("Floor lamp");
+  const nameInput = panel.getByLabel("Body name");
+  const fieldBounds = await nameInput.boundingBox();
+  const rowBounds = await nameInput.locator("..").boundingBox();
+  expect(fieldBounds!.x + fieldBounds!.width).toBeCloseTo(rowBounds!.x + rowBounds!.width, 0);
+  const isolate = await panel.getByRole("button", { name: "Isolate", exact: true }).boundingBox();
+  const move = await panel.getByRole("button", { name: "Move…", exact: true }).boundingBox();
+  expect(move!.y).toBeGreaterThanOrEqual(isolate!.y + isolate!.height);
+  await nameInput.fill("Floor lamp");
   await panel.getByRole("button", { name: "Rename", exact: true }).click();
   await expect(page.locator(".step-name").filter({ hasText: "Reading lamp" })).toBeVisible();
   await page.getByRole("button", { name: "Isolate", exact: true }).click();

@@ -41,7 +41,7 @@ export function BodyControls({
             onRename(value.trim());
         }}
       >
-        <label className="feature-row">
+        <label className="feature-row body-name-row">
           <span className="detail-key">Body</span>
           <input
             data-initial-focus
@@ -64,14 +64,12 @@ export function BodyControls({
       )}
       {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
-      <div className="body-actions">
-        <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
-          {isolated ? "End isolation" : "Isolate"}
-        </button>
-        <button className="grid-option" disabled={!canMove} onClick={onMove}>
-          Move…
-        </button>
-      </div>
+      <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
+        {isolated ? "End isolation" : "Isolate"}
+      </button>
+      <button className="grid-option" disabled={!canMove} onClick={onMove}>
+        Move…
+      </button>
     </div>
   );
 }

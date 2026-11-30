@@ -1,3 +1,4 @@
+import { revolvedCavity } from "./revolvedShell";
 import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { bodyCreatorId, copyOutputId, splitOutputId } from "../core/doc/bodies";
 import {
@@ -497,6 +498,8 @@ interface BodyState {
   id: string;
   solid: Solid;
   roles: RoleTable;
+  /** Exact source section survives only a full turn followed by through cuts. */
+  turn?: { params: RevolveParams; cuts: readonly ExtrudeParams[] };
 }
 
 interface PrefixEntry {
@@ -605,7 +608,7 @@ function evaluateBody(
     const { solid, roles } = before;
     const next =
       feature.kind === "shell"
-        ? buildShellFeature(feature, solid, roles, statuses)
+        ? buildShellFeature(feature, before, statuses)
         : feature.kind === "offsetFace"
           ? buildOffsetFaceFeature(feature, solid, roles, statuses)
           : buildEdgeBlendFeature(feature, solid, roles, statuses);
@@ -641,7 +644,9 @@ function evaluateBody(
     const toolRoles: RoleTable = new Map([[feature.featureId, toolFaceRoles]]);
     if (feature.operation === "new") {
       retained = tool;
-      return { body: { id, solid: tool, roles: toolRoles } };
+      const turn = feature.kind === "revolve" && feature.params.angle === 360
+        ? { params: feature.params, cuts: [] } : undefined;
+      return { body: { id, solid: tool, roles: toolRoles, turn } };
     }
     if (!before) throw new Error(`Nothing exists to ${feature.operation}.`);
     const base = before.solid;
@@ -680,7 +685,10 @@ function evaluateBody(
       ? buildBooleanDiff(base, tool, resultSolid, feature.operation)
       : null;
     retained = resultSolid;
-    return { body: { id, solid: resultSolid, roles }, diff };
+    const turn = before.turn && feature.kind === "extrude" &&
+      feature.operation === "cut" && feature.params.end === "throughAll"
+      ? { params: before.turn.params, cuts: [...before.turn.cuts, feature.params] } : undefined;
+    return { body: { id, solid: resultSolid, roles, turn }, diff };
   } finally {
     if (!existingTool && retained !== tool) tool.delete();
     if (resultSolid && retained !== resultSolid) resultSolid.delete();
@@ -2400,6 +2408,38 @@ function resolveInputFaces(
   return faces;
 }
 
+/** Hollow a revolved section while preserving wall clearance around its through cuts. */
+function shellTurn(body: BodyState, opening: Face, thickness: number): Solid | undefined {
+  if (!body.turn || !rawKernel || !kernelAdapter) return;
+  const kernel = rawKernel;
+  const chamber = revolvedCavity(kernel, body.turn.params, captureHint(opening), thickness);
+  if (chamber === undefined) return;
+  let cavity = chamber;
+  try {
+    for (const cut of body.turn.cuts) {
+      using tool = buildSolid(cut, body.solid);
+      const expanded = kernel.offset(kernelAdapter.shapeId(tool.wrapped) as ShapeHandle, thickness, 1e-4);
+      try {
+        const trimmed = kernel.cut(cavity, expanded);
+        kernel.release(cavity);
+        cavity = trimmed;
+      } finally {
+        kernel.release(expanded);
+      }
+    }
+    if (kernel.subShapeCount(cavity, "solid") !== 1 || !kernel.isValid(cavity))
+      throw new Error("The thickness leaves no single connected cavity at this opening.");
+    const hollow = kernel.cut(kernelAdapter.shapeId(body.solid.wrapped) as ShapeHandle, cavity);
+    if (kernel.subShapeCount(hollow, "solid") !== 1 || kernel.subShapeCount(hollow, "shell") !== 1 || !kernel.isValid(hollow)) {
+      kernel.release(hollow);
+      throw new Error("The cavity could not be opened at this thickness.");
+    }
+    return castShape(kernelAdapter.adoptShape(hollow)) as Solid;
+  } finally {
+    kernel.release(cavity);
+  }
+}
+
 /**
  * Hollow the current body, removing `faces` as openings. OCCT offsets the
  * remaining faces inward by `thickness`; the outer faces keep their roles, and
@@ -2408,10 +2448,10 @@ function resolveInputFaces(
  */
 function buildShellFeature(
   feature: KernelShellFeature,
-  base: Solid,
-  baseRoles: RoleTable,
+  body: BodyState,
   upstream: readonly FeatureBuildStatus[],
 ): { solid: Solid; roles: RoleTable } {
+  const { solid: base, roles: baseRoles } = body;
   const thickness = feature.thickness;
   if (!Number.isFinite(thickness) || thickness <= 0) {
     throw new Error("Shell thickness must be greater than zero.");
@@ -2423,16 +2463,17 @@ function buildShellFeature(
   const openFaces = resolveInputFaces(feature.faces, base, baseRoles, upstream,
     "A shell opening is missing on the input body. Reselect or remove each lost face.");
 
-  const result = unwrap(
-    shellWithEvolution(base as ValidSolid, openFaces, thickness),
-  );
+  const result = shellWithEvolution(base as ValidSolid, openFaces, thickness);
+  const solid = result.ok ? result.value.shape as Solid :
+    openFaces.length === 1 ? shellTurn(body, openFaces[0]!, thickness) : undefined;
+  if (!solid) throw new Error("The kernel could not form an inward wall at this thickness. Try a thinner wall or a different opening.");
   // OCCT silently returns a *larger* solid when the wall is thicker than the
   // body can absorb (e.g. 50 mm on a 12 mm plate). A shell only removes
   // material and never grows the body, so reject that result explicitly.
   const before = getBounds(base);
-  const after = getBounds(result.shape as Solid);
+  const after = getBounds(solid);
   const grew =
-    unwrap(measureVolume(result.shape as Solid)) >=
+    unwrap(measureVolume(solid)) >=
     unwrap(measureVolume(base)) - 1e-6;
   const outside =
     after.xMin < before.xMin - 1e-3 ||
@@ -2442,15 +2483,16 @@ function buildShellFeature(
     after.zMin < before.zMin - 1e-3 ||
     after.zMax > before.zMax + 1e-3;
   if (grew || outside) {
+    solid.delete();
     throw new Error("The shell thickness is too large for this body.");
   }
-  const remap = remapRolesByGeometry(base, result.shape as Solid, baseRoles);
+  const remap = remapRolesByGeometry(base, solid, baseRoles);
   const roles = adoptShellFaces(
-    result.shape as Solid,
+    solid,
     remap,
     feature.featureId,
   );
-  return { solid: result.shape as Solid, roles };
+  return { solid, roles };
 }
 
 /** Name the inner and rim faces a shell generated under its feature step. */

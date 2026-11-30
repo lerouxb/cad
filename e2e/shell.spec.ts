@@ -14,6 +14,7 @@ import {
   scanVisibleFaces,
   selectedFaceRefs,
   shiftClick,
+  waitForCameraSettled,
 } from "./support/model";
 import {
   examplePlateVolume,
@@ -334,4 +335,32 @@ test("an impossible shell thickness is a visible error and recovers", async ({
     .toBeCloseTo(exampleShelledPlateVolume(), -1);
   await page.getByTestId("shell-feature-apply").click();
   expect(errors).toEqual([]);
+});
+
+testWithExample("mitre-bishop")("shells the bishop from its bottom face", async ({ app: page }) => {
+  await fitView(page);
+  await page.getByTitle("Look at XZ · Front").click();
+  await waitForCameraSettled(page);
+  await page.getByRole("button", { name: "Front · XZ" }).press("ArrowUp");
+  await page.getByRole("button", { name: "Bottom · XY" }).press("Enter");
+  await waitForCameraSettled(page);
+  const point = await modelScreenPoint(page, [5, 0, 0]);
+  await page.mouse.click(point.x, point.y);
+  const [cap] = await selectedFaceRefs(page);
+  expect(cap?.hint?.centroid?.[2]).toBeCloseTo(0, 4);
+  await page.getByTestId("start-shell").click();
+  // These volumes include the wall around the diagonal notch. Hollowing only
+  // the turned stock would leave a different volume and break into the slit.
+  await expect.poll(() => volume(page)).toBeCloseTo(9107.7, 0);
+  await page.getByTestId("shell-feature-apply").click();
+  const step = page.locator('[data-feature-type="shell"]');
+  await expect(step).toHaveAttribute("data-status", "ok");
+  await step.click();
+  await page.getByTestId("shell-feature-thickness").fill("1");
+  await expect.poll(() => volume(page)).toBeCloseTo(3712.9, 0);
+  await page.getByTestId("shell-feature-apply").click();
+  const health = page.getByTestId("body-health");
+  await expect(health).toHaveAttribute("data-bodies", "1");
+  await expect(health).toHaveAttribute("data-shells", "1");
+  await expect(health).toHaveAttribute("data-valid", "true");
 });

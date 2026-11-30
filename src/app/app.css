@@ -4056,6 +4056,8 @@ button.body-trigger {
 }
 .body-controls { display: grid; gap: 6px; min-width: 190px; }
 .body-controls .feature-row { margin: 0; }
+.body-name-row { grid-template-columns: auto minmax(0, 1fr); }
+.body-name-row .detail-input { width: 100%; min-width: 0; text-align: left; }
 .body-actions { display: flex; gap: 5px; }
 .body-controls input[type=color] { width: 40px; height: 22px; padding: 1px; }
 

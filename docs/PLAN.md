@@ -630,7 +630,10 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       highlight and downstream picks work. A wall thicker than the body can absorb is a
       visible error (OCCT silently returns a larger solid), and the unchanged body stays
       visible. New shells preview through the kernel; editing commits live; cancel
-      restores faces and thickness. The example does not ship a shell step.
+      restores faces and thickness. For a full turn with a planar end disk and a straight
+      rim segment, the worker can also offset the original meridian and revolve the
+      cavity. Subsequent through-cuts retain their wall clearance, including the
+      diagonal slit on the Mitre bishop.
 - [x] **Revolve v1** — schema v14 `RevolveFeature` for a closed profile swept around an
       in-plane sketch line or X/Y axis. The profile popover's `revolve…` chip opens a form
       with explicit axis chips or a stage click on a sketch line/X/Y reference (no silent
