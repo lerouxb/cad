@@ -1042,9 +1042,9 @@ export function App() {
   });
   const [measureOpen, setMeasureOpen] = useState(false);
   const [measureTargets, setMeasureTargets] = useState<BodyPick[]>([]);
-  const [measurement, setMeasurement] = useState<MeasureResult | null>(null);
-  const [measureBusy, setMeasureBusy] = useState(false);
-  const [measureError, setMeasureError] = useState<string | null>(null);
+  const [measureAnswer, setMeasureAnswer] = useState<{
+    picks: readonly BodyPick[]; key: string; result?: MeasureResult; error?: string;
+  } | null>(null);
   const [measurePosition, setMeasurePosition] = useState<PopoverPosition>({
     x: 22,
     y: 138,
@@ -2453,9 +2453,6 @@ export function App() {
   const endMeasure = (): void => {
     setMeasureOpen(false);
     setMeasureTargets([]);
-    setMeasurement(null);
-    setMeasureError(null);
-    setMeasureBusy(false);
     viewportRef.current?.setEdgeSelection([]);
     viewportRef.current?.setFaceSelection([]);
   };
@@ -2479,8 +2476,6 @@ export function App() {
     viewportRef.current?.clearPick();
     viewportRef.current?.setFaceSelection([]);
     setModelTool("select");
-    setMeasureError(null);
-    setMeasurement(null);
     setMeasureTargets([]);
     setMeasureOpen(true);
   };
@@ -5812,45 +5807,40 @@ export function App() {
     );
   }, [measureOpen, measureTargets]);
 
-  useEffect(() => {
-    if (!measureOpen) return;
-    const client = clientRef.current;
-    if (!activeCacheKey || !client) {
-      setMeasurement(null);
-      setMeasureError("There is no body at this step to measure.");
-      return;
-    }
+  const selectionPicks = edgeSelection.length ? edgeSelection : faceSelection;
+  const implicitMeasure = mode === "model" && selectionPicks.length > 0 && selectionPicks.length <= 2 &&
+    !draftStageOpen && !supportOpen && !projectDraft && !blendDraft && !offsetDraft && !shellDraft && !bodyOperation;
+  const picksToMeasure = measureOpen ? measureTargets : implicitMeasure ? selectionPicks : null;
+  const exactTargets = useMemo(() => {
+    if (!picksToMeasure) return null;
     const targets: MeasureTarget[] = [];
-    for (const pick of measureTargets) {
-      if (pick.kind === "face" && pick.ref) {
-        targets.push({ kind: "face", ref: pick.ref });
-      } else if (pick.kind === "edge" && pick.edgeRef) {
-        targets.push({ kind: "edge", ref: pick.edgeRef });
-      }
+    for (const pick of picksToMeasure) {
+      if (pick.kind === "face" && pick.ref) targets.push({ kind: "face", ref: pick.ref });
+      else if (pick.kind === "edge" && pick.edgeRef) targets.push({ kind: "edge", ref: pick.edgeRef });
+      else return null;
     }
+    return targets;
+  }, [picksToMeasure]);
+  const measureStatus = workerStatuses.find(status => status.buildKey === activeCacheKey);
+  const measurePrefixReady = measureStatus?.status === "ok";
+  const currentAnswer = measurePrefixReady && measureAnswer?.picks === picksToMeasure && measureAnswer?.key === activeCacheKey ? measureAnswer : null;
+  const measurement = currentAnswer?.result ?? null;
+  const measureError = currentAnswer?.error ?? (measureStatus?.status === "error" ? measureStatus.message : kernelError)
+    ?? (picksToMeasure && !exactTargets ? "This selection has no measurable face or edge reference." : null)
+    ?? (measureOpen && !activeCacheKey ? "There is no body at this step to measure." : null);
+  const measureBusy = !!picksToMeasure && !currentAnswer && !measureError && !!activeCacheKey;
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!picksToMeasure || !exactTargets || !activeCacheKey || !measurePrefixReady || !client) return;
+    const request = { picks: picksToMeasure, key: activeCacheKey };
     let cancelled = false;
-    setMeasureBusy(true);
-    client
-      .measure(activeCacheKey, targets)
-      .then((result) => {
-        if (cancelled) return;
-        setMeasurement(result);
-        setMeasureError(null);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setMeasurement(null);
-        setMeasureError(
-          error instanceof Error ? error.message : String(error),
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setMeasureBusy(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [measureOpen, measureTargets, activeCacheKey]);
+    client.measure(activeCacheKey, exactTargets).then(result => {
+      if (!cancelled) setMeasureAnswer({ ...request, result });
+    }).catch((error: unknown) => {
+      if (!cancelled) setMeasureAnswer({ ...request, error: error instanceof Error ? error.message : String(error) });
+    });
+    return () => { cancelled = true; };
+  }, [picksToMeasure, exactTargets, activeCacheKey, measurePrefixReady]);
 
   useEffect(() => {
     viewportRef.current?.setPickFilter(supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
@@ -9099,6 +9089,7 @@ export function App() {
           ) : edgeSelection.length > 0 && mode === "model" ? (
             <BodySelectionPopover
               edges={selectedEdgeRefs}
+              measurement={measurement}
               position={bodyPopoverPosition}
               onMove={setBodyPopoverPosition}
               onClear={() => {
@@ -9165,6 +9156,7 @@ export function App() {
             !datumDraft ? (
             <FaceSelectionPopover
               faces={selectedFaceRefs}
+              measurement={measurement}
               onLookAt={selectedPlane ? () => viewportRef.current?.lookAtPlane(selectedPlane) : undefined}
               position={bodyPopoverPosition}
               onMove={setBodyPopoverPosition}

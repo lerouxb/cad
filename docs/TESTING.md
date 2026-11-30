@@ -32,7 +32,7 @@ e2e/
   independent-outputs.spec.ts    profile edits, named outputs, visibility and downstream Move
   split-body.spec.ts     signed halves, downstream references, failed splits and explicit repair
   model-picking.spec.ts filters, Select Other, box/lasso, shared-face-pair edges, cube and projection changes during a feature preview
-  measure.spec.ts      body/face/edge/two-target measurements
+  measure.spec.ts      body/face/edge/two-target measurements, selection readouts, plate thickness and two-hole spacing
   modes.spec.ts        Enter/Escape exits, leave-as-cancel, editor reversion
   extrude.spec.ts      extrude create/edit/cancel, symmetric, through-all
   shell.spec.ts        face multi-selection, box/lasso faces, shell create/edit/fail

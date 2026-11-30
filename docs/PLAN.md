@@ -734,17 +734,13 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       area/perimeter, edge length/circular radius, two-target minimum distance and face/
       line angle). The popover is the readout; drawing the measurements *on* the model as
       annotations (mockup 03) is still open.
-- [ ] **Measure by selecting in the model.** Ordinary selection already lists each
-      face’s area and each edge’s length. Extend the same popover with face perimeter
-      (including holes) and circular edge diameter and radius. Keep the feature actions
-      available alongside the readout.
-- [ ] Shift-select two edges or two faces to see their **minimum distance** immediately.
-      For two straight edges or two planar faces, also show the angle. For two circular
-      hole rims, label **centre distance** separately so hole spacing is easy to read.
-      Use exact geometry from the displayed history step. Refresh when the selection
-      or model changes and clear the readout on deselect. These are read-only values.
-      Test on a plate: opposite faces report its thickness, adjacent faces report
-      0 mm and 90°, and two equal holes report both rim clearance and centre spacing.
+- [x] **Measure by selecting in the model.** A face shows area and all-wire
+      perimeter. An edge shows length, plus radius and diameter for a circle or arc.
+      The selection popover keeps its feature actions available.
+- [x] Two selected edges or faces show their exact minimum distance at the displayed
+      history step. Two straight edges or planar faces also show the angle. Two
+      complete circular rims show rim clearance and centre distance separately.
+      Clearing or replacing a selection clears or replaces its measurements.
 - [x] Shell recovery marks unresolved opening faces in their rows, supports reselecting
       a replacement on the model and restores the original inputs on Cancel.
 - [x] Repair lost fillet/chamfer edges individually on the input body.

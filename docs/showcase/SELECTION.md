@@ -413,7 +413,7 @@ Remaining / open:
   keeps that deliberate.
 - The profile popover's `auto` is the existing "largest material region"; a
   future regions filter is O1.
-- Kernel/OCCT is not involved. New e2e covers profile → extrude, marquee +
+- The selection gestures run on the main thread. E2E covers profile → extrude, marquee +
   Backspace, mixed geometry/dimension delete and the face action set.
 
 
@@ -428,3 +428,14 @@ The sketch chip’s eye toggles visibility and survives save/reopen.
 ### Model selection and the camera
 
 A single planar face offers **look at face**. Selected profiles from one visible sketch offer **look at sketch**. A picked datum offers **look at plane**. Each turns the model view normal to the support and keeps the current magnification. **Frame selection** beside **Fit** frames the entire selected set and makes its center the orbit pivot, preserving the current viewing direction. Both actions keep the selection active. The **Body edges** display setting controls the idle ink outlines. Hover and selected geometry retain their usual highlights.
+
+
+### Measurements in a model selection
+
+The selection popover keeps its feature actions visible alongside measurements from
+the displayed history step. One face shows area and perimeter, including holes. One
+edge shows length, plus radius and diameter for a circle or arc. Two edges or two
+faces show minimum distance. Straight edge pairs and planar face pairs also show
+the acute angle. For two complete circular rims the distance labels are **rim
+clearance** (nearest points) and **centre distance** (spacing). Changing the
+selection replaces its readout. Clearing it dismisses the measurements.

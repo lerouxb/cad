@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
-import { collectErrors, resetExample, test } from "./support/app";
-import { fitView, modelScreenPoint, scanVisibleEdges } from "./support/model";
+import { collectErrors, loadExample, resetExample, test } from "./support/app";
+import { fitView, modelScreenPoint, scanVisibleEdges, waitForCameraSettled } from "./support/model";
 
 test.beforeEach(async ({ app: page }) => {
   await resetExample(page);
@@ -69,6 +69,13 @@ test("measures the body, a face, an edge and two targets", async ({
   await expect(page.getByTestId("measure-angle")).toHaveText("90°");
   await expect(page.getByTestId("measure-distance")).toHaveText("0 mm");
 
+  // A circular rim and the front face have clearance but no angle.
+  await page.getByTestId("measure-clear").click();
+  await page.mouse.click(hole!.x, hole!.y);
+  await page.mouse.click(front.x, front.y);
+  await expect(page.getByTestId("measure-distance")).toHaveText("12 mm");
+  await expect(page.getByTestId("measure-angle")).toHaveCount(0);
+
   // Escape leaves measure mode and restores the select tool.
   await page.keyboard.press("Escape");
   await expect(measure).toHaveCount(0);
@@ -81,4 +88,62 @@ test("measures the body, a face, an edge and two targets", async ({
     "true",
   );
   expect(errors).toEqual([]);
+});
+
+test("ordinary face selection measures the perimeter, adjacent angle and plate thickness", async ({ app }) => {
+  await fitView(app);
+  await app.getByTestId("model-filter-faces").click();
+  const top = await modelScreenPoint(app, [18, 0, 12]);
+  const front = await modelScreenPoint(app, [0, -20, 6]);
+  const value = (label: string) => app.locator(`[data-measurement="${label}"] .mono`);
+  await app.mouse.click(top.x, top.y);
+  await expect(value("Perimeter")).toHaveText("250.3 mm");
+  await expect(app.getByTestId("start-shell")).toBeVisible();
+  await app.keyboard.down("Shift");
+  await app.mouse.click(front.x, front.y);
+  await expect(value("Minimum distance")).toHaveText("0 mm");
+  await expect(value("Angle")).toHaveText("90°");
+  await expect(value("Perimeter")).toHaveCount(0);
+  await app.mouse.click(front.x, front.y);
+  await app.keyboard.up("Shift");
+  await expect(value("Perimeter")).toHaveText("250.3 mm");
+
+  // Turn the plate over while keeping the top face selected.
+  await app.getByRole("button", { name: "XZ", exact: true }).click();
+  await waitForCameraSettled(app);
+  const canvas = app.locator("canvas.viewport-canvas");
+  await canvas.focus();
+  for (let i = 0; i < 5; i++) await app.keyboard.press("ArrowUp");
+  await waitForCameraSettled(app);
+  const bottom = await modelScreenPoint(app, [18, 0, 0]);
+  await app.keyboard.down("Shift");
+  await app.mouse.click(bottom.x, bottom.y);
+  await app.keyboard.up("Shift");
+  await expect(value("Minimum distance")).toHaveText("12 mm");
+  await expect(value("Angle")).toHaveText("0°");
+  await app.getByTestId("clear-face-selection").click();
+  await expect(app.locator("[data-measurement]")).toHaveCount(0);
+});
+
+test("selecting the two mounting holes distinguishes rim clearance from centre spacing", async ({ app }) => {
+  await loadExample(app, "locating-plate");
+  await expect(app.getByTestId("body-health")).toContainText("2 bodies");
+  await fitView(app);
+  await app.getByRole("button", { name: "XY", exact: true }).click();
+  await waitForCameraSettled(app);
+  await app.getByTestId("model-filter-edges").click();
+  const left = await modelScreenPoint(app, [-19, -2.5, 12]);
+  const right = await modelScreenPoint(app, [19, -2.5, 12]);
+  const value = (label: string) => app.locator(`[data-measurement="${label}"] .mono`);
+  await app.mouse.click(left.x, left.y);
+  await expect(value("Radius")).toHaveText("2.5 mm");
+  await expect(value("Diameter")).toHaveText(/^5(?:\.0)? mm$/);
+  await expect(app.getByTestId("body-selection-popover")).toContainText("15.7 mm");
+  await app.keyboard.down("Shift");
+  await app.mouse.click(right.x, right.y);
+  await app.keyboard.up("Shift");
+  await expect(value("Rim clearance")).toHaveText(/^33(?:\.0)? mm$/);
+  await expect(value("Centre distance")).toHaveText(/^38(?:\.0)? mm$/);
+  await expect(value("Angle")).toHaveCount(0);
+  await expect(app.getByTestId("start-fillet")).toBeVisible();
 });

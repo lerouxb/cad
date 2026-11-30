@@ -1,9 +1,11 @@
+import { SelectionMeasurements } from "./SelectionMeasurements";
 import { formatArea } from "../core/format";
-import type { TopoRef } from "../core/kernel/protocol";
+import type { MeasureResult, TopoRef } from "../core/kernel/protocol";
 import { faceRefKey } from "../core/doc/datum";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface FaceSelectionPopoverProps {
+  measurement: MeasureResult | null;
   faces: readonly TopoRef[];
   onShell: () => void;
   onOffset: () => void;
@@ -16,13 +18,13 @@ interface FaceSelectionPopoverProps {
   onMove: (position: PopoverPosition) => void;
 }
 
-function faceDetail(face: TopoRef): string {
+function faceDetail(face: TopoRef, area = face.hint.area): string {
   const surface = face.hint.surfaceType
     ? face.hint.surfaceType.toLowerCase()
     : "face";
-  return face.hint.area === undefined
+  return area === undefined
     ? surface
-    : `${surface} · ${formatArea(face.hint.area)} mm²`;
+    : `${surface} · ${formatArea(area)} mm²`;
 }
 
 /**
@@ -30,6 +32,7 @@ function faceDetail(face: TopoRef): string {
  * later offset), so the action lives in the footer like the edge palette.
  */
 export function FaceSelectionPopover({
+  measurement,
   faces,
   onShell,
   onOffset,
@@ -67,10 +70,11 @@ export function FaceSelectionPopover({
             data-face-role={face.role}
           >
             <span>Face {index + 1}</span>
-            <span className="mono">{faceDetail(face)}</span>
+            <span className="mono">{faceDetail(face, count === 1 ? measurement?.area : undefined)}</span>
           </div>
         ))}
       </div>
+      <SelectionMeasurements result={measurement} />
       {onLookAt && (
         <div className="sc-chip-row">
           <span className="tool-kicker">view</span>

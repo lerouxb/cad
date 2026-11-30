@@ -1,8 +1,10 @@
+import { SelectionMeasurements } from "./SelectionMeasurements";
 import { formatLength } from "../core/format";
-import { edgeRefKey, type EdgeRef } from "../core/kernel/protocol";
+import { edgeRefKey, type MeasureResult, type EdgeRef } from "../core/kernel/protocol";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface BodySelectionPopoverProps {
+  measurement: MeasureResult | null;
   edges: readonly EdgeRef[];
   onFillet: () => void;
   onChamfer: () => void;
@@ -15,9 +17,9 @@ function edgeLabel(index: number): string {
   return `Edge ${index + 1}`;
 }
 
-function edgeDetail(edge: EdgeRef): string {
-  if (edge.hint.length === undefined) return "—";
-  return `${formatLength(edge.hint.length)} mm`;
+function edgeDetail(edge: EdgeRef, length = edge.hint.length): string {
+  if (length === undefined) return "—";
+  return `${formatLength(length)} mm`;
 }
 
 /**
@@ -25,6 +27,7 @@ function edgeDetail(edge: EdgeRef): string {
  * thing; the action lives in the footer, never in a status line.
  */
 export function BodySelectionPopover({
+  measurement,
   edges,
   onFillet,
   onChamfer,
@@ -56,10 +59,11 @@ export function BodySelectionPopover({
             data-edge-role={edge.faces[0].role}
           >
             <span>{edgeLabel(index)}</span>
-            <span className="mono">{edgeDetail(edge)}</span>
+            <span className="mono">{edgeDetail(edge, count === 1 ? measurement?.length : undefined)}</span>
           </div>
         ))}
       </div>
+      <SelectionMeasurements result={measurement} />
       <div className="sc-chip-row">
         <span className="tool-kicker">feature</span>
         <button

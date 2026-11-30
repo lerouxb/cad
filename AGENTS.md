@@ -457,7 +457,10 @@ docs/
   Apply visibility at rendering and picking time. Keep hidden bodies available
   for rebuilds and document export.
 
-- **Measure is a mode with exact kernel properties, not a selection.** The model tool row
+- **Measure mode and ordinary model selections share the exact kernel readout.**
+  Ordinary selections of one or two faces or edges request measurements for the displayed
+  prefix. Two complete circular rims show both minimum clearance and centre spacing.
+  Keep selection measurements separate from the Measure mode’s ephemeral targets. The model tool row
   has `select / box / lasso / measure` (Escape or the tool keys leave it). `m` toggles it.
   Picks feed an ephemeral target list of up to two faces/edges (click again to remove, a
   third replaces the oldest); the targets are highlighted with the same overlays but never

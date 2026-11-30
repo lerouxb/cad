@@ -147,12 +147,17 @@ export function MeasurePopover({
       ) : null}
       {has(result?.distance) ? (
         <div className="feature-row">
-          <span className="detail-key">distance</span>
+          <span className="detail-key">{result.centerDistance === undefined ? "distance" : "rim clearance"}</span>
           <span className="detail-value" data-testid="measure-distance">
             {mm(result.distance)}
           </span>
         </div>
       ) : null}
+      {has(result?.centerDistance) && (
+        <div className="feature-row"><span className="detail-key">centre distance</span>
+          <span className="detail-value" data-testid="measure-center-distance">{mm(result.centerDistance)}</span>
+        </div>
+      )}
       {has(result?.angle) ? (
         <div className="feature-row">
           <span className="detail-key">angle</span>

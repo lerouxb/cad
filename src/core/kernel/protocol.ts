@@ -326,6 +326,8 @@ export interface MeasureResult {
   radius?: number;
   /** Minimum distance between two targets, in mm. */
   distance?: number;
+  /** Distance between the centres of two complete circular rims, in mm. */
+  centerDistance?: number;
   /** Acute angle between two planar faces or two straight edges, in degrees. */
   angle?: number;
   /** Body volume, in mm³. */

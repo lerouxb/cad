@@ -108,6 +108,9 @@ selection/dimension inspector; there is no permanent sidebar.
   shell follows the paper/ink studies: a document header, one stage status line, a grouped
   text tool line in sketch mode, a contextual selection popover, and one draggable
   parameter popover rather than a permanent inspector.
+- Select a face for area and perimeter, or a circular edge for radius and diameter.
+  Shift-select a second face or edge for minimum distance and the applicable angle.
+  Two circular rims show both clearance and centre spacing.
 - Exact volume/face/triangle stats, and e2e tests that check them numerically while
   dragging, dimensioning, drawing, selecting/deleting, and undoing.
 - A typography-first **paper-and-ink** interface with day/night themes and one

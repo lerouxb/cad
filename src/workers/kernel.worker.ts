@@ -421,16 +421,19 @@ function measureTargets(
     // Two targets: exact minimum distance, plus an angle when it is meaningful.
     const result: MeasureResult = {};
     try {
-      result.distance = unwrap(measureDistance(faces[0] ?? edges[0]!, faces[1] ?? edges[1]!));
+      const [first, second] = [...faces, ...edges];
+      result.distance = unwrap(measureDistance(first!, second!));
     } catch {
       // Distance is undefined for exotic pairs; the shape metrics still show.
     }
-    if (faces.length === 2) {
+    if (faces.length === 2 && faces.every(face => faceGeomType(face) === "PLANE")) {
       const a = captureHint(faces[0]! as unknown as Face).normal;
       const b = captureHint(faces[1]! as unknown as Face).normal;
       if (a && b) result.angle = angleBetween(a, b);
     }
     if (edges.length === 2) {
+      const [a, b] = edges.map(circularRimCenter);
+      if (a && b) result.centerDistance = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       if (
         getCurveType(edges[0]!) === "LINE" &&
         getCurveType(edges[1]!) === "LINE"
@@ -460,6 +463,15 @@ function angleBetween(a: Vec3, b: Vec3): number {
   const dot =
     Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / lengths;
   return (Math.acos(Math.min(1, Math.max(0, dot))) * 180) / Math.PI;
+}
+
+/** Diametrically opposite points on a complete circle give its analytic centre. */
+function circularRimCenter(edge: Edge): Vec3 | null {
+  if (getCurveType(edge) !== "CIRCLE") return null;
+  const start = curvePointAt(edge, 0), end = curvePointAt(edge, 1);
+  if (Math.hypot(start[0] - end[0], start[1] - end[1], start[2] - end[2]) > 1e-7) return null;
+  const opposite = curvePointAt(edge, 0.5);
+  return [(start[0] + opposite[0]) / 2, (start[1] + opposite[1]) / 2, (start[2] + opposite[2]) / 2];
 }
 
 function circularEdgeRadius(edge: Edge): number | null {
