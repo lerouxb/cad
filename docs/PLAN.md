@@ -765,7 +765,7 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
 - [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
-- [ ] **Body appearance.** Open the appearance editor from the creating step’s body
+- [x] **Body appearance.** Open the appearance editor from the creating step’s body
       chip. Pick a material type (for example metal, plastic or wood), a colour and
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
       its look, or apply as one undoable edit. Later joins and cuts keep the appearance.
@@ -822,8 +822,8 @@ added, removed and discarded material without repainting the result body.
 
 Named timeline groups and the first multi-body workflow have shipped. The
 **Locating plate and pin** example exercises a cut crossing two solids. The
-**Listening room** example uses four independently visible bodies. Per-body
-appearance, Combine, Split Body and patterns can build on stable body IDs.
+**Listening room** example uses four independently visible bodies. Each body can be named,
+isolated, styled and translated from its timeline chip. Combine and Split Body are next.
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
@@ -878,8 +878,8 @@ boolean contract. Loft and sweep remain deferred until a real part needs them.
       bodies with stable references; a split mints new body ids carrying a role +
       geometry `TopoRef`, and a lost splitting plane/face uses the lost-support
       precedent (error + reselect/revert, never a silent fallback).
-- [ ] **Move / Copy bodies** — persistent, re-editable feature: a move references its
-      body (`→`), a copy produces a new body chip (`+`); downstream steps follow it
+- [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
+- [ ] **Copy and rotate bodies.** Copy produces a new body chip (`+`) with independent identity and appearance. Define the rotation pivot and axis.
 - [ ] **Align** — line up bodies/faces without hand-measuring
 
 ### Parametric gears and gear trains
@@ -909,7 +909,8 @@ reorder, anchored insertion and group management.
 - [x] Join, Cut and Intersect target one body. Losing that body reports an error
       and offers reselection. An intersecting cutter leaves adjacent bodies intact.
 
-- [ ] **Bodies in the timeline.** One step can produce a set of bodies; disjoint results
+- [x] Selecting a body chip highlights its solid at the current history position. Rename and isolate work from creator and reference chips. Ending isolation restores the saved eye states.
+- [ ] **Multiple outputs in the timeline.** One step can produce a set of bodies; disjoint results
       stay separate and shared-edge results fuse. Steps show bodies, sketches and planes,
       each with its type dot. Multiple created bodies share one count pill and an anchored
       scrollable list. Returning from a body editor restores its row and scroll position. Body/sketch/plane chips are selectable things: selecting one
@@ -919,9 +920,8 @@ reorder, anchored insertion and group management.
       their name only; lost bodies show ink, a dotted rule and `!` with reselect/open
       sketch, and recovery **offers follow-the-merge** (never automatic). Body ids must be
       namespacable later as `componentId/bodyId`.
-- [ ] Assign appearances independently by stable body ID. Try a brass gear on a steel
-      shaft. Changing the gear’s finish must affect only the gear. A copied or split
-      body starts with the source appearance and can then be edited independently.
+- [x] Assign colour, material and finish independently by stable body ID. The locating plate retains its appearance after its counterbore and when reopened.
+- [ ] Give a copied or split body its source appearance and allow it to be edited independently.
 - [ ] **Body identity through booleans.** A join/cut references (`→`) an existing body;
       Combine/Split Body (above) create, consume and split body identities, and downstream
       references surface a lost body visibly. A join whose result is disjoint must surface
@@ -976,7 +976,7 @@ its own design pass before scope is fixed.
 ### Other M8 work
 
 - [ ] Extend the shipped sketch, datum and individual body eyes to constraints, construction,
-      dimensions; isolate; opacity. This is a coherent surface of its own — design it
+      dimensions and opacity. Individual bodies already support temporary isolation. Design the remaining controls
       before bolting it onto the timeline/panel (deferred design pass).
 
 ## M8.5 — Scripted features and AI access

@@ -1,5 +1,6 @@
 import {
   OcctWasmAdapter,
+  HASH_CODE_MAX,
   addHoles,
   adjacentFaces,
   assignRoles,
@@ -492,6 +493,10 @@ function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefin
 }
 
 function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>): string {
+  if (feature.kind === "move") {
+    if (!bodies.has(feature.targetBodyId)) throw new Error("The body to move is missing. Restore its creating step.");
+    return feature.targetBodyId;
+  }
   if ("operation" in feature) {
     if (feature.operation === "new") return feature.featureId;
     if (feature.targetBodyId) {
@@ -525,6 +530,34 @@ function evaluateBody(
   before: BodyState | undefined,
   statuses: FeatureBuildStatus[],
 ): { body: BodyState; diff?: BodyDiff | null } {
+  if (feature.kind === "move") {
+    if (!before || !kernelAdapter) throw new Error("The body to move is unavailable.");
+    const hashes = getFaces(before.solid).map(face => getHashCode(face));
+    const result = kernelAdapter.translateWithHistory(
+      before.solid.wrapped, ...feature.delta, hashes, HASH_CODE_MAX,
+    );
+    const solid = castShape(result.shape) as Solid;
+    try {
+      let roles = before.roles;
+      for (const origin of before.roles.keys()) {
+        roles = updateRoles(roles, origin, result.evolution);
+      }
+      // Preserve the original names for old references. New picks depend on
+      // this move and inherit the same face lineage across edits and moves.
+      const movedRoles = new Map<string, readonly number[]>();
+      for (const [origin, originRoles] of roles) {
+        for (const [role, successors] of originRoles) {
+          const name = role.startsWith("moved:") ? role : "moved:" + JSON.stringify([origin, role]);
+          movedRoles.set(name, successors);
+        }
+      }
+      roles = new Map(roles).set(feature.featureId, movedRoles);
+      return { body: { id, solid, roles } };
+    } catch (error) {
+      solid.delete();
+      throw error;
+    }
+  }
   if (!("operation" in feature)) {
     if (!before) throw new Error(`Nothing exists to ${feature.kind}.`);
     const { solid, roles } = before;

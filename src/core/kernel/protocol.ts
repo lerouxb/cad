@@ -176,6 +176,8 @@ export interface BodyDiff {
 
 /** Renderable output of one rebuild. Typed arrays are transferred, not copied. */
 export interface BodyMesh {
+  /** Index-buffer ranges of each visible body in the combined viewport mesh. */
+  bodyRanges?: { id: string; start: number; count: number }[];
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint32Array;
@@ -250,7 +252,14 @@ export type KernelEdgeBlendFeature =
   | KernelFilletFeature
   | KernelChamferFeature;
 
+export interface KernelMoveBodyFeature extends KernelFeatureBase {
+  kind: "move";
+  targetBodyId: string;
+  delta: Vec3;
+}
+
 export type KernelFeature =
+  | KernelMoveBodyFeature
   | KernelExtrudeFeature
   | KernelRevolveFeature
   | KernelFilletFeature

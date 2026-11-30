@@ -5,7 +5,13 @@ import type { BodyMesh, RenderedBody } from "./protocol";
 export function meshForBodies(bodies: readonly RenderedBody[]): BodyMesh | null {
   if (bodies.length === 0) return null;
   const first = bodies[0]!.mesh;
-  if (bodies.length === 1) return first;
+  const bodyRanges: NonNullable<BodyMesh["bodyRanges"]> = [];
+  let start = 0;
+  for (const { id, mesh } of bodies) {
+    bodyRanges.push({ id, start, count: mesh.indices.length });
+    start += mesh.indices.length;
+  }
+  if (bodies.length === 1) return { ...first, bodyRanges };
   const sizes = bodies.reduce(
     (n, { mesh }) => ({
       positions: n.positions + mesh.positions.length,
@@ -15,6 +21,7 @@ export function meshForBodies(bodies: readonly RenderedBody[]): BodyMesh | null 
     { positions: 0, indices: 0, edges: 0 },
   );
   const result: BodyMesh = {
+    bodyRanges,
     positions: new Float32Array(sizes.positions),
     normals: new Float32Array(sizes.positions),
     indices: new Uint32Array(sizes.indices),

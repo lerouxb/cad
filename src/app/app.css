@@ -4026,3 +4026,20 @@ body {
     max-width: calc(100% - 135px);
   }
 }
+
+button.body-trigger {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.body-trigger:is(:hover, :focus-visible, [aria-pressed="true"]) .body-name {
+  text-decoration: underline;
+  text-decoration-color: var(--ink-2);
+}
+.body-controls { display: grid; gap: 6px; min-width: 190px; }
+.body-controls .feature-row { margin: 0; }
+.body-actions { display: flex; gap: 5px; }
+.body-controls input[type=color] { width: 40px; height: 22px; padding: 1px; }

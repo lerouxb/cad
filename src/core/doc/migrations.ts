@@ -10,6 +10,7 @@ import {
   isRevolveFeature,
   isSketchFeature,
   type DatumPlaneDefinition,
+  type BodyAppearance,
   type Doc,
   type ExtrudeOperation,
   type FaceProjection,
@@ -31,7 +32,7 @@ type UnknownRecord = Record<string, unknown>;
 export function migrateDoc(raw: unknown): Doc | null {
   if (!isRecord(raw)) return null;
   const doc = readDocument(raw);
-  return doc && raw.schemaVersion !== CURRENT_SCHEMA_VERSION ? bindSingleBodyTargets(doc) : doc;
+  return doc && (typeof raw.schemaVersion !== "number" || raw.schemaVersion <= 20) ? bindSingleBodyTargets(doc) : doc;
 }
 
 function readDocument(raw: UnknownRecord): Doc | null {
@@ -40,7 +41,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v18 adds optional timeline groups. Older files open with every step ungrouped.
   // v19 adds sketch visibility. An absent hidden flag means visible.
   // v20 stores visibility on the creating solid feature. Older bodies are visible.
-  if (version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // v22 adds optional creator-owned names, appearances and translation steps.
+  if (version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -140,6 +142,7 @@ export function validateDoc(raw: unknown): Doc | null {
     );
   };
   for (const feature of features) {
+    if (feature.type === "move" && ids.has(feature.targetBodyId) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -238,6 +241,15 @@ function validateFeature(raw: unknown): Feature | null {
 
   if (raw.targetBodyId !== undefined && (typeof raw.targetBodyId !== "string" || !raw.targetBodyId)) return null;
 
+  let appearance: BodyAppearance | undefined;
+  if (raw.appearance !== undefined) {
+    const value = raw.appearance;
+    if (!isRecord(value) || typeof value.color !== "string" || !/^#[a-f0-9]{6}$/i.test(value.color) ||
+      (value.material !== "plastic" && value.material !== "metal" && value.material !== "wood") ||
+      (value.finish !== "matte" && value.finish !== "satin" && value.finish !== "gloss")) return null;
+    appearance = {color: value.color, material: value.material, finish: value.finish};
+  }
+  if (raw.bodyName !== undefined && (typeof raw.bodyName !== "string" || !raw.bodyName.trim())) return null;
   if (raw.type === "sketch") {
     const sketch = isSketch(raw.sketch) ? raw.sketch : null;
     if (!sketch) return null;
@@ -267,6 +279,8 @@ function validateFeature(raw: unknown): Feature | null {
       type: "extrude",
       ...(typeof raw.targetBodyId === "string" ? {targetBodyId: raw.targetBodyId} : {}),
       ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
+      ...(typeof raw.bodyName === "string" ? {bodyName: raw.bodyName} : {}),
+      ...(appearance ? {appearance} : {}),
       name,
       sketchId: raw.sketchId,
       regions: Array.isArray(raw.regions)
@@ -319,6 +333,8 @@ function validateFeature(raw: unknown): Feature | null {
       type: "revolve",
       ...(typeof raw.targetBodyId === "string" ? {targetBodyId: raw.targetBodyId} : {}),
       ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
+      ...(typeof raw.bodyName === "string" ? {bodyName: raw.bodyName} : {}),
+      ...(appearance ? {appearance} : {}),
       name,
       sketchId: raw.sketchId,
       regions: [...raw.regions],
@@ -328,6 +344,12 @@ function validateFeature(raw: unknown): Feature | null {
       operation: raw.operation,
       ...(raw.suppressed === true ? { suppressed: true } : {}),
     };
+  }
+
+  if (raw.type === "move") {
+    if (typeof raw.targetBodyId !== "string" || !isVec3(raw.delta)) return null;
+    return {id, type:"move", name, targetBodyId:raw.targetBodyId, delta:raw.delta,
+      ...(raw.suppressed === true ? {suppressed:true} : {})};
   }
 
   if (raw.type === "shell") {

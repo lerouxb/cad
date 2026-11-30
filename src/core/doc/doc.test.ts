@@ -71,6 +71,16 @@ describe("document schema", () => {
     expect(deserializeDoc(serializeDoc(migrated))).toEqual(migrated);
   });
 
+  it("upgrades a v21 file without choosing a target for its unbound cut", () => {
+    const old = createExampleDocument();
+    const cut = old.features.find(f => f.type === "extrude" && f.operation === "cut");
+    if (cut?.type !== "extrude") throw new Error("Missing example cut");
+    delete cut.targetBodyId;
+    const migrated = migrateDoc({...old, schemaVersion:21});
+    expect(migrated?.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated?.features.find(f => f.id === cut.id)).toEqual(cut);
+  });
+
   it("creates a two-feature part with stable ids", () => {
     const doc = exampleDoc();
     expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);

@@ -7,6 +7,7 @@ import type {
 import type {
   EdgeRef,
   ExtrudeParams,
+  KernelMoveBodyFeature,
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
@@ -100,6 +101,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
+  | Pick<KernelMoveBodyFeature, "kind" | "delta" | "targetBodyId">
   | SketchRebuildOutput
   | ExtrudeRebuildOutput
   | RevolveRebuildOutput

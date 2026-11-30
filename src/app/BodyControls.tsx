@@ -1,0 +1,214 @@
+import type {
+  BodyAppearance,
+  ExtrudeFeature,
+  MoveBodyFeature,
+  RevolveFeature,
+} from "../core/doc/types";
+
+type Owner = ExtrudeFeature | RevolveFeature;
+
+export function BodyControls({
+  owner,
+  creatorChip,
+  isolated,
+  canMove,
+  onRename,
+  onAppearance,
+  onIsolate,
+  onMove,
+}: {
+  owner: Owner;
+  creatorChip: boolean;
+  isolated: boolean;
+  canMove: boolean;
+  onRename: (name: string) => void;
+  onAppearance: () => void;
+  onIsolate: () => void;
+  onMove: () => void;
+}) {
+  const name = owner.bodyName ?? owner.name;
+  return (
+    <div className="body-controls">
+      <form
+        key={name}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = new FormData(event.currentTarget).get("name");
+          if (typeof value === "string" && value.trim() && value.trim() !== name)
+            onRename(value.trim());
+        }}
+      >
+        <label className="feature-row">
+          <span className="detail-key">Body</span>
+          <input
+            data-initial-focus
+            aria-label="Body name"
+            name="name"
+            className="detail-input"
+            defaultValue={name}
+            required
+          />
+        </label>
+        <button className="grid-option" type="submit">
+          Rename
+        </button>
+      </form>
+      {creatorChip && (
+        <button className="grid-option" onClick={onAppearance}>
+          Appearance…
+        </button>
+      )}
+      <div className="body-actions">
+        <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
+          {isolated ? "End isolation" : "Isolate"}
+        </button>
+        <button className="grid-option" disabled={!canMove} onClick={onMove}>
+          Move…
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function AppearanceControls({
+  name,
+  value,
+  onPreview,
+  onCancel,
+  onApply,
+}: {
+  name: string;
+  value?: BodyAppearance;
+  onPreview: (value?: BodyAppearance) => void;
+  onCancel: () => void;
+  onApply: () => void;
+}) {
+  const appearance: BodyAppearance = value ?? {
+    color: "#f5f2e8",
+    material: "plastic",
+    finish: "matte",
+  };
+  return (
+    <form
+      className="body-controls"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onApply();
+      }}
+    >
+      <div className="insert-menu-head">{name}</div>
+      <label className="feature-row">
+        <span className="detail-key">Material</span>
+        <select
+          data-initial-focus
+          aria-label="Body material"
+          className="detail-select"
+          value={appearance.material}
+          onChange={(event) => {
+            const material = event.target.value as BodyAppearance["material"];
+            const colors = { metal: "#bbbcc0", wood: "#ae8058", plastic: "#f5f2e8" };
+            onPreview({ ...appearance, material, color: colors[material] });
+          }}
+        >
+          <option value="plastic">Plastic</option>
+          <option value="metal">Metal</option>
+          <option value="wood">Wood</option>
+        </select>
+      </label>
+      <label className="feature-row">
+        <span className="detail-key">Colour</span>
+        <input
+          aria-label="Body colour"
+          type="color"
+          value={appearance.color}
+          onChange={(event) => onPreview({ ...appearance, color: event.target.value })}
+        />
+      </label>
+      <label className="feature-row">
+        <span className="detail-key">Finish</span>
+        <select
+          aria-label="Body finish"
+          className="detail-select"
+          value={appearance.finish}
+          onChange={(event) =>
+            onPreview({ ...appearance, finish: event.target.value as BodyAppearance["finish"] })
+          }
+        >
+          <option value="matte">Matte</option>
+          <option value="satin">Satin</option>
+          <option value="gloss">Gloss</option>
+        </select>
+      </label>
+      <div className="body-actions">
+        <button type="button" className="grid-option" onClick={() => onPreview(undefined)}>
+          Default
+        </button>
+        <button type="button" className="grid-option" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="grid-option">Apply</button>
+      </div>
+    </form>
+  );
+}
+export function MoveBodyControls({
+  name,
+  move,
+  ready,
+  error,
+  onChange,
+  onApply,
+  onCancel,
+}: {
+  name: string;
+  move: MoveBodyFeature;
+  ready: boolean;
+  error?: string;
+  onChange: (move: MoveBodyFeature) => void;
+  onApply: () => void;
+  onCancel: () => void;
+}) {
+  const valid = ready && move.delta.some((value) => value !== 0);
+  return (
+    <form
+      className="body-controls"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onApply();
+      }}
+    >
+      <div className="insert-menu-head">Move {name}</div>
+      {(["X", "Y", "Z"] as const).map((axis, i) => (
+        <label className="feature-row" key={axis}>
+          <span className="detail-key">{axis}</span>
+          <input
+            type="number"
+            step="any"
+            data-initial-focus={i === 0 || undefined}
+            aria-label={`Move ${axis}`}
+            required
+            className="detail-input"
+            defaultValue={move.delta[i]}
+            onChange={(event) => {
+              const value = event.currentTarget.valueAsNumber;
+              if (!Number.isFinite(value)) return;
+              const delta: [number, number, number] = [...move.delta];
+              delta[i] = value;
+              onChange({ ...move, delta });
+            }}
+          />{" "}
+          mm
+        </label>
+      ))}
+      {error && <div role="status">{error}</div>}
+      <div className="body-actions">
+        <button type="button" className="grid-option" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="grid-option" disabled={!valid}>
+          Apply
+        </button>
+      </div>
+    </form>
+  );
+}

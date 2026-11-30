@@ -49,8 +49,9 @@ exists at that step*. So:
   pixel offset (see [Chip anatomy](#chip-anatomy)).
 - **Double-click a chip to rename it**, exactly like a step name. Sketches and
   planes rename the same way.
-- **Selecting a body highlights it in 3D** (a quiet highlighter wash on the solid,
-  not just the chip) and opens its popover (visibility, appearance, isolate).
+- **Selecting a body chip** washes that solid at the current history position and opens an anchored popover. Rename updates every chip for the same body. The adjacent eye saves visibility. Isolate temporarily shows just that body. End isolation restores each eye’s saved state.
+- **Appearance** opens at the creating chip. Material, colour and finish preview on the solid. Apply saves the look as one undoable edit. Cancel or Escape restores the saved appearance. The body keeps its look through downstream operations and file round trips.
+- **Move** previews exact world X, Y and Z distances in millimetres. Apply inserts a history step at the cursor, or appends one when the full model is visible. Selecting that step opens the same editor. The step references the moved body with `→`.
 - **A consumed body strikes through**, but only its **name** — the `−` and the
   type dot stay legible. It is visual only, not selectable.
 - **Identity breaks visibly.** If an edit merges two bodies, a downstream step

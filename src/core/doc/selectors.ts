@@ -33,6 +33,7 @@ import {
   type FaceProjection,
   type Feature,
   type FilletFeature,
+  type MoveBodyFeature,
   type OffsetFaceFeature,
   type PlaneRef,
   type RevolveAxis,
@@ -293,6 +294,11 @@ function insertFeature(
   }
   features.splice(Math.max(0, Math.min(features.length, index)), 0, feature);
   return insertIntoGroup(doc, features, index);
+}
+
+export function placeMoveBody(doc: Doc, feature: MoveBodyFeature, afterId: string | null): Doc {
+  if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
+  return insertFeature(doc, feature, afterId, [feature.targetBodyId]);
 }
 
 function planeRefDependencies(ref: PlaneRef): string[] {
@@ -731,6 +737,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
             ...edgeSourceIds(p.edge ? [p.edge] : []),
           ]),
         ];
+        break;
+      case "move":
+        sources = [feature.targetBodyId];
         break;
       case "extrude":
       case "revolve":

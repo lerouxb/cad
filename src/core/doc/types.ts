@@ -1,9 +1,9 @@
 import type { Sketch } from "../sketch/types";
-import type { PlaneFrame, Vec2 } from "../types";
+import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 21;
+export const CURRENT_SCHEMA_VERSION = 22;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -70,6 +70,12 @@ export interface FaceProjection {
   stale?: boolean;
 }
 
+export interface BodyAppearance {
+  color: string;
+  material: "plastic" | "metal" | "wood";
+  finish: "matte" | "satin" | "gloss";
+}
+
 export type ExtrudeOperation = "new" | "join" | "cut" | "intersect";
 
 /** A revolve is a profile swept around an in-plane sketch axis. */
@@ -80,6 +86,8 @@ export type RevolveAxis =
 export interface RevolveFeature {
   /** Visibility of the body created by a new-body operation. */
   bodyHidden?: boolean;
+  bodyName?: string;
+  appearance?: BodyAppearance;
   targetBodyId?: string;
   id: string;
   type: "revolve";
@@ -97,6 +105,8 @@ export interface RevolveFeature {
 export interface ExtrudeFeature {
   /** Visibility of the body created by a new-body operation. */
   bodyHidden?: boolean;
+  bodyName?: string;
+  appearance?: BodyAppearance;
   targetBodyId?: string;
   id: string;
   type: "extrude";
@@ -167,7 +177,18 @@ export interface OffsetFaceFeature {
   suppressed?: boolean;
 }
 
+export interface MoveBodyFeature {
+  id: string;
+  type: "move";
+  name: string;
+  targetBodyId: string;
+  /** Translation along the world X, Y and Z axes, in millimetres. */
+  delta: Vec3;
+  suppressed?: boolean;
+}
+
 export type Feature =
+  | MoveBodyFeature
   | SketchFeature
   | ExtrudeFeature
   | RevolveFeature

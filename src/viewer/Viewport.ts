@@ -1,3 +1,4 @@
+import type { BodyAppearance } from "../core/doc/types";
 import * as THREE from "three";
 import { defaultGuides, makeGuides, orbitRotation, worldZ, type CubeFace, type OrbitMode, type Projection, type ViewGuides } from "./navigation";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -264,6 +265,8 @@ export class Viewport {
   private readonly canvas: HTMLCanvasElement;
 
   private mesh: BodyMesh | null = null;
+  private bodyAppearances: ReadonlyMap<string, BodyAppearance> = new Map();
+  private highlightedBody: string | null = null;
   private solid: THREE.Mesh | null = null;
   private edges: THREE.LineSegments | null = null;
   private showBodyEdges = true;
@@ -417,6 +420,7 @@ export class Viewport {
 
   setBodyVisible(visible: boolean): void {
     this.canvas.dataset.bodyVisible = String(visible);
+    if (!visible) this.canvas.dataset.visibleBodies = "[]";
     for (const layer of [this.body, this.featureGroup, this.edgeSelectionGroup, this.faceSelectionGroup,
       this.ghostGroup, this.offsetHintGroup, this.diffGroup]) layer.visible = visible;
     if (!visible) {
@@ -867,6 +871,7 @@ export class Viewport {
   setMesh(mesh: BodyMesh): void {
     this.clearBody();
     this.mesh = mesh;
+    this.canvas.dataset.visibleBodies = JSON.stringify(mesh.bodyRanges?.map(body => body.id) ?? []);
     this.edgeUnit = edgeUnitForMesh(mesh);
 
     const geometry = new THREE.BufferGeometry();
@@ -876,7 +881,7 @@ export class Viewport {
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
-    const material = new THREE.MeshStandardMaterial({
+    const makeMaterial = () => new THREE.MeshStandardMaterial({
       color: this.bodyColor(),
       metalness: 0,
       roughness: 0.94,
@@ -884,6 +889,10 @@ export class Viewport {
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     });
+    const material = mesh.bodyRanges?.map((range, i) => {
+      geometry.addGroup(range.start, range.count, i);
+      return makeMaterial();
+    }) ?? makeMaterial();
     const solid = new THREE.Mesh(geometry, material);
     solid.name = "body";
     this.body.add(solid);
@@ -904,6 +913,7 @@ export class Viewport {
     edges.visible = this.showBodyEdges;
     this.body.add(edges);
     this.edges = edges;
+    this.applyBodyTheme();
 
     this.rebuildFeatureHighlight();
     this.rebuildEdgeSelection();
@@ -1054,8 +1064,10 @@ export class Viewport {
   }
 
   /** Highlight every face the given history feature introduced. */
-  setFeatureHighlight(featureId: string | null): void {
-    if (this.featureHighlightId === featureId) return;
+  setFeatureHighlight(featureId: string | null, bodyId: string | null = null): void {
+    if (this.featureHighlightId === featureId && this.highlightedBody === bodyId) return;
+    this.highlightedBody = bodyId;
+    this.canvas.dataset.selectedBody = bodyId ?? "";
     this.featureHighlightId = featureId;
     this.rebuildFeatureHighlight();
   }
@@ -1063,7 +1075,7 @@ export class Viewport {
   private rebuildFeatureHighlight(): void {
     this.clearGroup(this.featureGroup);
     const id = this.featureHighlightId;
-    if (!id || !this.mesh) {
+    if ((!id && !this.highlightedBody) || !this.mesh) {
       this.canvas.dataset.featureHighlight = "";
       this.canvas.dataset.featureFaces = "0";
       this.canvas.dataset.featureTriangles = "0";
@@ -1073,10 +1085,14 @@ export class Viewport {
     const mesh = this.mesh;
     let faces = 0;
     let triangles = 0;
+    const range = mesh.bodyRanges?.find(body => body.id === this.highlightedBody);
     for (const face of mesh.faceGroups) {
       // Face roles travel with the feature that introduced them, so a join or
       // cut highlights only the geometry it added, not the whole body.
-      if (face.ref?.source !== id || face.count <= 0) continue;
+      const selected = this.highlightedBody
+        ? range && face.start >= range.start && face.start < range.start + range.count
+        : face.ref?.source === id;
+      if (!selected || face.count <= 0) continue;
       faces += 1;
       triangles += face.count / 3;
       const geometry = new THREE.BufferGeometry();
@@ -1109,7 +1125,7 @@ export class Viewport {
       overlay.raycast = () => {};
       this.featureGroup.add(overlay);
     }
-    this.canvas.dataset.featureHighlight = id;
+    this.canvas.dataset.featureHighlight = id ?? "";
     this.canvas.dataset.featureFaces = String(faces);
     this.canvas.dataset.featureTriangles = String(triangles);
     this.dirty = true;
@@ -2583,12 +2599,23 @@ export class Viewport {
     }
   }
 
+  setBodyAppearances(appearances: ReadonlyMap<string, BodyAppearance>): void {
+    this.bodyAppearances = appearances;
+    this.applyBodyTheme();
+    this.dirty = true;
+  }
+
   private applyBodyTheme(): void {
     for (const child of this.body.children) {
       if (child instanceof THREE.Mesh) {
-        const material = child.material;
-        if (material instanceof THREE.MeshStandardMaterial) {
-          material.color.setHex(this.bodyColor());
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        for (const [i, material] of materials.entries()) {
+          if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+          const range = this.mesh?.bodyRanges?.[i];
+          const look = range && this.bodyAppearances.get(range.id);
+          material.color.set(look?.color ?? this.bodyColor());
+          material.roughness = look?.finish === "gloss" ? 0.22 : look?.finish === "satin" ? 0.53 : 0.94;
+          material.metalness = look?.material === "metal" ? 0.55 : 0;
           material.transparent = this.dimmed;
           material.opacity = this.dimmed ? 0.32 : 1;
           material.depthWrite = !this.dimmed;

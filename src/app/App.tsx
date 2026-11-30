@@ -1,6 +1,7 @@
 import { createsBody } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
+import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
 import { ModelNavigation } from "./ModelNavigation";
 import {
   useCallback,
@@ -63,6 +64,7 @@ import {
   addChamferFeature,
   addDatumPlaneFeature,
   addExtrudeFeature,
+  placeMoveBody,
   addFilletFeature,
   addOffsetFaceFeature,
   addSketchFeature,
@@ -109,6 +111,8 @@ import {
   type ExtrudeFeature,
   type Feature,
   type OffsetFaceFeature,
+  type MoveBodyFeature,
+  type BodyAppearance,
   type PlaneRef,
   type RevolveAxis,
   type RevolveFeature,
@@ -317,6 +321,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
     return { op: "+", kind: "plane", name: feature.name };
   }
   if (
+    feature.type === "move" ||
     isEdgeBlendFeature(feature) ||
     isShellFeature(feature) ||
     isOffsetFaceFeature(feature)
@@ -945,11 +950,13 @@ export function App() {
   const [solverError, setSolverError] = useState<string | null>(null);
   const [renderedBodies, setRenderedBodies] = useState<RenderedBody[]>([]);
   const mesh = useMemo(() => meshForBodies(renderedBodies), [renderedBodies]);
+  const [isolatedBody, setIsolatedBody] = useState<string | null>(null);
   const visibleMesh = useMemo(() => {
     const hiddenIds = new Set(doc.features.filter(createsBody).filter(f => f.bodyHidden).map(f => f.id));
-    const visible = renderedBodies.filter(body => !hiddenIds.has(body.id));
+    const isolate = renderedBodies.some(body => body.id === isolatedBody);
+    const visible = renderedBodies.filter(body => isolate ? body.id === isolatedBody : !hiddenIds.has(body.id));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody]);
   const [roundTripMs, setRoundTripMs] = useState<number | null>(null);
   const [kernelState, setKernelState] = useState<LoadState>("loading");
   const [kernelError, setKernelError] = useState<string | null>(null);
@@ -1006,7 +1013,9 @@ export function App() {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "insert" | "actions" | "delete" | "group";
+    kind: "insert" | "actions" | "delete" | "group" | "body" | "move" | "appearance";
+    appearance?: BodyAppearance;
+    move?: MoveBodyFeature;
     trigger: HTMLButtonElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -1136,7 +1145,13 @@ export function App() {
   );
   // A new extrude appends to the document. A revolve inserts at its anchor.
   // Evaluate the same ordered prefix that editing the applied step will show.
+  const moveDraft = timelineMenu?.kind === "move" ? timelineMenu.move : undefined;
   const previewDoc = useMemo(() => {
+    if (moveDraft) {
+      const part = placeMoveBody(buildDoc, moveDraft, activeFeatureId);
+      const end = part.features.findIndex(feature => feature.id === moveDraft.id) + 1;
+      return { ...part, features: part.features.slice(0, end) };
+    }
     if (extrudeDraft) {
       return extrudeDraft.regions.length
         ? insertDraftExtrude(doc, extrudeDraft)?.doc ?? doc
@@ -1150,9 +1165,9 @@ export function App() {
       }
     }
     return buildDoc;
-  }, [doc, buildDoc, extrudeDraft, revolveDraft]);
+  }, [doc, buildDoc, extrudeDraft, revolveDraft, moveDraft, activeFeatureId]);
   const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
-  const previewFeatureId = transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
+  const previewFeatureId = moveDraft?.id ?? transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
   // features leave keys behind that no longer belong to this history; only
   // refs that still exist may affect diagnostics and cache keys.
@@ -1822,20 +1837,20 @@ export function App() {
     if (!rebuild) return null;
     for (let index = rebuild.features.length - 1; index >= 0; index -= 1) {
       const feature = rebuild.features[index]!;
-      if (feature.featureId === transientId || feature.status !== "ok" || !feature.output) continue;
+      if (feature.featureId === moveDraft?.id || feature.featureId === transientId || feature.status !== "ok" || !feature.output) continue;
       if (
         feature.output.kind === "extrude" ||
         feature.output.kind === "revolve" ||
         feature.output.kind === "fillet" ||
         feature.output.kind === "chamfer" ||
         feature.output.kind === "shell" ||
-        feature.output.kind === "offsetFace"
+        feature.output.kind === "offsetFace" || feature.output.kind === "move"
       ) {
         return feature.cacheKey;
       }
     }
     return null;
-  }, [rebuild, transientId]);
+  }, [rebuild, transientId, moveDraft]);
 
   /**
    * The model-stage empty state. It is only meaningful when the model stage is
@@ -2029,7 +2044,7 @@ export function App() {
         continue;
       }
       let source = featureStates.get(step.id)?.worker?.bodyId;
-      if (!source && (step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
+      if (!source && (step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
       // Paused and suppressed refinements have no current worker status. Their
       // face references still identify which earlier body owns the chip.
       if (!source && ("edges" in step || "faces" in step)) {
@@ -2056,6 +2071,7 @@ export function App() {
   const targetRequired = formSolid?.operation !== "new" && (targetLost || (targetBodies.length > 1 && !targetId));
 
   const toggleBodyVisibility = (owner: ExtrudeFeature | RevolveFeature): void => {
+    setIsolatedBody(null);
     const current = getState();
     const next = updateFeature(current.doc, owner.id, f => ({ ...f, bodyHidden: !owner.bodyHidden }));
     commit({ ...current, doc: next });
@@ -3891,7 +3907,14 @@ export function App() {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
-    if (feature.type === "extrude") {
+    if (feature.type === "move") {
+      const trigger = timelineTrackRef.current?.querySelector<HTMLButtonElement>(
+        `[data-feature-id="${CSS.escape(feature.id)}"] [data-testid="step-menu-trigger"]`);
+      if (trigger) {
+        trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+        setTimelineMenu({kind:"move", anchorId:feature.id, atStart:false, trigger, move:feature});
+      }
+    } else if (feature.type === "extrude") {
       openExtrudeEditor(feature, "model");
     } else if (isEdgeBlendFeature(feature)) {
       openBlendEditor(feature);
@@ -4097,6 +4120,10 @@ export function App() {
     setHistoryNotice,
   );
   const menuFeature = doc.features.find((feature) => feature.id === timelineMenu?.anchorId);
+  const menuBody = timelineMenu?.anchorId ? bodyOwners.get(timelineMenu.anchorId) : undefined;
+  const selectedBodyId = timelineMenu?.kind === "body" ? menuBody?.id ?? null : null;
+  const movePreviewKey = moveDraft && solidFeatures.find(f => f.featureId === moveDraft.id)?.cacheKey;
+  const movePreviewReady = Boolean(movePreviewKey && workerStatuses.some(s => s.drawingKey === movePreviewKey && s.status === "ok"));
   const removedSteps = useMemo(() => {
     if (timelineMenu?.kind !== "delete" || !timelineMenu.anchorId) return [];
     const { removedIds } = deleteFeature(doc, timelineMenu.anchorId);
@@ -5760,9 +5787,21 @@ export function App() {
     activeFeature,
   ]);
 
+  const appearanceOwner = timelineMenu?.kind === "appearance" ? menuBody?.id : undefined;
   useEffect(() => {
-    viewportRef.current?.setFeatureHighlight(featureHighlightId);
-  }, [featureHighlightId]);
+    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner ? null : featureHighlightId, selectedBodyId);
+  }, [featureHighlightId, selectedBodyId, appearanceOwner]);
+
+  const previewAppearance = timelineMenu?.appearance;
+  useEffect(() => {
+    const looks = new Map<string, BodyAppearance>();
+    for (const feature of doc.features) {
+      if (!createsBody(feature)) continue;
+      const look = feature.id === appearanceOwner ? previewAppearance : feature.appearance;
+      if (look) looks.set(feature.id, look);
+    }
+    viewportRef.current?.setBodyAppearances(looks);
+  }, [doc.features, appearanceOwner, previewAppearance, navigationViewport]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -6456,6 +6495,8 @@ export function App() {
 
   /** Development reset: keep the file identity, remove every history step. */
   const clearDocument = (): void => {
+    setIsolatedBody(null);
+    setTimelineMenu(null);
     setCollapsedGroups(new Set());
     endMeasure();
     const current = getState();
@@ -6503,6 +6544,8 @@ export function App() {
   );
 
   const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
+    setIsolatedBody(null);
+    setTimelineMenu(null);
     setCollapsedGroups(new Set());
     endMeasure();
     setExampleMenuOpen(false);
@@ -6562,6 +6605,8 @@ export function App() {
   };
 
   const openDocument = (next: Doc): void => {
+    setIsolatedBody(null);
+    setTimelineMenu(null);
     setCollapsedGroups(new Set());
     endMeasure();
     rebuildCache.clear();
@@ -6824,6 +6869,11 @@ export function App() {
         if (viewOptionsOpen && mode === "model") {
           setViewOptionsOpen(false);
           document.getElementById("view-options-trigger")?.focus();
+          return;
+        }
+        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "move")) {
+          event.preventDefault();
+          closeTimelineMenu();
           return;
         }
         if (textField || event.defaultPrevented) return;
@@ -7369,7 +7419,7 @@ export function App() {
           )}
           {targetBodies.map((step) => (
             <option key={step.id} value={step.id}>
-              {step.name}
+              {step.bodyName ?? step.name}
             </option>
           ))}
         </select>
@@ -7920,6 +7970,7 @@ export function App() {
             {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen} setOptionsOpen={setViewOptionsOpen} />}
 
             <div className="model-tools">
+              {isolatedBody && <button className="grid-option" onClick={() => setIsolatedBody(null)}>End isolation</button>}
               <div className="tool-line" role="toolbar" aria-label="Model tools">
                 <span className="tool-kicker">tools</span>
                 <ToolButton
@@ -9091,7 +9142,7 @@ export function App() {
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
               const kind = feature.type === "datum" ? "plane" : feature.type;
-              const meta = isSketchFeature(feature)
+              const meta = feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9134,6 +9185,10 @@ export function App() {
               const eyeOwner = feature.type === "sketch" || feature.type === "datum" ? feature : bodyOwner;
               const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
                 ? eyeOwner.hidden : bodyOwner?.bodyHidden;
+              const bodyLabel = bodyOwner?.bodyName ?? (bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name);
+              const chipContents = <><span className="body-op">{output.op}</span>
+                <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
+                <span className="body-name">{bodyLabel}</span></>;
               const eyeLabel = `${outputHidden ? "Show" : "Hide"} ${output.kind}`;
               const activeActions = feature.id === activeFeatureId && !extrudeDraft && !revolveDraft;
               return (
@@ -9189,7 +9244,7 @@ export function App() {
                       title={`Actions for ${feature.name}`}
                       aria-haspopup="dialog"
                       aria-expanded={
-                        timelineMenu?.anchorId === feature.id && timelineMenu.kind !== "insert"
+                        timelineMenu?.anchorId === feature.id && (timelineMenu.kind === "actions" || timelineMenu.kind === "delete")
                       }
                       data-testid="step-menu-trigger"
                       onClick={(event) => {
@@ -9274,7 +9329,7 @@ export function App() {
                         data-body-id={bodyOwner?.id}
                         data-output-op={output.op}
                         data-output-kind={output.kind}
-                        title={output.kind === "body" ? "body" : "Double-click to rename"}
+                        title={bodyOwner ? bodyLabel : "Double-click to rename"}
                         onDoubleClick={
                           output.kind === "body"
                             ? undefined
@@ -9284,11 +9339,35 @@ export function App() {
                               }
                         }
                       >
-                        <span className="chip-label" title={output.name}>
-                          <span className="body-op">{output.op}</span>
-                          <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
-                          <span className="body-name">{bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name}</span>
-                        </span>
+                        {bodyOwner ? <button type="button" className="chip-label body-trigger"
+                          aria-label={`Body controls for ${bodyLabel}`} aria-haspopup="dialog"
+                          aria-pressed={selectedBodyId === bodyOwner.id}
+                          aria-expanded={timelineMenu?.anchorId === feature.id &&
+                            (timelineMenu.kind === "body" || timelineMenu.kind === "appearance" || timelineMenu.kind === "move")}
+                          onClick={event => {
+                            event.stopPropagation();
+                            const trigger = event.currentTarget;
+                            if (event.detail > 1) return;
+                            if (timelineMenu?.trigger === trigger) { closeTimelineMenu(); return; }
+                            cancelOpenOperationRef.current();
+                            endMeasure();
+                            setBodyPick(null);
+                            setEdgeSelection([]);
+                            setFaceSelection([]);
+                            viewportRef.current?.clearPick();
+                            setMode("model");
+                            setTimelineMenu({kind:"body", anchorId:feature.id, trigger, atStart:false});
+                          }}
+                          onDoubleClick={event => {
+                            event.stopPropagation();
+                            setTimelineMenu({ kind: "body", anchorId: feature.id, trigger: event.currentTarget, atStart: false });
+                            requestAnimationFrame(() => {
+                              const input = document.querySelector<HTMLInputElement>('[aria-label="Body name"]');
+                              input?.focus();
+                              input?.select();
+                            });
+                          }}>{chipContents}</button> :
+                          <span className="chip-label" title={output.name}>{chipContents}</span>}
                         {eyeOwner ? (
                           <button
                             className={`chip-eye${outputHidden ? " is-hidden" : ""}`}
@@ -9323,10 +9402,71 @@ export function App() {
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
+                  : timelineMenu.kind === "appearance" ? "Body appearance"
+                  : timelineMenu.kind === "move" ? "Move body"
+                  : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
               }
             >
-              {timelineMenu.kind === "group" ? (
+              {timelineMenu.kind === "body" && menuBody ? (
+                <BodyControls
+                  owner={menuBody}
+                  creatorChip={menuFeature?.id === menuBody.id}
+                  isolated={isolatedBody === menuBody.id}
+                  canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
+                    && buildDoc.features.some(feature => feature.id === menuBody.id)}
+                  onAppearance={() => setTimelineMenu({
+                    ...timelineMenu, kind: "appearance", appearance: menuBody.appearance,
+                  })}
+                  onRename={bodyName => {
+                    const current = getState();
+                    commit({ ...current, doc: updateFeature(current.doc, menuBody.id, f => ({ ...f, bodyName })) });
+                  }}
+                  onIsolate={() => {
+                    setIsolatedBody(isolatedBody === menuBody.id ? null : menuBody.id);
+                    closeTimelineMenu();
+                  }}
+                  onMove={() => setTimelineMenu({
+                    ...timelineMenu,
+                    kind: "move",
+                    move: {
+                      id: newId("feat"), type: "move", name: `Move ${menuBody.bodyName ?? menuBody.name}`,
+                      targetBodyId: menuBody.id, delta: [0, 0, 0],
+                    },
+                  })}
+                />
+              ) : timelineMenu.kind === "appearance" && menuBody ? (
+                <AppearanceControls
+                  name={menuBody.bodyName ?? menuBody.name}
+                  value={timelineMenu.appearance}
+                  onPreview={appearance => setTimelineMenu({ ...timelineMenu, appearance })}
+                  onCancel={closeTimelineMenu}
+                  onApply={() => {
+                    const current = getState();
+                    const doc = updateFeature(current.doc, menuBody.id, feature => ({
+                      ...feature, appearance: timelineMenu.appearance,
+                    }));
+                    commit({ ...current, doc });
+                    closeTimelineMenu();
+                  }}
+                />
+              ) : moveDraft ? (
+                <MoveBodyControls
+                  key={moveDraft.id}
+                  name={menuBody?.bodyName ?? menuBody?.name ?? "body"}
+                  move={moveDraft}
+                  ready={movePreviewReady}
+                  error={workerStatuses.find(status => status.featureId === moveDraft.id)?.message}
+                  onChange={move => setTimelineMenu({ ...timelineMenu, move })}
+                  onCancel={closeTimelineMenu}
+                  onApply={() => {
+                    const current = getState();
+                    commit({ ...current, doc: placeMoveBody(current.doc, moveDraft, activeFeatureId) });
+                    setTimelineMenu(null);
+                    setActiveFeatureId(moveDraft.id);
+                  }}
+                />
+              ) : timelineMenu.kind === "group" ? (
                 <form key={timelineMenu.anchorId} onSubmit={event => {
                   event.preventDefault();
                   const name = new FormData(event.currentTarget).get("name");

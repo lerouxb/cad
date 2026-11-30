@@ -254,6 +254,9 @@ Notes:
 | ID | State | Enter | Escape | Stage background | Timeline | Delete |
 | --- | --- | --- | --- | --- | --- | --- |
 | M0 | Idle · `select` · nothing picked | — | clear history cursor → full document (no-op if none) | — | `nav` | — D10 |
+| MB1 | Body chip | activate focused action or submit name | close and return focus to chip | close | close and navigate | edit name in its field |
+| MB2 | Body appearance | submit Apply or activate focused control | discard preview | discard preview | discard preview and navigate | edit field |
+| MB3 | Move body | submit a valid translation or activate focused control | discard preview | discard preview | discard preview and navigate | edit field |
 | M1 | Single pick (body / datum / edge readout) | — | `clear` | `clear` | `nav` · `clear` | — |
 | M2 | Edge set (`body-selection-popover`) | — | `clear` edges, close | `clear` (empty click) | `nav` · `clear` | — |
 | M3 | Face set (`face-selection-popover`) | — | `clear` faces, close | `clear` | `nav` · `clear` | — |

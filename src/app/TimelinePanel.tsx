@@ -44,7 +44,9 @@ export function TimelinePanel({
     };
   }, [anchor]);
   useLayoutEffect(() => {
-    ref.current?.querySelector("button")?.focus({ preventScroll: true });
+    const control = ref.current?.querySelector<HTMLElement>("[data-initial-focus]")
+      ?? ref.current?.querySelector("button");
+    control?.focus({ preventScroll: true });
   }, [focusKey, anchor]);
   return (
     <div ref={ref} className="insert-menu" role="dialog" aria-label={label} data-insert-menu="">

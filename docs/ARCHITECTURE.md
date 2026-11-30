@@ -13,7 +13,7 @@ A Fusion-like parametric modeler in the browser:
 ### Non-goals for v1
 
 Assemblies, drawings, sheet metal, surfacing/NURBS patch modeling, CAM, simulation,
-collaboration, mobile, curved-face sketches, multi-body documents, expressions/parameters
+collaboration, mobile, curved-face sketches, expressions/parameters
 (coming in M7, but the model is designed for it).
 
 Also deferred or unsupported (see `docs/PLAN.md` M9 for the split between `slvs` gaps and
@@ -497,7 +497,11 @@ symmetric). The sketch is no longer React component state.
 Input: `Doc`. Output: the final solid, its tessellation, and per-feature status.
 
 Current split: the main thread evaluates sketches and produces ordered `KernelFeature`s;
-the worker builds a single body with a prefix-solid cache, booleans and fillets.
+the worker keeps a map of bodies at each cached prefix. New body creates an entry
+keyed by its creator ID. A refinement or translation replaces just its target entry.
+Translation carries upstream face roles through the kernel transform. Measurement and
+export use the whole prefix. The viewer receives a mesh per body and groups the visible
+triangles by body ID for picking and appearance. Isolation filters the visible meshes.
 
 ```
 main thread: features in order
@@ -507,13 +511,13 @@ main thread: features in order
   ├─ cache output keyed by hash(feature, upstream key)
   └─ record { featureId, status, output, diagnostics }
        ↓ successful solid features only, in history order
-worker: KernelFeature[]  (extrude | fillet | chamfer, discriminated)
-  ├─ prefix cache: cacheKey -> Solid (operations already applied through this feature)
+worker: KernelFeature[] in document order
+  ├─ prefix cache: cacheKey -> body map and changed body
   ├─ cache hit: reuse the solid and its face origins
   ├─ cache miss extrude: build tool -> fuse/cut -> cache the result
   ├─ cache miss blend: resolve EdgeRefs on the prefix -> fillet/chamferWithEvolution
   │                      -> re-derive roles geometrically -> cache the result
-  └─ mesh the last good base -> BodyMesh + per-feature statuses
+  └─ mesh each surviving body -> RenderedBody[] + per-feature statuses
 ```
 
 A failed fillet/chamfer is skipped exactly like a failed boolean: later features use the last good
@@ -841,8 +845,7 @@ in the feature tree with a clickable "why".
 
 ## 15. Future (explicitly deferred)
 
-Parameters/expressions UI (M7), patterns/mirror/sweep/loft (M6), multi-body and
-components, assemblies, drawings, STEP import, curved-face sketches, direct editing.
+Parameters/expressions UI (M7), patterns/mirror/sweep/loft (M6), components, assemblies, drawings, STEP import, curved-face sketches, direct editing.
 
 ### Scripted features and AI access (M8.5, ADR-0005)
 

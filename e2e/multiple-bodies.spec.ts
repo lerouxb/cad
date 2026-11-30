@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createExampleDocumentById } from "../src/core/doc/examples";
 import {
   expect,
   loadExample,
@@ -144,3 +145,195 @@ for (const kind of ["extrude", "revolve"] as const) {
     ).toBe(3);
   });
 }
+
+test("body chips name and isolate the output independently of its step and saved eyes", async ({
+  app: page,
+}) => {
+  await loadExample(page, "listening-room");
+  const shell = page
+    .getByRole("button", { name: "Body controls for Room shell", exact: true })
+    .first();
+  const lamp = page.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
+  const consoleStep = page.locator(".timeline-item").filter({
+    has: page.getByRole("button", { name: "Body controls for Console table", exact: true }),
+  });
+  await consoleStep.getByTestId("toggle-body-visibility").click();
+  await lamp.click();
+  const panel = page.getByRole("dialog", { name: "Body controls for Reading lamp", exact: true });
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute(
+    "data-feature-faces",
+    /^[1-9]/,
+  );
+  await panel.getByLabel("Body name").fill("Floor lamp");
+  await panel.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.locator(".step-name").filter({ hasText: "Reading lamp" })).toBeVisible();
+  await page.getByRole("button", { name: "Isolate", exact: true }).click();
+  const canvas = page.locator("canvas.viewport-canvas");
+  const lampId = await page
+    .getByRole("button", { name: "Body controls for Floor lamp", exact: true })
+    .locator("..")
+    .getAttribute("data-body-id");
+  await expect(canvas).toHaveAttribute("data-visible-bodies", JSON.stringify([lampId]));
+  await page.getByRole("button", { name: "End isolation", exact: true }).click();
+  const shellId = await shell.locator("..").getAttribute("data-body-id");
+  await expect
+    .poll(async () => JSON.parse((await canvas.getAttribute("data-visible-bodies")) ?? "[]"))
+    .toContain(shellId);
+  await expect(consoleStep.getByTestId("toggle-body-visibility")).toHaveAccessibleName("Show body");
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+});
+
+test("body colour and finish survive a downstream cut, rollback and reopening", async ({
+  app: page,
+}) => {
+  const creator = page.getByTestId("timeline-extrude");
+  const controls = creator.getByRole("button", {
+    name: "Body controls for Locating plate",
+    exact: true,
+  });
+  await fitView(page);
+  const sample = async (world: [number, number, number]) => {
+    const { x, y } = await modelScreenPoint(page, world);
+    return page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 4, height: 4 } });
+  };
+  const corner: [number, number, number] = [18, 8, 12];
+  const top: [number, number, number] = [0, 0, 17];
+  const original = await sample(corner);
+  const originalPin = await sample(top);
+  await controls.click();
+  await page.getByRole("button", { name: "Appearance…", exact: true }).click();
+  await page.getByLabel("Body material").selectOption("metal");
+  await page.getByLabel("Body colour").fill("#89604a");
+  await page.getByLabel("Body finish").selectOption("gloss");
+  await page
+    .getByRole("dialog", { name: "Body appearance" })
+    .getByRole("button", { name: "Apply" })
+    .click();
+  await expect.poll(async () => (await sample(corner)).equals(original)).toBe(false);
+  expect(await sample(top)).toEqual(originalPin);
+  const painted = await sample(corner);
+  await controls.click();
+  await page.getByRole("button", { name: "Appearance…", exact: true }).click();
+  await page.getByLabel("Body colour").fill("#ff0055");
+  await page.keyboard.press("Escape");
+  expect(await sample(corner)).toEqual(painted);
+  await creator.locator(".step-drawing").click();
+  await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+  await expect.poll(() => volume(page)).toBeCloseTo(plate + pin - plateRecess, 1);
+  await page.getByTestId("file-menu").click();
+  const downloading = page.waitForEvent("download");
+  await page.getByTestId("download-doc").click();
+  const file = await (await downloading).path();
+  if (!file) throw new Error("Missing .cad download");
+  const json = readFileSync(file);
+  const part = JSON.parse(json.toString());
+  expect(part.features.filter((f: { appearance?: unknown }) => f.appearance)).toHaveLength(1);
+  await loadExample(page);
+  await page
+    .getByTestId("file-open-input")
+    .setInputFiles({ name: "Plate.cad", mimeType: "application/json", buffer: json });
+  await controls.click();
+  await page.getByRole("button", { name: "Appearance…", exact: true }).click();
+  await expect(page.getByLabel("Body colour")).toHaveValue("#89604a");
+  await expect(page.getByLabel("Body finish")).toHaveValue("gloss");
+});
+
+test("translate the console in an exact preview and re-edit or cancel its history step", async ({
+  app: page,
+}) => {
+  await loadExample(page, "listening-room");
+  const stats = page.getByTestId("mesh-stats");
+  await expect(page.getByTestId("body-health")).toContainText("4 bodies");
+  const baseVolume = await volume(page);
+  const bounds = async () => (await stats.getAttribute("data-bbox"))!.split(",").map(Number);
+  const before = await bounds();
+  const trigger = page.getByRole("button", {
+    name: "Body controls for Console table",
+    exact: true,
+  });
+  await trigger.click();
+  await page.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move body" });
+  await move.getByLabel("Move X").fill("55");
+  await expect.poll(async () => (await bounds())[3]!).toBeCloseTo(98, 1);
+  await expect(page.locator('[data-feature-type="move"]')).toHaveCount(0);
+  await move.getByRole("button", { name: "Apply" }).click();
+  const step = page.locator('[data-feature-type="move"]');
+  await expect(step).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).toBeCloseTo(baseVolume, 1);
+  expect((await bounds()).slice(0, 3)).toEqual(before.slice(0, 3));
+  await step.locator(".step-drawing").click();
+  await move.getByLabel("Move X").fill("75");
+  await expect.poll(async () => (await bounds())[3]!).toBeCloseTo(118, 1);
+  await move.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(async () => (await bounds())[3]!).toBeCloseTo(98, 1);
+  await page.getByTestId("undo").click();
+  await expect(step).toHaveCount(0);
+  await expect.poll(bounds).toEqual(before);
+});
+
+test("a saved translation preserves body identity and exact face measurements", async ({
+  app: page,
+}) => {
+  const pinStep = page.locator('[data-feature-type="revolve"]');
+  const pinId = await pinStep.getAttribute("data-feature-id");
+  await pinStep.getByRole("button", { name: "Body controls for Loose pin", exact: true }).click();
+  await page.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move body" });
+  await move.getByLabel("Move Z").fill("3.5");
+  await move.getByRole("button", { name: "Apply" }).click();
+  const step = page.locator('[data-feature-type="move"]');
+  await expect(step.locator(".body-chip")).toHaveAttribute("data-body-id", pinId!);
+  await page.getByTestId("file-menu").click();
+  const downloading = page.waitForEvent("download");
+  await page.getByTestId("download-doc").click();
+  const file = await (await downloading).path();
+  if (!file) throw new Error("Missing .cad download");
+  const data = readFileSync(file);
+  await loadExample(page);
+  await page
+    .getByTestId("file-open-input")
+    .setInputFiles({ name: "Moved pin.cad", mimeType: "application/json", buffer: data });
+  await expect(step).toHaveAttribute("data-status", "ok");
+  await step.locator(".step-drawing").click();
+  await expect(move.getByLabel("Move Z")).toHaveValue("3.5");
+  await move.getByLabel("Move Z").fill("7");
+  await move.getByRole("button", { name: "Apply" }).click();
+  await expect(step).toHaveCount(1);
+  await fitView(page);
+  await page.getByTestId("model-filter-faces").click();
+  await page.getByTestId("model-tool-measure").click();
+  const pinTop = await modelScreenPoint(page, [0, 0, 24]);
+  const plateTop = await modelScreenPoint(page, [18, 8, 12]);
+  await page.mouse.click(pinTop.x, pinTop.y);
+  await page.mouse.click(plateTop.x, plateTop.y);
+  await expect(page.getByTestId("measure-distance")).toHaveText("12 mm");
+});
+
+test("a move inserted before a fillet carries its four existing edge references", async ({
+  app: page,
+}) => {
+  await loadExample(page, "rounded-plate");
+  const fillet = page.locator('[data-feature-type="fillet"]');
+  await expect(fillet).toHaveAttribute("data-status", "ok");
+  const original = await volume(page);
+  const part = createExampleDocumentById("rounded-plate");
+  const creator = part.features.find((f) => f.type === "extrude" && f.operation === "new")!;
+  const index = part.features.findIndex((f) => f.type === "fillet");
+  part.features.splice(index, 0, {
+    id: "move-before-round",
+    name: "Raise plate",
+    type: "move",
+    targetBodyId: creator.id,
+    delta: [23, 7, 100],
+  });
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Raised rounded plate.cad",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(part)),
+  });
+  await expect(page.locator('[data-feature-type="move"]')).toHaveAttribute("data-status", "ok");
+  await expect(fillet).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).toBeCloseTo(original, 1);
+});

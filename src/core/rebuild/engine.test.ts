@@ -208,12 +208,16 @@ describe("ordered rebuild", () => {
     expect(recovered.features.at(-1)?.status).toBe("ok");
   });
 
-  it("reuses sketch and solid geometry when their visibility changes", () => {
+  it("reuses geometry when visibility, body name or appearance changes", () => {
     const { deps } = countingDeps();
     const doc = exampleDoc();
     const cache = new RebuildCache();
     rebuildDocument(doc, { cache }, deps);
-    const hidden = doc.features.map(f => f.type === "sketch" ? { ...f, hidden: true } : { ...f, bodyHidden: true });
+    const hidden = doc.features.map(f => {
+      if (f.type === "sketch") return { ...f, hidden: true };
+      if (f.type !== "extrude" && f.type !== "revolve") return f;
+      return { ...f, bodyHidden:true, bodyName:"Housing", appearance:{color:"#aa6644", material:"metal", finish:"satin"} as const };
+    });
     const result = rebuildDocument({ ...doc, features: hidden }, { cache }, deps);
     expect(result.features.every(f => f.cached)).toBe(true);
   });

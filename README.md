@@ -10,7 +10,7 @@ A browser-based parametric CAD app for constrained 2D sketches, exact 3D solids 
 
 ![Mitre bishop with the turned profile and crown cut in the timeline](docs/images/mitre-bishop.png)
 
-Open either part from the **Example** menu and click through its timeline to see how it was built. For a multi-body model, try **Listening room**. Hide the room shell with its timeline eye to see the settee, reading lamp and console table on their own. In **Locating plate and pin**, edit the final counterbore to see which body it cuts.
+Open either part from the **Example** menu and click through its timeline to see how it was built. For a multi-body model, try **Listening room**. Click the reading lamp’s body chip to isolate it, choose a finish, or rename it. Use the console table’s chip to move it by an exact distance along a world axis. The eye beside each chip controls visibility. In **Locating plate and pin**, edit the final counterbore to see which body it cuts.
 
 ## Run it
 

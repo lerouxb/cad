@@ -436,6 +436,11 @@ docs/
   `status` + diagnostics; App extracts the successful solid features and sends them to the
   worker. The cache is bounded and in-memory. `selectExtrudeRegions` is shared by App and
   the engine so the auto/largest material fallback cannot drift.
+- **Body controls and Move (v22).** Store `bodyName`, `bodyHidden` and `appearance` on
+  the creator. Exclude them from geometry cache keys. Isolate and appearance previews
+  are view state. A Move feature stores the creator’s ID and a world-space delta in
+  millimetres. Both draft and edit translate the B-rep in the worker and evolve face
+  roles so measurements, export and later features use the translated solid.
 - **The worker builds an ordered set of bodies.** Each New body extrude or revolve
   owns a body identified by its immutable feature ID. Schema v21 records
   `targetBodyId` on booleans. Migrations bind the sole earlier body in legacy files.

@@ -159,8 +159,8 @@ export function featureCacheKey(feature: Feature, upstreamKey: string): string {
 
 /** Presentation-only fields must not invalidate the geometry cache. */
 function cacheContent(feature: Feature): unknown {
-  if ((feature.type === "extrude" || feature.type === "revolve") && feature.bodyHidden !== undefined) {
-    const { bodyHidden: _hidden, ...geometry } = feature;
+  if (feature.type === "extrude" || feature.type === "revolve") {
+    const { bodyHidden: _hidden, bodyName: _name, appearance: _appearance, ...geometry } = feature;
     return geometry;
   }
   if ((feature.type !== "sketch" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
@@ -189,6 +189,9 @@ function evaluateFeature(
     }
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
+    }
+    if (feature.type === "move") {
+      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta}};
     }
     if (isExtrudeFeature(feature)) {
       return evaluateExtrude(feature, base, byId, deps);
@@ -768,7 +771,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace"]);
+const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1024,15 +1027,8 @@ function evaluateShell(
     };
   }
 
-  const hasBody = [...byId.values()].some(
-    (result) =>
-      result.status === "ok" &&
-      (result.output?.kind === "extrude" ||
-        result.output?.kind === "fillet" ||
-        result.output?.kind === "chamfer" ||
-        result.output?.kind === "shell" ||
-        result.output?.kind === "offsetFace"),
-  );
+  const hasBody = [...byId.values()].some(result =>
+    result.status === "ok" && result.output && solidKinds.has(result.output.kind));
   if (!hasBody) {
     return {
       ...base,
@@ -1078,13 +1074,7 @@ function evaluateShell(
         ],
       };
     }
-    if (
-      source.output?.kind !== "extrude" &&
-      source.output?.kind !== "fillet" &&
-      source.output?.kind !== "chamfer" &&
-      source.output?.kind !== "shell" &&
-      source.output?.kind !== "offsetFace"
-    ) {
+    if (!source.output || !solidKinds.has(source.output.kind)) {
       return {
         ...base,
         status: "error",
@@ -1116,6 +1106,9 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
+    if (feature.output.kind === "move") {
+      return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
+    }
     if (feature.output.kind === "extrude") {
       return [
         {
