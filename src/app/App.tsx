@@ -1014,7 +1014,7 @@ export function App() {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "appearance";
+    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
@@ -4182,6 +4182,9 @@ export function App() {
   );
   const menuFeature = doc.features.find((feature) => feature.id === timelineMenu?.anchorId);
   const menuBody = bodyOwners.get(timelineMenu?.bodyId ?? timelineMenu?.anchorId ?? "");
+  const repairCreator = timelineMenu?.kind === "repairBody" && timelineMenu.bodyId
+    ? findFeature(doc, bodyCreatorId(timelineMenu.bodyId)) : undefined;
+  const repairSketch = repairCreator && sketchForFeature(doc, repairCreator);
   const selectedBodyId = timelineMenu?.kind === "body" ? menuBody?.id ?? null : null;
   const bodyPreviewKey = bodyOperation && solidFeatures.find(f => f.featureId === bodyOperation.id)?.cacheKey;
   const bodyPreviewIndex = bodyOperation ? previewDoc.features.findIndex(f => f.id === bodyOperation.id) : -1;
@@ -9299,6 +9302,18 @@ export function App() {
                     ? "timeline-extrude"
                     : `feature-${feature.id}`;
               const output = featureTimelineOutput(feature);
+              const missingId = !paused && state?.worker?.missingBodyId;
+              const missingCreator = missingId ? findFeature(doc, bodyCreatorId(missingId)) : undefined;
+              const missingName = missingId && (bodyOwners.get(missingId)?.bodyName ??
+                (missingCreator && "outputProperties" in missingCreator ? missingCreator.outputProperties?.[missingId]?.bodyName : undefined) ??
+                bodyOwners.get(missingId)?.name ?? (missingCreator ? `Output of ${missingCreator.name}` : "Missing body"));
+              const repairChip = missingId && <button type="button" className="body-chip body-count lost-body"
+                aria-label={`Repair missing body: ${missingName}`} aria-haspopup="dialog"
+                onClick={event => {
+                  event.stopPropagation();
+                  if (timelineMenu?.trigger === event.currentTarget) { closeTimelineMenu(); return; }
+                  setTimelineMenu({ kind: "repairBody", bodyId: missingId, anchorId: feature.id, trigger: event.currentTarget, atStart: false });
+                }}>! {missingName}</button>;
               const renderOutput = (bodyOwner: ReturnType<typeof bodyOwners.get>, consumed = false) => {
                 const eyeOwner = feature.type === "sketch" || feature.type === "datum" ? feature : bodyOwner;
                 const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
@@ -9511,7 +9526,7 @@ export function App() {
                       )}
                     </span>
                     <span className="step-bodies">
-                      {(createdBodies.get(feature.id)?.length ?? 0) > 1 ? (
+                      {missingId && !(feature.type === "combine" && feature.toolBodyId === missingId) ? repairChip : (createdBodies.get(feature.id)?.length ?? 0) > 1 ? (
                         <button type="button" className="body-chip body-count" aria-haspopup="dialog"
                           aria-label={`Outputs of ${feature.name}`}
                           aria-expanded={timelineMenu?.anchorId === feature.id && timelineMenu.listScroll !== undefined}
@@ -9525,8 +9540,8 @@ export function App() {
                         </button>
                       ) : renderOutput(createdBodies.get(feature.id)?.[0] ?? bodyOwners.get(feature.id))}
                       {feature.type === "split" && !feature.suppressed && (status === "ok" || paused) && renderOutput(bodyOwners.get(feature.targetBodyId), true)}
-                      {feature.type === "combine" && renderOutput(bodyOwners.get(feature.toolBodyId),
-                        !feature.keepTool && !feature.suppressed && status !== "error")}
+                      {feature.type === "combine" && (feature.toolBodyId === missingId ? repairChip : renderOutput(bodyOwners.get(feature.toolBodyId),
+                        !feature.keepTool && !feature.suppressed && status !== "error"))}
                     </span>
                   </div>
               );
@@ -9542,7 +9557,7 @@ export function App() {
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
-                  : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
+                  : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
                   : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? "Move body"
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
@@ -9554,7 +9569,17 @@ export function App() {
                   ...timelineMenu, kind: "outputs", appearance: undefined, bodyOperation: undefined,
                 })}>Back to bodies</button>
               )}
-              {timelineMenu.kind === "outputs" ? (
+              {timelineMenu.kind === "repairBody" && menuFeature ? (
+                <div className="body-controls">
+                  <div className="combine-feedback">{featureStates.get(menuFeature.id)?.worker?.message}</div>
+                  <button type="button" className="grid-option" data-initial-focus
+                    onClick={() => activateFeature(menuFeature)}>Choose replacement…</button>
+                  {repairCreator && <button type="button" className="grid-option"
+                    onClick={() => activateFeature(repairSketch || repairCreator)}>
+                    {repairSketch ? `Open sketch · ${repairSketch.name}` : `Open step · ${repairCreator.name}`}
+                  </button>}
+                </div>
+              ) : timelineMenu.kind === "outputs" ? (
                 <div className="output-body-list" ref={el => {
                   if (el && timelineMenu.listScroll) el.scrollTop = timelineMenu.listScroll;
                 }}>

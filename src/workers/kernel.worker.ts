@@ -506,29 +506,29 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   if ("targetBodyId" in feature && feature.targetBodyId && consumedSources.has(feature.targetBodyId) &&
       !("operation" in feature && feature.operation === "new")) {
     const split = consumedSources.get(feature.targetBodyId) === "split";
-    throw new Error(split ? "Split Body consumed the original target. Choose a surviving half or restore the input."
-      : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.");
+    throw new UnresolvedInputs(split ? "Split Body consumed the original target. Choose a surviving half or restore the input."
+      : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.", { missingBodyId: feature.targetBodyId });
   }
   if (feature.kind === "split") {
-    if (!bodies.has(feature.targetBodyId)) throw new Error("The body to split is missing. Restore or reselect it.");
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The body to split is missing. Restore or reselect it.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
   }
   if (feature.kind === "combine") {
     if (feature.targetBodyId === feature.toolBodyId) throw new Error("Choose two different bodies.");
-    if (!bodies.has(feature.targetBodyId)) throw new Error("The target body is missing. Reselect it or restore its earlier step.");
-    if (!bodies.has(feature.toolBodyId)) throw new Error("The tool body is missing. Reselect it or restore its earlier step.");
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The target body is missing. Reselect it or restore its earlier step.", { missingBodyId: feature.targetBodyId });
+    if (!bodies.has(feature.toolBodyId)) throw new UnresolvedInputs("The tool body is missing. Reselect it or restore its earlier step.", { missingBodyId: feature.toolBodyId });
     return feature.targetBodyId;
   }
   if (feature.kind === "move") {
-    if (!bodies.has(feature.targetBodyId)) throw new Error("The body to move is missing. Restore its creating step.");
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The body to move is missing. Restore its creating step.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
   }
   if ("operation" in feature) {
     if (feature.operation === "new") return feature.featureId;
     if (feature.targetBodyId) {
       if (!bodies.has(feature.targetBodyId))
-        throw new Error(
-          `Missing target body for ${feature.operation}. Reselect its body or restore the creating step.`,
+        throw new UnresolvedInputs(
+          `Missing target body for ${feature.operation}. Reselect its body or restore the creating step.`, { missingBodyId: feature.targetBodyId },
         );
       return feature.targetBodyId;
     }
@@ -2355,7 +2355,7 @@ function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
 
-type MissingInputs = Pick<FeatureBuildStatus, "missingFaceKeys" | "missingEdgeKeys">;
+type MissingInputs = Pick<FeatureBuildStatus, "missingFaceKeys" | "missingEdgeKeys" | "missingBodyId">;
 
 class UnresolvedInputs extends Error {
   readonly inputs: MissingInputs;

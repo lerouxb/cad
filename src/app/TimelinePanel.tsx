@@ -38,10 +38,10 @@ export function TimelinePanel({
     panel.style.top = "";
     const track = anchor.closest(".timeline-track")!;
     const footer = track.parentElement!;
-    const mark = anchor.closest(".body-chip")
-      ?? anchor.querySelector(".step-bodies > .body-chip, .insert-mark")
-      ?? anchor;
     function place() {
+      const mark = anchor.closest(".body-chip")
+        ?? anchor.querySelector(".step-bodies > .body-chip, .insert-mark")
+        ?? anchor;
       if (detached.current) {
         placeDetached(panel, detached.current);
         return;
@@ -60,7 +60,10 @@ export function TimelinePanel({
     }
     place();
     const observer = new ResizeObserver(place);
-    observer.observe(mark);
+    observer.observe(anchor);
+    const chipRow = anchor.querySelector(".step-bodies");
+    const chipChanges = new MutationObserver(place);
+    if (chipRow) chipChanges.observe(chipRow, { childList: true, subtree: true });
     observer.observe(panel);
     observer.observe(footer);
     observer.observe(footer.closest(".workspace")!);
@@ -68,6 +71,7 @@ export function TimelinePanel({
     track.addEventListener("scroll", place);
     return () => {
       observer.disconnect();
+      chipChanges.disconnect();
       track.removeEventListener("scroll", place);
     };
   }, [anchor, focusKey]);

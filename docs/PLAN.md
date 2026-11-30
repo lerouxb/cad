@@ -931,8 +931,7 @@ reorder, anchored insertion and group management.
       independently of disclosure, even when collapsed. Disband keeps order and supports undo.
       Pattern/mirror/offset are sketch objects listed in the sketch step's detail, not
       timeline rows.
-- [ ] Add lost-body recovery to history feedback when stable body ids land. Keep
-      the creating step's pill as the anchor for body management.
+- [x] A missing body input has a dotted repair chip on its dependent step. It opens the source sketch or creating step, or the feature editor to choose a replacement. Restoring the original output restores its references.
 
 ## M7 — Parameters
 

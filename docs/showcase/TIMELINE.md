@@ -211,6 +211,8 @@ Groups support adjacent-step drops, Lift out, disclosure and anchored rename/dis
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
 New body extrudes and plane-based splits use the count pill for multiple independent outputs. A successful split also marks the original body as consumed. [Split identity](../decisions/0010-plane-split-identity.md)
 
+A missing explicit body input has a dotted chip on the dependent step. Open it to edit the source or choose a replacement in the feature editor. Restoring the original output makes the chip live again.
+
 ## Decided
 
 - **No silent fallbacks.** When an operation cannot do what it was set to do — a

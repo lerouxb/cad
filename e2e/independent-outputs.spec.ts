@@ -1,3 +1,6 @@
+import { settleSketch } from "./support/sketch";
+import { gaugePins } from "../src/core/doc/workshopExamples";
+import { profileBodyId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import type { Doc } from "../src/core/doc/types";
 import { expect, loadExample, resetExample, test, volume } from "./support/app";
@@ -53,4 +56,53 @@ test("a profile edit preserves the other output's identity, name, visibility and
   await list.getByRole("button", { name: "Show Reference pin" }).click();
   await expect.poll(() => canvas.evaluate(el => JSON.parse((el as HTMLElement).dataset.visibleBodies!).sort()))
     .toEqual([id, primaryId].sort());
+});
+
+test("repair a missing pin from its Move chip or restore the original sketch", async ({ app }) => {
+  await resetExample(app);
+  const doc = gaugePins();
+  const pins = doc.features.find(f => f.type === "extrude")!;
+  const secondary = pins.regions.find(region => region !== pins.primaryRegion)!;
+  const small = profileBodyId(pins.id, pins.primaryRegion!, [secondary]);
+  pins.outputProperties = { [small]: { bodyName: "Pilot pin" } };
+  doc.features.push({ id: "lift", type: "move", name: "Lift pilot", targetBodyId: small, delta: [0, 0, 5] });
+  await app.getByTestId("file-open-input").setInputFiles({
+    name: "Pins.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  const move = app.getByTestId("feature-lift");
+  const repair = move.getByRole("button", { name: "Repair missing body: Pilot pin" });
+  await expect(move).toHaveAttribute("data-status", "ok");
+  await app.getByTestId("timeline-sketch").locator(".step-drawing").click();
+  await app.getByLabel("Zoom", { exact: true }).selectOption("fit");
+  await app.getByRole("button", { name: "curves", exact: true }).click();
+  await settleSketch(app);
+  const sketch = doc.features.find(f => f.type === "sketch")!;
+  const circle = sketch.sketch.curves.find(curve => curve.type === "circle" && curve.radius === 4)!;
+  const hit = app.locator(`circle[data-curve-id="${circle.id}"]`);
+  const point = await hit.evaluate(el => {
+    const curve = el as SVGCircleElement;
+    for (let i = 1; i < 32; i++) {
+      const p = curve.getPointAtLength(curve.getTotalLength() * i / 32).matrixTransform(curve.getScreenCTM()!);
+      if (document.elementFromPoint(p.x, p.y) === el) return { x: p.x, y: p.y };
+    }
+    throw new Error("No exposed point on the small pin circle.");
+  });
+  await app.mouse.click(point.x, point.y);
+  await app.keyboard.press("Backspace");
+  await expect(hit).toHaveCount(0);
+  await app.getByTestId("finish-sketch").click();
+  await app.keyboard.press("Escape");
+  await repair.click();
+  await app.getByRole("button", { name: "Open sketch · Pin diameters" }).click();
+  await app.getByTestId("undo").click();
+  await app.getByTestId("finish-sketch").click();
+  await app.keyboard.press("Escape");
+  await expect(move).toHaveAttribute("data-status", "ok");
+  await app.getByTestId("redo").click();
+  await repair.click();
+  await app.getByRole("button", { name: "Choose replacement…" }).click();
+  await app.getByLabel("Replace missing body").selectOption(pins.id);
+  await app.getByRole("dialog", { name: "Move body" }).getByRole("button", { name: "Apply" }).click();
+  await expect(move).toHaveAttribute("data-status", "ok");
+  await expect(move.locator(".body-chip")).toHaveAttribute("data-body-id", pins.id);
 });

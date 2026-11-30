@@ -4079,3 +4079,5 @@ button.body-trigger {
 .body-count:is(:hover, [aria-expanded="true"]) { background: var(--marker-soft); }
 .output-body-list { display: grid; justify-items: start; gap: 3px; max-height: 30vh; overflow-y: auto; }
 .output-body-list .chip-label { padding: 2px 6px; }
+
+.body-chip.lost-body { border-style: dotted; color: var(--ink); }
