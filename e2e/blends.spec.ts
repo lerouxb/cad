@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { toggleStepSuppression, resetExample, test } from "./support/app";
+import { toggleStepSuppression, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -14,10 +14,6 @@ import {
 import type { EdgeRefLike } from "./support/model";
 import { createExampleDocumentById } from "../src/core/doc/examples";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 /** Cross-section area removed by a constant-radius fillet on one corner. */

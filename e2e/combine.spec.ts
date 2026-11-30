@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createSketchFeature } from "../src/core/doc/create";
 import type { PlaneRef } from "../src/core/doc/types";
 import { createExampleDocumentById } from "../src/core/doc/examples";
-import { expect, loadExample, resetExample, test, volume } from "./support/app";
+import { expect, test, volume } from "./support/app";
 import { fitView, modelScreenPoint } from "./support/model";
 
 const base = 60 * 40 * 12;
@@ -10,9 +10,9 @@ const overlap = Math.PI * 8 ** 2 * 12;
 const punch = overlap * 2;
 const result = { join: base + punch - overlap, cut: base - overlap, intersect: overlap };
 
+test.use({ startingExample: "punch-and-die" });
+
 test.beforeEach(async ({ app }) => {
-  await resetExample(app);
-  await loadExample(app, "punch-and-die");
   await expect.poll(() => volume(app)).toBeCloseTo(result.cut + punch, 2);
 });
 

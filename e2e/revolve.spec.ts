@@ -1,10 +1,6 @@
 import { expect } from "@playwright/test";
-import { collectErrors, resetExample, test, volume } from "./support/app";
+import { applyFeaturePreview, collectErrors, test, volume } from "./support/app";
 import { clickSketch, dragSketch } from "./support/sketch";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 async function newSketch(page: Parameters<typeof clickSketch>[0]) {
   await page.getByTestId("clear-document").click();
@@ -41,7 +37,7 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
   await expect.poll(() => volume(page)).toBeCloseTo(full / 2, -1);
   await page.getByTestId("revolve-angle-360").click();
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   const step = page.locator('[data-feature-type="revolve"]');
   await expect(step).toHaveAttribute("data-status", "ok");
   await expect(step.locator(".tree-meta")).toContainText("1 profile · 360°");
@@ -89,7 +85,7 @@ test("a sketch step starts revolve with an empty live profile pick", async ({ ap
   await expect(page.getByTestId("revolve-apply")).toBeDisabled();
   await page.getByTestId("revolve-axis-pick").click();
   await clickSketch(page, 0, 5);
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(page)).toBeCloseTo(6000 * Math.PI, -1);
 });
@@ -127,7 +123,7 @@ test("shows a deleted axis line as lost, not as line 0", async ({ app: page }) =
   await page.getByTestId("revolve-axis-pick").click();
   await clickSketch(page, 10, 5);
   await expect(page.getByTestId("revolve-axis")).toContainText("line");
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(
     "data-status",
     "ok",
@@ -167,7 +163,7 @@ test("uses a sketch line as the axis", async ({ app: page }) => {
   await expect(page.getByTestId("revolve-axis")).toContainText("line 4");
   const full = 2000 * Math.PI;
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(
     "data-status",
     "ok",

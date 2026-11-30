@@ -1,11 +1,7 @@
 import { expect } from "@playwright/test";
-import { collectErrors, resetExample, test } from "./support/app";
+import { readyFeatureApply, collectErrors, test } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { fitView, pickTopFace } from "./support/model";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("a filled region selects the profile; extrude is the feature chip", async ({
   app: page,
@@ -26,7 +22,7 @@ test("a filled region selects the profile; extrude is the feature chip", async (
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("profile-popover")).toHaveCount(0);
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   expect(errors).toEqual([]);
 });
 

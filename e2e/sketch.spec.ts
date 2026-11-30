@@ -1,10 +1,9 @@
 import { createDocument } from "../src/core/doc/create";
 import { addCircle, emptySketch } from "../src/core/sketch/create";
 import { expect } from "@playwright/test";
-import { resetExample, test } from "./support/app";
+import { readyFeatureApply, test } from "./support/app";
 import {
   volume,
-  activeStepMeta,
   collectErrors,
 } from "./support/app";
 import {
@@ -17,10 +16,6 @@ import {
   readProfileRect,
 } from "./support/sketch";
 import { waitForCameraSettled } from "./support/model";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 test("the sketch filter row limits what select can pick", async ({
@@ -988,7 +983,7 @@ test("clicking outside a selection clears it before selecting a profile", async 
   await clickSketch(page, 40, 10);
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(1);
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
   await page.getByTestId("extrude-cancel").click();
@@ -1181,18 +1176,6 @@ test("a live line draft owns Enter even when a control kept focus", async ({
   await page.getByTestId("tool-line").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-geometry-id]")).toHaveCount(2);
-});
-
-
-test("finishes the active sketch with Enter", async ({ app: page }) => {
-  await enterSketch(page);
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("tool-select")).toBeHidden();
-  await expect(activeStepMeta(page)).toContainText("12 mm");
-  await expect(page.getByTestId("timeline")).toHaveAttribute(
-    "data-active-extrude",
-    /.+/,
-  );
 });
 
 

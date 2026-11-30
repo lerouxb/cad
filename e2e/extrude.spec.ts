@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { toggleStepSuppression, resetExample, test } from "./support/app";
+import { applyFeaturePreview, readyFeatureApply, toggleStepSuppression, test } from "./support/app";
 import {
   volume,
   meshBounds,
@@ -18,10 +18,6 @@ import {
 } from "./support/workflow";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import { symmetricDoc, throughAllDoc } from "./support/fixtures";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 test("extrudes a lone circle as a cylinder", async ({ app: page }) => {
@@ -189,10 +185,12 @@ test("creates a new sketch and a joining extrude", async ({ app: page }) => {
 
   await page.getByTestId("new-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
+  const join = page.getByTestId("extrude-operation-join");
+  await expect(join).toBeEnabled();
+  await expect(join).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
   await clickSketch(page, 60, 10);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
   await expect(page.locator("[data-feature-id]")).toHaveCount(10);
   await expect(
     page.locator('[data-feature-type="extrude"]').last(),
@@ -234,11 +232,11 @@ test("new extrude picks profiles from the selected sketch", async ({ app: page }
   await clickSketch(page, 18, 0);
   await page.keyboard.up("Shift");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
 
   await page.getByTestId("extrude-operation-cut").click();
   await page.getByTestId("extrude-end").selectOption("throughAll");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 
   const expected =
     examplePlateVolume() - 2 * Math.PI * 3 * 3 * 12;
@@ -355,11 +353,9 @@ test("cancel restores the previous extrude and discards a draft", async ({
 });
 
 
-test("builds a symmetric extrude around the sketch plane", async ({
-  browser,
-}) => {
+test("builds a symmetric extrude around the sketch plane", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -379,11 +375,9 @@ test("builds a symmetric extrude around the sketch plane", async ({
 });
 
 
-test("cuts through the whole body from a through-all extrude", async ({
-  browser,
-}) => {
+test("cuts through the whole body from a through-all extrude", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();

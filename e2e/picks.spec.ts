@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { collectErrors, resetExample, test, volume } from "./support/app";
+import { applyFeaturePreview, readyFeatureApply, collectErrors, test, volume } from "./support/app";
 import {
   fitView,
   pickRightFace,
@@ -39,10 +39,6 @@ async function cameraDirection(page: Page): Promise<[number, number, number]> {
     number,
   ];
 }
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("a blend form forces the edges filter and restores all", async ({
   app: page,
@@ -112,7 +108,7 @@ test("an extrude form lists its profiles and removes one", async ({
   await expect(
     page.getByTestId("extrude-profile-list").locator(".selection-item"),
   ).toHaveCount(1);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await page.getByTestId("extrude-cancel").click();
   expect(errors).toEqual([]);
 });
@@ -213,7 +209,7 @@ test("picks and clears draft profiles on the model", async ({ app: page }) => {
   await expect(page.getByTestId("extrude-profile-list")).toContainText(
     "Profile 1",
   );
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
 
   // Shift adds rather than toggling, so the same profile stays selected.
   await page.keyboard.down("Shift");
@@ -481,7 +477,7 @@ test("picks the revolve axis on the model", async ({ app: page }) => {
   await expect(canvas).toHaveAttribute("data-revolve-end", "off");
   await expect(canvas).toHaveAttribute("data-angle-handle", "off");
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveAttribute(
     "data-status",
     "ok",

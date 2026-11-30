@@ -103,20 +103,13 @@ Use [NEXT_STEPS.md](docs/NEXT_STEPS.md) for the current queue and
 Scripted features (editable code behind a sketch/feature) and the command/AI layer are
 planned in **M8.5 / ADR-0005**.
 
-**E2E**: the suite is split by area (`example`, `support`, `blends`, `model-picking`,
-`extrude`, `sketch`, `documents`) with shared helpers in `e2e/support/`. Tests reuse one
-worker-scoped page per worker and reset the app through its UI; do not add `page.goto()`
-per test. The WASM stays warm, which takes the whole suite to ~1.2 min locally (4
-workers; 1 in CI). The reset lives in `support/app.ts` (`resetExample`) and is called
-from each spec's `beforeEach`; extend that reset when a new ephemeral mode persists, not
-the individual tests. It covers day mode and the yellow highlighter (both persist in
-`localStorage`), snap on, the auto grid step, the example document and a known mesh.
-`fitView()` and every orbit must be followed by `waitForCameraSettled()`: orbit damping
-moves the camera for several frames and a pixel scan taken mid-drift can miss an edge.
-The old shared-page leaks are what made the crossing-diagonals test flaky (a previous
-test left snap off); the new reset covers snap and the example in one page evaluation.
-See `docs/TESTING.md` for the coverage map and the rules that keep a fixture change
-cheap.
+**E2E.** Import the `app` fixture from `e2e/support/app.ts`. It keeps one warm
+WASM page per worker and restores the preferences and starting document for every
+test. The default is the plate. Use `test.use({ startingExample: "punch-and-die" })`
+for a spec, or `testWithExample("listening-room")` for one journey. A test that
+opens its own file can use `testWithExample(null)`. Extend the shared reset when
+a new UI mode persists. Wait for the camera to settle before picking after an
+orbit. See [Testing](docs/TESTING.md) for the coverage map.
 
 ## Stack (decided)
 
@@ -145,15 +138,30 @@ npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
 npm run check:typography  # typography token audit (mockups + src/app/app.css)
 npm test           # vitest run
-npm run e2e        # playwright (chromium), stops at the first failure; starts its own dev server
-npm run e2e:all    # the same suite without --max-failures (CI runs this)
+npm run e2e -- e2e/measure.spec.ts   # focused Chromium pass, fail fast
+npm run precommit  # verify, then the full fail-fast Chromium suite on a production build
+npm run e2e:resume # continue the last full pass after a scoped fix
+npm run e2e:all    # report every failure in CI
 npm run verify     # typecheck + lint + typography audit + test  <-- run this before saying you're done
 ```
 
-Test strategy and the rules that keep a fixture change cheap are in
-`docs/TESTING.md`. The short version: fail fast, derive coordinates and
-expected values from shared constants, and assert on UI state readouts instead
-of guessing what a pixel click selected.
+**While editing**, run the owning spec or a named test, for example
+`npm run e2e -- e2e/measure.spec.ts -g "mounting holes"`. Use
+`npm run verify` for the cached typecheck, lint, typography audit and unit tests.
+An unchanged file reuses its lint result. Keep feature-specific code in its
+own module when working on the app shell.
+
+**Before committing**, run `npm run precommit`. It builds the production app
+and stops Chromium on the first failure. Reproduce the failure by file and
+line with the focused command, fix it, and rerun that case. Then run
+`npm run verify && npm run e2e:resume` to finish the full pass. The checkpoint
+includes completed passes only, so interrupted workers, unstarted cases and new
+tests get a turn. Focused runs have their own trace directory.
+
+Use `npm run e2e:full` for a fresh browser pass if the fix affects already-passed
+coverage beyond the cases you rechecked, particularly after a shared fixture,
+kernel or rebuild change. A successful full pass clears its checkpoint.
+`precommit` is an explicit npm command.
 
 ## Repo map
 

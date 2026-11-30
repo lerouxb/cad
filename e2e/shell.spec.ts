@@ -1,9 +1,8 @@
 import { expect } from "@playwright/test";
 import {
+  testWithExample,
   collectErrors,
   toggleStepSuppression,
-  resetExample,
-  loadExample,
   test,
   volume,
 } from "./support/app";
@@ -20,10 +19,6 @@ import {
   examplePlateVolume,
   exampleShelledPlateVolume,
 } from "../src/core/doc/exampleMetrics";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("shells the plate with the top face open", async ({ app: page }) => {
   const errors = collectErrors(page);
@@ -121,8 +116,7 @@ test("reselects a lost shell opening and Cancel restores it", async ({ app: page
   await expect(shell).toHaveAttribute("data-status", "ok");
 });
 
-test("the kernel identifies a vanished opening on an otherwise healthy chamfer", async ({ app: page }) => {
-  await loadExample(page, "beveled-plate");
+testWithExample("beveled-plate")("the kernel identifies a vanished opening on an otherwise healthy chamfer", async ({ app: page }) => {
   await fitView(page);
   const bevelFace = await modelScreenPoint(page, [28, -18, 6]);
   await page.mouse.click(bevelFace.x, bevelFace.y);

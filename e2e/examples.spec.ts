@@ -3,7 +3,7 @@ import { EXAMPLES } from "../src/core/doc/examples";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
-import { collectErrors, loadExample, resetExample, test, volume } from "./support/app";
+import { testWithExample, collectErrors, loadExample, test, volume } from "./support/app";
 
 /** Pappus: a full revolution of a profile is 2π · area · centroid distance. */
 function revolvedVolume(doc: Doc): number {
@@ -52,12 +52,8 @@ const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   "beveled-plate": examplePlateVolume() - 4 * ((4 * 4) / 2) * 12,
 };
 
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
-
 for (const example of EXAMPLES) {
-  test(`loads ${example.label} from the example menu`, async ({
+  testWithExample(null)(`loads ${example.label} from the example menu`, async ({
     app: page,
   }) => {
     const errors = collectErrors(page);
@@ -115,8 +111,7 @@ test("the example menu closes on Escape and an outside click", async ({
   await expect(page.getByTestId("example-menu")).toHaveCount(0);
 });
 
-test("solid step drawings show successive results and survive history rollback", async ({ app: page }) => {
-  await loadExample(page, "cathedral-radio");
+testWithExample("cathedral-radio")("solid step drawings show successive results and survive history rollback", async ({ app: page }) => {
   const drawings = page.locator('.step-drawing [data-drawing="result"]');
   await expect(drawings).toHaveCount(4);
   const readPaths = () => drawings.evaluateAll(nodes => nodes.map(node => node.getAttribute("d")));

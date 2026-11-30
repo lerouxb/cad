@@ -1,11 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { collectErrors, resetExample, test } from "./support/app";
+import { collectErrors, test } from "./support/app";
 import { fitView, scanVisibleEdges } from "./support/model";
 import { clickSketch, dragSketch } from "./support/sketch";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 async function projectionIds(page: Page): Promise<string[]> {
   return page
@@ -280,52 +276,25 @@ test("projected circles marquee and dimension like sketch geometry", async ({
   expect(errors).toEqual([]);
 });
 
-test("an empty model click cancels the project picker", async ({ app: page }) => {
+test("cancel the projection and reopen it, then dismiss on empty model space", async ({ app: page }) => {
   const errors = collectErrors(page);
-  await page
-    .locator('[data-feature-type="sketch"]')
-    .filter({ hasText: "Mounting holes" })
-    .click();
-  await expect
-    .poll(async () => (await projectionIds(page)).length)
-    .toBeGreaterThan(0);
+  await page.locator('[data-feature-type="sketch"]').filter({ hasText: "Mounting holes" }).click();
+  await expect.poll(async () => (await projectionIds(page)).length).toBeGreaterThan(0);
   const before = await projectionIds(page);
 
-  await page.getByTestId("tool-project").click();
-  await expect(page.getByTestId("project-popover")).toBeVisible();
-  await clickAFace(page);
-  await expect(page.getByTestId("project-popover")).toContainText("1 selected");
-  // PICKS O1 / MODES D8: a model form with no valid pick surface left to
-  // click cancels rather than keeping an empty form open.
-  await clickEmptyStage(page);
-
-  await expect(page.getByTestId("project-popover")).toHaveCount(0);
-  await expect(page.getByTestId("tool-select")).toBeVisible();
-  expect(await projectionIds(page)).toEqual(before);
-  expect(errors).toEqual([]);
-});
-
-test("cancelling the project picker leaves the sketch untouched", async ({
-  app: page,
-}) => {
-  const errors = collectErrors(page);
-  await page
-    .locator('[data-feature-type="sketch"]')
-    .filter({ hasText: "Mounting holes" })
-    .click();
-  await expect
-    .poll(async () => (await projectionIds(page)).length)
-    .toBeGreaterThan(0);
-  const before = await projectionIds(page);
-
-  await page.getByTestId("tool-project").click();
-  await expect(page.getByTestId("project-popover")).toBeVisible();
-  await clickAFace(page);
-  await expect(page.getByTestId("project-popover")).toContainText("1 selected");
-  await page.getByTestId("project-cancel").click();
-
-  await expect(page.getByTestId("project-popover")).toHaveCount(0);
-  await expect(page.getByTestId("tool-select")).toBeVisible();
-  expect(await projectionIds(page)).toEqual(before);
+  for (const dismiss of ["cancel button", "empty model space"]) {
+    await test.step(dismiss, async () => {
+      await page.getByTestId("tool-project").click();
+      const form = page.getByTestId("project-popover");
+      await expect(form).toBeVisible();
+      await clickAFace(page);
+      await expect(form).toContainText("1 selected");
+      if (dismiss === "cancel button") await page.getByTestId("project-cancel").click();
+      else await clickEmptyStage(page);
+      await expect(form).toHaveCount(0);
+      await expect(page.getByTestId("tool-select")).toBeVisible();
+      expect(await projectionIds(page)).toEqual(before);
+    });
+  }
   expect(errors).toEqual([]);
 });

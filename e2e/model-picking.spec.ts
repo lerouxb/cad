@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { resetExample, test } from "./support/app";
+import { test } from "./support/app";
 import {
   collectErrors,
   volume,
@@ -17,10 +17,6 @@ import {
 import {
   openInsert,
 } from "./support/workflow";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 test("the model filter row limits picks and Select Other cycles", async ({

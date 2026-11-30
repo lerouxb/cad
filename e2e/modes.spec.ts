@@ -1,14 +1,10 @@
 import { expect } from "@playwright/test";
-import { resetExample, test } from "./support/app";
-import { collectErrors, setSlider, volume } from "./support/app";
+import { readyFeatureApply, test } from "./support/app";
+import { activeStepMeta, collectErrors, setSlider, volume } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { openInsert } from "./support/workflow";
 import { fitView } from "./support/model";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("Enter only finishes an idle sketch, never a selection or a form", async ({
   app: page,
@@ -39,6 +35,8 @@ test("Enter only finishes an idle sketch, never a selection or a form", async ({
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("tool-select")).toBeHidden();
   await expect(page.getByTestId("model-tool-select")).toBeVisible();
+  await expect(activeStepMeta(page)).toContainText("12 mm");
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-extrude", /.+/);
   expect(errors).toEqual([]);
 });
 
@@ -210,14 +208,14 @@ test("an empty model pick keeps a new extrude draft", async ({ app: page }) => {
   // Pick the plate's material region, away from the hole and the axes. The
   // sketch helper arms the model profile pick and projects the point.
   await clickSketch(page, -22, 5);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
 
   // An empty model pick is a no-op: it does not clear the set or cancel.
   const canvas = page.locator("canvas.viewport-canvas");
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.95, box.y + box.height * 0.05);
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
   // Delete clears the profile set, not the sketch geometry the draft is built

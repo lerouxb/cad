@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { toggleStepSuppression, resetExample, test } from "./support/app";
+import { applyFeaturePreview, readyFeatureApply, toggleStepSuppression, test } from "./support/app";
 import {
   volume,
   meshBounds,
@@ -27,29 +27,6 @@ import { createExampleDocument } from "../src/core/doc/example";
 import { EXAMPLE_PLATE, exampleBounds, examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import { addSketchFeature } from "../src/core/doc/selectors";
 import type { ExtrudeFeature } from "../src/core/doc/types";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
-
-
-test("creates a sketch on a planar face and extrudes from it", async ({
-  app: page,
-}) => {
-  const errors = collectErrors(page);
-  await pickTopFace(page);
-  await sketchBossOnPickedFace(page);
-
-  const expected =
-    examplePlateVolume() + Math.PI * 5 * 5 * 5;
-  await expect.poll(() => volume(page)).toBeCloseTo(expected, -1);
-  await expect.poll(() => meshBounds(page)).toBe(exampleBounds(17));
-  await expect(page.getByTestId("rebuild-status")).toHaveAttribute(
-    "data-status",
-    "ok",
-  );
-  expect(errors).toEqual([]);
-});
 
 
 test("changes support between the model and the picker without creating a step until confirmed", async ({
@@ -113,7 +90,7 @@ test("creates a sketch on the XZ world plane and joins an extrude", async ({
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, halfWidth + radius / 2, radius);
   await page.getByTestId("extrude-height").fill(String(length));
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 
   const added = Math.PI * radius ** 2 * length / 2;
   await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume() + added, -1);
@@ -178,9 +155,9 @@ test("creates an offset datum plane and sketches on it", async ({
   await page.getByTestId("finish-sketch").click();
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, 10, 10);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await page.getByTestId("extrude-height").fill("5");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 
   const plate = examplePlateVolume();
   await expect
@@ -305,7 +282,7 @@ test("datum planes based on a face follow source body edits", async ({
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, 10, 10);
   await page.getByTestId("extrude-height").fill("5");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 
   const boss = Math.PI * 5 * 5 * 5;
   const plate12 = examplePlateVolume();
@@ -443,7 +420,7 @@ test("shows and clears a lost face support", async ({ app: page }) => {
 });
 
 
-test("resolves a stale face role by geometric fallback", async ({ browser }) => {
+test("resolves a stale face role by geometric fallback", async ({ browser, baseURL }) => {
   const doc = createExampleDocument();
   const extrude = doc.features.find(
     (feature): feature is ExtrudeFeature => feature.type === "extrude",
@@ -475,7 +452,7 @@ test("resolves a stale face role by geometric fallback", async ({ browser }) => 
   });
 
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -754,7 +731,7 @@ test("dragging a projected edge point leaves the other endpoint fixed", async ({
 });
 
 
-test("keeps a face sketch attached when its source body changes", async ({
+test("extrudes a face sketch and keeps it attached when the source body changes", async ({
   app: page,
 }) => {
   const errors = collectErrors(page);
@@ -765,6 +742,8 @@ test("keeps a face sketch attached when its source body changes", async ({
   const plate12 = examplePlateVolume();
   await expect.poll(() => volume(page)).toBeCloseTo(plate12 + boss, -1);
   await expect.poll(() => meshBounds(page)).toBe(exampleBounds(17));
+
+  await expect(page.getByTestId("rebuild-status")).toHaveAttribute("data-status", "ok");
 
   // Make the source plate taller. The boss sketch has no own placement
   // dimensions: its frame comes from the live top face, so the boss must move

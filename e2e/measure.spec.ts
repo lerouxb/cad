@@ -1,10 +1,6 @@
 import { expect } from "@playwright/test";
-import { collectErrors, loadExample, resetExample, test } from "./support/app";
+import { testWithExample, collectErrors, test } from "./support/app";
 import { fitView, modelScreenPoint, scanVisibleEdges, waitForCameraSettled } from "./support/model";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("measures the body, a face, an edge and two targets", async ({
   app: page,
@@ -125,8 +121,7 @@ test("ordinary face selection measures the perimeter, adjacent angle and plate t
   await expect(app.locator("[data-measurement]")).toHaveCount(0);
 });
 
-test("selecting the two mounting holes distinguishes rim clearance from centre spacing", async ({ app }) => {
-  await loadExample(app, "locating-plate");
+testWithExample("locating-plate")("selecting the two mounting holes distinguishes rim clearance from centre spacing", async ({ app }) => {
   await expect(app.getByTestId("body-health")).toContainText("2 bodies");
   await fitView(app);
   await app.getByRole("button", { name: "XY", exact: true }).click();

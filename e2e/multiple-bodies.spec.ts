@@ -2,10 +2,10 @@ import { copyOutputId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import { createExampleDocumentById } from "../src/core/doc/examples";
 import {
+  applyFeaturePreview,
+  testWithExample,
   expect,
   loadExample,
-  resetExample,
-  test,
   toggleStepSuppression,
   volume,
 } from "./support/app";
@@ -19,15 +19,12 @@ const plate = (56 * 32 - (4 * 3 * 3) / 2 - Math.PI * (4.5 ** 2 + 2 * 2.5 ** 2)) 
 const plateRecess = Math.PI * (8 ** 2 - 4.5 ** 2) * 3;
 const pinTip = Math.PI * ((9 + 12 + 16) / 3 + 4 ** 2 * 2);
 
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-  await loadExample(page, "locating-plate");
-  await expect.poll(() => volume(page)).toBeCloseTo(plate + pin - plateRecess, 1);
-});
+const locatingPlateTest = testWithExample("locating-plate");
 
-test("a cutter crossing both bodies changes only the chosen target and can recover a lost target", async ({
+locatingPlateTest("a cutter crossing both bodies changes only the chosen target and can recover a lost target", async ({
   app: page,
 }) => {
+  await expect.poll(() => volume(page)).toBeCloseTo(plate + pin - plateRecess, 1);
   const plateStep = page.getByTestId("timeline-extrude");
   const cut = page.locator(".timeline-item").filter({ hasText: "Counterbore the plate" });
   await cut.click();
@@ -52,7 +49,7 @@ test("a cutter crossing both bodies changes only the chosen target and can recov
   await expect(cut).toHaveAttribute("data-status", "ok");
 });
 
-test("per-body eyes, face picks and separate STEP solids survive a file round trip", async ({
+locatingPlateTest("per-body eyes, face picks and separate STEP solids survive a file round trip", async ({
   app: page,
 }) => {
   const plateStep = page.getByTestId("timeline-extrude");
@@ -112,7 +109,7 @@ test("per-body eyes, face picks and separate STEP solids survive a file round tr
 });
 
 for (const kind of ["extrude", "revolve"] as const) {
-  test(`a new ${kind} previews and applies a third body`, async ({ app: page }) => {
+  locatingPlateTest(`a new ${kind} previews and applies a third body`, async ({ app: page }) => {
     await page.getByTestId("insert-gap").last().click();
     await page.getByTestId("insert-sketch").click();
     await page.getByTestId("new-sketch").click();
@@ -135,7 +132,7 @@ for (const kind of ["extrude", "revolve"] as const) {
     await expect(target).toHaveCount(0);
     const expected = plate + pin - plateRecess + (kind === "revolve" ? 6000 * Math.PI : 200 * 12);
     await expect.poll(() => volume(page)).toBeCloseTo(expected, 1);
-    await page.getByTestId(`${kind}-apply`).click();
+    await applyFeaturePreview(page, `${kind}-apply`);
     await expect(page.getByTestId("body-health")).toContainText("3 bodies");
     await expect.poll(() => volume(page)).toBeCloseTo(expected, 1);
     const chips = page.locator('.body-chip[data-output-kind="body"][data-output-op="+"]');
@@ -147,10 +144,9 @@ for (const kind of ["extrude", "revolve"] as const) {
   });
 }
 
-test("body chips name and isolate the output independently of its step and saved eyes", async ({
+testWithExample("listening-room")("body chips name and isolate the output independently of its step and saved eyes", async ({
   app: page,
 }) => {
-  await loadExample(page, "listening-room");
   const shell = page
     .getByRole("button", { name: "Body controls for Room shell", exact: true })
     .first();
@@ -185,7 +181,7 @@ test("body chips name and isolate the output independently of its step and saved
   await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
 });
 
-test("body colour and finish survive a downstream cut, rollback and reopening", async ({
+locatingPlateTest("body colour and finish survive a downstream cut, rollback and reopening", async ({
   app: page,
 }) => {
   const creator = page.getByTestId("timeline-extrude");
@@ -240,10 +236,9 @@ test("body colour and finish survive a downstream cut, rollback and reopening", 
   await expect(page.getByLabel("Body finish")).toHaveValue("gloss");
 });
 
-test("translate the console in an exact preview and re-edit or cancel its history step", async ({
+testWithExample("listening-room")("translate the console in an exact preview and re-edit or cancel its history step", async ({
   app: page,
 }) => {
-  await loadExample(page, "listening-room");
   const stats = page.getByTestId("mesh-stats");
   await expect(page.getByTestId("body-health")).toContainText("4 bodies");
   const baseVolume = await volume(page);
@@ -274,7 +269,7 @@ test("translate the console in an exact preview and re-edit or cancel its histor
   await expect.poll(bounds).toEqual(before);
 });
 
-test("a saved translation preserves body identity and exact face measurements", async ({
+locatingPlateTest("a saved translation preserves body identity and exact face measurements", async ({
   app: page,
 }) => {
   const pinStep = page.locator('[data-feature-type="revolve"]');
@@ -312,10 +307,9 @@ test("a saved translation preserves body identity and exact face measurements", 
   await expect(page.getByTestId("measure-distance")).toHaveText("12 mm");
 });
 
-test("a move inserted before a fillet carries its four existing edge references", async ({
+testWithExample("rounded-plate")("a move inserted before a fillet carries its four existing edge references", async ({
   app: page,
 }) => {
-  await loadExample(page, "rounded-plate");
   const fillet = page.locator('[data-feature-type="fillet"]');
   await expect(fillet).toHaveAttribute("data-status", "ok");
   const original = await volume(page);
@@ -339,8 +333,7 @@ test("a move inserted before a fillet carries its four existing edge references"
   await expect.poll(() => volume(page)).toBeCloseTo(original, 1);
 });
 
-test("copy the reading lamp by translation and edit its independent output", async ({ app }) => {
-  await loadExample(app, "listening-room");
+testWithExample("listening-room")("copy the reading lamp by translation and edit its independent output", async ({ app }) => {
   const source = app.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
   const lampId = await source.getAttribute("data-body-trigger");
   const start = await volume(app);

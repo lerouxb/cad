@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { loadExample, toggleStepSuppression, resetExample, test } from "./support/app";
+import { applyFeaturePreview, readyFeatureApply, testWithExample, loadExample, toggleStepSuppression, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -18,10 +18,6 @@ import {
 } from "./support/workflow";
 import { fitView, modelScreenPoint } from "./support/model";
 import { exampleBounds, examplePlateVolume, exampleSolidPlateVolume } from "../src/core/doc/exampleMetrics";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 test("the sketch body reference follows the history cursor", async ({
@@ -622,9 +618,9 @@ test("selects a hole as its own extrusion profile", async ({ app: page }) => {
   await clickSketch(page, 0, 5);
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
 
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
   // Join fills the existing Ø16 hole, so the plate becomes solid.
   await expect.poll(() => volume(page)).toBeCloseTo(exampleSolidPlateVolume(), -1);
   await expect(page.locator("[data-feature-id]")).toHaveCount(9);
@@ -671,7 +667,7 @@ test("a polygon crossing the example keeps every profile selectable", async ({
   await expect(page.getByTestId("profile-popover")).toBeVisible();
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
 
   // The central hole is still a selectable void profile through the
@@ -679,8 +675,7 @@ test("a polygon crossing the example keeps every profile selectable", async ({
   await clickSketch(page, 0, 5);
   await expect(page.getByTestId("extrude-profiles")).toHaveText("2 selected");
   await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 
   // Join fills the Ø16 hole with the new cylinder; the base region itself
   // changes because the polygon splits it, so compare against the pre-extrude
@@ -740,7 +735,7 @@ test("selects narrow profile slivers when a diamond crosses the example", async 
   await clickSketch(page, 0, 5);
   await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
   await expect(page.getByTestId("extrude-profile-list")).toContainText("void");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
   await expect
     .poll(() => volume(page))
     .toBeCloseTo(before + Math.PI * 8 * 8 * 12, -1);
@@ -845,9 +840,7 @@ test("inserts a step at the very start from the leading gap", async ({
 });
 
 
-test("rebuilds the reported circle-through-hole part without an invalid profile", async ({
-  browser,
-}) => {
+test("rebuilds the reported circle-through-hole part without an invalid profile", async ({ browser, baseURL }) => {
   const doc = readFileSync(
     new URL(
       "../src/core/sketch/__fixtures__/circle-through-hole.cad.json",
@@ -856,7 +849,7 @@ test("rebuilds the reported circle-through-hole part without an invalid profile"
     "utf8",
   );
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -972,8 +965,7 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   await expect(group.locator(".timeline-item")).toHaveCount(2);
 });
 
-test("sizes the bishop timeline to its labels and keeps the eye reachable", async ({ app: page }) => {
-  await loadExample(page, "mitre-bishop");
+testWithExample("mitre-bishop")("sizes the bishop timeline to its labels and keeps the eye reachable", async ({ app: page }) => {
   const notch = page.locator('[data-feature-type="sketch"]').filter({ hasText: "Diagonal notch" });
   const first = page.getByTestId("timeline-sketch");
   const measure = async (step: typeof first) => {

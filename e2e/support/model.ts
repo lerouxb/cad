@@ -1,3 +1,4 @@
+import { EXAMPLE_PLATE } from "../../src/core/doc/exampleMetrics";
 import * as THREE from "three";
 import { expect, type Page } from "@playwright/test";
 
@@ -92,42 +93,44 @@ export async function fitView(page: Page): Promise<void> {
 export async function pickFace(
   page: Page,
   matches: (normal: [number, number, number]) => boolean,
+  candidate: [number, number, number],
 ): Promise<void> {
   const canvas = page.locator("canvas.viewport-canvas");
   const pick = page.getByTestId("body-pick");
   await fitView(page);
-  for (let y = 200; y <= 500; y += 25) {
-    for (let x = 260; x <= 1050; x += 25) {
-      await page.mouse.move(x, y);
-      if ((await canvas.getAttribute("data-hover-kind")) !== "face") continue;
-      await page.mouse.click(x, y);
-      if ((await pick.count()) === 0) continue;
-      const raw = await pick.getAttribute("data-ref");
-      if (!raw) continue;
-      const ref = JSON.parse(raw) as {
-        hint?: { surfaceType?: string; normal?: [number, number, number] };
-      };
-      const normal = ref.hint?.normal;
-      if (ref.hint?.surfaceType === "PLANE" && normal && matches(normal)) {
-        return;
-      }
-    }
+  async function pickAt(x: number, y: number) {
+    await page.mouse.move(x, y);
+    if ((await canvas.getAttribute("data-hover-kind")) !== "face") return false;
+    await page.mouse.click(x, y);
+    if (await pick.count() === 0) return false;
+    const raw = await pick.getAttribute("data-ref");
+    if (!raw) return false;
+    const ref = JSON.parse(raw) as {
+      hint?: { surfaceType?: string; normal?: [number, number, number] };
+    };
+    return ref.hint?.surfaceType === "PLANE" && ref.hint.normal && matches(ref.hint.normal);
   }
+  const point = await modelScreenPoint(page, candidate);
+  if (await pickAt(point.x, point.y)) return;
+  for (let y = 200; y <= 500; y += 25)
+    for (let x = 260; x <= 1050; x += 25)
+      if (await pickAt(x, y)) return;
   throw new Error("No matching face found");
 }
 
 export async function pickTopFace(page: Page): Promise<void> {
-  await pickFace(page, (normal) => normal[2] > 0.9);
+  await pickFace(page, normal => normal[2] > 0.9,
+    [EXAMPLE_PLATE.width / 4, 0, EXAMPLE_PLATE.thickness]);
 }
 
-/** A long (front/back) side face of the demo plate. */
 export async function pickSideFace(page: Page): Promise<void> {
-  await pickFace(page, (normal) => Math.abs(normal[1]) > 0.9);
+  await pickFace(page, normal => Math.abs(normal[1]) > 0.9,
+    [0, -EXAMPLE_PLATE.height / 2, EXAMPLE_PLATE.thickness / 2]);
 }
 
-/** The right (+X) side face of the demo plate. */
 export async function pickRightFace(page: Page): Promise<void> {
-  await pickFace(page, (normal) => normal[0] > 0.9);
+  await pickFace(page, normal => normal[0] > 0.9,
+    [EXAMPLE_PLATE.width / 2, 0, EXAMPLE_PLATE.thickness / 2]);
 }
 
 /** Find a screen point over a rendered datum plane after Fit view. */

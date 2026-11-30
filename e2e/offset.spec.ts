@@ -2,9 +2,9 @@ import { createExampleDocument } from "../src/core/doc/example";
 import { createOffsetFaceFeature } from "../src/core/doc/create";
 import { expect, type Page } from "@playwright/test";
 import {
+  applyFeaturePreview,
+  testWithExample,
   collectErrors,
-  loadExample,
-  resetExample,
   toggleStepSuppression,
   test,
   volume,
@@ -22,14 +22,11 @@ import {
 import { clickSketch, dragSketch } from "./support/sketch";
 import { createSketch } from "./support/workflow";
 import {
+  EXAMPLE_PLATE,
   exampleBounds,
   examplePlateVolume,
   exampleShelledPlateVolume,
 } from "../src/core/doc/exampleMetrics";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 /**
  * Plug the lower 7 mm of the example's central through hole, leaving a blind
@@ -46,7 +43,7 @@ async function createBlindCentralHole(page: Page): Promise<void> {
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, 0, 0);
   await page.getByTestId("extrude-height").fill("7");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 }
 
 /** Pick the shell-generated +X inner wall of the shelled plate. */
@@ -88,7 +85,7 @@ async function createDHalfBoss(page: Page): Promise<void> {
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, 0, 5);
   await page.getByTestId("extrude-height").fill("10");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 }
 
 test("offsets the top face out and in as a history step", async ({
@@ -447,7 +444,7 @@ test("offsets a cylindrical wall of a revolve and keeps its preview colours", as
   await page.getByTestId("profile-revolve").click();
   await page.getByTestId("revolve-axis-pick").click();
   await clickSketch(page, 0, 5);
-  await page.getByTestId("revolve-apply").click();
+  await applyFeaturePreview(page, "revolve-apply");
   await expect(
     page.locator('[data-feature-type="revolve"]'),
   ).toHaveAttribute("data-status", "ok");
@@ -605,27 +602,31 @@ test("follows a slanted wall by rebuilding the moved face", async ({
   await fitView(page);
   // Chamfer two long top edges, then move the top face up. The chamfer planes
   // stay put, so the new top face shrinks and the chamfers grow taller.
+  const { width, height, holeDiameter } = EXAMPLE_PLATE;
+  const bevel = 2;
   const selected = await addVisibleEdges(
     page,
     (ref) =>
-      Math.abs((ref.hint?.length ?? 0) - 60) < 0.6 &&
+      Math.abs((ref.hint?.length ?? 0) - width) < 0.6 &&
       (ref.hint?.midpoint?.[2] ?? 0) > 10,
   );
   expect(selected.length).toBeGreaterThan(0);
   await page.getByTestId("start-chamfer").click();
   await expect(page.getByTestId("chamfer-feature-popover")).toBeVisible();
-  await page.getByTestId("chamfer-feature-distance").fill("2");
+  await page.getByTestId("chamfer-feature-distance").fill(String(bevel));
   await page.getByTestId("chamfer-feature-apply").click();
   await page.keyboard.press("Escape");
 
-  const before = await volume(page);
+  // Apply closes the editor before the worker publishes the chamfered mesh.
+  const before = examplePlateVolume() - selected.length * width * bevel ** 2 / 2;
+  await expect.poll(() => volume(page)).toBeCloseTo(before, -1);
   await pickTopFace(page);
   await page.getByTestId("start-offset-face").click();
   await page.getByTestId("offset-face-distance").fill("1");
   await expect(page.getByTestId("offset-face-error")).toHaveCount(0);
   await expect(page.getByTestId("offset-face-apply")).toBeEnabled();
-  const topArea = 60 * (40 - 2 * selected.length) - Math.PI * 8 * 8;
-  const expected = before + topArea - 30 * selected.length;
+  const topArea = width * (height - bevel * selected.length) - Math.PI * (holeDiameter / 2) ** 2;
+  const expected = before + topArea - width / 2 * selected.length;
   await expect.poll(() => volume(page)).toBeCloseTo(expected, -1);
 
   await page.getByTestId("offset-face-apply").click();
@@ -647,7 +648,7 @@ test("follows a slanted wall by rebuilding the moved face", async ({
   await page.getByTestId("offset-face-distance").fill("1");
   await expect
     .poll(() => volume(page))
-    .toBeCloseTo(before - (topArea + 30 * selected.length), -1);
+    .toBeCloseTo(before - (topArea + width / 2 * selected.length), -1);
   await page.getByTestId("offset-face-cancel").click();
   await expect
     .poll(() => volume(page))
@@ -828,8 +829,7 @@ test("repairs one lost offset face and Cancel restores both saved inputs", async
   await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(10), -1);
 });
 
-test("reselects an offset face removed by editing a healthy chamfer", async ({ app: page }) => {
-  await loadExample(page, "beveled-plate");
+testWithExample("beveled-plate")("reselects an offset face removed by editing a healthy chamfer", async ({ app: page }) => {
   await fitView(page);
   const bevelFace = await modelScreenPoint(page, [28, -18, 6]);
   await page.mouse.click(bevelFace.x, bevelFace.y);

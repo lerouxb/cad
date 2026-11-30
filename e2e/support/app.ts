@@ -4,17 +4,23 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import type { ExampleId } from "../../src/core/doc/examples";
 import { examplePlateVolume } from "../../src/core/doc/exampleMetrics";
 
 /**
  * Reuse one app page per worker. A fresh page per test re-downloads and
  * re-instantiates the solver and OCCT WASM, which dominates the suite.
  */
-export const test = base.extend<Record<never, never>, { app: Page }>({
-  app: [
-    async ({ browser }, use) => {
+export const test = base.extend<{ app: Page; startingExample: ExampleId | null }, { warmPage: Page }>({
+  startingExample: ["plate", { option: true }],
+  app: async ({ warmPage, startingExample }, runTest) => {
+    await resetExample(warmPage, startingExample);
+    await runTest(warmPage);
+  },
+  warmPage: [
+    async ({ browser }, use, workerInfo) => {
       const context = await browser.newContext({
-        baseURL: "http://127.0.0.1:4173",
+        baseURL: workerInfo.project.use.baseURL,
         viewport: { width: 1280, height: 720 },
       });
       const page = await context.newPage();
@@ -34,18 +40,13 @@ export const test = base.extend<Record<never, never>, { app: Page }>({
 
 export { expect };
 
-/**
- * The one reset every browser test starts from: day theme, yellow highlighter,
- * snap on, automatic grid, the example document, and the history cursor on its
- * base extrude.
- *
- * The non-document view controls are clicked in a single page evaluation: they
- * are plain buttons whose state lives in React/localStorage, and eight round
- * trips per test adds seconds to the suite. `load-example` itself selects the
- * first sketch, sets select/zoom-fit, and starts from a clean selection, so it
- * subsumes the mode/tool/zoom resets the old preamble did by hand.
- */
-export async function resetExample(page: Page): Promise<void> {
+/** Select a starting document for individual tests. A null example leaves loading to the test. */
+export function testWithExample(startingExample: ExampleId | null) {
+  return test.extend({ startingExample });
+}
+
+/** Reset the shared page's preferences and wait for the requested example to build. */
+export async function resetExample(page: Page, id: ExampleId | null = "plate"): Promise<void> {
   await page.evaluate(() => {
     localStorage.removeItem("cad.files");
     const click = (testId: string): void => {
@@ -67,13 +68,10 @@ export async function resetExample(page: Page): Promise<void> {
       click("load-example");
     }
   });
-  // The menu item only exists after React has rendered the open menu, so this
-  // is two real clicks rather than one page evaluation.
-  await page.getByTestId("load-example").click();
-  await page.getByTestId("example-plate").click();
-  // Loading leaves the history cursor empty: the full document renders. A test
-  // that edits a step selects it explicitly.
-  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
+  if (id === null) return;
+  await loadExample(page, id);
+  if (id === "plate") await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
+  else await expect(page.getByTestId("mesh-stats")).toBeVisible();
   await expect(page.getByTestId("timeline")).toHaveAttribute(
     "data-active-feature",
     "",
@@ -89,6 +87,23 @@ export async function loadExample(
   const item = page.getByTestId(`example-${id}`);
   if (!(await item.isVisible())) await page.getByText("Geometry studies", { exact: true }).click();
   await item.click();
+}
+
+/** Stop on the diagnostic for this feature and input revision, even if Apply stays disabled. */
+export async function readyFeatureApply(page: Page, testId: string): Promise<Locator> {
+  const button = page.getByTestId(testId);
+  const dialog = page.getByRole("dialog").filter({ has: button });
+  const failed = dialog.and(page.locator("[data-preview-error]"));
+  const ready = dialog.and(page.locator('[data-preview-ready="true"]')).getByTestId(testId).and(page.locator(":enabled"));
+  await ready.or(failed).first().waitFor({ state: "visible", timeout: 15_000 });
+  const message = await dialog.getAttribute("data-preview-error");
+  if (message) throw new Error(`${await dialog.getAttribute("aria-label")}: ${message}`);
+  return button;
+}
+
+export async function applyFeaturePreview(page: Page, testId: string): Promise<void> {
+  const button = await readyFeatureApply(page, testId);
+  await button.click();
 }
 
 /** Set a range input the way a user would, through React's onChange. */

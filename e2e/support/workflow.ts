@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { EXAMPLE_PLATE } from "../../src/core/doc/exampleMetrics";
-import { activeStepMeta } from "./app";
+import { applyFeaturePreview, readyFeatureApply, activeStepMeta } from "./app";
 import { clickSketch } from "./sketch";
 
 /** Open the insert menu in the gap after the active step. */
@@ -70,9 +70,9 @@ export async function sketchBossOnPickedFace(page: Page): Promise<void> {
 
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, bossX, 0);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
+  await readyFeatureApply(page, "extrude-apply");
   await page.getByTestId("extrude-height").fill("5");
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
 }
 
 /** Create a sketch through the explicit support popover (default support). */

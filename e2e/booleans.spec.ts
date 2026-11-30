@@ -2,12 +2,8 @@ import { createDocument, createExtrudeFeature, createRevolveFeature, createSketc
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
 import { regionsFromSketch } from "../src/core/sketch/loops";
 import { expect } from "@playwright/test";
-import { collectErrors, loadExample, toggleStepSuppression, resetExample, test, volume } from "./support/app";
-import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
+import { readyFeatureApply, applyFeaturePreview, testWithExample, collectErrors, loadExample, toggleStepSuppression, test, volume } from "./support/app";
+import { clickSketch, dragSketch } from "./support/sketch";
 
 test("extrude and revolve show each operation label inside its button", async ({ app: page }) => {
   for (const feature of ["extrude", "revolve"]) {
@@ -32,21 +28,6 @@ test("extrude and revolve show each operation label inside its button", async ({
     expect(clipped).toEqual([]);
     await page.keyboard.press("Escape");
   }
-});
-
-test("a new extrude defaults to join when a body exists", async ({
-  app: page,
-}) => {
-  const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("new-extrude").click();
-  await expect(page.getByTestId("extrude-operation-join")).toBeEnabled();
-  await expect(page.getByTestId("extrude-operation-join")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.getByTestId("extrude-cancel").click();
-  expect(errors).toEqual([]);
 });
 
 test("join previews added material", async ({ app: page }) => {
@@ -102,7 +83,7 @@ test("intersect previews ghosted material and keeps only the overlap", async ({
     .toBeGreaterThan(0);
   const overlap = 200 * 12;
   await expect.poll(() => volume(page)).toBeCloseTo(overlap, -1);
-  await page.getByTestId("extrude-apply").click();
+  await applyFeaturePreview(page, "extrude-apply");
   await expect(
     page.locator('[data-feature-type="extrude"]').last(),
   ).toHaveAttribute("data-status", "ok");
@@ -164,7 +145,7 @@ test("a first feature disables join, cut and intersect", async ({ app: page }) =
 });
 
 for (const kind of ["extrude", "revolve"] as const) {
-  test(`a disconnected ${kind} join preserves the target and can be changed to New body`, async ({ app }) => {
+  testWithExample(null)(`a disconnected ${kind} join preserves the target and can be changed to New body`, async ({ app }) => {
     const doc = createDocument(addRectangle(emptySketch(), [0, 0], [8, 8]), { extrudeId: "base", height: 5 });
     const sketch = createSketchFeature(addRectangle(emptySketch(), [40, 4], [45, 8]));
     const regions = regionsFromSketch(sketch.sketch).map(region => region.id);
@@ -180,6 +161,8 @@ for (const kind of ["extrude", "revolve"] as const) {
     const form = app.getByTestId(kind === "extrude" ? "feature-popover" : "revolve-popover");
     await expect(form).toContainText("one connected body");
     await expect(form.getByRole("button", { name: "apply", exact: true })).toBeDisabled();
+    await expect(readyFeatureApply(app, kind === "extrude" ? "feature-popover-apply" : "revolve-apply"))
+      .rejects.toThrow(/one connected body/);
     await form.getByRole("button", { name: "new body", exact: true }).click();
     await form.getByRole("button", { name: "apply", exact: true }).click();
     await expect(step).toHaveAttribute("data-status", "ok");

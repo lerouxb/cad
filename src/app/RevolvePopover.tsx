@@ -28,6 +28,7 @@ interface RevolvePopoverProps {
   /** A new draft with no body cannot join; an editor keeps join to show loss. */
   canJoin?: boolean;
   isDraft: boolean;
+  previewReady: boolean;
   error?: string | null;
   position: PopoverPosition;
   onMove: (position: PopoverPosition) => void;
@@ -69,6 +70,7 @@ export function RevolvePopover({
   hasBase,
   canJoin = true,
   isDraft,
+  previewReady,
   error,
   position,
   onMove,
@@ -121,6 +123,7 @@ export function RevolvePopover({
       position={position}
       onMove={onMove}
       hint={hint}
+      dataAttributes={{ "data-preview-ready": String(previewReady), ...(error && { "data-preview-error": error }) }}
       summary={summary}
       cancel={{
         label: "cancel",

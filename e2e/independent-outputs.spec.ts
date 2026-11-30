@@ -3,11 +3,9 @@ import { gaugePins } from "../src/core/doc/workshopExamples";
 import { profileBodyId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import type { Doc } from "../src/core/doc/types";
-import { expect, loadExample, resetExample, test, volume } from "./support/app";
+import { testWithExample, expect, volume } from "./support/app";
 
-test("a profile edit preserves the other output's identity, name, visibility and downstream Move", async ({ app }) => {
-  await resetExample(app);
-  await loadExample(app, "gauge-pins");
+testWithExample("gauge-pins")("a profile edit preserves the other output's identity, name, visibility and downstream Move", async ({ app }) => {
   const count = app.getByRole("button", { name: "Outputs of Ground pins", exact: true });
   await expect(count).toHaveText("+ 2 bodies");
   await count.click();
@@ -58,8 +56,7 @@ test("a profile edit preserves the other output's identity, name, visibility and
     .toEqual([id, primaryId].sort());
 });
 
-test("repair a missing pin from its Move chip or restore the original sketch", async ({ app }) => {
-  await resetExample(app);
+testWithExample(null)("repair a missing pin from its Move chip or restore the original sketch", async ({ app }) => {
   const doc = gaugePins();
   const pins = doc.features.find(f => f.type === "extrude")!;
   const secondary = pins.regions.find(region => region !== pins.primaryRegion)!;

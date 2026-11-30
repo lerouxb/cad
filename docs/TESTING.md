@@ -8,12 +8,24 @@ The suite is split by what it costs and what it proves. Keep it that way.
 | Browser | `npm run e2e` (fail-fast, 4 workers locally) | the *wiring*: a gesture reaches the right document mutation, a popover edits the right feature, a failure is visible. |
 | Whole picture | `npm run e2e:all` | what CI runs (1 worker). Local iteration uses the fail-fast script. |
 
-## Fail fast, then ask "one cause?"
+## Local verification and recovery
 
-`npm run e2e` stops at the first failure (`--max-failures=1`). Fix that failure
-before running the suite again. If several failures are obviously one cause (the
-same volume number, the same missing test id), fix the cause; otherwise do not
-collect a list of red tests and start at random.
+1. While iterating, run the owning file or case, e.g.
+   `npm run e2e -- e2e/measure.spec.ts -g "plate thickness"`. It uses the dev
+   server on port 4173. `npm run verify` checks types, lint, typography and all
+   unit tests. TypeScript and ESLint keep local caches in `node_modules/.cache/cad`.
+2. Run `npm run precommit` for the final tree. After verify, the full suite
+   builds once and serves its own production bundle on port 4174. Edits on the
+   dev server cannot reload that bundle while the run is in progress.
+3. On failure, use the file and line in Playwright’s report with
+   `npm run e2e -- path/to/file.spec.ts:123`. After a scoped fix, rerun the
+   affected cases, then `npm run verify && npm run e2e:resume`. Resume builds
+   the current code and runs everything except the completed passes recorded
+   by the full run. Focused traces live in `test-results/focused`, full traces in
+   `test-results/full`. A focused pass leaves the full checkpoint intact.
+4. Start a fresh `npm run e2e:full` after a change with broad effects on earlier
+   passes. Resume also starts fresh if there is no checkpoint. CI collects the
+   entire failure report with `npm run e2e:all`.
 
 ## Layout
 
@@ -42,38 +54,20 @@ e2e/
   documents.spec.ts    autosave, files, download/open, export page + STL/STEP, boot from a saved doc
 ```
 
-Pick the file that owns the area; run only that file while iterating. On a
-typical dev machine with four workers (including the Vite + WASM startup):
-
-| Spec | Time | Spec | Time |
-| --- | --- | --- | --- |
-| `model-picking` | ~6 s | `extrude` | ~13 s |
-| `blends` | ~10 s | `documents` | ~13 s |
-| `example` | ~15 s | `sketch` | ~21 s |
-| `shell` | ~13 s | `support` | ~25 s |
-| `measure` | ~5 s | `modes` | ~10 s |
-| `variants` | ~13 s | `selection` | ~10 s |
-
-```bash
-npx playwright test e2e/blends.spec.ts
-npx playwright test e2e/sketch.spec.ts -g "dimension"
-```
-
-A new spec imports the fixture and opts into the shared reset:
+The `app` fixture resets the shared page automatically, loads the requested
+example once, and waits for its mesh. A raw browser-context test pays only for
+its own page. Use `test.use({ startingExample: "locating-plate" })` for a whole
+spec. For a single case, declare a test with its starting state.
 
 ```ts
-import { expect, resetExample, test } from "./support/app";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
+const roomTest = testWithExample("listening-room");
+roomTest("moves the lamp", async ({ app }) => { /* exercise the chip */ });
 ```
 
-The reset is one page evaluation for the view controls (day theme, yellow
-highlighter, snap, auto grid, file menu) plus `load-example`, a click on the base
-extrude, and a volume poll. `load-example` already selects the first sketch and
-sets select/zoom-fit, so do not re-click those. If a new ephemeral UI mode
-persists, add it to `resetExample`, not to the individual spec.
+Use `testWithExample(null)` when the test supplies a file or exercises the
+example menu itself. For Extrude and Revolve, `applyFeaturePreview(page, id)`
+waits for the current preview to succeed before clicking Apply. A terminal
+preview error reports the dialog and diagnostic immediately.
 
 ## Rules that keep a change cheap
 
@@ -105,7 +99,7 @@ persists, add it to `resetExample`, not to the individual spec.
    model draft projects the local sketch point with those camera/frame datasets
    (and arms the profile row when needed), so it waits for the camera too;
    `dragSketch()` uses the projected four-corner screen box for a model box.
-5. **One behaviour per test.** A failure should name the behaviour, not the
+5. **One independently runnable behaviour or coherent journey per test.** A failure should name the behaviour, not the
    setup. Share the setup helper, not the assertions. The fillet flow shows the
    trade-off: `createPlateFillet()` (fit, select four edges, apply) plus three
    focused tests costs ~12 s of CPU instead of ~8 s, because each test repays
@@ -118,18 +112,29 @@ persists, add it to `resetExample`, not to the individual spec.
    sampling matters).
 7. **The shared page is a fixture, not a dumping ground.** One worker-scoped
    page per worker keeps the WASM warm. Do not add `page.goto()` per test; a
-   test that must boot from a saved document uses its own context on purpose
-   (and still pays the shared reset, which is the price of the fixture).
+   test that must boot from a saved document uses its own context and starts with its saved data.
 8. **Test ids are part of the UI contract.** Popovers, tools, filters and
    readouts expose a `data-testid` (and, where useful, data attributes). Prefer
    them over CSS classes and text, which are visual decisions.
 
 ## Coverage map and deliberate overlap
 
-There are no duplicate tests as of the split; the 88 browser tests each own a
-behaviour. These pairs look similar but assert different invariants and should
-stay separate:
+The November 2026 audit consolidated four browser cases. A face-supported boss
+journey checks initial volume, bounds and rebuild status, then edits the support
+and checks the downstream result. The joining-extrude journey checks the default
+operation before creating the feature. Finishing an idle sketch with Enter is
+covered by the selection-to-model journey, including the resulting history cursor.
+The projection picker checks Cancel and an empty-stage click as named steps on
+the same sketch, checking its projections after each dismissal.
 
+Keep tests independent when they exercise different recovery paths or different
+kernel inputs. In particular:
+
+- The example-registry unit tests check document structure and serialization.
+  The example-menu browser cases build the B-rep and check its health.
+- Through-hole and blind-hole offsets exercise different axial extents and caps.
+  A two-target Measure-mode test and ordinary Shift-selection also exercise
+  separate input routes.
 - `the example's suppressed fillet/chamfer` (role remap on the authored
   document) vs `creates a fillet on four vertical edges` / `creates a chamfer`
   (creating a step from the UI).

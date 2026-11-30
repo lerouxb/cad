@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { loadExample, resetExample, test } from "./support/app";
+import { testWithExample, loadExample, resetExample, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -16,10 +16,6 @@ import { examplePlateVolume, exampleSolidPlateVolume } from "../src/core/doc/exa
 import { createExampleDocument } from "../src/core/doc/example";
 import { CURRENT_SCHEMA_VERSION } from "../src/core/doc/types";
 import { multiFeatureDoc } from "./support/fixtures";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 
 test("autosaves the document and reopens it", async ({ app: page }) => {
@@ -210,11 +206,9 @@ test("lists, copies and reopens local files", async ({ app: page }) => {
 });
 
 
-test("builds a cut and join from a saved multi-feature document", async ({
-  browser,
-}) => {
+test("builds a cut and join from a saved multi-feature document", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -308,11 +302,9 @@ test("builds a cut and join from a saved multi-feature document", async ({
 });
 
 
-test("reports a join with nothing to join instead of creating a body", async ({
-  browser,
-}) => {
+test("reports a join with nothing to join instead of creating a body", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -346,11 +338,9 @@ test("reports a join with nothing to join instead of creating a body", async ({
   await context.close();
 });
 
-test("rebuilds downstream features after editing the first sketch", async ({
-  browser,
-}) => {
+test("rebuilds downstream features after editing the first sketch", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     viewport: { width: 1280, height: 720 },
   });
   const page = await context.newPage();
@@ -434,8 +424,7 @@ test("switches and persists the appearance theme", async ({ app: page }) => {
   );
 });
 
-test("opens and saves a v16 radio with all five grille cuts", async ({ app: page }) => {
-  await loadExample(page, "cathedral-radio");
+testWithExample("cathedral-radio")("opens and saves a v16 radio with all five grille cuts", async ({ app: page }) => {
   await expect(page.getByTestId("doc-name")).toHaveText("Cathedral radio");
   const cabinetVolume = (52 * 38 + Math.PI * 26 ** 2 / 2) * 18
     + 58 * 24 * 4 - 52 * 18 * 2 + 2 * Math.PI * 4.5 ** 2 * 4;

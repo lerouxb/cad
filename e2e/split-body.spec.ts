@@ -4,7 +4,7 @@ import { splitOutputId } from "../src/core/doc/bodies";
 import { datumDefinitionFrame } from "../src/core/doc/support";
 import type { DatumPlaneDefinition, Doc } from "../src/core/doc/types";
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
-import { expect, loadExample, resetExample, test, volume } from "./support/app";
+import { testWithExample, expect, volume } from "./support/app";
 import { fitView, modelScreenPoint } from "./support/model";
 
 function blockWithPartingPlane() {
@@ -14,8 +14,7 @@ function blockWithPartingPlane() {
   return doc;
 }
 
-test("split previews both signed halves, preserves a downstream Move and recovers after the plane misses", async ({ app }) => {
-  await resetExample(app);
+testWithExample(null)("split previews both signed halves, preserves a downstream Move and recovers after the plane misses", async ({ app }) => {
   const doc = blockWithPartingPlane();
   await app.getByTestId("file-open-input").setInputFiles({
     name: "Block.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
@@ -82,8 +81,7 @@ test("split previews both signed halves, preserves a downstream Move and recover
   await expect(app.getByTestId("measure-area")).toHaveText("600 mm²");
 });
 
-test("repair a missing splitting plane and explicitly reassign a Move of the original body", async ({ app }) => {
-  await resetExample(app);
+testWithExample(null)("repair a missing splitting plane and explicitly reassign a Move of the original body", async ({ app }) => {
   const doc = createDocument(addRectangle(emptySketch(), [-20, -12], [20, 12]), { height: 12, extrudeId: "blank" });
   doc.features.push({ id: "part", type: "split", name: "Part the blank", targetBodyId: "blank",
     plane: { kind: "datum", featureId: "lost-datum" } },
@@ -110,8 +108,7 @@ test("repair a missing splitting plane and explicitly reassign a Move of the ori
 });
 
 
-test("an offset on the split face stays attached as the parting plane moves", async ({ app }) => {
-  await resetExample(app);
+testWithExample(null)("an offset on the split face stays attached as the parting plane moves", async ({ app }) => {
   const doc = blockWithPartingPlane();
   const positive = splitOutputId("part", "positive");
   doc.features.push({ id: "part", type: "split", name: "Part the blank", targetBodyId: "block",
@@ -137,9 +134,7 @@ test("an offset on the split face stays attached as the parting plane moves", as
   await checkCut();
 });
 
-test("splitting a gauge pin from its chip keeps the other extrude output", async ({ app }) => {
-  await resetExample(app);
-  await loadExample(app, "gauge-pins");
+testWithExample("gauge-pins")("splitting a gauge pin from its chip keeps the other extrude output", async ({ app }) => {
   await app.getByRole("button", { name: "Outputs of Ground pins", exact: true }).click();
   const list = app.getByRole("dialog", { name: "Output bodies" });
   const small = await list.locator(".body-chip").nth(1).getAttribute("data-body-id");

@@ -1,15 +1,11 @@
 import { expect } from "@playwright/test";
-import { collectErrors, resetExample, test } from "./support/app";
+import { collectErrors, test } from "./support/app";
 import {
   clickSketch,
   dragSketch,
   enterSketch,
   readProfileRect,
 } from "./support/sketch";
-
-test.beforeEach(async ({ app: page }) => {
-  await resetExample(page);
-});
 
 test("collinear joins two lines' supporting line", async ({ app: page }) => {
   const errors = collectErrors(page);

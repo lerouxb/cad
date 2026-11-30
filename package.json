@@ -10,18 +10,22 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && npm run bundle",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/cad/eslint",
     "check:typography": "node docs/mockups/check-typography.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test --max-failures=1",
-    "e2e:all": "playwright test",
-    "verify": "npm run typecheck && npm run lint && npm run check:typography && npm test"
+    "e2e:all": "playwright test --output=test-results/all",
+    "verify": "npm run typecheck && npm run lint && npm run check:typography && npm test",
+    "e2e:full": "node scripts/full-suite.mjs",
+    "e2e:resume": "node scripts/full-suite.mjs --resume",
+    "precommit": "npm run verify && npm run e2e:full",
+    "bundle": "vite build"
   },
   "dependencies": {
     "brepjs": "20.11.0",

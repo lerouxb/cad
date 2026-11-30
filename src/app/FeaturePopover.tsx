@@ -45,6 +45,8 @@ interface FeaturePopoverProps {
   testId?: string;
   primaryLabel?: string;
   primaryDisabled?: boolean;
+  previewReady: boolean;
+  previewError?: string;
   primaryTestId?: string;
   cancelTestId?: string;
   showSketchRow?: boolean;
@@ -83,6 +85,8 @@ export function FeaturePopover({
   testId = "feature-popover",
   primaryLabel = "apply",
   primaryDisabled = false,
+  previewReady,
+  previewError,
   primaryTestId = "feature-popover-apply",
   cancelTestId = "feature-popover-cancel",
   showSketchRow = true,
@@ -106,7 +110,8 @@ export function FeaturePopover({
       testId={testId}
       position={position}
       onMove={onMove}
-      hint={hint}
+      hint={previewError ?? hint}
+      dataAttributes={{ "data-preview-ready": String(previewReady), ...(previewError && { "data-preview-error": previewError }) }}
       summary={summary}
       cancel={{ label: "cancel", onClick: onCancel, testId: cancelTestId }}
       primary={{
