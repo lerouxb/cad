@@ -20,31 +20,12 @@ import {
   selectedFaceRefs,
 } from "./support/model";
 import { clickSketch, dragSketch } from "./support/sketch";
-import { createSketch } from "./support/workflow";
 import {
   EXAMPLE_PLATE,
   exampleBounds,
   examplePlateVolume,
   exampleShelledPlateVolume,
 } from "../src/core/doc/exampleMetrics";
-
-/**
- * Plug the lower 7 mm of the example's central through hole, leaving a blind
- * Ø16 × 5 hole with a planar bottom cap. The wall is large enough to pick
- * reliably with the shared face scan.
- */
-async function createBlindCentralHole(page: Page): Promise<void> {
-  await createSketch(page);
-  await page.getByTestId("tool-circle").click();
-  await clickSketch(page, 0, 0);
-  await clickSketch(page, 8.1, 0);
-  await page.keyboard.press("Escape");
-  await page.getByTestId("finish-sketch").click();
-  await page.getByTestId("new-extrude").click();
-  await clickSketch(page, 0, 0);
-  await page.getByTestId("extrude-height").fill("7");
-  await applyFeaturePreview(page, "extrude-apply");
-}
 
 /** Pick the shell-generated +X inner wall of the shelled plate. */
 async function pickShellInnerWall(page: Page) {
@@ -64,28 +45,6 @@ async function pickShellInnerWall(page: Page) {
     if (await clear.count()) await clear.click();
   }
   throw new Error("No shell inner wall found");
-}
-
-/** A D-shaped boss: a Ø20 half-cylinder with a flat radial back wall. */
-async function createDHalfBoss(page: Page): Promise<void> {
-  await page.getByTestId("clear-document").click();
-  await page.getByTestId("insert-gap-start").click();
-  await page.getByTestId("insert-sketch").click();
-  await expect(page.getByTestId("support-popover")).toBeVisible();
-  await page.getByTestId("new-sketch").click();
-  await page.getByTestId("tool-arc").click();
-  await clickSketch(page, 10, 0);
-  await clickSketch(page, -10, 0);
-  await clickSketch(page, 0, 10);
-  await page.getByTestId("tool-line").click();
-  await clickSketch(page, -10, 0);
-  await clickSketch(page, 10, 0);
-  await page.keyboard.press("Enter");
-  await page.getByTestId("finish-sketch").click();
-  await page.getByTestId("new-extrude").click();
-  await clickSketch(page, 0, 5);
-  await page.getByTestId("extrude-height").fill("10");
-  await applyFeaturePreview(page, "extrude-apply");
 }
 
 test("offsets the top face out and in as a history step", async ({
@@ -335,9 +294,8 @@ test("offsets a through hole wall and shows the diameter change", async ({
 });
 
 
-test("offsets a blind hole with a planar bottom cap", async ({ app: page }) => {
+testWithExample("blind-hole")("offsets a blind hole with a planar bottom cap", async ({ app: page }) => {
   const errors = collectErrors(page);
-  await createBlindCentralHole(page);
   const blind = examplePlateVolume() + Math.PI * 64 * 7;
   await expect.poll(() => volume(page)).toBeCloseTo(blind, -1);
 
@@ -374,11 +332,10 @@ test("offsets a blind hole with a planar bottom cap", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
-test("offsets a partial cylindrical boss with planar radial caps", async ({
+testWithExample("d-boss")("offsets a partial cylindrical boss with planar radial caps", async ({
   app: page,
 }) => {
   const errors = collectErrors(page);
-  await createDHalfBoss(page);
   const before = (Math.PI * 100) / 2 * 10;
   await expect.poll(() => volume(page)).toBeCloseTo(before, -1);
 
