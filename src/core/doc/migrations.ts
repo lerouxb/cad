@@ -1,4 +1,4 @@
-import { bindSingleBodyTargets } from "./bodies";
+import { bindSingleBodyTargets, bodyCreatorId } from "./bodies";
 import type { Sketch, SketchConstraint, SketchCurve, SketchPoint } from "../sketch/types";
 import type { PlaneFrame } from "../types";
 import type { EdgeRef, EdgeHint, TopoRef } from "../kernel/protocol";
@@ -11,6 +11,7 @@ import {
   isSketchFeature,
   type DatumPlaneDefinition,
   type BodyAppearance,
+  type BodyProperties,
   type Doc,
   type ExtrudeOperation,
   type FaceProjection,
@@ -43,7 +44,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v20 stores visibility on the creating solid feature. Older bodies are visible.
   // v22 adds optional creator-owned names, appearances and translation steps.
   // v23 adds Combine. Existing body IDs and target references are unchanged.
-  if (version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // Older extrudes without a primary region keep their original compound body.
+  if (version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -136,7 +138,7 @@ export function validateDoc(raw: unknown): Doc | null {
     features.map((feature, index) => [feature.id, index]),
   );
   const before = (dependencyId: string, featureId: string): boolean => {
-    const dependencyIndex = indexById.get(dependencyId);
+    const dependencyIndex = indexById.get(bodyCreatorId(dependencyId));
     return (
       dependencyIndex !== undefined &&
       dependencyIndex < (indexById.get(featureId) ?? -1)
@@ -144,9 +146,9 @@ export function validateDoc(raw: unknown): Doc | null {
   };
   for (const feature of features) {
     if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
-      id => ids.has(id) && !before(id, feature.id),
+      id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
-    if (feature.type === "move" && ids.has(feature.targetBodyId) && !before(feature.targetBodyId, feature.id)) return null;
+    if (feature.type === "move" && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -189,7 +191,7 @@ export function validateDoc(raw: unknown): Doc | null {
       // malformed history and must not open.
       for (const edge of feature.edges) {
         for (const face of edge.faces) {
-          if (ids.has(face.source) && !before(face.source, feature.id)) {
+          if (ids.has(bodyCreatorId(face.source)) && !before(face.source, feature.id)) {
             return null;
           }
         }
@@ -199,7 +201,7 @@ export function validateDoc(raw: unknown): Doc | null {
       // Shell open faces and offset faces come from earlier solid features
       // for the same reason.
       for (const face of feature.faces) {
-        if (ids.has(face.source) && !before(face.source, feature.id)) {
+        if (ids.has(bodyCreatorId(face.source)) && !before(face.source, feature.id)) {
           return null;
         }
       }
@@ -237,14 +239,7 @@ export function validateDoc(raw: unknown): Doc | null {
   };
 }
 
-function validateFeature(raw: unknown): Feature | null {
-  if (!isRecord(raw)) return null;
-  const id = typeof raw.id === "string" ? raw.id : null;
-  const name = typeof raw.name === "string" ? raw.name : null;
-  if (!id || !name) return null;
-
-  if (raw.targetBodyId !== undefined && (typeof raw.targetBodyId !== "string" || !raw.targetBodyId)) return null;
-
+function readBodyProperties(raw: UnknownRecord): BodyProperties | null {
   let appearance: BodyAppearance | undefined;
   if (raw.appearance !== undefined) {
     const value = raw.appearance;
@@ -253,7 +248,23 @@ function validateFeature(raw: unknown): Feature | null {
       (value.finish !== "matte" && value.finish !== "satin" && value.finish !== "gloss")) return null;
     appearance = {color: value.color, material: value.material, finish: value.finish};
   }
+  if (raw.bodyHidden !== undefined && typeof raw.bodyHidden !== "boolean") return null;
   if (raw.bodyName !== undefined && (typeof raw.bodyName !== "string" || !raw.bodyName.trim())) return null;
+  return { ...(raw.bodyHidden === true && { bodyHidden: true }),
+    ...(typeof raw.bodyName === "string" && { bodyName: raw.bodyName }), ...(appearance && { appearance }) };
+}
+
+function validateFeature(raw: unknown): Feature | null {
+  if (!isRecord(raw)) return null;
+  const id = typeof raw.id === "string" ? raw.id : null;
+  const name = typeof raw.name === "string" ? raw.name : null;
+  if (!id || !name) return null;
+
+  if (raw.targetBodyId !== undefined && (typeof raw.targetBodyId !== "string" || !raw.targetBodyId)) return null;
+
+  const properties = readBodyProperties(raw);
+  if (!properties) return null;
+  const { appearance } = properties;
   if (raw.type === "sketch") {
     const sketch = isSketch(raw.sketch) ? raw.sketch : null;
     if (!sketch) return null;
@@ -274,6 +285,16 @@ function validateFeature(raw: unknown): Feature | null {
   }
 
   if (raw.type === "extrude") {
+    if (raw.primaryRegion !== undefined && (typeof raw.primaryRegion !== "string" || !raw.primaryRegion)) return null;
+    const outputProperties: Record<string, BodyProperties> = {};
+    if (raw.outputProperties !== undefined) {
+      if (!isRecord(raw.outputProperties)) return null;
+      for (const [key, value] of Object.entries(raw.outputProperties)) {
+        const props = isRecord(value) && readBodyProperties(value);
+        if (!props || key === id || bodyCreatorId(key) !== id) return null;
+        outputProperties[key] = props;
+      }
+    }
     if (typeof raw.sketchId !== "string") return null;
     if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) {
       return null;
@@ -281,6 +302,8 @@ function validateFeature(raw: unknown): Feature | null {
     return {
       id,
       type: "extrude",
+      ...(typeof raw.primaryRegion === "string" && { primaryRegion: raw.primaryRegion }),
+      ...(Object.keys(outputProperties).length > 0 && { outputProperties }),
       ...(typeof raw.targetBodyId === "string" ? {targetBodyId: raw.targetBodyId} : {}),
       ...(raw.bodyHidden === true ? { bodyHidden: true } : {}),
       ...(typeof raw.bodyName === "string" ? {bodyName: raw.bodyName} : {}),

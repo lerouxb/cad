@@ -908,7 +908,8 @@ reorder, anchored insertion and group management.
       and offers reselection. An intersecting cutter leaves adjacent bodies intact.
 
 - [x] Selecting a body chip highlights its solid at the current history position. Rename and isolate work from creator and reference chips. Ending isolation restores the saved eye states.
-- [ ] **Multiple outputs in the timeline.** One step can produce a set of bodies; disjoint results
+- [x] **Multi-profile New body extrude.** Disconnected profiles produce independent solids. An anchored count pill exposes each body’s controls. The Gauge pins example covers a profile edit and a Move of one output. [Body identity](decisions/0009-profile-body-identity.md)
+- [ ] **Remaining multi-output interactions.** One step can produce a set of bodies; disjoint results
       stay separate and shared-edge results fuse. Steps show bodies, sketches and planes,
       each with its type dot. Multiple created bodies share one count pill and an anchored
       scrollable list. Returning from a body editor restores its row and scroll position. Body/sketch/plane chips are selectable things: selecting one

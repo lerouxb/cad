@@ -450,3 +450,11 @@ export function punchAndDie(): Doc {
     ],
   };
 }
+
+/** Two circles in one extrude; each pin keeps its own body identity. */
+export function gaugePins(): Doc {
+  const circles = addCircle(addCircle(emptySketch(), { point: [-10, 0] }, 4), { point: [10, 0] }, 6);
+  const [sketch, pins] = pad(circles, "XY", "Pin diameters", "Ground pins", 18);
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-gauge-pins", name: "Gauge pins",
+    features: [{ ...sketch, hidden: true }, { ...pins, primaryRegion: pins.regions[0]!, bodyName: "Large pin" }] };
+}

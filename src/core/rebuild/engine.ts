@@ -1,4 +1,4 @@
-import { supportBodySources } from "../doc/bodies";
+import { bodyCreatorId, profileBodyId, supportBodySources } from "../doc/bodies";
 import {
   isChamferFeature,
   isDatumPlaneFeature,
@@ -32,7 +32,7 @@ import { faceRefKey } from "../doc/datum";
 import type { PlaneFrame } from "../types";
 import type { Sketch } from "../sketch/types";
 import type { KernelFeature } from "../kernel/protocol";
-import { extrudeParams, selectExtrudeRegions } from "../features/extrude";
+import { extrudeOutputGroups, extrudeParams, selectExtrudeRegions } from "../features/extrude";
 import { revolveParams, revolveProfileError } from "../features/revolve";
 import { applySolution } from "../sketch/geometry";
 import { regionsFromSketch } from "../sketch/loops";
@@ -170,6 +170,10 @@ export function featureCacheKey(feature: Feature, upstreamKey: string): string {
 function cacheContent(feature: Feature): unknown {
   if (feature.type === "extrude" || feature.type === "revolve") {
     const { bodyHidden: _hidden, bodyName: _name, appearance: _appearance, ...geometry } = feature;
+    if ("outputProperties" in geometry) {
+      const { outputProperties: _outputs, ...shape } = geometry;
+      return shape;
+    }
     return geometry;
   }
   if ((feature.type !== "sketch" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
@@ -516,7 +520,7 @@ function evaluateExtrude(
   }
 
   const selection = selectExtrudeRegions(source.output.regions, feature.regions);
-  if (selection.regions.length === 0) {
+  if (selection.regions.length === 0 || (feature.primaryRegion && selection.auto && selection.stale)) {
     return {
       ...base,
       status: "error",
@@ -544,6 +548,12 @@ function evaluateExtrude(
 
   const output: ExtrudeRebuildOutput = {
     kind: "extrude",
+    ...(feature.operation === "new" && feature.primaryRegion && {
+      outputs: extrudeOutputGroups(selection.regions).map(regions => ({
+        id: profileBodyId(feature.id, feature.primaryRegion!, regions.map(i => selection.ids[i]!)),
+        regions,
+      })),
+    }),
     params: deps.extrudeParams(selection.regions, feature.height, {
       symmetric: feature.symmetric,
       end: feature.end,
@@ -849,7 +859,7 @@ function evaluateEdgeBlend(
     for (const face of edge.faces) sources.add(face.source);
   }
   for (const sourceId of sources) {
-    const source = byId.get(sourceId);
+    const source = byId.get(bodyCreatorId(sourceId));
     if (!source) {
       return {
         ...base,
@@ -954,7 +964,7 @@ function evaluateOffsetFace(
   }
 
   for (const face of feature.faces) {
-    const source = byId.get(face.source);
+    const source = byId.get(bodyCreatorId(face.source));
     if (!source) {
       return {
         ...base,
@@ -1059,7 +1069,7 @@ function evaluateShell(
   }
 
   for (const face of feature.faces) {
-    const source = byId.get(face.source);
+    const source = byId.get(bodyCreatorId(face.source));
     if (!source) {
       return {
         ...base,
@@ -1127,6 +1137,7 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
       return [
         {
           kind: "extrude",
+          ...(feature.output.outputs && { outputs: feature.output.outputs }),
           featureId: feature.featureId,
           cacheKey: feature.cacheKey,
           params: feature.output.params,

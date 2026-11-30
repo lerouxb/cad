@@ -1,7 +1,8 @@
+import { profileBodyId } from "../doc/bodies";
 import { describe, expect, it } from "vitest";
 import { addCircle, addRectangle, emptySketch } from "../sketch/create";
 import { regionsFromSketch } from "../sketch/loops";
-import { selectExtrudeRegions } from "./extrude";
+import { extrudeOutputGroups, selectExtrudeRegions } from "./extrude";
 
 function plateWithHole() {
   const rectangle = addRectangle(emptySketch(), [0, 0], [60, 40]);
@@ -51,5 +52,22 @@ describe("extrude region selection", () => {
     expect(selection.regions).toEqual([]);
     expect(selection.ids).toEqual([]);
     expect(selection.auto).toBe(true);
+  });
+});
+
+describe("connected extrude outputs", () => {
+  it("preserves the output of an untouched circle when another overtakes it in size", () => {
+    const sketch = addCircle(addCircle(emptySketch(), { point: [-12, 0] }, 4), { point: [12, 0] }, 6);
+    const before = regionsFromSketch(sketch);
+    const circle = before[1]!.outerCircleId;
+    const after = regionsFromSketch({ ...sketch, curves: sketch.curves.map(c =>
+      c.type === "circle" && c.id === circle ? { ...c, radius: 8 } : c) });
+    const outputIds = (regions: typeof before) => extrudeOutputGroups(regions).map(group =>
+      profileBodyId("pins", before[0]!.id, group.map(i => regions[i]!.id)));
+    expect(outputIds(before)).toEqual(outputIds(after).reverse());
+    expect(new Set(outputIds(before)).size).toBe(2);
+  });
+  it("keeps a selected disk and its surrounding annulus in one solid", () => {
+    expect(extrudeOutputGroups(plateWithHole())).toEqual([[0, 1]]);
   });
 });

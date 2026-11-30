@@ -1,3 +1,5 @@
+import type { KernelExtrudeFeature } from "../core/kernel/protocol";
+import { bodyCreatorId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -132,7 +134,7 @@ let kernelAdapter: OcctWasmAdapter | null = null;
 let rawKernel: OcctKernel | null = null;
 // A live preview is absent from the committed prefix cache. Hold just its last
 // result so an idle drawing request can use it, then dispose it on the next build.
-let lastPreview: { key: string; solid: Solid } | null = null;
+let lastPreview: { key: string; solid: Shape3D } | null = null;
 
 function ensureKernel(): Promise<void> {
   kernelReady ??= (async () => {
@@ -159,8 +161,11 @@ async function handle(request: KernelRequest): Promise<void> {
     }
 
     if (request.type === "stepDrawing") {
+      const entry = solidCache.get(request.key);
+      const drawing = entry?.created && entry.created.length > 1
+        ? compound(entry.created.map(body => body.solid)) : undefined;
       const solid = lastPreview?.key === request.key
-        ? lastPreview.solid : solidCache.get(request.key)?.changed.solid;
+        ? lastPreview.solid : drawing ?? entry?.changed.solid;
       let path: string | null = null;
       if (solid && rawKernel && kernelAdapter) {
         try {
@@ -169,6 +174,7 @@ async function handle(request: KernelRequest): Promise<void> {
           // Drawing is optional. The build and its diagnostics stay authoritative.
         }
       }
+      drawing?.delete();
       reply({ type: "stepDrawing", key: request.key, path });
       return;
     }
@@ -482,6 +488,7 @@ interface BodyState {
 }
 
 interface PrefixEntry {
+  created?: BodyState[];
   consumedSources: ReadonlySet<string>;
   changed: BodyState;
   bodies: ReadonlyMap<string, BodyState>;
@@ -490,7 +497,8 @@ interface PrefixEntry {
 /** Older single-body parts can have a stale role recovered from its geometric hint. */
 function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefined {
   if (prefix.consumedSources.has(source)) return undefined;
-  if (prefix.bodies.size === 1) return prefix.changed;
+  if (prefix.bodies.size === 1 && bodyCreatorId(source) === source &&
+      (bodyCreatorId(prefix.changed.id) !== source || prefix.changed.roles.has(source))) return prefix.changed;
   return [...prefix.bodies.values()].find(body => body.roles.has(source));
 }
 
@@ -524,7 +532,8 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   if (sources.some(source => consumedSources.has(source))) {
     throw new Error("The input body was consumed by Combine. Choose Keep tool or reselect the inputs.");
   }
-  if (bodies.size === 1) return bodies.keys().next().value!;
+  if (bodies.size === 1 && sources.every(source => bodyCreatorId(source) === source || bodies.values().next().value!.roles.has(source)))
+    return bodies.keys().next().value!;
   if (bodies.size === 0) throw new Error(`Nothing exists to ${"operation" in feature ? feature.operation : feature.kind}.`);
   if ("operation" in feature) throw new Error("Choose a target body.");
   const owner = [...bodies.values()].find(
@@ -654,6 +663,25 @@ function evaluateBody(
   }
 }
 
+/** Each group is built atomically; the cache takes ownership only after all
+ * groups have succeeded. Bodies in a group share a real profile edge. */
+function buildProfileBodies(feature: KernelExtrudeFeature): BodyState[] {
+  const built: BodyState[] = [];
+  try {
+    for (const output of feature.outputs!) {
+      const regions = output.regions.map(i => feature.params.regions[i]!);
+      const solid = buildSolid({ ...feature.params, regions }, null);
+      const body = { id: output.id, solid, roles: new Map<string, ReadonlyMap<string, readonly number[]>>() };
+      built.push(body);
+      body.roles.set(output.id, assignRoles(solid, "extrude"));
+    }
+    return built;
+  } catch (error) {
+    for (const body of built) body.solid.delete();
+    throw error;
+  }
+}
+
 /** Export and whole-part measurements use a compound without fusing the bodies. */
 function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: RoleTable) => T): T {
   if (entry.bodies.size === 1) return read(entry.changed.solid, entry.changed.roles);
@@ -688,16 +716,19 @@ function buildFeatures(features: KernelFeature[]): {
         let entry = cached;
         if (!entry) {
           const id = targetBodyId(feature, bodies, consumedSources);
-          const { body, diff } = evaluateBody(feature, id, bodies, statuses);
+          const created = feature.kind === "extrude" && feature.operation === "new" && feature.outputs?.length
+            ? buildProfileBodies(feature) : undefined;
+          const { body, diff } = created ? { body: created[0]!, diff: null } : evaluateBody(feature, id, bodies, statuses);
           if (diff) previewDiff = { id, value: diff };
-          const next = new Map(bodies).set(id, body);
+          const next = new Map(bodies);
+          for (const output of created ?? [body]) next.set(output.id, output);
           if (feature.kind === "combine" && !feature.keepTool) {
             const tool = bodies.get(feature.toolBodyId)!;
             consumedSources = new Set([...consumedSources, tool.id, ...tool.roles.keys()]);
             next.delete(tool.id);
           }
-          entry = { changed: body, bodies: next, consumedSources };
-          if (preview || cacheInvalid) temporary.push(body.solid);
+          entry = { changed: body, bodies: next, consumedSources, created };
+          if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
         bodies = entry.bodies;
@@ -713,7 +744,8 @@ function buildFeatures(features: KernelFeature[]): {
           ...(feature.kind === "combine" && !feature.keepTool && { consumedSources: [...consumedSources] }),
         });
         if (feature.preview && feature === features.at(-1))
-          lastPreview = { key: feature.cacheKey, solid: entry.changed.solid };
+          lastPreview = { key: feature.cacheKey, solid: entry.created && entry.created.length > 1
+            ? compound(entry.created.map(output => output.solid)) : entry.changed.solid };
       } catch (error) {
         cacheInvalid = true;
         statuses.push({
@@ -1149,7 +1181,7 @@ function buildEdgeBlendFeature(
   try {
     const missing: string[] = [];
     for (const ref of feature.edges) {
-      if (ref.faces.some(face => upstream.some(step => step.featureId === face.source && step.status !== "ok"))) {
+      if (ref.faces.some(face => upstream.some(step => step.featureId === bodyCreatorId(face.source) && step.status !== "ok"))) {
         missing.push(edgeRefKey(ref));
         continue;
       }
@@ -2279,7 +2311,7 @@ function resolveInputFaces(
   const faces: Face[] = [];
   const missing: string[] = [];
   for (const ref of refs) {
-    if (upstream.some(step => step.featureId === ref.source && step.status !== "ok")) {
+    if (upstream.some(step => step.featureId === bodyCreatorId(ref.source) && step.status !== "ok")) {
       missing.push(faceRefKey(ref));
       continue;
     }

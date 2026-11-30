@@ -44,6 +44,33 @@ export function selectExtrudeRegions(
   };
 }
 
+/** Partition selected planar regions by shared boundary edges. Vertex contact
+ * leaves separate solids. A selected hole and its surrounding region share
+ * the same loop in the planar arrangement. */
+export function extrudeOutputGroups(regions: readonly SketchRegion[]): number[][] {
+  const parent = regions.map((_, i) => i);
+  const root = (i: number): number => {
+    while (parent[i] !== i) i = parent[i]!;
+    return i;
+  };
+  const boundaries = new Map<string | ProfileLoop, number>();
+  for (const [i, region] of regions.entries()) {
+    for (const edge of [region.outer, ...region.holes, ...(region.loop?.curves ?? [])]) {
+      const other = boundaries.get(edge);
+      if (other !== undefined) parent[root(i)] = root(other);
+      else boundaries.set(edge, i);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  regions.forEach((_, i) => {
+    const key = root(i);
+    const group = groups.get(key) ?? [];
+    group.push(i);
+    groups.set(key, group);
+  });
+  return [...groups.values()];
+}
+
 /** Turn selected sketch regions into kernel input. */
 export function extrudeParams(
   regions: readonly SketchRegion[],

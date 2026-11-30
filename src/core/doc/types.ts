@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 23;
+export const CURRENT_SCHEMA_VERSION = 24;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -76,6 +76,12 @@ export interface BodyAppearance {
   finish: "matte" | "satin" | "gloss";
 }
 
+export interface BodyProperties {
+  bodyHidden?: boolean;
+  bodyName?: string;
+  appearance?: BodyAppearance;
+}
+
 export type ExtrudeOperation = "new" | "join" | "cut" | "intersect";
 
 /** A revolve is a profile swept around an in-plane sketch axis. */
@@ -103,6 +109,10 @@ export interface RevolveFeature {
 }
 
 export interface ExtrudeFeature {
+  /** Region bound to the original body ID when a new-body extrude gains multiple profiles. */
+  primaryRegion?: string;
+  /** Presentation of additional outputs, keyed by stable output ID. */
+  outputProperties?: Record<string, BodyProperties>;
   /** Visibility of the body created by a new-body operation. */
   bodyHidden?: boolean;
   bodyName?: string;

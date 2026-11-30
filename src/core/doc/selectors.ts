@@ -1,3 +1,4 @@
+import { bodyCreatorId } from "./bodies";
 import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
@@ -149,9 +150,15 @@ export function updateExtrudeFeature(
   featureId: string,
   update: (feature: ExtrudeFeature) => ExtrudeFeature,
 ): Doc {
-  return updateFeature(doc, featureId, (feature) =>
-    isExtrudeFeature(feature) ? update(feature) : feature,
-  );
+  return updateFeature(doc, featureId, feature => {
+    if (!isExtrudeFeature(feature)) return feature;
+    const next = update(feature);
+    if (!next.primaryRegion && next.operation === "new" && next.regions.length > 1 &&
+        (!next.regions.every(id => feature.regions.includes(id)) || next.regions.length !== feature.regions.length || feature.operation !== "new")) {
+      return { ...next, primaryRegion: feature.regions[0] ?? next.regions[0]! };
+    }
+    return next;
+  });
 }
 
 export function updateFilletFeature(
@@ -289,7 +296,7 @@ function insertFeature(
   let index = atStart ? 0 : anchor >= 0 ? anchor + 1 : features.length;
   for (const dependencyId of dependencyIds) {
     const dependency = features.findIndex(
-      (candidate) => candidate.id === dependencyId,
+      (candidate) => candidate.id === bodyCreatorId(dependencyId),
     );
     if (dependency >= 0) index = Math.max(index, dependency + 1);
   }
@@ -300,7 +307,7 @@ function insertFeature(
 export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
-  return insertFeature(doc, feature, afterId, inputs);
+  return insertFeature(doc, feature, afterId, inputs.map(bodyCreatorId));
 }
 
 function planeRefDependencies(ref: PlaneRef): string[] {
@@ -414,6 +421,7 @@ export function addExtrudeFeature(
     ...base,
     ...(options.targetBodyId && operation !== "new" ? {targetBodyId: options.targetBodyId} : {}),
     operation,
+    ...(operation === "new" && options.regions && options.regions.length > 1 && { primaryRegion: options.regions[0]! }),
     regions: [...(options.regions ?? base.regions)],
     symmetric: options.symmetric ?? base.symmetric,
     end: options.end ?? base.end,
@@ -679,10 +687,10 @@ export function deleteFeature(
           datumBaseFeatureIds(feature.definition).some((id) => removed.has(id))) ||
         (isEdgeBlendFeature(feature) &&
           feature.edges.some((edge) =>
-            edge.faces.some((face) => removed.has(face.source)),
+            edge.faces.some((face) => removed.has(bodyCreatorId(face.source))),
           )) ||
         ((isShellFeature(feature) || isOffsetFaceFeature(feature)) &&
-          feature.faces.some((face) => removed.has(face.source)));
+          feature.faces.some((face) => removed.has(bodyCreatorId(face.source))));
       if (dependsOnRemoved) {
         removed.add(feature.id);
         changed = true;
@@ -778,8 +786,8 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
     if (required.some((id) => !byId.has(id))) return `${feature.name} has a missing input step.`;
     for (const id of sources) {
       // A geometric reference already lost in a saved part stays recoverable.
-      const source = byId.get(id);
-      if (source && !seen.has(id)) return `${feature.name} needs ${source.name} first.`;
+      const source = byId.get(bodyCreatorId(id));
+      if (source && !seen.has(source.id)) return `${feature.name} needs ${source.name} first.`;
     }
     const solid = isExtrudeFeature(feature) || isRevolveFeature(feature);
     if (solid && feature.operation === "new" && !feature.suppressed) hasBase = true;

@@ -208,6 +208,7 @@ interface KernelFeatureBase {
 export interface KernelExtrudeFeature extends KernelFeatureBase {
   kind: "extrude";
   params: ExtrudeParams;
+  outputs?: { id: string; regions: number[] }[];
   operation: KernelOperation;
   targetBodyId?: string;
 }

@@ -31,6 +31,7 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  "gauge-pins": Math.PI * (4 ** 2 + 6 ** 2) * 18,
   "punch-and-die": 60 * 40 * 12 + Math.PI * 8 ** 2 * (24 - 12),
   // The five capsule cutouts pass through the cabinet. Only the 4 mm of each
   // tuning knob proud of its face contributes material.
@@ -90,7 +91,7 @@ for (const example of EXAMPLES) {
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
-    const bodyCount = doc.features.filter(feature => !feature.suppressed &&
+    const bodyCount = example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
       (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);

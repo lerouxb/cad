@@ -209,7 +209,7 @@ suppression and a named cascade-delete preview. Undo restores deletions and move
 The sketch and datum eyes control their own output. Each New body extrude or revolve owns a body eye. Later references share that creator’s visibility, and other bodies remain independently pickable. Hiding an output leaves the history cursor and solid geometry intact.
 Groups support adjacent-step drops, Lift out, disclosure and anchored rename/disband.
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
-Count pills for several bodies created by one step and Split Body remain in [M6](../PLAN.md#timeline-bodies-and-groups).
+New body extrudes use the count pill for multiple independent outputs. Split Body remains in [M6](../PLAN.md#timeline-bodies-and-groups).
 
 ## Decided
 

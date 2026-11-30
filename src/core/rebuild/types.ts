@@ -50,6 +50,7 @@ export interface DatumRebuildOutput {
 export interface ExtrudeRebuildOutput {
   kind: "extrude";
   params: ExtrudeParams;
+  outputs?: { id: string; regions: number[] }[];
   /** The source sketch feature id. */
   sketchId: string;
   /** Region ids actually used (after stale-selection filtering). */

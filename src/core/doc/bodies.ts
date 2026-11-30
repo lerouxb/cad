@@ -1,4 +1,4 @@
-import type { Doc, ExtrudeFeature, Feature, RevolveFeature } from "./types";
+import type { BodyProperties, Doc, ExtrudeFeature, Feature, RevolveFeature } from "./types";
 
 export function createsBody(
   feature: Feature,
@@ -38,4 +38,28 @@ export function supportBodySources(feature: Feature): string[] {
       ref.kind === "face" ? [ref.ref.source] : []);
   }
   return [];
+}
+
+/** Additional outputs include the creator and sorted profile IDs. The creator
+ * itself remains the body ID for the primary profile and older documents. */
+export function profileBodyId(creator: string, primary: string, regions: readonly string[]): string {
+  return regions.includes(primary) ? creator
+    : `output:${encodeURIComponent(creator)}/${regions.map(encodeURIComponent).sort().join("/")}`;
+}
+
+export function bodyCreatorId(id: string): string {
+  const match = /^output:([^/]+)\//.exec(id);
+  if (!match) return id;
+  try { return decodeURIComponent(match[1]!); } catch { return id; }
+}
+
+export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperties): Doc {
+  const creatorId = bodyCreatorId(id);
+  return { ...doc, features: doc.features.map(feature => {
+    if (feature.id !== creatorId || !createsBody(feature)) return feature;
+    if (id === creatorId) return { ...feature, ...changes };
+    if (feature.type !== "extrude") return feature;
+    return { ...feature, outputProperties: { ...feature.outputProperties,
+      [id]: { ...feature.outputProperties?.[id], ...changes } } };
+  }) };
 }

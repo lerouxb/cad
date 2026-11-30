@@ -1,3 +1,4 @@
+import { bodyCreatorId } from "../core/doc/bodies";
 import type { BodyAppearance } from "../core/doc/types";
 import * as THREE from "three";
 import { defaultGuides, makeGuides, orbitRotation, worldZ, type CubeFace, type OrbitMode, type Projection, type ViewGuides } from "./navigation";
@@ -1092,7 +1093,7 @@ export class Viewport {
       // cut highlights only the geometry it added, not the whole body.
       const selected = this.highlightedBody
         ? range && face.start >= range.start && face.start < range.start + range.count
-        : face.ref?.source === id;
+        : face.ref && bodyCreatorId(face.ref.source) === id;
       if (!selected || face.count <= 0) continue;
       faces += 1;
       triangles += face.count / 3;
