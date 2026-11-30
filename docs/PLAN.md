@@ -920,7 +920,7 @@ reorder, anchored insertion and group management.
 - [x] Split halves inherit their source appearance and accept independent overrides.
 - [ ] Give a copied body its source appearance when Copy lands.
 - [x] Combine references its target (`→`) and records a kept (`→`) or consumed (`−`) tool. A disconnected result leaves both inputs intact and surfaces an error.
-- [ ] Extend the connected-result check to sketch-driven joins.
+- [x] Extrude Join and Revolve Join require one connected result. Failed joins preserve the target and offer New body in the editor.
 - [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)
 - [x] **Group interactions.** Named, collapsible groups of related history steps; a bracket across the
       members, a stack chip when collapsed (mark + name + count; **no peek**), collapse
@@ -1104,8 +1104,7 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
   dimensions; isolate/opacity as one coherent surface.
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
 - **Projection grammar:** projection feature, sketch import or view transform.
-- **Disjoint join:** `BOOLEANS.md` leaves it open; M6 says the result must surface rather
-  than become a second body. Combine rejects disconnected results. Extend this rule to extrude and revolve joins.
+
 
 ## Risks
 

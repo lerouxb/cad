@@ -2122,6 +2122,9 @@ export function App() {
   const targetBodies = availableBodyCreators(formPrefix);
   const onlyTarget = targetBodies.length === 1 ? targetBodies[0]!.id : undefined;
   const formSolid = extrudeDraft ?? revolveDraft ?? (activeFeature?.type === "extrude" ? activeFeature : null);
+  const formKey = solidFeatures.find(feature => feature.featureId === formId)?.cacheKey;
+  const formStatus = formKey ? workerStatuses.find(status => status.buildKey === formKey) : undefined;
+  const joinUnavailable = formSolid?.operation === "join" && formStatus?.status !== "ok";
   const targetId = formSolid?.targetBodyId;
   const targetLost = Boolean(targetId && !targetBodies.some(step => step.id === targetId));
   const targetRequired = formSolid?.operation !== "new" && (targetLost || (targetBodies.length > 1 && !targetId));
@@ -4024,7 +4027,7 @@ export function App() {
       return;
     }
     if (activeFeature?.type === "extrude" || activeFeature?.type === "revolve") {
-      if (targetRequired) return;
+      if (targetRequired || joinUnavailable) return;
       dismissEditor();
       setCancelToken((token) => token + 1);
       setTool("select");
@@ -4638,7 +4641,7 @@ export function App() {
     const draft = extrudeDraft;
     // A profile is the one thing a new extrude cannot infer. Do not create the
     // feature until the user has explicitly chosen at least one region.
-    if (!draft || draft.regions.length === 0 || targetRequired) return;
+    if (!draft || draft.regions.length === 0 || targetRequired || joinUnavailable) return;
     const current = getState();
     const result = insertDraftExtrude(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
     if (!result) return;
@@ -4932,7 +4935,7 @@ export function App() {
     const draft = revolveDraft;
     if (!draft || draft.regions.length === 0 || draft.axis === null) return;
     if (!(draft.angle >= 1 && draft.angle <= 360)) return;
-    if (revolveDraftError || targetRequired) return;
+    if (revolveDraftError || targetRequired || joinUnavailable) return;
     const current = getState();
     if (draft.mode === "new") {
       const result = insertDraftRevolve(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
@@ -8917,7 +8920,7 @@ export function App() {
             <FeaturePopover
               feature={formExtrude}
               targetRow={targetRow}
-              primaryDisabled={targetRequired}
+              primaryDisabled={targetRequired || joinUnavailable}
               sketches={sourceSketches}
               profiles={activeRegions}
               position={popoverPosition}
@@ -8963,6 +8966,7 @@ export function App() {
                 cancelTestId: "extrude-cancel",
                 hint: activeRegions.length ? "changes rebuild live" : "pick at least one filled region; Shift adds",
               })}
+              {...(formStatus?.status === "error" && { hint: formStatus.message })}
             />
           )}
 
@@ -8972,7 +8976,7 @@ export function App() {
                   findFeature(doc, revolveDraft.sketchId)?.name ?? "Sketch"
                 }
                 targetRow={targetRow}
-                targetRequired={targetRequired}
+                targetRequired={targetRequired || joinUnavailable}
                 profiles={revolveSelectedRegions}
                 axis={revolveDraft.axis}
                 axisCandidates={revolveAxisCandidates}

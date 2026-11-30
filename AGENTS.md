@@ -403,9 +403,7 @@ docs/
   base is the document's body; a new revolve inserts after its sketch, so its base is the
   prefix through that sketch. An existing feature with a lost base keeps `join` enabled
   and surfaces the worker error ("Nothing exists to join."); the timeline step reports
-  it — do not silently rewrite a stored operation. A disjoint join cannot be detected
-  reliably before the multi-body/Combine work (OCCT can return a touching result as a
-  compound), so it is still a known follow-up; do not claim it is surfaced yet. Lost-body
+  it — do not silently rewrite a stored operation. Extrude and revolve joins require one connected solid. Lost-body
   follow-the-merge is a recovery offer, never automatic.
 - **Angle dimension values are degrees** in the `slvs` API. `C_SYMMETRIC_LINE` takes the
   two points in `ptA`/`ptB` and the axis line in `entityA`; the npm helper has a different

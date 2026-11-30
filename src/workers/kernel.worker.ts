@@ -637,6 +637,8 @@ function evaluateBody(
           : fuseWithEvolution(base, tool),
     );
     resultSolid = result.shape as Solid;
+    if (feature.kind !== "combine" && feature.operation === "join" && getSolids(resultSolid).length !== 1)
+      throw new Error("Join must produce one connected body. Make the profile meet the target or choose New body.");
     if (feature.kind === "combine") {
       const count = getSolids(resultSolid).length;
       if (count === 0) throw new Error(feature.operation === "intersect"

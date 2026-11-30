@@ -231,7 +231,7 @@ body (`→ body`). Do not add four boolean options to the offset form.
 | # | Question | Current proposal | Status |
 | --- | --- | --- | --- |
 | O1 | Does `intersect` ship on extrude/revolve in v1, or wait for Combine? | Spec it now; the UI can ship it after the worker boolean lands. | Proposed |
-| O2 | Does a disjoint `join` create a separate body or error? | Current behaviour (visible default/error); do not change in this contract. | Open |
+| O2 | Does a disjoint `join` create a separate body or error? | Join requires one connected solid. A disconnected result preserves the target and reports an error. | Decided |
 | O3 | Should `new body` get a name field in the form? | Not v1; the body name is editable on the timeline chip like any body. | Proposed |
 | O4 | Should cut red become a semantic token (`--cut`/`--remove`) instead of two literals? | Yes; the offset preview already needs it. | Proposed |
 | O5 | Should the tool outside the target be ghosted for a cut, or only the removed overlap? | Ghost the outside tool at low contrast; the red overlap is the signal. | Proposed |
@@ -265,8 +265,6 @@ Plane-based Split Body consumes the input only after both halves build successfu
 
 Remaining:
 
-- A disjoint sketch-driven `join` still relies on the current worker behaviour; the contract
-  does not decide whether it becomes a second body or an error (O2).
 - Face and body splitting tools remain in M6.
 - Move/share the tool/result ghost treatment with `booleans.html` when the
   visual companion is finalized.

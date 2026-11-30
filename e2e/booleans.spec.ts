@@ -1,3 +1,6 @@
+import { createDocument, createExtrudeFeature, createRevolveFeature, createSketchFeature } from "../src/core/doc/create";
+import { addRectangle, emptySketch } from "../src/core/sketch/create";
+import { regionsFromSketch } from "../src/core/sketch/loops";
 import { expect } from "@playwright/test";
 import { collectErrors, loadExample, toggleStepSuppression, resetExample, test, volume } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
@@ -159,3 +162,27 @@ test("a first feature disables join, cut and intersect", async ({ app: page }) =
   await page.getByTestId("extrude-cancel").click();
   expect(errors).toEqual([]);
 });
+
+for (const kind of ["extrude", "revolve"] as const) {
+  test(`a disconnected ${kind} join preserves the target and can be changed to New body`, async ({ app }) => {
+    const doc = createDocument(addRectangle(emptySketch(), [0, 0], [8, 8]), { extrudeId: "base", height: 5 });
+    const sketch = createSketchFeature(addRectangle(emptySketch(), [40, 4], [45, 8]));
+    const regions = regionsFromSketch(sketch.sketch).map(region => region.id);
+    const feature = kind === "extrude" ? createExtrudeFeature(sketch.id) : createRevolveFeature(sketch.id);
+    doc.features.push(sketch, { ...feature, operation: "join", targetBodyId: "base", regions });
+    await app.getByTestId("file-open-input").setInputFiles({
+      name: "Join.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+    });
+    const step = app.locator(`[data-feature-id="${feature.id}"]`);
+    await expect(step).toHaveAttribute("data-status", "error");
+    await expect.poll(() => volume(app)).toBeCloseTo(320);
+    await step.locator(".step-drawing").click();
+    const form = app.getByTestId(kind === "extrude" ? "feature-popover" : "revolve-popover");
+    await expect(form).toContainText("one connected body");
+    await expect(form.getByRole("button", { name: "apply", exact: true })).toBeDisabled();
+    await form.getByRole("button", { name: "new body", exact: true }).click();
+    await form.getByRole("button", { name: "apply", exact: true }).click();
+    await expect(step).toHaveAttribute("data-status", "ok");
+    await expect(app.getByTestId("body-health")).toContainText("2 bodies");
+  });
+}
