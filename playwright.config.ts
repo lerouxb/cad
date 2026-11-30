@@ -1,3 +1,4 @@
+import { availableParallelism, totalmem } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 
 const fullRun = Boolean(process.env.CAD_E2E_CHECKPOINT);
@@ -5,6 +6,12 @@ const port = fullRun ? 4174 : 4173;
 const baseURL = `http://127.0.0.1:${port}`;
 // A full pass sees one bundle, even if a focused fix triggers HMR on the dev server.
 const bundleDir = "node_modules/.cache/cad/e2e-dist";
+const cpus = availableParallelism();
+const defaultWorkers = cpus >= 10 && totalmem() >= 16 * 1024 ** 3 ? 6 : Math.min(cpus, 4);
+const localWorkers = Number(process.env.CAD_E2E_WORKERS ?? defaultWorkers);
+if (!Number.isSafeInteger(localWorkers) || localWorkers < 1) {
+  throw new Error("CAD_E2E_WORKERS must be a positive integer.");
+}
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,10 +19,8 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  // Four warm pages saturate a typical dev machine without starving the WASM
-  // builds; CI keeps one worker because its runners have fewer cores. The suite
-  // is CPU-bound, so more workers past this point only add WASM instances.
-  workers: process.env.CI ? 1 : 4,
+  // Each browser worker keeps a warm solver and geometry kernel.
+  workers: process.env.CI ? 1 : localWorkers,
   reporter: [["list"]],
   use: {
     baseURL,

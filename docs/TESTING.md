@@ -5,7 +5,7 @@ The suite is split by what it costs and what it proves. Keep it that way.
 | Layer | Command | What belongs here |
 | --- | --- | --- |
 | Pure core | `npm test` (`src/**/*.test.ts`) | geometry, constraints, regions, migrations, rebuild keys, kernel numbers, screen-space rules. No DOM, no WASM worker unless the test is explicitly a kernel test. |
-| Browser | `npm run e2e` (fail-fast, 4 workers locally) | the *wiring*: a gesture reaches the right document mutation, a popover edits the right feature, a failure is visible. |
+| Browser | `npm run e2e` (fail-fast) | the *wiring*: a gesture reaches the right document mutation, a popover edits the right feature, a failure is visible. |
 | Whole picture | `npm run e2e:all` | what CI runs (1 worker). Local iteration uses the fail-fast script. |
 
 ## Local verification and recovery
@@ -26,6 +26,17 @@ The suite is split by what it costs and what it proves. Keep it that way.
 4. Start a fresh `npm run e2e:full` after a change with broad effects on earlier
    passes. Resume also starts fresh if there is no checkpoint. CI collects the
    entire failure report with `npm run e2e:all`.
+
+Local Playwright runs use six workers on machines with at least ten available
+logical CPUs and 16 GiB of RAM. Smaller machines use up to four workers. To
+compare full runs or leave more capacity for other work, set the count for a
+single command, e.g. `CAD_E2E_WORKERS=4 npm run precommit`. CI uses one worker.
+
+On the 10-CPU, 16 GiB development machine, the 246-case suite gave full
+precommit times of 178, 162, 153, 151 and 171 seconds at four through eight
+workers respectively. Ten workers timed out during solver startup. Six and
+seven finished within three seconds of each other, with six using about 10%
+less CPU time. Remeasure when the workload or hardware changes.
 
 ## Layout
 
@@ -65,7 +76,9 @@ roomTest("moves the lamp", async ({ app }) => { /* exercise the chip */ });
 ```
 
 Use `testWithExample(null)` when the test supplies a file or exercises the
-example menu itself. For Extrude and Revolve, `applyFeaturePreview(page, id)`
+example menu itself. For a drawing journey that starts with an empty XY sketch,
+request `{ emptySketch: page }`. This fixture opens File → New file on the warm
+page and starts in the sketch editor. For Extrude and Revolve, `applyFeaturePreview(page, id)`
 waits for the current preview to succeed before clicking Apply. A terminal
 preview error reports the dialog and diagnostic immediately.
 
@@ -99,12 +112,14 @@ preview error reports the dialog and diagnostic immediately.
    model draft projects the local sketch point with those camera/frame datasets
    (and arms the profile row when needed), so it waits for the camera too;
    `dragSketch()` uses the projected four-corner screen box for a model box.
-5. **One independently runnable behaviour or coherent journey per test.** A failure should name the behaviour, not the
-   setup. Share the setup helper, not the assertions. The fillet flow shows the
-   trade-off: `createPlateFillet()` (fit, select four edges, apply) plus three
-   focused tests costs ~12 s of CPU instead of ~8 s, because each test repays
-   the shared setup, but a failure now names create / upstream edit / invalid
-   radius, and running just that behaviour takes ~6 s instead of ~8 s.
+5. **Prefer extending a journey that already reaches the right state.** For
+   example, the joining-extrude test can check the default operation while its
+   dialog is open, before it applies the feature. Put the assertion at the first
+   point the result is observable. Use a named `test.step` for a short follow-on
+   action so a failure identifies the gesture that broke. Start a separate case
+   when it needs a different setup, a reset mid-journey, or independent diagnosis.
+   The invalid-radius fillet test shares the creation helper and stays independently
+   runnable because it exercises recovery from a kernel failure.
 6. **Interaction tests prove wiring, not maths.** If an assertion is about a
    volume, a bound, a face count or a solve outcome, the number belongs in a
    `core` test where it runs in milliseconds. The e2e test then checks that the

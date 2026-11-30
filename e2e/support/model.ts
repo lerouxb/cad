@@ -112,9 +112,9 @@ export async function pickFace(
   }
   const point = await modelScreenPoint(page, candidate);
   if (await pickAt(point.x, point.y)) return;
-  for (let y = 200; y <= 500; y += 25)
-    for (let x = 260; x <= 1050; x += 25)
-      if (await pickAt(x, y)) return;
+  for (const face of await scanVisibleFaces(page)) {
+    if (await pickAt(face.x, face.y)) return;
+  }
   throw new Error("No matching face found");
 }
 
@@ -133,20 +133,21 @@ export async function pickRightFace(page: Page): Promise<void> {
     [EXAMPLE_PLATE.width / 2, 0, EXAMPLE_PLATE.thickness / 2]);
 }
 
-/** Find a screen point over a rendered datum plane after Fit view. */
-export async function findDatumHover(
-  page: Page,
-): Promise<{ x: number; y: number }> {
-  const canvas = page.locator("canvas.viewport-canvas");
-  for (let y = 120; y <= 600; y += 30) {
-    for (let x = 120; x <= 900; x += 30) {
-      await page.mouse.move(x, y);
-      if ((await canvas.getAttribute("data-hover-kind")) === "datum") {
-        return { x, y };
+/** Find an exposed canvas pixel using the viewport's real hover readout. */
+export async function findStagePoint(page: Page, kind: "face" | "datum" | "") {
+  return page.locator("canvas.viewport-canvas").evaluate((canvas: HTMLCanvasElement, wanted) => {
+    const box = canvas.getBoundingClientRect();
+    for (let y = box.top + 15; y < box.bottom; y += 30) {
+      for (let x = box.left + 15; x < box.right; x += 30) {
+        if (document.elementFromPoint(x, y) !== canvas) continue;
+        canvas.dispatchEvent(new PointerEvent("pointermove", {
+          clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: "mouse",
+        }));
+        if (canvas.dataset.hoverKind === wanted) return { x, y };
       }
     }
-  }
-  throw new Error("No datum plane hover target found");
+    throw new Error(`No exposed ${wanted || "background"} target found in the viewport`);
+  }, kind);
 }
 
 /**
@@ -280,6 +281,7 @@ export async function scanVisibleFaces(page: Page): Promise<FaceHover[]> {
     const seen = new Set<string>();
     for (let y = 200; y <= 500; y += 10) {
       for (let x = 260; x <= 1050; x += 10) {
+        if (document.elementFromPoint(x, y) !== canvas) continue;
         canvas.dispatchEvent(
           new PointerEvent("pointermove", {
             clientX: x,

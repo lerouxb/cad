@@ -4,11 +4,9 @@ import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { fitView, pickTopFace } from "./support/model";
 
 test("a filled region selects the profile; extrude is the feature chip", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-40, -30], [40, 30]);
   await page.keyboard.press("Escape");
@@ -55,11 +53,9 @@ test("profile helpers switch material/void and Shift cannot mix families", async
 
 
 test("a selected line leaves constraints quiet; a selected mark highlights its badge", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-40, -30], [40, 30]);
   await page.keyboard.press("Escape");
@@ -193,11 +189,9 @@ test("a projected face line can toggle construction and pick its source face", a
 
 
 test("a sketch marquee follows the filter and Backspace deletes the set", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-40, -20], [-10, 20]);
   await dragSketch(page, [10, -20], [40, 20]);
@@ -224,11 +218,9 @@ test("a sketch marquee follows the filter and Backspace deletes the set", async 
 });
 
 test("geometry and a dimension mix, and Backspace removes both", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-line").click();
   await clickSketch(page, 0, 0);
   await clickSketch(page, 60, 0);

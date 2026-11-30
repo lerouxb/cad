@@ -11,10 +11,17 @@ import { examplePlateVolume } from "../../src/core/doc/exampleMetrics";
  * Reuse one app page per worker. A fresh page per test re-downloads and
  * re-instantiates the solver and OCCT WASM, which dominates the suite.
  */
-export const test = base.extend<{ app: Page; startingExample: ExampleId | null }, { warmPage: Page }>({
+export const test = base.extend<{ app: Page; emptySketch: Page; startingExample: ExampleId | null }, { warmPage: Page }>({
   startingExample: ["plate", { option: true }],
   app: async ({ warmPage, startingExample }, runTest) => {
     await resetExample(warmPage, startingExample);
+    await runTest(warmPage);
+  },
+  emptySketch: async ({ warmPage }, runTest) => {
+    await resetExample(warmPage, null);
+    await warmPage.getByTestId("file-menu").click();
+    await startTestDocument(warmPage.getByTestId("new-file"));
+    await expect(warmPage.getByTestId("tool-select")).toBeVisible();
     await runTest(warmPage);
   },
   warmPage: [
@@ -69,13 +76,23 @@ export async function resetExample(page: Page, id: ExampleId | null = "plate"): 
     }
   });
   if (id === null) return;
-  await loadExample(page, id);
+  await page.getByTestId("load-example").click();
+  await startTestDocument(page.getByTestId(`example-${id}`));
   if (id === "plate") await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
   else await expect(page.getByTestId("mesh-stats")).toBeVisible();
   await expect(page.getByTestId("timeline")).toHaveAttribute(
     "data-active-feature",
     "",
   );
+}
+
+/** Clear the file list and switch documents in one browser task. Otherwise the
+ * previous document's pending autosave can repopulate the list between clicks. */
+async function startTestDocument(button: Locator): Promise<void> {
+  await button.evaluate((element: HTMLButtonElement) => {
+    localStorage.removeItem("cad.files");
+    element.click();
+  });
 }
 
 /** Open the header example menu and load one by id. */

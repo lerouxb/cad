@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { collectErrors, test } from "./support/app";
-import { fitView, scanVisibleEdges } from "./support/model";
+import { findStagePoint, fitView, scanVisibleEdges } from "./support/model";
 import { clickSketch, dragSketch } from "./support/sketch";
 
 async function projectionIds(page: Page): Promise<string[]> {
@@ -18,43 +18,14 @@ async function projectionIds(page: Page): Promise<string[]> {
 }
 
 async function clickEmptyStage(page: Page): Promise<void> {
-  const canvas = page.locator("canvas.viewport-canvas");
-  const box = (await canvas.boundingBox())!;
-  const popover = await page.getByTestId("project-popover").boundingBox();
-  for (let y = box.y + 40; y < box.y + box.height - 40; y += 30) {
-    for (let x = box.x + 40; x < box.x + box.width - 40; x += 30) {
-      if (
-        popover &&
-        x >= popover.x &&
-        x <= popover.x + popover.width &&
-        y >= popover.y &&
-        y <= popover.y + popover.height
-      ) {
-        continue;
-      }
-      await page.mouse.move(x, y);
-      if (!(await canvas.getAttribute("data-hover-kind"))) {
-        await page.mouse.click(x, y);
-        return;
-      }
-    }
-  }
-  throw new Error("No empty stage point was found");
+  const { x, y } = await findStagePoint(page, "");
+  await page.mouse.click(x, y);
 }
 
 async function clickAFace(page: Page): Promise<void> {
-  const canvas = page.locator("canvas.viewport-canvas");
   await fitView(page);
-  for (let y = 200; y <= 500; y += 25) {
-    for (let x = 260; x <= 1050; x += 25) {
-      await page.mouse.move(x, y);
-      if ((await canvas.getAttribute("data-hover-kind")) === "face") {
-        await page.mouse.click(x, y);
-        return;
-      }
-    }
-  }
-  throw new Error("No face was found");
+  const { x, y } = await findStagePoint(page, "face");
+  await page.mouse.click(x, y);
 }
 
 test("projects a picked face into the active sketch and returns to it", async ({

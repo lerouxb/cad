@@ -113,11 +113,8 @@ test("selects, multi-selects, and deletes sketch geometry", async ({ app: page }
 });
 
 
-test("creates, edits and deletes parametric dimensions", async ({ app: page }) => {
+test("creates, edits and deletes parametric dimensions", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-40, -30], [40, 30]);
   await page.keyboard.press("Escape");
@@ -265,11 +262,9 @@ test("commits a dimension kind change with Enter and locks reference values", as
 
 
 test("a reference readout formats the same measurement as its label", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   // A length just under a display boundary: 56.2499 reads 56.2, while rounding
   // it to "56.25" first and then to one decimal would read 56.3.
@@ -310,11 +305,8 @@ test("a reference readout formats the same measurement as its label", async ({
 });
 
 
-test("applies constraints and construction from the floating bar", async ({ app: page }) => {
+test("applies constraints and construction from the floating bar", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-line").click();
 
   // Two separate, deliberately non-axis-aligned lines (8 DOF total).
@@ -350,11 +342,9 @@ test("applies constraints and construction from the floating bar", async ({ app:
 
 
 test("finishes an open line with Enter and cancels with Escape", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-line").click();
   await clickSketch(page, 0, 0);
@@ -380,11 +370,8 @@ test("finishes an open line with Enter and cancels with Escape", async ({
 });
 
 
-test("drags a line as a whole", async ({ app: page }) => {
+test("drags a line as a whole", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-line").click();
   await clickSketch(page, -40, -20);
   await dblclickSketch(page, 40, 20);
@@ -411,11 +398,8 @@ test("drags a line as a whole", async ({ app: page }) => {
 });
 
 
-test("draws a three-point arc and drags it", async ({ app: page }) => {
+test("draws a three-point arc and drags it", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-arc").click();
   await clickSketch(page, 0, 0);
   await clickSketch(page, 40, 10);
@@ -569,11 +553,9 @@ test("drives an angle dimension and a radius dimension", async ({ app: page }) =
 
 
 test("drags dimension labels along a line and by radial distance", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   // A linear label can move toward either endpoint, not only sideways.
   await page.getByTestId("tool-line").click();
@@ -703,11 +685,9 @@ test("snaps a line to existing sketch edges, not just the grid", async ({
 
 
 test("dragging a snapped line leaves its support box alone", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-20, -10], [20, 10]);
@@ -798,11 +778,9 @@ test("dragging a snapped line leaves its support box alone", async ({
 
 
 test("snaps to a line crossing and constrains both lines", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   // Two crossing lines, then a third line starting at their intersection.
   await page.getByTestId("tool-line").click();
@@ -846,11 +824,9 @@ test("snaps to a line crossing and constrains both lines", async ({
 
 
 test("makes two opposite edges symmetric about a centreline", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   // An off-centre rectangle and an anchored centreline through the origin.
   await page.getByTestId("tool-rect").click();
@@ -1033,10 +1009,8 @@ test("filleting the demo's diagonal corner keeps the diagonal and symmetry ancho
 });
 
 
-test("edits a point's x/y to exact values", async ({ app: page }) => {
+test("edits a point's x/y to exact values", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-line").click();
   await clickSketch(page, -40, -20);
@@ -1070,11 +1044,9 @@ test("edits a point's x/y to exact values", async ({ app: page }) => {
 
 
 test("places, selects and undoes standalone sketch points", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-point").click();
   await clickSketch(page, 10, 10);
@@ -1153,10 +1125,8 @@ test("reports live zoom and has no dead view labels", async ({ app: page }) => {
 
 
 test("a live line draft owns Enter even when a control kept focus", async ({
-  app: page,
+  emptySketch: page,
 }) => {
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-line").click();
 
   // Draw a two-point segment, then put focus on a control that has a native
@@ -1179,10 +1149,8 @@ test("a live line draft owns Enter even when a control kept focus", async ({
 });
 
 
-test("uses the fixed origin and X axis as references", async ({ app: page }) => {
+test("uses the fixed origin and X axis as references", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-line").click();
   await clickSketch(page, 10, 10);
@@ -1231,11 +1199,9 @@ test("uses the fixed origin and X axis as references", async ({ app: page }) => 
 
 
 test("deleting a mixed selection reports the skipped references", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-line").click();
   await clickSketch(page, 10, 10);

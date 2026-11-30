@@ -14,7 +14,7 @@ import {
   pickTopFace,
   pickSideFace,
   pickRightFace,
-  findDatumHover,
+  findStagePoint,
   modelScreenPoint,
   fitView,
 } from "./support/model";
@@ -195,7 +195,7 @@ test("picks a datum plane and starts a sketch on it", async ({ app: page }) => {
   await expect(canvas).toHaveAttribute("data-datum-planes", "1");
   await fitView(page);
 
-  const hover = await findDatumHover(page);
+  const hover = await findStagePoint(page, "datum");
   await expect(canvas).toHaveAttribute("data-hover-kind", "datum");
   await page.mouse.click(hover.x, hover.y);
   await expect(page.getByTestId("body-pick")).toHaveAttribute(

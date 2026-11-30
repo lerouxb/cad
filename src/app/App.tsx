@@ -1,3 +1,4 @@
+import { DocumentHeader } from "./DocumentHeader";
 import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePreview";
 import { SplitBodyControls } from "./SplitBodyControls";
 import { CombineControls } from "./CombineControls";
@@ -23,9 +24,6 @@ import { useTimelineDrag } from "./useTimelineDrag";
 import { copyDocument, createBlankDocument } from "../core/doc/create";
 import {
   DEFAULT_EXAMPLE_ID,
-  WORKSHOP_PARTS,
-  GEOMETRY_STUDIES,
-  type ExampleDefinition,
   createExampleDocumentById,
 } from "../core/doc/examples";
 import {
@@ -862,12 +860,10 @@ export function App() {
   });
   /** A sketch draft/marquee/dimension target owns the canvas (MODES R1). */
   const [sketchGesture, setSketchGesture] = useState(false);
-  const [docRename, setDocRename] = useState<string | null>(null);
   const [fileIndex, setFileIndex] = useState<LocalFileEntry[]>(() =>
     loadFileIndex(),
   );
   const [fileDeleteId, setFileDeleteId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(
     null,
   );
@@ -6449,19 +6445,24 @@ export function App() {
     scrollTimelineToEnd();
   };
 
-  const exampleMenuItem = (example: ExampleDefinition) => (
-    <button
-      key={example.id}
-      className="example-item"
-      type="button"
-      role="menuitem"
-      onClick={() => loadExample(example.id)}
-      data-testid={`example-${example.id}`}
-    >
-      <span className="example-name">{example.label}</span>
-      <span className="example-note">{example.description}</span>
-    </button>
-  );
+  const openExport = (): void => {
+    // The page is a document-level surface: close live editors
+    // and drafts (their edits are already committed) and the
+    // stage selection so they do not peek out behind it.
+    endMeasure();
+    cancelOpenOperationRef.current();
+    setSupportOpen(false);
+    setBodyPick(null);
+    setEdgeSelection([]);
+    setFaceSelection([]);
+    setSelectOther(null);
+    viewportRef.current?.clearPick();
+    viewportRef.current?.setFaceSelection([]);
+    setFileMenuOpen(false);
+    setExampleMenuOpen(false);
+    setExportError(null);
+    setExportOpen(true);
+  };
 
   const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
     setIsolatedBody(null);
@@ -6677,16 +6678,16 @@ export function App() {
   const newDocument = (): void => {
     const next = createBlankDocument();
     openDocument(next);
+    setActiveFeatureId(primarySketchFeature(next)!.id);
+    setReferenceDimensions(false);
     setMode("sketch");
     setTool("select");
     setFitToken((token) => token + 1);
   };
 
-  const commitDocumentRename = (): void => {
-    if (docRename === null) return;
+  const commitDocumentRename = (name: string): void => {
     const current = getState();
-    const next = renameDocument(current.doc, docRename);
-    setDocRename(null);
+    const next = renameDocument(current.doc, name);
     if (next === current.doc) return;
     commit({ doc: next, solved: current.solved, solvedFor: current.solvedFor });
   };
@@ -7508,274 +7509,21 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="doc-head">
-        <div className="doc-left">
-          <button
-            className={`doc-file${fileMenuOpen ? " is-open" : ""}`}
-            type="button"
-            onClick={toggleFileMenu}
-            aria-expanded={fileMenuOpen}
-            title="File menu"
-            data-testid="file-menu"
-          >
-            <span className="doc-name" data-testid="doc-name">
-              {doc.name}
-            </span>
-            <span className="doc-ext">.cad</span>
-            <span className="doc-caret">▾</span>
-          </button>
-          {fileMenuOpen ? (
-            <div className="file-menu" data-testid="file-menu-popover">
-              {docRename !== null ? (
-                <input
-                  {...objectNameInput}
-                  className="file-rename"
-                  value={docRename}
-                  autoFocus
-                  aria-label="Document name"
-                  data-testid="doc-rename-input"
-                  onChange={(event) => setDocRename(event.target.value)}
-                  onBlur={commitDocumentRename}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      commitDocumentRename();
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
-                      setDocRename(null);
-                    }
-                  }}
-                />
-              ) : null}
-              <button
-                className="text-action"
-                type="button"
-                onClick={downloadDocument}
-                data-testid="download-doc"
-              >
-                download .cad
-              </button>
-              <button
-                className="text-action"
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                data-testid="open-doc"
-              >
-                open .cad…
-              </button>
-              <button
-                className="text-action"
-                type="button"
-                onClick={() => {
-                  // The page is a document-level surface: close live editors
-                  // and drafts (their edits are already committed) and the
-                  // stage selection so they do not peek out behind it.
-                  endMeasure();
-                  cancelOpenOperationRef.current();
-                  setSupportOpen(false);
-                  setBodyPick(null);
-                  setEdgeSelection([]);
-                  setFaceSelection([]);
-                  setSelectOther(null);
-                  viewportRef.current?.clearPick();
-                  viewportRef.current?.setFaceSelection([]);
-                  setFileMenuOpen(false);
-                  setExampleMenuOpen(false);
-                  setExportError(null);
-                  setExportOpen(true);
-                }}
-                disabled={!activeCacheKey}
-                title={
-                  activeCacheKey
-                    ? "Inspect and export the current body"
-                    : "There is no body at this step to export"
-                }
-                data-testid="open-export"
-              >
-                export…
-              </button>
-              <button
-                className="text-action"
-                type="button"
-                onClick={() => setDocRename(doc.name)}
-                data-testid="rename-doc"
-              >
-                rename
-              </button>
-              <button
-                className="text-action"
-                type="button"
-                onClick={makeDocumentCopy}
-                data-testid="copy-doc"
-              >
-                make a copy
-              </button>
-              <button
-                className="text-action"
-                type="button"
-                onClick={newDocument}
-                data-testid="new-file"
-              >
-                new file
-              </button>
-              <div className="file-list" data-testid="local-file-list">
-                <span className="file-list-head">
-                  local files · {fileIndex.length}
-                </span>
-                {fileIndex.map((entry) => (
-                  <div className="file-entry" key={entry.id}>
-                    <button
-                      className={`file-row${entry.id === doc.id ? " is-current" : ""}`}
-                      type="button"
-                      onClick={() => openLocalDocument(entry)}
-                      data-testid={`local-file-${entry.id}`}
-                    >
-                      <span className="file-row-name">{entry.name}.cad</span>
-                      <span className="file-row-meta">
-                        {entry.featureCount} step
-                        {entry.featureCount === 1 ? "" : "s"} ·{" "}
-                        {formatFileWhen(entry.updatedAt)}
-                      </span>
-                    </button>
-                    {entry.id !== doc.id ? (
-                      <button
-                        className="text-action is-quiet file-row-delete"
-                        type="button"
-                        onClick={() => requestDeleteLocalFile(entry)}
-                        data-testid={`delete-file-${entry.id}`}
-                      >
-                        {fileDeleteId === entry.id ? "confirm" : "delete"}
-                      </button>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-              <span className="file-note">offline · no sharing</span>
-              {fileError ? (
-                <span className="file-error" role="alert">
-                  {fileError}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".cad,.json,application/json"
-            hidden
-            data-testid="file-open-input"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void openDocumentFile(file);
-              event.currentTarget.value = "";
-            }}
-          />
-        </div>
-
-        <div className="doc-actions" role="group" aria-label="Document actions">
-          <button
-            className="text-action"
-            type="button"
-            onClick={goBack}
-            disabled={!history.canUndo}
-            data-testid="undo"
-          >
-            undo
-          </button>
-          <button
-            className="text-action"
-            type="button"
-            onClick={goForward}
-            disabled={!history.canRedo}
-            data-testid="redo"
-          >
-            redo
-          </button>
-          <span className="doc-sep" aria-hidden="true" />
-          <div className="example-wrap">
-            <button
-              className="text-action"
-              type="button"
-              onClick={toggleExampleMenu}
-              aria-haspopup="menu"
-              aria-expanded={exampleMenuOpen}
-              data-testid="load-example"
-            >
-              example <span className="doc-caret">▾</span>
-            </button>
-            {exampleMenuOpen ? (
-              <div
-                className="file-menu example-menu"
-                role="menu"
-                aria-label="Examples"
-                data-testid="example-menu"
-              >
-                {WORKSHOP_PARTS.map(exampleMenuItem)}
-                <details className="example-studies">
-                  <summary className="text-action">Geometry studies</summary>
-                  {GEOMETRY_STUDIES.map(exampleMenuItem)}
-                </details>
-              </div>
-            ) : null}
-          </div>
-          <button
-            className="text-action"
-            type="button"
-            onClick={clearDocument}
-            title="Clear the file and remove every step"
-            data-testid="clear-document"
-          >
-            clear
-          </button>
-        </div>
-
-        <div className="doc-right">
-          <div className="appearance-controls" data-testid="appearance-controls">
-            <div className="theme-switch" role="group" aria-label="Theme">
-              <button
-                className={`appearance-theme${themeSettings.mode === "day" ? " is-active" : ""}`}
-                type="button"
-                onClick={() => setThemeSettings((settings) => ({ ...settings, mode: "day" }))}
-                aria-label="Day appearance"
-                aria-pressed={themeSettings.mode === "day"}
-                data-testid="theme-day"
-              >
-                <span className="theme-swatch is-day" />
-              </button>
-              <button
-                className={`appearance-theme${themeSettings.mode === "night" ? " is-active" : ""}`}
-                type="button"
-                onClick={() => setThemeSettings((settings) => ({ ...settings, mode: "night" }))}
-                aria-label="Night appearance"
-                aria-pressed={themeSettings.mode === "night"}
-                data-testid="theme-night"
-              >
-                <span className="theme-swatch is-night" />
-              </button>
-            </div>
-            <div className="highlight-dots" role="group" aria-label="Highlighter colour">
-              {(["yellow", "pink", "blue", "green"] as const).map((highlight) => {
-                const color = highlighterColor(highlight, themeSettings.mode);
-                return (
-                  <button
-                    key={highlight}
-                    className={`highlight-dot${themeSettings.highlight === highlight ? " is-active" : ""}`}
-                    type="button"
-                    style={{ background: color.color }}
-                    onClick={() =>
-                      setThemeSettings((settings) => ({ ...settings, highlight }))
-                    }
-                    aria-label={`${highlight} highlighter`}
-                    aria-pressed={themeSettings.highlight === highlight}
-                    data-testid={`highlight-${highlight}`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </header>
+      <DocumentHeader
+        doc={doc}
+        fileMenu={{
+          open: fileMenuOpen, toggle: toggleFileMenu, entries: fileIndex,
+          deleteId: fileDeleteId, error: fileError, canExport: Boolean(activeCacheKey),
+          openExport, openFile: openDocumentFile, openLocal: openLocalDocument,
+          deleteLocal: requestDeleteLocalFile, rename: commitDocumentRename,
+          download: downloadDocument, copy: makeDocumentCopy, create: newDocument,
+        }}
+        examples={{ open: exampleMenuOpen, toggle: toggleExampleMenu, load: loadExample }}
+        history={{ canUndo: history.canUndo, canRedo: history.canRedo, undo: goBack, redo: goForward }}
+        clearDocument={clearDocument}
+        themeSettings={themeSettings}
+        setThemeSettings={setThemeSettings}
+      />
 
       <main className="workspace">
         <section
@@ -9931,19 +9679,3 @@ function formatInt(value: number): string {
 function formatVolume(value: number): string {
   return value.toFixed(1);
 }
-
-function formatFileWhen(updatedAt: number): string {
-  const elapsed = Math.max(0, Date.now() - updatedAt);
-  if (elapsed < 60_000) return "just now";
-  if (elapsed < 3_600_000) {
-    return `${Math.max(1, Math.floor(elapsed / 60_000))} min ago`;
-  }
-  if (elapsed < 86_400_000) {
-    return `${Math.floor(elapsed / 3_600_000)} h ago`;
-  }
-  return new Date(updatedAt).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-}
-

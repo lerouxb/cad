@@ -3,14 +3,11 @@ import { collectErrors, test } from "./support/app";
 import {
   clickSketch,
   dragSketch,
-  enterSketch,
   readProfileRect,
 } from "./support/sketch";
 
-test("collinear joins two lines' supporting line", async ({ app: page }) => {
+test("collinear joins two lines' supporting line", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
 
   await page.getByTestId("tool-line").click();
   await clickSketch(page, -40, -10);
@@ -61,10 +58,8 @@ test("collinear joins two lines' supporting line", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
-test("draws an axis-aligned rectangle from its centre", async ({ app: page }) => {
+test("draws an axis-aligned rectangle from its centre", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await expect(page.getByTestId("rect-variant-center")).toBeVisible();
   await page.getByTestId("rect-variant-center").click();
@@ -79,11 +74,9 @@ test("draws an axis-aligned rectangle from its centre", async ({ app: page }) =>
 });
 
 test("draws a three-point rectangle at an arbitrary angle", async ({
-  app: page,
+  emptySketch: page,
 }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-rect").click();
   await page.getByTestId("rect-variant-3-point").click();
 
@@ -99,10 +92,8 @@ test("draws a three-point rectangle at an arbitrary angle", async ({
   expect(errors).toEqual([]);
 });
 
-test("draws a two-point diameter circle", async ({ app: page }) => {
+test("draws a two-point diameter circle", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-circle").click();
   await page.getByTestId("circle-variant-2-point").click();
 
@@ -116,10 +107,8 @@ test("draws a two-point diameter circle", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
-test("draws a three-point circle", async ({ app: page }) => {
+test("draws a three-point circle", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-circle").click();
   await page.getByTestId("circle-variant-3-point").click();
 
@@ -136,10 +125,8 @@ test("draws a three-point circle", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
-test("draws a centre-point arc", async ({ app: page }) => {
+test("draws a centre-point arc", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-arc").click();
   await page.getByTestId("arc-variant-center").click();
 
@@ -150,10 +137,8 @@ test("draws a centre-point arc", async ({ app: page }) => {
   expect(errors).toEqual([]);
 });
 
-test("draws a tangent arc from a line endpoint", async ({ app: page }) => {
+test("draws a tangent arc from a line endpoint", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
   await page.getByTestId("tool-line").click();
   await clickSketch(page, -10, 0);
   await clickSketch(page, 10, 0);

@@ -114,9 +114,7 @@ test("Escape closes the support picker and the file menu one layer at a time", a
   await expect(page.getByTestId("file-menu-popover")).toHaveCount(0);
 });
 
-test("Escape on the sketch fillet restores the radius", async ({ app: page }) => {
-  await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
+test("Escape on the sketch fillet restores the radius", async ({ emptySketch: page }) => {
   await page.getByTestId("tool-rect").click();
   await dragSketch(page, [-40, -30], [40, 30]);
   await page.keyboard.press("Escape");

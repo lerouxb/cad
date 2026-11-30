@@ -107,9 +107,13 @@ planned in **M8.5 / ADR-0005**.
 WASM page per worker and restores the preferences and starting document for every
 test. The default is the plate. Use `test.use({ startingExample: "punch-and-die" })`
 for a spec, or `testWithExample("listening-room")` for one journey. A test that
-opens its own file can use `testWithExample(null)`. Extend the shared reset when
+opens its own file can use `testWithExample(null)`. For drawing on a fresh XY
+sketch, use `{ emptySketch: page }` to start directly in the editor. Extend the shared reset when
 a new UI mode persists. Wait for the camera to settle before picking after an
-orbit. See [Testing](docs/TESTING.md) for the coverage map.
+orbit. Before adding a browser test, look for a journey that already reaches
+the state you need. Prefer an assertion at that point, or a short natural next
+action in a named `test.step`. Give a different setup or an independent failure
+or recovery path its own case. See [Testing](docs/TESTING.md) for examples.
 
 ## Stack (decided)
 
