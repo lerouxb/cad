@@ -266,6 +266,7 @@ export class Viewport {
   private mesh: BodyMesh | null = null;
   private solid: THREE.Mesh | null = null;
   private edges: THREE.LineSegments | null = null;
+  private showBodyEdges = true;
   private edgeUnit: EdgeUnit = "segment";
   private readonly raycaster = new THREE.Raycaster();
   private pointerStart: { x: number; y: number; pointerId: number } | null = null;
@@ -405,6 +406,12 @@ export class Viewport {
     this.setSupportPreview(this.supportPreviewFrame);
     this.setDiff(this.diff);
     this.setOffsetHint(this.offsetHint);
+    this.dirty = true;
+  }
+
+  setBodyEdgesVisible(visible: boolean): void {
+    this.showBodyEdges = visible;
+    if (this.edges) this.edges.visible = visible;
     this.dirty = true;
   }
 
@@ -894,6 +901,7 @@ export class Viewport {
     });
     const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
     edges.name = "edges";
+    edges.visible = this.showBodyEdges;
     this.body.add(edges);
     this.edges = edges;
 
@@ -1453,6 +1461,63 @@ export class Viewport {
     return true;
   }
 
+  /** Look squarely at the selected support while retaining the current magnification. */
+  lookAtPlane(frame: PlaneFrame, center = new THREE.Vector3(...frame.origin)): void {
+    this.camera.position.add(center.clone().sub(this.controls.target));
+    this.controls.target.copy(center);
+    this.turnTo(new THREE.Vector3(...frame.normal), new THREE.Vector3(...frame.yAxis));
+  }
+
+  private selectedProfileBounds(): THREE.Box3 {
+    const box = new THREE.Box3();
+    for (const mesh of this.profileMeshes) {
+      if (mesh.userData.selected) box.expandByObject(mesh);
+    }
+    return box;
+  }
+
+  lookAtProfile(frame: PlaneFrame): void {
+    const bounds = this.selectedProfileBounds();
+    if (!bounds.isEmpty()) this.lookAtPlane(frame, bounds.getCenter(new THREE.Vector3()));
+  }
+
+  frameSelection(picks: readonly BodyPick[]): void {
+    // A model profile selection belongs to one visible sketch. Face groups can
+    // share a logical face ref, so include every triangle range with that ref.
+    const box = picks.length ? new THREE.Box3() : this.selectedProfileBounds();
+    const point = new THREE.Vector3();
+    const faceKeys = new Set(picks.flatMap(pick => pick.ref ? [faceRefKey(pick.ref)] : []));
+    const mesh = this.mesh;
+    if (mesh && faceKeys.size) {
+      for (const group of mesh.faceGroups) {
+        if (!group.ref || !faceKeys.has(faceRefKey(group.ref))) continue;
+        for (let i = group.start; i < group.start + group.count; i++) {
+          box.expandByPoint(point.fromArray(mesh.positions, mesh.indices[i]! * 3));
+        }
+      }
+    }
+    for (const pick of picks) {
+      if (mesh && pick.edgeRef) {
+        const group = this.edgeGroupForRef(pick.edgeRef);
+        if (!group) continue;
+        const positions = edgePositionsForGroup(mesh, group, this.edgeUnit);
+        for (let i = 0; i < positions.length; i += 3) box.expandByPoint(point.fromArray(positions, i));
+      } else if (pick.datumId) {
+        const plane = this.datums.children.find(child => child.userData.datumId === pick.datumId);
+        if (plane) box.expandByObject(plane);
+      }
+    }
+    if (box.isEmpty()) return;
+    const aspect = this.canvas.clientWidth / (this.canvas.clientHeight || 1);
+    const halfAngle = THREE.MathUtils.degToRad(this.fieldOfView / 2);
+    const halfFitAngle = Math.atan(Math.tan(halfAngle) * Math.min(aspect, 1));
+    const radius = box.getSize(point).length() / 2;
+    const distance = THREE.MathUtils.clamp(1.15 * radius / Math.sin(halfFitAngle),
+      this.controls.minDistance, this.controls.maxDistance);
+    this.transition = null;
+    this.placeCamera(box.getCenter(new THREE.Vector3()), this.camera.getWorldDirection(point).negate(), distance);
+  }
+
   frameAll(): void {
     // Fit always returns to the modeling convention, even after a normal-view
     // preset used the plane's Y as camera up.
@@ -1511,6 +1576,10 @@ export class Viewport {
     const center = box.getCenter(new THREE.Vector3());
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.fieldOfView / 2))) * 1.6;
+    this.placeCamera(center, direction, distance);
+  }
+
+  private placeCamera(center: THREE.Vector3, direction: THREE.Vector3, distance: number): void {
     if (this.camera instanceof THREE.OrthographicCamera) {
       this.camera.zoom = (this.camera.top-this.camera.bottom) / (2*distance*Math.tan(THREE.MathUtils.degToRad(this.fieldOfView/2)));
       this.camera.updateProjectionMatrix();
@@ -2963,6 +3032,7 @@ export class Viewport {
         .join(",");
       this.canvas.dataset.projection = this.camera instanceof THREE.OrthographicCamera ? "orthographic" : "perspective";
       this.canvas.dataset.visibleHeight = String(this.visibleHeight());
+      this.canvas.dataset.bodyEdges = String(this.edges?.visible ?? false);
       if (this.publishedOrientation.angleTo(this.camera.quaternion)>1e-6) {
         this.publishedOrientation.copy(this.camera.quaternion);
         this.cameraListener?.(this.camera.quaternion.clone());

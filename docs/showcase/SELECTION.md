@@ -424,3 +424,7 @@ selects a profile without changing the history cursor. Shift selects more region
 from the same sketch. Use the Profiles click filter or Select Other when a face
 shares the plane. Extrude and Revolve use the selected sketch as their source.
 The sketch chip’s eye toggles visibility and survives save/reopen.
+
+### Model selection and the camera
+
+A single planar face offers **look at face**. Selected profiles from one visible sketch offer **look at sketch**. A picked datum offers **look at plane**. Each turns the model view normal to the support and keeps the current magnification. **Frame selection** beside **Fit** frames the entire selected set and makes its center the orbit pivot, preserving the current viewing direction. Both actions keep the selection active. The **Body edges** display setting controls the idle ink outlines. Hover and selected geometry retain their usual highlights.

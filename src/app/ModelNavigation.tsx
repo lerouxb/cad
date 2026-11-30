@@ -14,6 +14,7 @@ interface Preferences {
   orbit: OrbitMode;
   projection: Projection;
   hidden: boolean;
+  showEdges: boolean;
   guides: ViewGuides;
 }
 const storageKey = "cad.modelNavigation";
@@ -29,6 +30,7 @@ function loadPreferences(): Preferences {
     orbit: saved?.orbit === "free" ? "free" : "upright",
     projection: saved?.projection === "orthographic" ? "orthographic" : "perspective",
     hidden: saved?.hidden === true,
+    showEdges: saved?.showEdges !== false,
     guides: {
       origin: guides?.origin === true,
       planes: guides?.planes === true,
@@ -202,6 +204,9 @@ export function ModelNavigation({
     viewport.setProjection(prefs.projection);
   }, [prefs.projection, viewport]);
   useEffect(() => {
+    viewport.setBodyEdgesVisible(prefs.showEdges);
+  }, [prefs.showEdges, viewport]);
+  useEffect(() => {
     viewport.setGuides(prefs.guides);
   }, [prefs.guides, viewport]);
   useEffect(() => {
@@ -301,6 +306,14 @@ export function ModelNavigation({
                     {projection === "perspective" ? "Perspective" : "Orthographic"}
                   </button>
                 ))}
+              </fieldset>
+              <fieldset>
+                <legend>Display</legend>
+                <label>
+                  <input type="checkbox" checked={prefs.showEdges}
+                    onChange={(event) => setPrefs({ ...prefs, showEdges: event.target.checked })} />
+                  Body edges
+                </label>
               </fieldset>
               <fieldset>
                 <legend>Guides</legend>

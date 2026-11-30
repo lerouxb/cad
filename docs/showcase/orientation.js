@@ -4,7 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $("model"),
     ctx = canvas.getContext("2d"),
-    cube = $("cube");
+    cube = $("cube"),
+    bodyEdges = $("body-edges");
   const X = [1, 0, 0],
     Y = [0, 1, 0],
     Z = [0, 0, 1];
@@ -120,8 +121,10 @@
       ctx.strokeStyle = fill;
       ctx.lineWidth = 0.65;
       ctx.stroke();
-      line([...a, bottom], [...b, bottom], ink, 0.85);
-      line([...a, top], [...b, top], ink, 0.85);
+      if (bodyEdges.checked) {
+        line([...a, bottom], [...b, bottom], ink, 0.85);
+        line([...a, top], [...b, top], ink, 0.85);
+      }
     }
   }
   function solid({ outer, holes, bottom, top }) {
@@ -133,9 +136,11 @@
     for (const hole of holes) path(ringAt(hole, near));
     ctx.fillStyle = camera.eye[2] >= 0 ? color("--model-face-2") : color("--model-face-3");
     ctx.fill("evenodd");
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    if (bodyEdges.checked) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     for (const hole of holes) {
       ctx.save();
       ctx.beginPath();

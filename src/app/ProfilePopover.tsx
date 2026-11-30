@@ -11,6 +11,7 @@ interface ProfilePopoverProps {
   onAuto: () => void;
   onExtrude: () => void;
   onRevolve: () => void;
+  onLookAt?: () => void;
   onClear: () => void;
   position: PopoverPosition;
   onMove: (position: PopoverPosition) => void;
@@ -29,6 +30,7 @@ export function ProfilePopover({
   onAuto,
   onExtrude,
   onRevolve,
+  onLookAt,
   onClear,
   position,
   onMove,
@@ -61,6 +63,12 @@ export function ProfilePopover({
           </div>
         ))}
       </div>
+      {onLookAt && (
+        <div className="sc-chip-row">
+          <span className="tool-kicker">view</span>
+          <button className="sc-chip" type="button" onClick={onLookAt}>look at sketch</button>
+        </div>
+      )}
       <div className="sc-chip-row">
         <span className="tool-kicker">regions</span>
         {hasMaterial ? (

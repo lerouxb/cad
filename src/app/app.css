@@ -1228,6 +1228,10 @@ body {
   pointer-events: none;
 }
 
+.body-pick button {
+  pointer-events: auto;
+}
+
 .body-pick-dot {
   width: 8px;
   height: 8px;

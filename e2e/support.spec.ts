@@ -234,6 +234,8 @@ test("picks a datum plane and starts a sketch on it", async ({ app: page }) => {
   );
   const datumId = await page.getByTestId("body-pick").getAttribute("data-datum-id");
   expect(datumId).toBeTruthy();
+  await page.getByRole("button", { name: "look at plane" }).click();
+  await expect(page.locator(".navigation-cube [data-side]")).toHaveCount(1);
 
   await openInsert(page, "sketch");
   await expect(page.getByTestId("support-popover")).toContainText(
@@ -847,6 +849,11 @@ test("selects visible sketch profiles in model context and starts a feature from
   await page.mouse.click(second.x, second.y);
   await page.keyboard.up("Shift");
   await expect(page.getByTestId("profile-popover")).toContainText("2 profiles");
+  await page.getByRole("button", { name: "look at sketch" }).click();
+  await expect(page.locator(".navigation-cube [data-side]")).toHaveCount(1);
+  const initialHeight = Number(await canvas.getAttribute("data-visible-height"));
+  await page.getByRole("button", { name: "frame selection" }).click();
+  await expect.poll(async () => Number(await canvas.getAttribute("data-visible-height"))).toBeLessThan(initialHeight);
   await page.getByTestId("profile-extrude").click();
   await expect(page.getByTestId("extrude-profile-list")).toHaveAttribute("data-count", "2");
   await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-sketch", id);

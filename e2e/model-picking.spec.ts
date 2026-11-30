@@ -6,6 +6,7 @@ import {
 } from "./support/app";
 import {
   fitView,
+  waitForCameraSettled,
   modelScreenPoint,
   scanVisibleEdges,
   findHoverNear,
@@ -336,7 +337,11 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   );
   await page.getByTestId("support-cancel").click();
 
-  // A visible top edge wins over the face underneath it.
+  const options = page.getByRole("button", { name: "View options" });
+  await options.click();
+  await page.getByLabel("Body edges", { exact: true }).uncheck();
+  await page.keyboard.press("Escape");
+  // Shading alone still allows hover and selection on a top edge.
   const edge = await modelScreenPoint(page, [0, -20, 12]);
   await page.mouse.move(edge.x, edge.y);
   await expect(canvas).toHaveAttribute("data-hover-kind", "edge");
@@ -350,6 +355,13 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
     /^edge-/,
   );
 
+  await page.getByRole("button", { name: "frame selection" }).click();
+  await expect.poll(() => canvas.evaluate(el =>
+    el.dataset.camera!.split(",").slice(3).map(Number),
+  )).toEqual([0, -20, 12]);
+  await options.click();
+  await page.getByLabel("Body edges", { exact: true }).check();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("body-pick")).toHaveCount(0);
 });
@@ -381,12 +393,14 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   const editor = page.getByTestId("feature-popover");
   await expect(editor).toBeVisible();
   await options.click();
-  for (const name of ["Orbit", "Projection", "Guides"]) {
+  for (const name of ["Orbit", "Projection", "Display", "Guides"]) {
     await expect(nav.getByRole("group", { name, exact: true })).toBeVisible();
   }
   await expect(toggle("Upright")).toHaveAttribute("aria-pressed", "true");
   const height = () => canvas.evaluate((el) => Number(el.dataset.visibleHeight));
   const original = await height();
+  await nav.getByLabel("Body edges").uncheck();
+  await expect(canvas).toHaveAttribute("data-body-edges", "false");
   await toggle("Orthographic").click();
   await expect(canvas).toHaveAttribute("data-projection", "orthographic");
   expect(await height()).toBeCloseTo(original, 2);
@@ -420,7 +434,18 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   const point = await modelScreenPoint(page, [18, 0, 12]);
   await page.mouse.click(point.x, point.y);
   await expect(page.getByTestId("body-pick")).toHaveAttribute("data-kind", "face");
+  const scaleBefore = await height();
+  await page.getByRole("button", { name: "look at face" }).click();
+  await expect(nav.locator("[data-side=Top]")).toBeVisible();
+  await expect(nav.locator("[data-side]")).toHaveCount(1);
+  await waitForCameraSettled(page);
+  expect(await height()).toBeCloseTo(scaleBefore, 2);
+  await page.getByRole("button", { name: "frame selection" }).click();
+  await expect.poll(height).toBeLessThan(scaleBefore);
+  await expect(page.getByTestId("face-selection-popover")).toBeVisible();
   await options.click();
+  await nav.getByLabel("Body edges").check();
+  await expect(canvas).toHaveAttribute("data-body-edges", "true");
   await toggle("Perspective").click();
   await toggle("Upright").click();
   await expect(canvas).toHaveAttribute("data-projection", "perspective");

@@ -717,10 +717,11 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       New ephemeral modes go into the shared reset, not individual tests. Blends live in
       `blends.spec.ts`.
 - [x] Interactive [model orientation and guides study](showcase/orientation.html) covering cube snaps, free and upright orbit, world references, guide surfaces and hiding the widget.
-- [x] The model viewport has a camera-synchronised cube, explicit plane and isometric views, continuous Upright and Free orbit, and optional origin, world planes, grid and checkerboard. View options groups Orbit, Projection and Guides. The widget hides and restores in the top-right.
+- [x] The model viewport has a camera-synchronised cube, explicit plane and isometric views, continuous Upright and Free orbit, and optional origin, world planes, grid and checkerboard. View options groups Orbit, Projection, Display and Guides. The widget hides and restores in the top-right.
 - [x] Orthographic and Perspective share framing at the orbit target. Projection changes preserve selection and the active feature preview. Navigation preferences persist across documents. [Camera decision](decisions/0008-model-navigation.md)
-- [ ] Section Analysis: a view-only inspect overlay (never in history), with the
-      visibility questions resolved first
+- [x] Look at a selected planar face, visible sketch profile or datum on the model stage. Frame selection beside Fit centers the selected faces, edges, profiles or datum and sets the orbit pivot. Display → Body edges toggles the ink outlines.
+- [ ] Section Analysis: once visibility and isolate interactions are defined, start a section from a selected planar face or datum, offset or flip the cut plane and show the interior as a view-only overlay.
+- [ ] Compare a timeline step with its preceding result at a fixed camera angle. Use the interaction study to choose a transient control. Resolve how to request and restore two evaluated prefixes across suppressed or failed steps before wiring the viewer.
 - [x] Feature selection highlights the geometry that feature created (mockup 03:
       selecting the gusset extrude washes the gusset, not the whole body). Extrude
       steps wash the faces whose `TopoRef.source` is that feature; a join/cut therefore

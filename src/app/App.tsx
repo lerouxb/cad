@@ -7430,14 +7430,14 @@ export function App() {
     viewportRef.current?.setSketchOverlay(overlay);
   }, [modelSketchOverlay, supportEditId, supportOpen, supportPreviewFrame]);
 
-  const canPickModelProfiles = mode === "model" && !supportOpen && !datumDraft && !draftStageOpen &&
+  const modelSelectionActive = mode === "model" && !supportOpen && !datumDraft && !draftStageOpen &&
     !blendDraft && !shellDraft && !offsetDraft && !projectDraft && !measureOpen && !exportOpen;
   const visibleSketches = useMemo(() => {
     if (mode !== "model" || !rebuild) return [];
     return buildDoc.features.flatMap(feature => {
       if (feature.type !== "sketch" || feature.hidden || feature.suppressed) return [];
       const result = rebuild.sketchById.get(feature.id);
-      if (!result || (modelSketchOverlay && activeSketchFeature?.id === feature.id && !canPickModelProfiles)) return [];
+      if (!result || (modelSketchOverlay && activeSketchFeature?.id === feature.id && !modelSelectionActive)) return [];
       const geometry = sketchGeometry(result.sketch);
       return [{
         sketchId: feature.id,
@@ -7446,17 +7446,26 @@ export function App() {
         points: result.sketch.points.filter(p => p.standalone).map(p => ({ position: geometry.points[p.id]! })),
         fills: result.regions.map(region => ({
           regionId: region.id, outer: loopSample(region.outer), holes: region.holes.map(loopSample),
-          selected: canPickModelProfiles && feature.id === modelProfileSource && profileSelection.includes(region.id),
+          selected: modelSelectionActive && feature.id === modelProfileSource && profileSelection.includes(region.id),
         })),
       }];
     });
-  }, [activeSketchFeature?.id, buildDoc, canPickModelProfiles, mode, modelProfileSource, modelSketchOverlay, profileSelection, rebuild]);
+  }, [activeSketchFeature?.id, buildDoc, modelSelectionActive, mode, modelProfileSource, modelSketchOverlay, profileSelection, rebuild]);
   useEffect(() => {
-    viewportRef.current?.setVisibleSketches(visibleSketches, canPickModelProfiles);
-  }, [visibleSketches, canPickModelProfiles]);
+    viewportRef.current?.setVisibleSketches(visibleSketches, modelSelectionActive);
+  }, [visibleSketches, modelSelectionActive]);
   const modelSource = buildDoc.features.find(f => f.id === modelProfileSource);
-  const modelRegions = modelProfileSource ? rebuild?.sketchById.get(modelProfileSource)?.regions ?? [] : [];
+  const selectedProfile = modelProfileSource ? rebuild?.sketchById.get(modelProfileSource) : undefined;
+  const modelRegions = selectedProfile?.regions ?? [];
   const chosenModelRegions = modelRegions.filter(region => profileSelection.includes(region.id));
+  const selectedDatum = bodyPick?.kind === "datum"
+    ? datumPlaneOverlays.find(datum => datum.featureId === bodyPick.datumId)
+    : undefined;
+  const selectedPlane = selectedFaceRefs.length === 1 && selectedFaceRefs[0]?.hint.surfaceType === "PLANE"
+    ? frameFromHint(selectedFaceRefs[0].hint) : null;
+  const framePicks = selectedDatum && bodyPick ? [bodyPick] : faceSelection.length ? faceSelection : edgeSelection;
+  const canFrameSelection = modelSelectionActive && (framePicks.length > 0 ||
+    (modelSource?.type === "sketch" && !modelSource.hidden && chosenModelRegions.length > 0));
 
   const datumDraftOptions = useMemo(() => {
     // A new plane is inserted at the cursor, so only earlier datums exist for
@@ -7778,7 +7787,7 @@ export function App() {
             if (target.closest(".stage-popover")) return;
             if (target.closest(".tool-line")) return;
             if (target.closest(".tool-options")) return;
-            if (target.closest(".model-tools, .model-navigation")) return;
+            if (target.closest(".model-tools, .model-navigation, .body-pick button")) return;
             if (target.closest(".select-other")) return;
             if (target.closest(".stage-foot")) return;
             const canvas = Boolean(target.closest(".viewport-canvas"));
@@ -7964,7 +7973,7 @@ export function App() {
               </div>
               <ToolOptionsRow
                 kicker="filter"
-                options={canPickModelProfiles && modelTool === "select" ? ["all", "edges", "faces", "profiles"] : ["all", "edges", "faces"]}
+                options={modelSelectionActive && modelTool === "select" ? ["all", "edges", "faces", "profiles"] : ["all", "edges", "faces"]}
                 value={supportOpen || (modelFilter === "profiles" && modelTool !== "select") ? "all" : modelFilter}
                 onChange={(value) => {
                   setModelFilter(value as ModelPickFilter);
@@ -8043,6 +8052,10 @@ export function App() {
                     ? ` · ${findFeature(doc, bodyPick.datumId)?.name ?? "plane"}`
                     : ""}
                 </span>
+                {selectedDatum && modelSelectionActive && (
+                  <button type="button" className="text-action"
+                    onClick={() => viewportRef.current?.lookAtPlane(selectedDatum.frame)}>look at plane</button>
+                )}
               </div>
             ) : null}
 
@@ -8511,6 +8524,12 @@ export function App() {
                       look at sketch
                     </button>
                   ) : null}
+                  {canFrameSelection && (
+                    <button className="text-action" type="button"
+                      onClick={() => viewportRef.current?.frameSelection(framePicks)}>
+                      frame selection
+                    </button>
+                  )}
                   <button
                     className="text-action"
                     type="button"
@@ -8593,8 +8612,9 @@ export function App() {
             </div>
           </div>
 
-          {canPickModelProfiles && modelSource?.type === "sketch" && !modelSource.hidden && chosenModelRegions.length > 0 && (
-            <ProfilePopover regions={chosenModelRegions} position={popoverPosition} onMove={setPopoverPosition}
+          {modelSelectionActive && modelSource?.type === "sketch" && !modelSource.hidden && chosenModelRegions.length > 0 && (
+            <ProfilePopover onLookAt={selectedProfile ? () => viewportRef.current?.lookAtProfile(selectedProfile.frame ?? worldPlaneFrame("XY")) : undefined}
+              regions={chosenModelRegions} position={popoverPosition} onMove={setPopoverPosition}
               hasMaterial={modelRegions.some(r => r.kind === "material")} hasVoids={modelRegions.some(r => r.kind === "void")}
               onAll={() => setProfileSelection(modelRegions.filter(r => r.kind === "material").map(r => r.id))}
               onVoids={() => setProfileSelection(modelRegions.filter(r => r.kind === "void").map(r => r.id))}
@@ -8911,6 +8931,7 @@ export function App() {
             !datumDraft ? (
             <FaceSelectionPopover
               faces={selectedFaceRefs}
+              onLookAt={selectedPlane ? () => viewportRef.current?.lookAtPlane(selectedPlane) : undefined}
               position={bodyPopoverPosition}
               onMove={setBodyPopoverPosition}
               canNewSketch={
