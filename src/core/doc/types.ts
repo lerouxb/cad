@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 25;
+export const CURRENT_SCHEMA_VERSION = 26;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -198,7 +198,9 @@ export interface CombineFeature {
   suppressed?: boolean;
 }
 
-export interface MoveBodyFeature {
+export interface MoveBodyFeature extends BodyProperties {
+  /** Keep the source and create an independent body with a stable output ID derived from this step. */
+  copy?: boolean;
   id: string;
   type: "move";
   name: string;

@@ -1,5 +1,5 @@
 import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
-import { bodyCreatorId, splitOutputId } from "../core/doc/bodies";
+import { bodyCreatorId, copyOutputId, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -576,6 +576,10 @@ function evaluateBody(
           const name = role.startsWith("moved:") ? role : "moved:" + JSON.stringify([origin, role]);
           movedRoles.set(name, successors);
         }
+      }
+      if (feature.copy) {
+        const copyId = copyOutputId(feature.featureId);
+        return { body: { id: copyId, solid, roles: new Map([[copyId, movedRoles]]) } };
       }
       roles = new Map(roles).set(feature.featureId, movedRoles);
       return { body: { id, solid, roles } };

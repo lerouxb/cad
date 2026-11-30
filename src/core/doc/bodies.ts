@@ -1,4 +1,4 @@
-import type { BodyProperties, Doc, ExtrudeFeature, Feature, RevolveFeature } from "./types";
+import type { BodyProperties, Doc, ExtrudeFeature, Feature, MoveBodyFeature, RevolveFeature } from "./types";
 
 /** Presentation resolved for one live or historical output in the timeline. */
 export interface BodyOwner extends BodyProperties {
@@ -11,7 +11,8 @@ export interface BodyOwner extends BodyProperties {
 
 export function createsBody(
   feature: Feature,
-): feature is (ExtrudeFeature | RevolveFeature) & { operation: "new" } {
+): feature is ((ExtrudeFeature | RevolveFeature) & { operation: "new" }) | (MoveBodyFeature & { copy: true }) {
+  if (feature.type === "move") return feature.copy === true;
   return (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new";
 }
 
@@ -66,11 +67,16 @@ export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperti
   const creatorId = bodyCreatorId(id);
   return { ...doc, features: doc.features.map(feature => {
     if (feature.id !== creatorId || (!createsBody(feature) && feature.type !== "split")) return feature;
-    if (id === creatorId) return { ...feature, ...changes };
+    if (id === creatorId || (feature.type === "move" && id === copyOutputId(creatorId))) return { ...feature, ...changes };
     if (feature.type !== "extrude" && feature.type !== "split") return feature;
     return { ...feature, outputProperties: { ...feature.outputProperties,
       [id]: { ...feature.outputProperties?.[id], ...changes } } };
   }) };
+}
+
+/** Distinct from the Move step's face origin when the translation changes mode. */
+export function copyOutputId(step: string): string {
+  return `output:${encodeURIComponent(step)}/copy`;
 }
 
 export function splitOutputId(step: string, side: "positive" | "negative"): string {

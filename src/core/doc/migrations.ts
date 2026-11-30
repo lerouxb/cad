@@ -46,7 +46,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v23 adds Combine. Existing body IDs and target references are unchanged.
   // Older extrudes without a primary region keep their original compound body.
   // v25 adds a plane-based Split Body feature. v24 identity and presentation carry over.
-  if (version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // v26 gives a translation an optional copy mode. Earlier translations still move their input.
+  if (version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -396,8 +397,9 @@ function validateFeature(raw: unknown): Feature | null {
   }
 
   if (raw.type === "move") {
-    if (typeof raw.targetBodyId !== "string" || !isVec3(raw.delta)) return null;
+    if (typeof raw.targetBodyId !== "string" || !isVec3(raw.delta) || (raw.copy !== undefined && typeof raw.copy !== "boolean")) return null;
     return {id, type:"move", name, targetBodyId:raw.targetBodyId, delta:raw.delta,
+      ...(raw.copy === true && { copy: true }), ...properties,
       ...(raw.suppressed === true ? {suppressed:true} : {})};
   }
 

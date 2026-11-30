@@ -1,7 +1,7 @@
 import { SplitBodyControls } from "./SplitBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
-import { type BodyOwner, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { type BodyOwner, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -325,6 +325,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   if (isDatumPlaneFeature(feature)) {
     return { op: "+", kind: "plane", name: feature.name };
   }
+  if (feature.type === "move" && feature.copy) return { op: "+", kind: "body", name: "body" };
   if (
     feature.type === "combine" || feature.type === "move" ||
     isEdgeBlendFeature(feature) ||
@@ -1156,7 +1157,7 @@ export function App() {
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
   const visibleMesh = useMemo(() => {
     const hiddenIds = new Set(doc.features.flatMap(f => [
-      ...(createsBody(f) && f.bodyHidden ? [f.id] : []),
+      ...(createsBody(f) && f.bodyHidden ? [f.type === "move" ? copyOutputId(f.id) : f.id] : []),
       ...Object.entries(f.type === "extrude" || f.type === "split" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
@@ -2066,6 +2067,12 @@ export function App() {
         continue;
       }
       if (!createsBody(step)) continue;
+      if (step.type === "move") {
+        const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
+        map.set(step.id, [{ ...step, type: "body", id: copyOutputId(step.id), name: `${input?.bodyName ?? input?.name ?? "Body"} copy`,
+          inheritedAppearance: input?.appearance, appearance: step.appearance ?? input?.appearance }]);
+        continue;
+      }
       if (step.type !== "extrude" || !step.primaryRegion) { map.set(step.id, [{ ...step, type: "body" }]); continue; }
       const result = featureStates.get(step.id)?.result?.output;
       let ids = result?.kind === "extrude" ? result.outputs?.map(o => o.id) : undefined;
@@ -4212,6 +4219,7 @@ export function App() {
   };
   const affectedByCombine = combineDraft ? doc.features.slice(bodyPreviewIndex + (doc.features[bodyPreviewIndex]?.id === combineDraft.id ? 1 : 0))
     .filter(step => !step.suppressed && (step.type === "combine" && step.toolBodyId === combineDraft.toolBodyId ||
+      (step.type === "split" || step.type === "move") && step.targetBodyId === combineDraft.toolBodyId ||
       !createsBody(step) && bodyOwners.get(step.id)?.id === combineDraft.toolBodyId ||
       supportBodySources(step).some(source => bodyOwners.get(source)?.id === combineDraft.toolBodyId)))
     .map(step => step.name) : [];
@@ -5903,6 +5911,11 @@ export function App() {
       const look = feature.id === appearanceOwner ? previewAppearance : feature.appearance;
       if (look) looks.set(feature.id, look);
     }
+    if (moveDraft?.copy) {
+      const appearance = moveDraft.appearance ?? looks.get(moveDraft.targetBodyId);
+      if (appearance) looks.set(copyOutputId(moveDraft.id), appearance);
+      else looks.delete(copyOutputId(moveDraft.id));
+    }
     if (splitDraft) {
       for (const side of ["positive", "negative"] as const) {
         const id = splitOutputId(splitDraft.id, side);
@@ -5912,7 +5925,7 @@ export function App() {
       }
     }
     viewportRef.current?.setBodyAppearances(looks, previewToolId);
-  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft]);
+  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft, moveDraft]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -9260,7 +9273,7 @@ export function App() {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
-              const kind = feature.type === "datum" ? "plane" : feature.type;
+              const kind = feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
               const meta = feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
@@ -9553,13 +9566,13 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `Move ${menuBody?.bodyName ?? menuBody?.name ?? "body"}` : undefined}
+              dragTitle={splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
                   : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
-                  : timelineMenu.kind === "move" ? "Move body"
+                  : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
               }
@@ -9660,6 +9673,13 @@ export function App() {
                 <MoveBodyControls
                   key={moveDraft.id}
                   move={moveDraft}
+                  onCopyChange={copy => {
+                    const source = bodyOwners.get(moveDraft.targetBodyId);
+                    const name = source?.bodyName ?? source?.name ?? "body";
+                    const previousName = `${moveDraft.copy ? "Copy" : "Move"} ${name}`;
+                    setTimelineMenu({ ...timelineMenu, bodyOperation: { ...moveDraft, copy,
+                      name: moveDraft.name === previousName ? `${copy ? "Copy" : "Move"} ${name}` : moveDraft.name } });
+                  }}
                   bodies={combineBodies}
                   ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.featureId === moveDraft.id)?.message}

@@ -89,6 +89,17 @@ describe("document schema", () => {
     expect(validateDoc({ ...doc, features: [...doc.features, { ...step, plane: { kind: "world", plane: "ZX" } }] })).toBeNull();
   });
 
+  it("opens v25 translations as moves and preserves copy presentation across a v26 round trip", () => {
+    const doc = punchAndDie();
+    expect(migrateDoc({ ...doc, schemaVersion: 25 })).toEqual(doc);
+    const move = doc.features.find(f => f.type === "move")!;
+    move.copy = true;
+    move.bodyName = "Spare punch";
+    move.bodyHidden = true;
+    expect(deserializeDoc(serializeDoc(doc))).toEqual(doc);
+    expect(validateDoc({ ...doc, features: doc.features.map(f => f === move ? { ...move, copy: "yes" } : f) })).toBeNull();
+  });
+
   it("binds legacy boolean targets without changing hidden bodies or face references", () => {
     const old = createExampleDocument();
     const creator = primaryExtrudeFeature(old)!;

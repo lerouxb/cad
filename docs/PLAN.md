@@ -874,7 +874,8 @@ Plane-based Split Body is available. Patterns, mirror and additional splitting t
 - [x] **Plane-based Split Body.** A world plane or earlier named datum divides one body into two independently addressable solids. The datum owns its offset. Each half retains its identity when the plane moves. A failed split leaves the original body available and reports the error.
 - [ ] Extend Split Body to planar model faces and body tools. Study keeping just one side and recovery when the tool face changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
-- [ ] **Copy and rotate bodies.** Copy produces a new body chip (`+`) with independent identity and appearance. Define the rotation pivot and axis.
+- [x] **Copy Body by translation.** Choose Copy in the Move editor. The original stays in place and the new chip owns the translated copy.
+- [ ] **Rotate bodies.** Define the rotation pivot and axis for Move and Copy.
 - [ ] **Align** — line up bodies/faces without hand-measuring
 
 ### Parametric gears and gear trains
@@ -918,7 +919,7 @@ reorder, anchored insertion and group management.
       namespacable later as `componentId/bodyId`.
 - [x] Assign colour, material and finish independently by stable body ID. The locating plate retains its appearance after its counterbore and when reopened.
 - [x] Split halves inherit their source appearance and accept independent overrides.
-- [ ] Give a copied body its source appearance when Copy lands.
+- [x] A translated copy inherits its source appearance and accepts independent overrides.
 - [x] Combine references its target (`→`) and records a kept (`→`) or consumed (`−`) tool. A disconnected result leaves both inputs intact and surfaces an error.
 - [x] Extrude Join and Revolve Join require one connected result. Failed joins preserve the target and offer New body in the editor.
 - [x] Named groups persist contiguous feature IDs and dissolve singletons. Group edits use document undo. [ADR 0007](decisions/0007-timeline-groups.md)

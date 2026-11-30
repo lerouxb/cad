@@ -269,6 +269,7 @@ export interface KernelCombineFeature extends KernelFeatureBase {
 
 export interface KernelMoveBodyFeature extends KernelFeatureBase {
   kind: "move";
+  copy?: boolean;
   targetBodyId: string;
   delta: Vec3;
 }

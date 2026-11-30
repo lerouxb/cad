@@ -172,7 +172,7 @@ function cacheContent(feature: Feature): unknown {
     const { outputProperties: _properties, ...geometry } = feature;
     return geometry;
   }
-  if (feature.type === "extrude" || feature.type === "revolve") {
+  if (feature.type === "extrude" || feature.type === "revolve" || feature.type === "move") {
     const { bodyHidden: _hidden, bodyName: _name, appearance: _appearance, ...geometry } = feature;
     if ("outputProperties" in geometry) {
       const { outputProperties: _outputs, ...shape } = geometry;
@@ -223,7 +223,7 @@ function evaluateFeature(
         output: { kind: "combine", targetBodyId, toolBodyId, operation, keepTool } };
     }
     if (feature.type === "move") {
-      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta}};
+      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta, ...(feature.copy && { copy: true })}};
     }
     if (isExtrudeFeature(feature)) {
       return evaluateExtrude(feature, base, byId, deps);

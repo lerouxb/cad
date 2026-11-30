@@ -1,3 +1,4 @@
+import { copyOutputId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import { createExampleDocumentById } from "../src/core/doc/examples";
 import {
@@ -336,4 +337,54 @@ test("a move inserted before a fillet carries its four existing edge references"
   await expect(page.locator('[data-feature-type="move"]')).toHaveAttribute("data-status", "ok");
   await expect(fillet).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(page)).toBeCloseTo(original, 1);
+});
+
+test("copy the reading lamp by translation and edit its independent output", async ({ app }) => {
+  await loadExample(app, "listening-room");
+  const source = app.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
+  const lampId = await source.getAttribute("data-body-trigger");
+  const start = await volume(app);
+  await source.click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  await app.getByRole("group", { name: "Translation operation" }).getByRole("button", { name: "Copy" }).click();
+  const dialog = app.getByRole("dialog", { name: "Copy body" });
+  await dialog.getByLabel("Move X").fill("32");
+  await expect(app.getByTestId("body-health")).toContainText("5 bodies");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => volume(app)).toBeCloseTo(start, 2);
+  await source.click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  await app.getByRole("group", { name: "Translation operation" }).getByRole("button", { name: "Copy" }).click();
+  await dialog.getByLabel("Move X").fill("32");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  const step = app.locator('[data-feature-type="move"]').filter({hasText: "Copy Reading lamp"});
+  const id = (await step.getAttribute("data-feature-id"))!;
+  await expect(step.locator('[data-output-op="+"]')).toHaveAttribute("data-body-id", copyOutputId(id));
+  const copiedVolume = await volume(app);
+  expect(copiedVolume).toBeGreaterThan(start);
+  await step.getByRole("button", { name: "Hide body" }).click();
+  const visible = JSON.parse((await app.locator("canvas.viewport-canvas").getAttribute("data-visible-bodies"))!);
+  expect(visible).toContain(lampId);
+  expect(visible).not.toContain(copyOutputId(id));
+  await step.getByRole("button", { name: "Show body" }).click();
+  await step.locator(".body-trigger").click();
+  await app.getByLabel("Body name").fill("Desk lamp");
+  await app.getByRole("button", { name: "Rename", exact: true }).click();
+  await app.getByRole("button", { name: "Appearance…", exact: true }).click();
+  await app.getByLabel("Body colour").fill("#346678");
+  await app.getByRole("dialog", {name: "Body appearance"}).getByRole("button", { name: "Apply" }).click();
+  await app.getByTestId("file-menu").click();
+  const downloading = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  const buffer = readFileSync((await (await downloading).path())!);
+  const saved = JSON.parse(buffer.toString());
+  expect(saved.features.at(-1)).toMatchObject({ id, type: "move", copy: true, delta: [32, 0, 0],
+    targetBodyId: lampId, bodyName: "Desk lamp", appearance: {color: "#346678"} });
+  await app.getByTestId("file-open-input").setInputFiles({ name: "Lamps.cad", mimeType: "application/json", buffer });
+  await step.locator(".step-drawing").click();
+  await dialog.getByLabel("Move X").fill("40");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(() => volume(app)).toBeCloseTo(copiedVolume, 2);
+  await expect(step.getByRole("button", { name: "Body controls for Desk lamp", exact: true })).toBeVisible();
+  await expect(source).toBeVisible();
 });

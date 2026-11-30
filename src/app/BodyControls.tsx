@@ -159,6 +159,7 @@ export function AppearanceControls({
 }
 export function MoveBodyControls({
   move,
+  onCopyChange,
   bodies,
   ready,
   error,
@@ -167,6 +168,7 @@ export function MoveBodyControls({
   onCancel,
 }: {
   move: MoveBodyFeature;
+  onCopyChange: (copy: boolean) => void;
   bodies: BodyOwner[];
   ready: boolean;
   error?: string;
@@ -183,6 +185,13 @@ export function MoveBodyControls({
         if (valid) onApply();
       }}
     >
+      <div className="seg" role="group" aria-label="Translation operation">
+        {(["Move", "Copy"] as const).map(label => (
+          <button type="button" className={Boolean(move.copy) === (label === "Copy") ? "seg-option is-active" : "seg-option"}
+            key={label} aria-pressed={Boolean(move.copy) === (label === "Copy")}
+            onClick={() => onCopyChange(label === "Copy")}>{label}</button>
+        ))}
+      </div>
       {!bodies.some(body => body.id === move.targetBodyId) && (
         <label className="feature-row"><span className="detail-key">Body</span>
           <select className="detail-select" aria-label="Replace missing body" value={move.targetBodyId}
