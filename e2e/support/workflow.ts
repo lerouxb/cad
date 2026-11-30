@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { EXAMPLE_PLATE } from "../../src/core/doc/exampleMetrics";
 import { activeStepMeta } from "./app";
 import { clickSketch } from "./sketch";
 
@@ -59,16 +60,16 @@ export async function sketchOnPickedFace(page: Page): Promise<void> {
 export async function sketchBossOnPickedFace(page: Page): Promise<void> {
   await sketchOnPickedFace(page);
 
-  // The sketch is plane-local at the face centroid; the projected outline is
-  // fixed reference geometry. Draw a 5 mm circle inside the central hole.
+  // Leave the central hole open and seat the entire boss on the top face.
+  const bossX = EXAMPLE_PLATE.width / 4;
   await page.getByTestId("tool-circle").click();
-  await clickSketch(page, 0, 0);
-  await clickSketch(page, 5, 0);
+  await clickSketch(page, bossX, 0);
+  await clickSketch(page, bossX + 5, 0);
   await page.keyboard.press("Escape");
   await page.getByTestId("finish-sketch").click();
 
   await page.getByTestId("new-extrude").click();
-  await clickSketch(page, 0, 0);
+  await clickSketch(page, bossX, 0);
   await expect(page.getByTestId("extrude-apply")).toBeEnabled();
   await page.getByTestId("extrude-height").fill("5");
   await page.getByTestId("extrude-apply").click();

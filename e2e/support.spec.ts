@@ -38,19 +38,7 @@ test("creates a sketch on a planar face and extrudes from it", async ({
 }) => {
   const errors = collectErrors(page);
   await pickTopFace(page);
-  await sketchOnPickedFace(page);
-
-  await page.getByTestId("tool-circle").click();
-  await clickSketch(page, 0, 0);
-  await clickSketch(page, 5, 0);
-  await page.keyboard.press("Escape");
-  await page.getByTestId("finish-sketch").click();
-
-  await page.getByTestId("new-extrude").click();
-  await clickSketch(page, 0, 0);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await page.getByTestId("extrude-height").fill("5");
-  await page.getByTestId("extrude-apply").click();
+  await sketchBossOnPickedFace(page);
 
   const expected =
     examplePlateVolume() + Math.PI * 5 * 5 * 5;
@@ -111,22 +99,27 @@ test("creates a sketch on the XZ world plane and joins an extrude", async ({
   await expect(viewport).toHaveAttribute("data-support-preview", "off");
   await expect(viewport).toHaveAttribute("data-body-dimmed", "off");
 
-  // Local X/Y on XZ are world X/Z; extrude along local +Z maps to world -Y.
+  // Centre the XZ boss on the plate's right edge. Half of its section
+  // overlaps the plate and the other half adds material along world -Y.
+  const halfWidth = EXAMPLE_PLATE.width / 2;
+  const halfDepth = EXAMPLE_PLATE.height / 2;
+  const radius = 5, length = 5;
   await page.getByTestId("tool-circle").click();
-  await clickSketch(page, 0, 6);
-  await clickSketch(page, 5, 6);
+  await clickSketch(page, halfWidth, radius);
+  await clickSketch(page, halfWidth + radius, radius);
   await page.keyboard.press("Escape");
   await page.getByTestId("finish-sketch").click();
 
   await page.getByTestId("new-extrude").click();
-  await clickSketch(page, 0, 6);
-  await expect(page.getByTestId("extrude-apply")).toBeEnabled();
-  await page.getByTestId("extrude-height").fill("5");
+  await clickSketch(page, halfWidth + radius / 2, radius);
+  await page.getByTestId("extrude-height").fill(String(length));
   await page.getByTestId("extrude-apply").click();
 
-  const plate = examplePlateVolume();
-  await expect.poll(() => volume(page)).toBeCloseTo(plate + Math.PI * 5 * 5 * 5, -1);
-  await expect.poll(() => meshBounds(page)).toBe(exampleBounds());
+  const added = Math.PI * radius ** 2 * length / 2;
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume() + added, -1);
+  await expect.poll(() => meshBounds(page)).toBe(
+    [-halfWidth, -halfDepth, 0, halfWidth + radius, halfDepth, EXAMPLE_PLATE.thickness].join(","),
+  );
   await expect(page.getByTestId("rebuild-status")).toHaveAttribute(
     "data-status",
     "ok",
