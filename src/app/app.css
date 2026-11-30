@@ -3651,6 +3651,7 @@ body {
 
 .sc-chip-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 9px;
