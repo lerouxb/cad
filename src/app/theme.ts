@@ -84,6 +84,7 @@ export interface SketchPalette {
   grid: string;
   gridMajor: string;
   axis: string;
+  mirror: string;
   construction: string;
   dimension: string;
   reference: string;
@@ -112,6 +113,7 @@ export function sketchPalette(settings: ThemeSettings): SketchPalette {
       grid: "rgba(246, 247, 248, 0.06)",
       gridMajor: "rgba(246, 247, 248, 0.12)",
       axis: "rgba(246, 247, 248, 0.28)",
+      mirror: "#adc7c1",
       construction: "#bfc3c6",
       dimension: "#dee0e2",
       reference: "#bfc3c6",
@@ -137,6 +139,7 @@ export function sketchPalette(settings: ThemeSettings): SketchPalette {
     grid: "rgba(18, 19, 20, 0.06)",
     gridMajor: "rgba(18, 19, 20, 0.12)",
     axis: "rgba(18, 19, 20, 0.28)",
+    mirror: "#49605e",
     construction: "#47494b",
     dimension: "#313335",
     reference: "#47494b",

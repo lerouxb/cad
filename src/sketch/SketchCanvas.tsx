@@ -1,4 +1,5 @@
-import { expandLayouts, layoutCopies, type SketchLayout } from "../core/sketch/layout";
+import { arcPathData, MirrorMarks, SketchLayoutLayer } from "./SketchLayoutLayer";
+import { expandLayouts, layoutCopies, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { segmentCircleParameters } from "../core/sketch/arrangement";
 import {
   useCallback,
@@ -26,7 +27,6 @@ import {
   allCurves,
   allPoints,
   type Sketch,
-  type SketchArc,
   type SketchCircle,
   type SketchConstraint,
   type SketchCurve,
@@ -88,6 +88,7 @@ export type SketchTone = "under" | "full" | "conflict";
 
 export interface SketchCanvasProps {
   layoutDraft?: SketchLayout | null;
+  onEditMirror?: (op: SketchLayout) => void;
   onLayoutClick?: (id: string | null) => void;
   sketch: Sketch;
   points: Record<string, Vec2>;
@@ -191,7 +192,7 @@ interface Snap {
 const MAJOR_EVERY = 5;
 
 export function SketchCanvas({
-  layoutDraft, onLayoutClick,
+  layoutDraft, onLayoutClick, onEditMirror,
   sketch,
   points,
   radii,
@@ -296,6 +297,7 @@ export function SketchCanvas({
     lineId: string;
     point: DraftVertex;
   } | null>(null);
+  const [hoveredMirrorId, setHoveredMirrorId] = useState<string | null>(null);
   const [hoveredConstraintId, setHoveredConstraintId] = useState<string | null>(
     null,
   );
@@ -336,19 +338,16 @@ export function SketchCanvas({
   const dimensionCommittedRef = useRef(false);
 
   const scale = Math.min(size.width / viewBox.w, size.height / viewBox.h) || 1;
-  const replacedSources = useMemo(() => {
-    const ops = (sketch.layouts ?? []).filter(op => op.id !== layoutDraft?.id);
-    if (layoutDraft) ops.push(layoutDraft);
-    return new Set(ops.flatMap(op => op.kind === "mirror" && !op.keepOriginals ? op.source : []));
-  }, [sketch.layouts, layoutDraft]);
+  const layouts = useMemo(() => (layoutDraft ? withLayout(sketch, layoutDraft) : sketch).layouts ?? [], [sketch, layoutDraft]);
+  const replacedSources = useMemo(() => new Set(layouts.flatMap(op =>
+    op.kind === "mirror" && !op.keepOriginals ? op.source : [])), [layouts]);
   const layoutLayers = useMemo(() => {
-    const saved = (sketch.layouts ?? []).filter(op => op.id !== layoutDraft?.id);
-    return [...saved, ...(layoutDraft ? [layoutDraft] : [])].map(op => {
+    return layouts.map(op => {
       const copies = layoutCopies(sketch, op);
       const positions: Record<string, Vec2> = Object.fromEntries(copies.points.map(p=>[p.id,[p.x,p.y]]));
-      return {id:op.id, preview:op.id === layoutDraft?.id, curves:copies.curves, positions};
+      return {op, preview:op.id === layoutDraft?.id, curves:copies.curves, positions};
     });
-  }, [layoutDraft, sketch]);
+  }, [layouts, layoutDraft, sketch]);
   const fitted = useMemo(() => fitView(sketch, radii), [sketch, radii]);
   const px = 1 / scale;
   const pointsSelectable =
@@ -425,8 +424,18 @@ export function SketchCanvas({
       ? tooltipConstraintId
       : null;
   const selectedNow = (id: string): boolean =>
-    selected.has(id) || selectedConstraintParticipants.has(id);
+    selected.has(id) || selectedConstraintParticipants.has(id) || (layoutDraft?.kind === "mirror" && layoutDraft.axis === id);
+  const mirrorInteraction = {
+    palette, px, onHover: setHoveredMirrorId,
+    hovered: tool === "select" && !layoutDraft ? hoveredMirrorId : null,
+    onEdit: tool === "select" && !layoutDraft && onEditMirror ? (op: SketchLayout) => {
+      setHoveredMirrorId(null);
+      onEditMirror(op);
+    } : undefined,
+  };
+  const hoveredMirror = sketch.layouts?.find(op => op.id === mirrorInteraction.hovered);
   const hoveredNow = (id: string): boolean =>
+    (hoveredMirror?.kind === "mirror" && (hoveredMirror.axis === id || hoveredMirror.source.includes(id))) ||
     hoveredCurveId === id ||
     hoveredPointId === id ||
     hoveredConstraintParticipants.has(id);
@@ -2238,21 +2247,7 @@ export function SketchCanvas({
         );
       })}
 
-      {layoutLayers.map(layer => <g key={layer.id} data-layout-preview={layer.preview} pointerEvents="none"
-        stroke={color} fill="none" opacity={layer.preview ? 0.55 : 1}>
-        {layer.curves.map(c => {
-          const attrs = {vectorEffect:"non-scaling-stroke", strokeWidth:1.5, strokeDasharray:layer.preview || c.construction ? "5 4" : undefined};
-          if (c.type === "line") {
-            const a=layer.positions[c.a]!, b=layer.positions[c.b]!;
-            return <line key={c.id} {...attrs} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}/>;
-          }
-          if (c.type === "circle") {
-            const at=layer.positions[c.center]!;
-            return <circle key={c.id} {...attrs} cx={at[0]} cy={at[1]} r={c.radius}/>;
-          }
-          return <path key={c.id} {...attrs} d={arcPathData(c,layer.positions) ?? ""}/>;
-        })}
-      </g>)}
+      {layoutLayers.map(layer => <SketchLayoutLayer key={layer.op.id} layer={layer} color={color} {...mirrorInteraction} onEdit={curvesSelectable ? mirrorInteraction.onEdit : undefined} />)}
 
       {sketch.curves.map((curve) => {
         if (curve.type !== "line") return null;
@@ -3245,6 +3240,7 @@ export function SketchCanvas({
           data-testid="lasso-marquee"
         />
       ) : null}
+      <MirrorMarks layers={layoutLayers} sketch={sketch} points={points} {...mirrorInteraction} />
     </svg>
       {editor ? (
         <div
@@ -4538,15 +4534,6 @@ function lineIntersection(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2): Vec2 | null {
   return [a1[0] + dax * t, a1[1] + day * t];
 }
 
-
-function arcPathData(arc: SketchArc, points: Record<string, Vec2>): string | null {
-  const geometry = arcGeometry(arc, points);
-  const start = points[arc.start];
-  const end = points[arc.end];
-  if (!geometry || !start || !end) return null;
-  const large = geometry.sweep > Math.PI ? 1 : 0;
-  return `M ${start[0]} ${start[1]} A ${geometry.radius} ${geometry.radius} 0 ${large} 1 ${end[0]} ${end[1]}`;
-}
 
 function arcThroughPath(
   start: Vec2,

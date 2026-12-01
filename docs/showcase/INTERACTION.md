@@ -46,6 +46,8 @@ a small popover anchored near the thing it changes.
 - It is clamped inside the stage, and its footer is always visible.
 - It is **never** in the stage foot, and never a permanent sidebar.
 
+**Sketch mirror.** Select the source curves and choose Sketch mirror. A saved mirror has one mark on its axis. In Select, hovering the mark or a reflected edge highlights the source, axis and copy. Clicking either opens the mirror editor with its leader attached to the mark. Tab to the mark and press Enter or Space for the same action. Drag a round source point to reshape the copy. The reflected contour uses a muted teal stroke and hollow diamond endpoints. A reflected circle carries one diamond on its circumference. See the [Axis mark study](../../work/sketch-mirror-marks.html).
+
 ### 2. Actions live in the popover footer
 
 Every popover ends with the same two-part footer: a one-line **summary** of what

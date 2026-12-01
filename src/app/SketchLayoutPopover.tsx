@@ -3,12 +3,14 @@ import { layoutNames, type SketchLayout } from "../core/sketch/layout";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 export function SavedSketchLayouts({
-  layouts,
+  layouts: allLayouts,
   onEdit,
 }: {
   layouts: SketchLayout[];
   onEdit: (layout: SketchLayout) => void;
 }) {
+  const layouts = allLayouts.filter(op => op.kind !== "mirror");
+  if (!layouts.length) return null;
   if (layouts.length === 1) {
     const op = layouts[0]!;
     return (

@@ -15,7 +15,7 @@ function clamp(value: number, min: number, max: number) {
 function sketchMark(canvas: Element, id: string) {
   const match = CSS.escape(id);
   return canvas.querySelector(
-    ["point", "geometry", "curve", "region", "dimension", "constraint"]
+    ["point", "geometry", "curve", "region", "dimension", "constraint", "mirror"]
       .map(kind => `[data-${kind}-id="${match}"]`).concat(`[data-projection-point-id][data-reference-id="${match}"]`).join(","),
   );
 }

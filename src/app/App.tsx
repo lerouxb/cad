@@ -7429,7 +7429,7 @@ export function App() {
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
-  const sketchAnchorId = layoutDraft?.source[0] ?? selectedConstraintId ?? profileSelection[0] ?? selection[0];
+  const sketchAnchorId = layoutDraft?.kind === "mirror" ? layoutDraft.id : layoutDraft?.source[0] ?? selectedConstraintId ?? profileSelection[0] ?? selection[0];
   const previewKind = extrudeDraft ? "extrude" : "revolve";
   const previewIndex = revolveDraft?.mode === "new"
     ? featureInsertionIndex(doc, revolveDraft.anchorId, [revolveDraft.sketchId])
@@ -8162,6 +8162,7 @@ export function App() {
               <div className="sketch-canvas-wrap">
                 <SketchCanvas
                   layoutDraft={layoutDraft}
+                  onEditMirror={activeFeature?.type === "sketch" && !extrudeDraft && !revolveDraft && !projectDraft ? editLayout : undefined}
                   onLayoutClick={pickLayoutEntity}
                   sketch={sketch}
                   points={geometry.points}
