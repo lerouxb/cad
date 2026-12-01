@@ -1,0 +1,144 @@
+<div id="file-dropdown-study">
+  <div class="viz-carousel viz-dotted-background" aria-label="File dropdown designs">
+    <section data-variant="Document menu"></section>
+    <section data-variant="File shelf" hidden></section>
+  </div>
+  <template>
+    <div class="workspace">
+      <header><button class="filename" aria-expanded="true"></button></header>
+      <div class="paper">
+        <aside></aside>
+      </div>
+      <output aria-live="polite"></output>
+    </div>
+  </template>
+</div>
+<style>
+#file-dropdown-study { color-scheme:light dark; --sheet:light-dark(#fff,#151617); --ink:light-dark(#151617,#f6f7f8); --muted-ink:light-dark(#585b5c,#bcc0c3); --rule:light-dark(#c1c3c4,#56595b); --mark:light-dark(#c5ec41,#cfef51); --wash:color-mix(in srgb,var(--mark) 15%,var(--sheet)); }
+#file-dropdown-study .workspace {box-sizing:border-box; width:min(100%,520px); margin:auto; background:var(--sheet); color:var(--ink);font:500 14px/1.35 "Helvetica Neue",Arial,sans-serif; text-align:left; border:1px solid var(--rule)}
+#file-dropdown-study .workspace * {box-sizing:border-box}
+#file-dropdown-study header {border-bottom:2px solid var(--ink);padding:10px 15px}
+#file-dropdown-study button {background:transparent;color:var(--ink);border:0;font:inherit;text-align:left;padding:5px 8px;cursor:pointer}
+#file-dropdown-study button:hover {background:var(--wash);text-decoration:underline;text-underline-offset:3px}
+#file-dropdown-study button:disabled {color:var(--muted-ink);opacity:.65;cursor:default}
+#file-dropdown-study .filename,#file-dropdown-study .title {font:700 23px/1.1 "DIN Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}
+#file-dropdown-study .filename {max-width:100%;padding:0}
+#file-dropdown-study .suffix,#file-dropdown-study .meta {font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted-ink)}
+#file-dropdown-study .paper {min-height:409px;background-image:linear-gradient(to right, color-mix(in srgb,var(--rule) 17%,transparent) 1px, transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--rule) 17%,transparent) 1px,transparent 1px);background-size:24px 24px;padding:7px 12px 12px}
+#file-dropdown-study aside {width:min(100%,316px);background:var(--sheet);border:1px solid var(--ink);box-shadow:3px 3px 0 color-mix(in srgb,var(--ink) 12%,transparent);padding:10px 12px}
+#file-dropdown-study [data-variant="File shelf"] aside {width:100%;padding:14px}
+#file-dropdown-study .section {border-top:1px solid var(--rule);margin-top:7px;padding-top:7px}
+#file-dropdown-study .eyebrow {color:var(--muted-ink);text-transform:uppercase;font:650 10px/1.4 Arial,sans-serif;letter-spacing:.11em;margin:2px 0 4px}
+#file-dropdown-study .action {display:block;width:100%;padding-left:0}
+#file-dropdown-study .row {display:flex;align-items:center;gap:6px;justify-content:space-between}
+#file-dropdown-study .listbutton {flex:1;min-width:0;display:grid;gap:1px;overflow-wrap:anywhere;padding-left:0}
+#file-dropdown-study .row.current {border-left:3px solid var(--mark);padding-left:6px}
+#file-dropdown-study .tab {font-weight:650;border-bottom:2px solid transparent}
+#file-dropdown-study .tab[aria-pressed="true"],#file-dropdown-study .primary {border-bottom:2px solid var(--mark)}
+#file-dropdown-study .edit {display:flex;gap:5px;align-items:center}
+#file-dropdown-study input {font:inherit;color:var(--ink);background:var(--sheet);border:0;border-bottom:1px solid var(--ink);min-width:0;width:100%}
+#file-dropdown-study .workspace output {display:block;border-top:1px solid var(--rule);padding:6px 12px;min-height:29px;font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted-ink)}
+@media (pointer:coarse){#file-dropdown-study button {min-height:44px}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById("file-dropdown-study");
+  for (const section of root.querySelectorAll("section[data-variant]")) {
+    section.append(root.querySelector("template").content.cloneNode(true));
+    const shelf = section.dataset.variant === "File shelf";
+    const panel = section.querySelector("aside"), trigger = section.querySelector(".filename");
+    const status = section.querySelector("output");
+    const files = [{name:"Cathedral radio",steps:12},{name:"Mitre bishop",steps:6},{name:"Listening room",steps:14}];
+    let current = files[0], page = shelf ? "files" : "doc", open = true, rename = false, removal = null;
+    const config = { recent:2 };
+    function el(tag, parent, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text) node.textContent = text;
+      parent.append(node); return node;
+    }
+    function button(parent, label, action, cls="action") {
+      const b=el("button",parent,cls,label); b.type="button"; b.onclick=action; return b;
+    }
+    function head(parent, text) {el("div",parent,"eyebrow",text)}
+    function notify(text){status.textContent=text}
+    function show(next) {page=next;rename=false;removal=null;open=true;render()}
+    function activate(doc) {
+      current=doc;files.splice(files.indexOf(doc),1);files.unshift(doc);
+      open=false;rename=false;removal=null;page=shelf?"files":"doc";render();
+      notify(doc.name+".cad is open");
+    }
+    function add(name,steps) {const doc={name,steps};files.unshift(doc);activate(doc)}
+    function row(parent,doc,manage) {
+      const r=el("div",parent,"row"+(doc===current?" current":""));
+      const item=button(r,doc.name+".cad",()=>activate(doc),"listbutton");
+      el("span",item,"meta",doc===current?"Open here":doc.steps+" steps");
+      if(manage && doc!==current) {
+        if(removal===doc) {
+          button(r,"Delete",()=>{files.splice(files.indexOf(doc),1);removal=null;render();notify("Deleted "+doc.name+".cad")},"primary");
+          button(r,"Cancel",()=>{removal=null;render()},"");
+        } else {
+          const remove=button(r,"Remove…",()=>{removal=doc;render()},"");remove.setAttribute("aria-label","Remove "+doc.name+" from this browser");
+        }
+      }
+    }
+    function editName(parent) {
+      const f=el("div",parent,"edit"), input=el("input",f);
+      input.value=current.name;input.setAttribute("aria-label","Document name");input.autocomplete="off";input.dataset["1pIgnore"]="";
+      const commit=()=>{if(!input.value.trim())return;current.name=input.value.trim();show("doc");notify("Renamed to "+current.name+".cad")};
+      button(f,"Apply",commit,"primary");
+      button(f,"Cancel",()=>show("doc"),"");
+      input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();commit()}};
+      input.focus();input.select();
+    }
+    function render() {
+      trigger.replaceChildren(document.createTextNode(current.name));el("span",trigger,"suffix",".cad ▾");
+      trigger.setAttribute("aria-expanded",String(open));panel.hidden=!open;panel.replaceChildren();
+      if(!open)return;
+      if(shelf) {
+        const tabs=el("div",panel,"row");
+        for(const [key,label] of [["files","Local files"],["doc","Current document"]]) {
+          button(tabs,label,()=>show(key),"tab").setAttribute("aria-pressed",String(key===page));
+        }
+      }
+      if(page==="doc") {
+        if(shelf){el("div",panel,"section");el("div",panel,"title",current.name)}
+        head(panel,"Current document");
+        if(rename)editName(panel);else button(panel,"Rename…",()=>{rename=true;render()});
+        button(panel,"Make a copy",()=>add(current.name+" copy",current.steps));
+        const disk=el("div",panel,"section");head(disk,"On disk");
+        button(disk,"Download editable .cad",()=>{notify("Download preview · "+current.name+".cad")});
+        const exp=button(disk,"Export solid…",()=>show("export"));exp.disabled=!current.steps;
+        if(!shelf) {
+          const lib=el("div",panel,"section");head(lib,"In this browser");
+          for(const d of files.filter(d=>d!==current).slice(0,config.recent))row(lib,d,false);
+          button(lib,"All local files…",()=>show("files"));
+          const r=el("div",panel,"row section");button(r,"New document",()=>add("Untitled",0),"");button(r,"Open .cad from disk…",()=>show("import"),"");
+        }
+      } else if(page==="files") {
+        if(!shelf)button(panel,"‹ Document menu",()=>show("doc"));
+        const list=el("div",panel,"section");head(list,"Saved in this browser");
+        for(const d of files) row(list,d,true);
+        const r=el("div",panel,"row section");button(r,"New document",()=>add("Untitled",0),"");button(r,"Open .cad from disk…",()=>show("import"),"");
+      } else if(page==="export") {
+        button(panel,"‹ Current document",()=>show("doc"));head(el("div",panel,"section"),"Export solid");
+        for(const format of ["STEP","STL"])button(panel,format,()=>{show("doc");notify("Export preview · "+current.name+"."+format.toLowerCase())});
+      } else if(page==="conflict") {
+        head(panel,"Already saved in this browser");el("div",panel,"title",current.name+".cad");
+        button(panel,"Open as a separate copy",()=>add(current.name+" copy",current.steps));
+        button(panel,"Replace local version",()=>{show("doc");notify("Replaced local version · "+current.name+".cad")});
+        button(panel,"Cancel",()=>show("files"));
+      } else {
+        button(panel,"‹ Back",()=>show("files"));head(el("div",panel,"section"),"Open from disk · sample files");
+        button(panel,"Spoked flywheel.cad",()=>add("Spoked flywheel",8));
+        button(panel,current.name+".cad · earlier version",()=>show("conflict"));
+      }
+    }
+    trigger.onclick=()=>{open=!open;rename=false;removal=null;render()};
+    section.querySelector(".paper").onclick=e=>{if(e.target===e.currentTarget){open=false;rename=false;render()}};
+    section.onkeydown=e=>{if(e.key==="Escape"){if(rename)show("doc");else if(removal){removal=null;render()}else{open=false;render();trigger.focus()}}};
+    render();notify("Local workspace · autosave");
+    if(!shelf && globalThis.Tweak){panel.setAttribute("aria-label","Recent documents");new Tweak({container:panel,onChange:render}).addSlider(config,"recent",{label:"Recent files",min:0,max:3,step:1})}
+  }
+})();
+</script>

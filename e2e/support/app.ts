@@ -86,12 +86,12 @@ export async function resetExample(page: Page, id: ExampleId | null = "plate"): 
   );
 }
 
-/** Clear the file list and switch documents in one browser task. Otherwise the
- * previous document's pending autosave can repopulate the list between clicks. */
+/** Switching flushes the outgoing file. Clear the fixture index immediately
+ * afterwards, before the starting document's debounced save. */
 async function startTestDocument(button: Locator): Promise<void> {
   await button.evaluate((element: HTMLButtonElement) => {
-    localStorage.removeItem("cad.files");
     element.click();
+    localStorage.removeItem("cad.files");
   });
 }
 

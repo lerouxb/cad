@@ -146,6 +146,11 @@ test("downloads, renames and opens a .cad document", async ({ app: page }) => {
 
   await page.getByTestId("file-menu").click();
   await page.getByTestId("rename-doc").click();
+  await page.getByTestId("doc-rename-input").fill("Discarded");
+  await page.locator(".doc-head").click({position: {x: 500, y: 5}});
+  await page.getByTestId("file-menu").click();
+  await expect(page.getByTestId("doc-rename-input")).toHaveCount(0);
+  await page.getByTestId("rename-doc").click();
   await page.getByTestId("doc-rename-input").fill("Bracket");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("file-menu")).toContainText("Bracket.cad");
@@ -179,29 +184,33 @@ test("reloading the example reuses its local file entry", async ({ app: page }) 
 test("lists, copies and reopens local files", async ({ app: page }) => {
   await page.getByTestId("file-menu").click();
   await expect(page.getByTestId("local-file-list")).toContainText("Example.cad");
+  // Switching documents immediately must flush the current edit before its autosave timer expires.
+  await page.getByTestId("rename-doc").click();
+  await page.getByTestId("doc-rename-input").fill("Bench");
+  await page.getByTestId("doc-rename-input").press("Enter");
   await page.getByTestId("copy-doc").click();
-  await expect(page.getByTestId("file-menu")).toContainText("Example copy.cad");
+  await expect(page.getByTestId("file-menu")).toContainText("Bench copy.cad");
 
   await page.getByTestId("file-menu").click();
   await expect(page.getByTestId("local-file-list")).toContainText(
-    "Example copy.cad",
+    "Bench copy.cad",
   );
-  await expect(page.getByTestId("local-file-list")).toContainText("Example.cad");
+  await expect(page.getByTestId("local-file-list")).toContainText("Bench.cad");
   await page
     .getByTestId("local-file-list")
-    .getByText("Example.cad", { exact: true })
+    .getByText("Bench.cad", { exact: true })
     .click();
-  await expect(page.getByTestId("file-menu")).toContainText("Example.cad");
+  await expect(page.getByTestId("file-menu")).toContainText("Bench.cad");
 
   // A non-current local file can be removed with an explicit confirm.
   await page.getByTestId("file-menu").click();
   const copyRow = page
     .locator(".file-entry")
-    .filter({ hasText: "Example copy.cad" });
+    .filter({ hasText: "Bench copy.cad" });
   await copyRow.getByRole("button", { name: "delete" }).click();
   await copyRow.getByRole("button", { name: "confirm" }).click();
   await expect(page.getByTestId("local-file-list")).not.toContainText(
-    "Example copy.cad",
+    "Bench copy.cad",
   );
 });
 

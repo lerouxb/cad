@@ -260,3 +260,21 @@ The app and study open with **Upright**, **Perspective**, the cube visible and a
 Under **Guides**, try the origin by itself, then add the world planes. Compare a line grid with a checkerboard on the same plane. A plane jump moves the surface guide to that plane. Hiding the widget keeps guides in place and leaves a small **View** control in the top-right to restore it. The app remembers these choices across documents.
 
 [Model navigation decision](../decisions/0008-model-navigation.md) · [Fusion navigation preferences](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GS-PREFS-SETTINGS.htm)
+
+## File dropdown study
+
+[Document menu and File shelf](../../work/file-dropdown.html) compare two ways to organize the filename dropdown.
+Document menu puts rename, copy, download and export first with recent documents below.
+File shelf opens the local list first and gives the active document its own tab.
+The study uses sample documents and simulates disk transfers. The production layout decision is open.
+
+In an isolated Chrome session, New, Open from disk, editable .cad download, local reopen,
+copy, rename, confirmed deletion and STL/STEP exports completed. An invalid .cad file
+displayed an error, and an empty document disabled solid export. The audit exposed two
+timing issues: switching documents before autosave could lose a rename, and dismissing
+the menu while renaming could show a stale input on reopening. Both fixes were checked
+through the same Chrome flow.
+
+Opening an older .cad download with the same document ID also replaced the newer local version.
+Both proposals offer **Open as a separate copy** or **Replace local version** in this case.
+Try **Open .cad from disk…** and choose the earlier version in the study.

@@ -6608,6 +6608,7 @@ export function App() {
     // Loading an example is a full reset, not an edit of the current sketch:
     // created features and document names must not survive it.
     const fresh = createExampleDocumentById(id);
+    if (getState().doc.id !== fresh.id) saveLocalFile(getState().doc);
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
     faceBoundaryPending.current.clear();
@@ -6660,6 +6661,9 @@ export function App() {
   };
 
   const openDocument = (next: Doc): void => {
+    // Switching documents cancels the pending debounced save.
+    const previous = getState().doc;
+    if (previous.id !== next.id) saveLocalFile(previous);
     closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
@@ -6733,6 +6737,10 @@ export function App() {
   };
 
   const openLocalDocument = (entry: LocalFileEntry): void => {
+    if (entry.id === getState().doc.id) {
+      setFileMenuOpen(false);
+      return;
+    }
     const next = loadLocalFile(entry.id);
     if (!next) {
       setFileError(`Could not open "${entry.name}".`);
@@ -6756,7 +6764,6 @@ export function App() {
   const makeDocumentCopy = (): void => {
     const current = getState();
     const copy = copyDocument(current.doc);
-    saveLocalFile(copy);
     openDocument(copy);
   };
 

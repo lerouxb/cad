@@ -35,6 +35,8 @@ export function DocumentHeader({
 }: DocumentHeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [docRename, setDocRename] = useState<string | null>(null);
+  // An outside pointerdown can dismiss the menu before the input receives blur.
+  if (!fileMenu.open && docRename !== null) setDocRename(null);
   function commitRename() {
     if (docRename === null) return;
     fileMenu.rename(docRename);
