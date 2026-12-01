@@ -189,7 +189,7 @@
         mode: "extent",
         rotate: true
       },
-      mirror: { line: "y", keep: true },
+      mirror: { line: "y" },
       offset: { dist: 8, side: 1, corner: "miter" },
       move: { dx: 42, dy: 28, angle: 0, copy: true }
     },
@@ -281,8 +281,7 @@
     mirror: {
       title: "mirror",
       rows: [
-        { type: "seg", key: "line", label: "mirror line", options: [["y", "Y axis"], ["x", "X axis"]] },
-        { type: "toggle", key: "keep", label: "keep original" }
+        { type: "seg", key: "line", label: "mirror line", options: [["y", "Y axis"], ["x", "X axis"]] }
       ]
     },
     offset: {
@@ -376,11 +375,8 @@
   }
 
   // true when applying the operation removes its source geometry
-  // (mirror without "keep original", move without "create copy")
   function replacesSource(tool, p) {
-    if (tool === "mirror") return !p.keep;
-    if (tool === "move") return !p.copy;
-    return false;
+    return tool === "move" && !p.copy;
   }
 
   function sceneBounds(scene) {
@@ -1191,10 +1187,7 @@
       return n + " copies \u00b7 " + fmt(circStep(p)) + "\u00b0 apart";
     }
     if (tool === "mirror") {
-      return (
-        (p.line === "y" ? "Y axis" : "X axis") +
-        " \u00b7 " + (p.keep ? "keep original" : "replace original")
-      );
+      return p.line === "y" ? "Y axis" : "X axis";
     }
     if (tool === "offset") {
       return (

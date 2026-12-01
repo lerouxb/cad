@@ -51,10 +51,10 @@ testWithExample(null)(
     await step.click();
     await clickSketch(app, 12, -4);
     await expect(form.getByLabel("Mirror axis")).toHaveValue("centreline");
-    await form.getByLabel("Keep originals").uncheck();
+    await form.getByLabel("Mirror axis").selectOption("axis-y");
     await form.getByRole("button", { name: "Cancel" }).click();
     await mark.press("Enter");
-    await expect(form.getByLabel("Keep originals")).toBeChecked();
+    await expect(form.getByLabel("Mirror axis")).toHaveValue("centreline");
     await form.getByRole("button", { name: "Cancel" }).click();
     const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
     await input.setInputFiles({

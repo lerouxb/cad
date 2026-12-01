@@ -41,6 +41,7 @@ rebuild. They are not stored as independent user curves. They participate in:
 - selection previews and the 3D rebuild;
 - JSON round-trips only through the operation record (the derived layer is not persisted).
 
+A sketch mirror retains its source curves. Both sides participate in profile extraction.
 A reflected edge is a pick target for its owning mirror. Its axis mark opens the same
 editor. The user drags and constrains the **source**; the operation copies that solved result. Editing the operation
 is an ordinary undoable sketch edit and regenerates the instances. The sketch stays one

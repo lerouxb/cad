@@ -103,18 +103,22 @@ describe("parametric sketch layouts", () => {
       kind: "mirror",
       source: edges,
       axis: "guide",
-      keepOriginals: true,
     };
-    const both = regionsFromSketch(withLayout(sketch, op));
+    const reflected = withLayout(sketch, op);
+    const both = regionsFromSketch(reflected);
     expect(both).toHaveLength(2);
     expect(both[0]!.area).toBeCloseTo(both[1]!.area);
-    const reflected = withLayout(sketch, { ...op, keepOriginals: false });
+    for (const keepOriginals of [true, false]) {
+      const legacy = { ...reflected, layouts: [{ ...op, keepOriginals }] };
+      const reopened = primarySketch(migrateDoc({ ...createDocument(legacy), schemaVersion: 27 })!);
+      expect(reopened.layouts).toEqual([op]);
+      expect(regionsFromSketch(reopened)).toEqual(both);
+    }
     const shifted = {
       ...reflected,
       points: reflected.points.map((p) => (["p", "q"].includes(p.id) ? { ...p, x: 1 } : p)),
     };
-    expect(regionsFromSketch(reflected)).toHaveLength(1);
-    expect(regionsFromSketch(shifted)[0]!.id).toBe(regionsFromSketch(reflected)[0]!.id);
+    expect(regionsFromSketch(shifted).map(region => region.id).sort()).toEqual(both.map(region => region.id).sort());
     expect(layoutCopies(shifted, op).points[0]!.x).toBe(-7);
     expect(reflected.curves).toEqual(sketch.curves);
     expect(expandLayouts({ ...reflected, curves: slot.curves }).error).toMatch(/mirror/i);

@@ -49,6 +49,18 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v25 adds a plane-based Split Body feature. v24 identity and presentation carry over.
   // v26 gives a translation an optional copy mode. Earlier translations still move their input.
   // v27 adds sketch layouts. An absent list means zero operations.
+  // v28 keeps both sides of every sketch mirror, including saved replacement mirrors.
+  if (version === 27) {
+    const doc = validateDoc(raw);
+    if (!doc) return null;
+    for (const feature of doc.features) {
+      if (feature.type !== "sketch" || !feature.sketch.layouts) continue;
+      const layouts = feature.sketch.layouts.map(op =>
+        op.kind === "mirror" ? { id: op.id, kind: op.kind, source: op.source, axis: op.axis } : op);
+      feature.sketch = { ...feature.sketch, layouts };
+    }
+    return doc;
+  }
   if (version === 26 || version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);

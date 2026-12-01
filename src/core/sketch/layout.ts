@@ -16,7 +16,7 @@ export type SketchLayout = LayoutBase &
         rowSpacing: number;
       }
     | { kind: "circular"; center: string; count: number; angle: number; rotate: boolean }
-    | { kind: "mirror"; axis: string; keepOriginals: boolean }
+    | { kind: "mirror"; axis: string }
   );
 export const layoutNames = {
   rectangular: "Rectangular pattern",
@@ -61,7 +61,7 @@ export function isSketchLayout(raw: unknown): raw is SketchLayout {
       Math.abs(r.angle) <= 360 &&
       typeof r.rotate === "boolean"
     );
-  return r.kind === "mirror" && typeof r.axis === "string" && typeof r.keepOriginals === "boolean";
+  return r.kind === "mirror" && typeof r.axis === "string";
 }
 
 export function withLayout(sketch: Sketch, layout: SketchLayout): Sketch {
@@ -179,8 +179,7 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
     if (curve.type === "circle") coordinates.push(String(Math.round(curve.radius * 1e6)));
     return [curve.type, !!curve.construction, ...coordinates].join("|");
   }
-  const retained = layout.kind === "mirror" && !layout.keepOriginals ? [] : sources;
-  const seen = new Set(retained.map(boundaryKey));
+  const seen = new Set(sources.map(boundaryKey));
   const distinct = curves.filter((curve) => {
     const key = boundaryKey(curve);
     if (seen.has(key)) return false;
@@ -208,8 +207,6 @@ export function expandLayouts(sketch: Sketch): { sketch: Sketch; error: string |
     const copy = layoutCopies(sketch, layout);
     if (copy.error)
       return { sketch: derived, error: layoutNames[layout.kind] + " · " + copy.error };
-    if (layout.kind === "mirror" && !layout.keepOriginals)
-      derived.curves = derived.curves.filter((c) => !layout.source.includes(c.id));
     for (const point of copy.points) derived.points.push(point);
     for (const curve of copy.curves) derived.curves.push(curve);
   }

@@ -2197,7 +2197,7 @@ export function App() {
     const base = {id:newId("layout"), source};
     if (kind === "rectangular") editLayout({...base,kind,direction:"x",count:3,spacing:10,rows:1,rowSpacing:10});
     if (kind === "circular") editLayout({...base,kind,center:sketch.references?.origin.id ?? "",count:4,angle:360,rotate:true});
-    if (kind === "mirror") editLayout({...base,kind,axis:"axis-y",keepOriginals:true});
+    if (kind === "mirror") editLayout({...base,kind,axis:"axis-y"});
   }
   function applyLayout() {
     if (!layoutDraft || layoutError) return;

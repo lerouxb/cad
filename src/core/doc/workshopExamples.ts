@@ -512,7 +512,7 @@ export function butterflyWindingKey(): Doc {
     { via: [9, 40], to: [4, 35] }, [1.6, 28],
   ]), { point: [13, 31] }, 4.5);
   const mirrored = withLayout(seed, {
-    id: "key-wings", kind: "mirror", source: seed.curves.map(c => c.id), axis: "axis-y", keepOriginals: true,
+    id: "key-wings", kind: "mirror", source: seed.curves.map(c => c.id), axis: "axis-y",
   });
   const [wings, bow] = pad(mirrored, "XZ", "Mirrored key wings", "Join the bow", 4,
     { operation: "join", symmetric: true, targetBodyId: stem.id });

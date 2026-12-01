@@ -835,7 +835,7 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
 - [x] Rectangular patterns support rows and grids, with independent counts and signed spacing.
 - [x] Circular patterns support a sketch centre point, count, full or partial sweep, and
       rotating the copies or keeping their orientation.
-- [x] Sketch mirror reflects curves across a line or reference axis, with optional originals.
+- [x] Sketch mirror reflects curves across a line or reference axis, and retains the source curves.
       Its axis mark and reflected edges reopen the mirror in the sketch.
 - [x] Selecting source curves opens the layout actions. A dashed preview shows the proposal.
       Apply is one undo entry. Saved operations reopen in the sketch with the same controls.

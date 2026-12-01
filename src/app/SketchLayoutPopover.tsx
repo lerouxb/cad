@@ -198,16 +198,6 @@ export function SketchLayoutPopover({
           </label>
         </>
       )}
-      {draft.kind === "mirror" && (
-        <label>
-          <input
-            type="checkbox"
-            checked={draft.keepOriginals}
-            onChange={(e) => onChange({ ...draft, keepOriginals: e.target.checked })}
-          />{" "}
-          Keep originals
-        </label>
-      )}
     </StagePopover>
   );
 }

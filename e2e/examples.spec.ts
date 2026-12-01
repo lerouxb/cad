@@ -125,9 +125,7 @@ for (const example of EXAMPLES) {
       if (example.id === "watercolour-palette")
         await editor.getByLabel("Spacing (mm)", { exact: true }).fill("14");
       if (example.id === "rotary-dial") await editor.getByLabel("Sweep (°)").fill("240");
-      if (example.id === "butterfly-winding-key")
-        await editor.getByLabel("Keep originals").uncheck();
-      await editor.getByRole("button", { name: "Apply" }).click();
+      await editor.getByRole("button", { name: example.id === "butterfly-winding-key" ? "Remove" : "Apply" }).click();
       await page.getByTestId("finish-sketch").click();
       await page.keyboard.press("Escape");
       await expect(resultDrawing).toBeAttached();
