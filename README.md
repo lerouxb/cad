@@ -99,7 +99,9 @@ selection/dimension inspector; there is no permanent sidebar.
   support popover; **extrude** on the selected sketch starts a draft with no profile
   selected and only creates the history feature when applied. The header’s **example** menu
   opens a cathedral radio, cantilever chair, spoked flywheel or chess bishop. Open a part
-  and walk its timeline to see how it was made. **Geometry studies** holds the individual
+  and walk its timeline to see how it was made. To try the sketch layouts, change the
+  well spacing in **Watercolour palette**, the finger-hole sweep in **Rotary dial**, or
+  **Keep originals** in **Butterfly winding key**. **Geometry studies** holds the individual
   operation examples. The default plate
   includes a second **Mounting holes** sketch
   with a suppressed through-all cut, plus a suppressed **Center pin** extrude that reuses

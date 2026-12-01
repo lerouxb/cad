@@ -20,9 +20,12 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
+import { watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
+  | "watercolour-palette"
+  | "rotary-dial"
+  | "butterfly-winding-key"
   | "cathedral-radio"
   | "cantilever-chair"
   | "spoked-flywheel"
@@ -294,6 +297,9 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
   { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
   { id: "spoked-flywheel", label: "Spoked flywheel", description: "Five swept spokes connect a keyed hub to a turned rim", create: flywheel },
+  { id: "watercolour-palette", label: "Watercolour palette", description: "Rectangular sketch pattern · two rows of recessed paint wells", create: watercolourPalette },
+  { id: "rotary-dial", label: "Rotary dial", description: "Circular sketch pattern · ten finger holes around a brass dial", create: rotaryDial },
+  { id: "butterfly-winding-key", label: "Butterfly winding key", description: "Sketch mirror · a pierced wing reflected across the key stem", create: butterflyWindingKey },
   { id: "listening-room", label: "Listening room", description: "A miniature corner room with a settee, reading lamp and bentwood console", create: listeningRoom },
   { id: "gauge-pins", label: "Gauge pins", description: "Two pin diameters extruded as independent bodies in one step", create: gaugePins },
   { id: "punch-and-die", label: "Punch and die", description: "A round punch cuts its die plate and retracts", create: punchAndDie },

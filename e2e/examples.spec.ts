@@ -31,6 +31,11 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
+    - 8 * Math.PI * 6.5 ** 2 * 5,
+  // Stepped annulus with two tapered shoulders, ten through holes and the stop above the rim.
+  "rotary-dial": Math.PI * (4 * 36 ** 2 + (36 ** 2 + 36 * 33 + 33 ** 2) / 3
+    + 2 * (21 ** 2 + 21 * 19 + 19 ** 2) / 3 - 7 * 5 ** 2 - 10 * 4.5 ** 2 * 5) + 9 * 3 * 5,
   "gauge-pins": Math.PI * (4 ** 2 + 6 ** 2) * 18,
   "punch-and-die": 60 * 40 * 12 + Math.PI * 8 ** 2 * (24 - 12),
   // The five capsule cutouts pass through the cabinet. Only the 4 mm of each
@@ -92,6 +97,50 @@ for (const example of EXAMPLES) {
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (
+      example.id === "watercolour-palette" ||
+      example.id === "rotary-dial" ||
+      example.id === "butterfly-winding-key"
+    ) {
+      const layoutSketch = doc.features.find(
+        (f) => f.type === "sketch" && f.sketch.layouts?.length,
+      )!;
+      const sketchStep = page
+        .locator('[data-feature-type="sketch"]')
+        .filter({ has: page.getByTitle(layoutSketch.name, { exact: true }) });
+      const resultDrawing = page
+        .locator(".timeline-item")
+        .last()
+        .locator('[data-drawing="result"]');
+      await expect(resultDrawing).toBeAttached();
+      const before = await resultDrawing.getAttribute("d");
+      const originalVolume = await volume(page);
+      await sketchStep.locator(".step-drawing").click();
+      await page
+        .getByRole("button", {
+          name: /^Edit (Rectangular pattern|Circular pattern|Sketch mirror) 1$/,
+        })
+        .click();
+      const editor = page.getByTestId("sketch-layout-editor");
+      if (example.id === "watercolour-palette")
+        await editor.getByLabel("Spacing (mm)", { exact: true }).fill("14");
+      if (example.id === "rotary-dial") await editor.getByLabel("Sweep (°)").fill("240");
+      if (example.id === "butterfly-winding-key")
+        await editor.getByLabel("Keep originals").uncheck();
+      await editor.getByRole("button", { name: "Apply" }).click();
+      await page.getByTestId("finish-sketch").click();
+      await page.keyboard.press("Escape");
+      await expect(resultDrawing).toBeAttached();
+      await expect.poll(() => resultDrawing.getAttribute("d")).not.toBe(before);
+      const rebuilt = () => volume(page);
+      if (example.id === "butterfly-winding-key") {
+        const stem = revolvedVolume(doc) - 4 * 4 * 14;
+        await expect.poll(rebuilt).toBeCloseTo((originalVolume + stem) / 2, 0);
+      } else {
+        await expect.poll(rebuilt).toBeCloseTo(originalVolume, 0);
+      }
+      await expect(page.getByTestId("body-health")).toContainText("1 body · 1 shell · valid B-rep");
+    }
     expect(errors).toEqual([]);
   });
 }

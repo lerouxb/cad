@@ -1,4 +1,5 @@
 import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
+import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Sketch } from "../sketch/types";
 import type { Vec2 } from "../types";
@@ -457,4 +458,67 @@ export function gaugePins(): Doc {
   const [sketch, pins] = pad(circles, "XY", "Pin diameters", "Ground pins", 18);
   return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-gauge-pins", name: "Gauge pins",
     features: [{ ...sketch, hidden: true }, { ...pins, primaryRegion: pins.regions[0]!, bodyName: "Large pin" }] };
+}
+
+/** The palette straddles XY so a blind cut starting at XY leaves a solid floor. */
+export function watercolourPalette(): Doc {
+  const rim = outline([-32, -22], [
+    [32, -22], { via: [54, 0], to: [32, 22] }, [-32, 22], { via: [-54, 0], to: [-32, -22] },
+  ]);
+  const [blank, tray] = pad(addCircle(rim, { point: [39, 0] }, 7), "XY",
+    "Rim and thumb hole", "Palette blank", 10, { symmetric: true });
+  const seed = addCircle(emptySketch(), { point: [-34, -9] }, 6.5);
+  const wells = withLayout(seed, {
+    id: "paint-wells", kind: "rectangular", source: [seed.curves[0]!.id],
+    direction: "x", count: 4, spacing: 17, rows: 2, rowSpacing: 18,
+  });
+  const [grid, pockets] = pad(wells, "XY", "Paint well grid", "Sink the wells", 5,
+    { operation: "cut", targetBodyId: tray.id });
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-watercolour-palette", name: "Watercolour palette",
+    features: [{ ...blank, hidden: true }, { ...tray, appearance: { material: "plastic", color: "#d6e4da", finish: "satin" } },
+      { ...grid, hidden: true }, pockets],
+  };
+}
+
+/** A partial sweep leaves a gap for the raised finger stop. */
+export function rotaryDial(): Doc {
+  const [section, wheel] = turn(outline([5, 0], [
+    [36, 0], [36, 4], [33, 5], [21, 5], [19, 7], [5, 7],
+  ]), "Stepped dial section", "Turn the finger wheel");
+  const seed = addCircle(emptySketch(), { point: [27, 0] }, 4.5);
+  const ring = withLayout(seed, {
+    id: "finger-holes", kind: "circular", source: [seed.curves[0]!.id],
+    center: "origin", count: 10, angle: 270, rotate: true,
+  });
+  const [holes, bore] = pad(ring, "XY", "Finger hole arc", "Bore the finger holes", 5,
+    { operation: "cut", targetBodyId: wheel.id, end: "throughAll" });
+  const [tab, stop] = pad(outline([22, -9], [[31, -9], [31, -6], [22, -6]]),
+    "XY", "Finger stop footprint", "Raise the stop", 10, { operation: "join", targetBodyId: wheel.id });
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-rotary-dial", name: "Rotary dial",
+    features: [{ ...section, hidden: true }, { ...wheel, appearance: { material: "metal", color: "#b39160", finish: "satin" } },
+      { ...holes, hidden: true }, bore, { ...tab, hidden: true }, stop],
+  };
+}
+
+export function butterflyWindingKey(): Doc {
+  const [section, stem] = turn(outline([0, 0], [[5.5, 0], [5.5, 4], [4.5, 5], [4.5, 20], [0, 20]]),
+    "Socket section", "Turn the stem");
+  const [socket, broach] = pad(outline([-2, -2], [[2, -2], [2, 2], [-2, 2]]),
+    "XY", "Square arbor socket", "Broach the socket", 14, { operation: "cut", targetBodyId: stem.id });
+  const seed = addCircle(outline([1, 16], [
+    [3.5, 16], [7, 24], [13, 22], { via: [22, 28], to: [18, 37] },
+    { via: [9, 40], to: [4, 35] }, [1.6, 28],
+  ]), { point: [13, 31] }, 4.5);
+  const mirrored = withLayout(seed, {
+    id: "key-wings", kind: "mirror", source: seed.curves.map(c => c.id), axis: "axis-y", keepOriginals: true,
+  });
+  const [wings, bow] = pad(mirrored, "XZ", "Mirrored key wings", "Join the bow", 4,
+    { operation: "join", symmetric: true, targetBodyId: stem.id });
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-butterfly-winding-key", name: "Butterfly winding key",
+    features: [{ ...section, hidden: true }, { ...stem, appearance: { material: "metal", color: "#a26e56", finish: "satin" } },
+      { ...socket, hidden: true }, broach, { ...wings, hidden: true }, bow],
+  };
 }
