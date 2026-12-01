@@ -34,6 +34,7 @@ export function BodyControls({
     <div className="body-controls">
       <form
         key={name}
+        className="body-rename-form"
         onSubmit={(event) => {
           event.preventDefault();
           const value = new FormData(event.currentTarget).get("bodyLabel");
@@ -53,7 +54,7 @@ export function BodyControls({
             required
           />
         </label>
-        <button className="grid-option" type="submit">
+        <button className="text-action is-primary" type="submit">
           Rename
         </button>
       </form>
