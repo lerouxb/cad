@@ -1,5 +1,6 @@
 import { allCurves, allPoints, type Sketch } from "../core/sketch/types";
 import { layoutNames, type SketchLayout } from "../core/sketch/layout";
+import { AngleField } from "./AngleField";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 export function SketchLayoutPopover({
@@ -143,7 +144,14 @@ export function SketchLayoutPopover({
       {draft.kind === "circular" && (
         <>
           {numberField("Count", draft.count, (count) => onChange({ ...draft, count }), true)}
-          {numberField("Sweep (°)", draft.angle, (angle) => onChange({ ...draft, angle }))}
+          <AngleField
+            label="sweep"
+            value={draft.angle}
+            signed
+            onChange={(angle) => onChange({ ...draft, angle })}
+            testId="sketch-pattern-sweep"
+            ariaLabel="Sweep (°)"
+          />
           <label>
             <input
               type="checkbox"

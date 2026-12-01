@@ -107,7 +107,17 @@ testWithExample(null)("pitch marks and generated edges edit their own pattern on
   await expect(editor.getByLabel("Spacing (mm)", { exact:true })).toHaveValue("8");
   await editor.getByRole("button", { name: "Cancel" }).click();
   await clickSketch(app, -4, 7.5);
-  await expect(editor.getByLabel("Sweep (°)")).toHaveValue("360");
+  const sweep = editor.getByRole("spinbutton", { name: "Sweep (°)" });
+  await expect(sweep).toHaveValue("360");
+  const slider = editor.getByRole("slider", { name: "Adjust sweep" });
+  await slider.press("ArrowLeft");
+  await expect(sweep).toHaveValue("359");
+  await sweep.fill("-32.5");
+  await editor.getByRole("button", { name: "-90°", exact: true }).click();
+  await expect(slider).toHaveValue("-90");
+  await expect(editor.getByRole("button", { name: "-90°", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sweep.fill("0");
+  await expect(editor.getByRole("button", { name: "Apply" })).toBeDisabled();
   await editor.getByRole("button", { name: "Cancel" }).click();
 
   const rowHole = canvas.locator('[data-layout-edges="row"] circle').first();

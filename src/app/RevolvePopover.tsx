@@ -3,7 +3,7 @@ import { formatArea, formatEditable } from "../core/format";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { ExtrudeOperation, RevolveAxis } from "../core/doc/types";
 import type { SketchCurve } from "../core/sketch/types";
-import { MeasureField } from "./MeasureField";
+import { AngleField } from "./AngleField";
 import { OPERATION_LABELS, OperationRow } from "./OperationRow";
 import {
   countLabel,
@@ -189,37 +189,14 @@ export function RevolvePopover({
         }}
       />
 
-      <MeasureField
+      <AngleField
         label="angle"
         value={angles}
-        min={1}
-        max={360}
-        step={1}
-        unit="°"
         onChange={onAngle}
         onEnd={onAngleEnd}
         testId="revolve-angle"
-        sliderTestId="revolve-angle-slider"
         ariaLabel="Revolve angle in degrees"
       />
-
-      <div className="feature-row">
-        <span className="detail-key">preset</span>
-        <span className="sc-chip-row">
-          {[90, 180, 270, 360].map((value) => (
-            <button
-              key={value}
-              className={`sc-chip${angles === value ? " is-active" : ""}`}
-              type="button"
-              onClick={() => onAngle(value)}
-              aria-pressed={angles === value}
-              data-testid={`revolve-angle-${value}`}
-            >
-              {value}°
-            </button>
-          ))}
-        </span>
-      </div>
 
       {angles < 360 ? (
         <div className="feature-row">

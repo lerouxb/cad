@@ -5,6 +5,7 @@ interface MeasureFieldProps {
   max: number;
   /** Slider and number step; millimetres use 0.1. */
   step?: number;
+  numberStep?: number | "any";
   unit?: string;
   disabled?: boolean;
   onChange: (value: number) => void;
@@ -31,6 +32,7 @@ export function MeasureField({
   min,
   max,
   step = 0.1,
+  numberStep = step,
   unit = "mm",
   disabled = false,
   onChange,
@@ -71,7 +73,7 @@ export function MeasureField({
           className="detail-input feature-number"
           type="number"
           min={numberMin}
-          step={step}
+          step={numberStep}
           value={value}
           onChange={(event) => update(event.target.value)}
           onBlur={onEnd}
