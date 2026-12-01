@@ -1,0 +1,180 @@
+<div id="cad-mirror-study">
+  <div class="viz-carousel" aria-label="Sketch mirror treatments">
+    <section data-variant="Axis mark"></section>
+    <section data-variant="Edge label" hidden></section>
+  </div>
+  <template>
+    <div class="sheet">
+      <header><strong>Latch profile</strong><span>Sketch · XY</span></header>
+      <div class="stage">
+        <div class="plot">
+          <svg class="geometry" viewBox="0 0 420 224" role="img" aria-label="Editable right-hand contour and its reflection across a vertical axis">
+            <path class="projected" d="M37 188h346" />
+            <path class="construction" d="M50 110h320"/>
+            <path class="axis" d="M210 17v188"/>
+            <g class="reflection">
+              <path class="wash copy-wash"/>
+              <path class="copy-edge"/>
+              <path class="hit copy-hit cursor-interaction"/>
+              <g class="copy-tips"></g>
+            </g>
+            <path class="wash source-wash"/>
+            <path class="source-edge"/>
+            <path class="hit source-hit cursor-interaction"/>
+            <g class="source-tips"></g>
+          </svg>
+          <button type="button" class="mark cursor-interaction" aria-label="Edit Mirror 1"></button>
+          <button type="button" class="grip" aria-label="Source endpoint. Drag or use arrow keys to change height"></button>
+        </div>
+        <svg class="leader" aria-hidden="true"><line/></svg>
+        <div class="note" role="group" aria-label="Sketch selection" hidden>
+          <div class="note-head"><strong class="name"></strong><button class="dismiss cursor-interaction" aria-label="Close selection">×</button></div>
+          <div class="mirror-fields">
+            <label>Axis <select aria-label="Mirror axis"><option value="Y">Sketch Y</option><option value="X">Sketch X</option></select></label>
+            <button type="button" class="remove cursor-interaction">Remove mirror</button>
+          </div>
+          <div class="source-fields">
+            <label>Rise <span><input type="number" aria-label="Source rise in millimetres" min="14" max="40" step="1"> mm</span></label>
+            <button type="button" class="open-mirror cursor-interaction"></button>
+          </div>
+        </div>
+      </div>
+      <div class="legend"><span><i class="sw-source"></i>Editable</span><span><i class="sw-copy"></i>Mirrored</span><span><i class="sw-construction"></i>Construction</span><span><i class="sw-projected"></i>Projected</span></div>
+      <div class="readout" role="status"></div>
+    </div>
+  </template>
+</div>
+<style>
+#cad-mirror-study {color-scheme:light dark;--paper:light-dark(#fff,#151617);--ink:light-dark(#202326,#f4f4f4);--quiet:light-dark(#555b60,#c1c6c8);--copy:light-dark(#49605e,#adc7c1);--ref:light-dark(#726982,#b4a9be);--rule:light-dark(#a6aaac,#64686a);--grid:light-dark(#eceeef,#242627);--hi:light-dark(#bbebff,#41819b)}
+#cad-mirror-study .sheet {background:var(--paper);border:1px solid var(--rule);color:var(--ink);font:13px/1.35 "Helvetica Neue",Arial,sans-serif}
+#cad-mirror-study .sheet * {box-sizing:border-box}
+#cad-mirror-study header,#cad-mirror-study .legend,#cad-mirror-study .readout {padding:8px 13px}
+#cad-mirror-study header {display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--ink)}
+#cad-mirror-study header strong,#cad-mirror-study .name {font:700 20px/1.1 "DIN Condensed","Arial Narrow",sans-serif}
+#cad-mirror-study header span,#cad-mirror-study .readout {font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--quiet)}
+#cad-mirror-study .stage {position:relative;padding:52px 0 6px;background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to bottom,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+#cad-mirror-study .plot {width:100%;max-width:510px;margin:auto;position:relative}
+#cad-mirror-study .geometry,#cad-mirror-study .leader {display:block;width:100%;overflow:visible}
+#cad-mirror-study .geometry path,#cad-mirror-study .geometry circle {fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#cad-mirror-study .source-edge {stroke:var(--ink);stroke-width:2}
+#cad-mirror-study .geometry .source-tips circle {stroke:var(--ink);stroke-width:1.6;fill:var(--paper)}
+#cad-mirror-study .copy-edge,#cad-mirror-study .copy-tips path {stroke:var(--copy);stroke-width:1.7}
+#cad-mirror-study .geometry .copy-tips path {fill:var(--paper)}
+#cad-mirror-study .construction {stroke:var(--quiet);stroke-dasharray:6 5}
+#cad-mirror-study .projected {stroke:var(--ref);stroke-dasharray:2 4}
+#cad-mirror-study .axis {stroke:var(--quiet);stroke-dasharray:11 4 2 4}
+#cad-mirror-study .sheet[data-active="mirror"] .axis {stroke:var(--ink);stroke-width:1.75}
+#cad-mirror-study .source-tips,#cad-mirror-study .copy-tips {pointer-events:none}
+#cad-mirror-study .hit {stroke:transparent;stroke-width:18;pointer-events:stroke}
+#cad-mirror-study .wash {stroke:var(--hi);stroke-width:9;opacity:0;pointer-events:none}
+#cad-mirror-study .sheet[data-active="mirror"] .wash,#cad-mirror-study .sheet[data-active="source"] .source-wash {opacity:1}
+#cad-mirror-study .sheet button,#cad-mirror-study .sheet select,#cad-mirror-study .sheet input {font:inherit;color:var(--ink);background:var(--paper)}
+#cad-mirror-study .mark,#cad-mirror-study .grip {position:absolute;transform:translate(-50%,-50%);touch-action:none}
+#cad-mirror-study .sheet .mark {padding:2px 6px;border:1px solid var(--copy);color:var(--copy);font:600 11px/1.3 "Helvetica Neue",Arial,sans-serif;white-space:nowrap}
+#cad-mirror-study .sheet[data-active="mirror"] .mark {background:var(--hi);color:var(--ink)}
+#cad-mirror-study .sheet .grip {width:24px;height:24px;background:transparent;border:0;cursor:grab}
+#cad-mirror-study .sheet .grip:active {cursor:grabbing}
+#cad-mirror-study .leader {position:absolute;inset:0;height:100%;pointer-events:none;stroke:var(--quiet);stroke-width:1}
+#cad-mirror-study .note {position:absolute;top:7px;right:9px;width:153px;background:var(--paper);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:6px 9px;box-shadow:2px 2px var(--rule)}
+#cad-mirror-study .note-head,#cad-mirror-study .note label {display:flex;align-items:center;justify-content:space-between;gap:5px}
+#cad-mirror-study .note label {margin:6px 0;font:12px/1.3 ui-monospace,Menlo,monospace}
+#cad-mirror-study .note input {width:42px}
+#cad-mirror-study .note button {border:0;padding:2px 0}
+#cad-mirror-study .sheet .dismiss {padding:1px 5px}
+#cad-mirror-study .note .remove,#cad-mirror-study .note .open-mirror {border-bottom:1px solid var(--ink)}
+#cad-mirror-study .legend {display:flex;gap:6px 17px;flex-wrap:wrap;border-top:1px solid var(--rule);color:var(--quiet)}
+#cad-mirror-study .legend span {display:flex;align-items:center;gap:5px}
+#cad-mirror-study .legend i {width:22px;border-top:2px solid var(--ink)}
+#cad-mirror-study .legend .sw-copy {border-color:var(--copy);position:relative}
+#cad-mirror-study .axis-mark .sw-copy::after {content:"";position:absolute;right:0;top:-3px;width:4px;height:4px;transform:rotate(45deg);border:1px solid var(--copy);background:var(--paper)}
+#cad-mirror-study .edge-label .sw-copy {border-top:3px double var(--copy)}
+#cad-mirror-study .legend .sw-construction {border-top:1px dashed var(--quiet)}
+#cad-mirror-study .legend .sw-projected {border-top:2px dotted var(--ref)}
+#cad-mirror-study .readout {border-top:1px solid var(--rule);min-height:44px}
+#cad-mirror-study [hidden] {display:none!important}
+</style>
+<script>
+(() => {
+  const root = document.getElementById("cad-mirror-study");
+  for (const section of root.querySelectorAll("[data-variant]")) {
+    section.append(root.querySelector("template").content.cloneNode(true));
+    const find = selector => section.querySelector(selector);
+    const sheet = find(".sheet"), mark = find(".mark"), grip = find(".grip"), note = find(".note");
+    const axisMark = section.dataset.variant === "Axis mark";
+    sheet.classList.add(axisMark ? "axis-mark" : "edge-label");
+    let axis = "Y", rise = 29, mirrored = true, selection = "", hover = "", dragging = null;
+    function anchor(button,x,y) {
+      button.style.left = (x/420*100)+"%"; button.style.top = (y/224*100)+"%";
+    }
+    function leader() {
+      const wire = find(".leader");
+      wire.style.display = selection ? "" : "none";
+      if (!selection || !sheet.clientWidth) return;
+      const b = (selection === "mirror" ? mark : grip).getBoundingClientRect();
+      const p = note.getBoundingClientRect(), s = wire.getBoundingClientRect();
+      const x = b.left+b.width/2, y=b.top+b.height/2;
+      const line = wire.querySelector("line");
+      for (const [k,v] of Object.entries({x1:x-s.left,y1:y-s.top,x2:Math.min(p.right,Math.max(x,p.left))-s.left,y2:Math.min(p.bottom,Math.max(y,p.top))-s.top})) line.setAttribute(k,v);
+    }
+    function feedback() {
+      const active = selection || hover;
+      sheet.dataset.active = active;
+      find(".readout").textContent = active === "mirror" ? "Mirror 1 · 3 source edges · edit the source to reshape its copy" :
+        active === "source" ? "Source contour · drag the round endpoint to change its rise" :
+        mirrored ? "Select the mirror mark or a mirrored edge to inspect the relation." : "Select the source contour to add a mirror.";
+    }
+    function draw() {
+      const y = 113-rise*2, pts = [[262,y],[273,101],[302,119],[302,145]];
+      const path = "M"+pts.map(p=>p.join(" ")).join(" L");
+      for (const el of section.querySelectorAll(".source-edge,.copy-edge,.wash,.hit")) el.setAttribute("d",path);
+      find(".source-tips").innerHTML=pts.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3"/>').join("");
+      find(".copy-tips").innerHTML=axisMark ? pts.map(([x,y])=>'<path d="M'+x+' '+(y-2.7)+'l2.7 2.7 -2.7 2.7 -2.7 -2.7Z"/>').join("") :
+        '<path d="M264 '+(y+6)+' L275 101 304 118v22" opacity=".65"/>';
+      const vertical = axis === "Y";
+      find(".axis").setAttribute("d",vertical ? "M210 17v188" : "M37 110h346");
+      find(".construction").setAttribute("d",vertical ? "M50 110h320" : "M210 17v188");
+      find(".reflection").setAttribute("transform",vertical ? "translate(420 0) scale(-1 1)" : "translate(0 220) scale(1 -1)");
+      find(".reflection").style.display=mirrored ? "" : "none";
+      mark.hidden=!mirrored;
+      mark.textContent=axisMark ? "◁│▷" : "Mirror 1";
+      anchor(mark,axisMark ? (vertical ? 210 : 232) : (vertical ? 117 : 323),axisMark ? (vertical ? 89 : 110) : (vertical ? 119 : 101));
+      anchor(grip,262,y);
+      note.hidden=!selection;
+      find(".name").textContent=selection==="mirror" ? "Mirror 1" : "Source contour";
+      find(".mirror-fields").hidden=selection!=="mirror";
+      find(".source-fields").hidden=selection!=="source";
+      find("select").value=axis;
+      find("input").value=rise;
+      find(".open-mirror").textContent=mirrored ? "Edit mirror…" : "Mirror…";
+      leader(); feedback();
+    }
+    function select(which) { selection=which; hover=""; draw(); }
+    function bind(el,which) {
+      el.addEventListener("pointerenter",()=>{hover=which;feedback()});
+      el.addEventListener("pointerleave",()=>{hover="";feedback()});
+      el.addEventListener("click",()=>select(which));
+    }
+    bind(mark,"mirror"); bind(find(".copy-hit"),"mirror"); bind(find(".source-hit"),"source");
+    grip.onclick=()=>select("source");
+    grip.onpointerdown=e=>{if(e.button!==0)return;dragging={y:e.clientY,rise};grip.setPointerCapture(e.pointerId);select("source")};
+    grip.onpointermove=e=>{if(!dragging)return;rise=Math.max(14,Math.min(40,Math.round(dragging.rise+(dragging.y-e.clientY)*112/find(".geometry").getBoundingClientRect().height)));draw()};
+    grip.onlostpointercapture=()=>{dragging=null};
+    grip.onkeydown=e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();rise=Math.max(14,Math.min(40,rise+(e.key==="ArrowUp"?1:-1)));select("source")}};
+    find(".remove").onclick=()=>{mirrored=false;select("source");find(".open-mirror").focus()};
+    find(".open-mirror").onclick=()=>{mirrored=true;select("mirror");find("select").focus()};
+    find("select").onchange=e=>{axis=e.target.value;draw()};
+    find("input").onchange=e=>{rise=Math.max(14,Math.min(40,e.target.valueAsNumber||rise));draw()};
+    function close(){const control=selection==="mirror" ? mark : grip;select("");control.focus({preventScroll:true})}
+    find(".dismiss").onclick=close;
+    sheet.onkeydown=e=>{if(e.key==="Escape"&&selection){e.preventDefault();close()}};
+    find(".stage").onclick=e=>{if(!e.target.closest("button,.hit,.note"))select("")};
+    new ResizeObserver(leader).observe(sheet);
+    draw();
+    if(globalThis.Tweak){
+      const style={weight:1.7};
+      const tweak=new Tweak({container:sheet,onChange:()=>find(".copy-edge").style.strokeWidth=style.weight});
+      tweak.addSlider(style,"weight",{label:"Mirrored stroke",min:1,max:3,step:.1,unit:"px"});
+    }
+  }
+})();
+</script>
