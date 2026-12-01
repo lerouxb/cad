@@ -133,6 +133,8 @@ test("creates Combine at a gap, saves its input IDs and cancels an invalid edit"
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(part)),
   });
+  const track = app.locator(".timeline-track");
+  const singleRowHeight = (await track.boundingBox())!.height;
   await app.getByRole("button", { name: "Insert after Round punch", exact: true }).click();
   await app.getByRole("button", { name: "Combine…", exact: true }).click();
   const dialog = app.getByRole("dialog", { name: "Combine bodies" });
@@ -142,6 +144,7 @@ test("creates Combine at a gap, saves its input IDs and cancels an invalid edit"
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
   const step = app.locator('[data-feature-type="combine"]');
   await expect(step).toHaveAttribute("data-status", "ok");
+  expect((await track.boundingBox())!.height).toBeGreaterThan(singleRowHeight);
   const stepId = await step.getAttribute("data-feature-id");
   await app.getByTestId("file-menu").click();
   const downloading = app.waitForEvent("download");

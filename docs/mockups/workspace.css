@@ -431,6 +431,7 @@
   height: 114px;
   padding: 0 2px;
 }
+#workspace-study .track:has(.chips > :nth-child(2)) .cell { height: 136px; }
 #workspace-study .pick {
   position: absolute;
   inset: 0 0 auto;
@@ -459,10 +460,10 @@
   top: 92px;
   left: 3px;
   right: 1px;
-  height: 24px;
   display: flex;
-  align-items: center;
-  gap: 3px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   overflow: hidden;
   padding: 0;
   margin: 0;

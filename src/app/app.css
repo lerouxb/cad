@@ -1717,7 +1717,7 @@ body {
   min-width: 116px;
   max-width: min(216px, 80vw);
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 34px 14px calc(var(--type-name) * var(--leading-name)) 15px 19px;
+  grid-template-rows: 34px 14px calc(var(--type-name) * var(--leading-name)) 15px minmax(19px, max-content);
   justify-items: start;
   align-items: center;
   gap: 1px;
@@ -1830,10 +1830,11 @@ body {
 /* the step's output: what it creates (+), references (→) or consumes (−) */
 .step-bodies {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  gap: 3px;
-  margin-top: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: start;
+  gap: 2px;
+  margin-top: 2px;
 }
 
 .body-chip {
@@ -3903,7 +3904,6 @@ body {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.timeline-item .step-bodies { align-items: center; }
 /* View-only controls stay with their model, including while a feature is open. */
 .model-navigation {
   position: absolute;
@@ -4097,7 +4097,6 @@ button.body-trigger {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.timeline-item:is([data-feature-type="combine"], [data-feature-type="split"]) { max-width: min(290px, 80vw); }
 
 .body-count { padding: 1px 6px; cursor: pointer; }
 .body-count:is(:hover, [aria-expanded="true"]) { background: var(--marker-soft); }

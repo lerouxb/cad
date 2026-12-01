@@ -6,25 +6,25 @@ import type { Doc } from "../src/core/doc/types";
 import { testWithExample, expect, volume } from "./support/app";
 
 testWithExample("gauge-pins")("a profile edit preserves the other output's identity, name, visibility and downstream Move", async ({ app }) => {
-  const count = app.getByRole("button", { name: "Outputs of Ground pins", exact: true });
-  await expect(count).toHaveText("+ 2 bodies");
-  await count.click();
-  const list = app.getByRole("dialog", { name: "Output bodies" });
-  const secondary = list.locator(".body-chip").nth(1);
+  const chips = app.locator('[data-feature-type="extrude"] .step-bodies .body-chip');
+  await expect(chips).toHaveCount(2);
+  const [first, second] = await chips.evaluateAll(els => els.map(el => {
+    const { x, top, bottom } = el.getBoundingClientRect();
+    return { x, top, bottom };
+  }));
+  expect(second!.x).toBe(first!.x);
+  expect(second!.top).toBeGreaterThanOrEqual(first!.bottom);
+  const secondary = chips.nth(1);
   const id = await secondary.getAttribute("data-body-id");
-  const primaryId = await list.locator(".body-chip").first().getAttribute("data-body-id");
+  const primaryId = await chips.first().getAttribute("data-body-id");
   await secondary.locator(".body-trigger").click();
   await app.getByLabel("Body name").fill("Reference pin");
   await app.getByRole("button", { name: "Rename", exact: true }).click();
-  await app.getByRole("button", { name: "Back to bodies" }).click();
-  await expect(list.getByRole("button", { name: "Reference pin", exact: true })).toBeFocused();
-  await list.getByRole("button", { name: "Reference pin", exact: true }).click();
   await app.getByRole("button", { name: "Move…", exact: true }).click();
   const move = app.getByRole("dialog", { name: "Move body" });
   await move.getByLabel("Move Z").fill("3");
   await move.getByRole("button", { name: "Apply" }).click();
-  await count.click();
-  await list.getByRole("button", { name: "Hide Reference pin" }).click();
+  await secondary.getByRole("button", { name: "Hide body" }).click();
   const canvas = app.locator("canvas.viewport-canvas");
   await expect(canvas).toHaveAttribute("data-visible-bodies", JSON.stringify([primaryId]));
   await app.keyboard.press("Escape");
@@ -49,9 +49,8 @@ testWithExample("gauge-pins")("a profile edit preserves the other output's ident
   await expect.poll(() => volume(app)).toBeCloseTo(Math.PI * (3 ** 2 + 4 ** 2) * 18, 1);
   await expect(app.locator('[data-feature-type="move"]')).toHaveAttribute("data-status", "ok");
   await expect(canvas).toHaveAttribute("data-visible-bodies", JSON.stringify([primaryId]));
-  await count.click();
   await expect(secondary).toHaveAttribute("data-body-id", id!);
-  await list.getByRole("button", { name: "Show Reference pin" }).click();
+  await secondary.getByRole("button", { name: "Show body" }).click();
   await expect.poll(() => canvas.evaluate(el => JSON.parse((el as HTMLElement).dataset.visibleBodies!).sort()))
     .toEqual([id, primaryId].sort());
 });

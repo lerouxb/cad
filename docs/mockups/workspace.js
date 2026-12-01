@@ -476,11 +476,10 @@
   }
   function cell(s, i, st) {
     const status = st.status[s.id];
-    const many =
-      s.outs.length > 1 && s.outs.every(([op, id]) => op === "+" && objects[id].kind === "Body");
+    const many = s.outs.length > 2;
     const outputs = many
       ? btn(
-          "+ ○ " + s.outs.length + " bodies ▾",
+          (s.outs.every(([op]) => op === "+") ? "+ ○ " : "○ ") + s.outs.length + " bodies ▾",
           "outputs",
           'class="count" data-owner="' + s.id + '" ' + (status ? "disabled" : ""),
         )
@@ -609,10 +608,11 @@
       body =
         '<div class="body-list">' +
         s.outs
-          .map(([, id]) => {
-            const o = objects[id],
-              enabled = st.assets.has(id),
-              attrs =
+          .map(([op, id]) => {
+            const o = objects[id];
+            if (op === "−") return "<div>− <s>" + esc(o.name) + "</s></div>";
+            const enabled = st.assets.has(id);
+            const attrs =
                 'data-id="' + id + '" data-owner="' + s.id + '" ' + (enabled ? "" : "disabled");
             return (
               "<div>" +
@@ -655,8 +655,7 @@
 
     if (
       ["object", "appearance"].includes(panel.type) &&
-      by(panel.owner)?.outs.every(([op, id]) => op === "+" && objects[id].kind === "Body") &&
-      by(panel.owner).outs.length > 1
+      by(panel.owner)?.outs.length > 2
     )
       body += btn("← All bodies", "outputs", 'data-owner="' + panel.owner + '"');
     aside.innerHTML =

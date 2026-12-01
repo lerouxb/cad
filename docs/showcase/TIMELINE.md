@@ -149,9 +149,12 @@ The title and output label determine step width. Short labels stay compact and l
 Selecting a step moves history to that step. Its drawing, neighbours and
 insert gaps keep their positions when the editor opens or later steps pause.
 
-A step can produce many bodies. Keep the output area one row high. Multiple new bodies share a count pill, for example `+ 24 bodies`. It opens
-a bounded, scrollable list at the pill. Each row provides selection and visibility
-and leads to rename and creator-owned appearance.
+Show one output chip directly. Stack exactly two chips, aligned at the left edge.
+The first visible pair adds a second row to the strip. Step drawings, arrows and menus stay aligned.
+Three or more chips share one count pill and take one row. Count created, referenced and consumed bodies alike.
+Use `+ 24 bodies` when all are created and `3 bodies` for a mixed list.
+The pill opens a bounded, scrollable list. Each live body keeps its own controls and eye.
+A consumed body has a struck-through name and no actions.
 
 These are what stop the timeline looking broken as groups and insert points come
 and go:
@@ -174,7 +177,7 @@ step menu. Further uses of the lower line remain open.
 
 ## Where timeline controls open
 
-- The multiple-body list opens at its **count pill**. A single output's controls
+- The multiple-body list opens at its **count pill**. An individual output's controls
   open at that output chip. Editing a body from the list, including appearance,
   keeps the same anchor. Returning to the list restores its scroll position and
   the selected body row.
@@ -208,7 +211,7 @@ suppression and a named cascade-delete preview. Undo restores deletions and move
 The sketch and datum eyes control their own output. Each New body extrude or revolve owns a body eye. Later references share that creator’s visibility, and other bodies remain independently pickable. Hiding an output leaves the history cursor and solid geometry intact.
 Groups support adjacent-step drops, Lift out, disclosure and anchored rename/disband.
 Group names and membership round-trip with the part. [Persistence decision](../decisions/0007-timeline-groups.md)
-New body extrudes and plane-based splits use the count pill for multiple independent outputs. A successful split also marks the original body as consumed. [Split identity](../decisions/0010-plane-split-identity.md)
+A two-body extrude shows both pins directly. A successful plane split lists its two halves and consumed original in the count pill. [Split identity](../decisions/0010-plane-split-identity.md)
 
 A missing explicit body input has a dotted chip on the dependent step. Open it to edit the source or choose a replacement in the feature editor. Restoring the original output makes the chip live again.
 
@@ -258,7 +261,7 @@ A missing explicit body input has a dotted chip on the dependent step. Open it t
   move / copy stays a sketch object.) See [`transform.html`](transform.html).
 - Selecting an existing **Move** step opens its editor above the moved body's chip. **Combine** points to the target body's chip, first in the pair. The pointer stays centered on the whole chip as the timeline scrolls. Creating from a gap or body chip anchors the draft to that control.
 - Drag either editor by its header to clear the model or timeline. The pointer disappears and the editor stays where placed while the timeline scrolls. Reopening the editor anchors it again.
-- **Combine** starts from an insert gap with two available bodies or from a body chip. Its chips share one row. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
+- **Combine** starts from an insert gap with two available bodies or from a body chip. Its target chip sits above its tool chip. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
 - **Body identity across a split** follows the backlog decision: a
   split mints **new body ids** carrying a role + geometry `TopoRef`, so downstream
   references can recover. See [`BACKLOG.md`](BACKLOG.md).

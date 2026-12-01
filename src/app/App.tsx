@@ -4039,6 +4039,28 @@ export function App() {
     setHistoryNotice,
   );
   const menuFeature = doc.features.find((feature) => feature.id === timelineMenu?.anchorId);
+  // Count every chip the step shows, including a consumed tool or split input.
+  function timelineOutputs(step: Feature, index = doc.features.indexOf(step)) {
+    const state = featureStates.get(step.id);
+    const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
+    const missing = !paused && state?.worker?.missingBodyId;
+    const outputs: { owner?: BodyOwner; consumed?: boolean; repair?: boolean }[] = [];
+    if (missing && !(step.type === "combine" && step.toolBodyId === missing)) {
+      outputs.push({ repair: true });
+    } else {
+      const created = createdBodies.get(step.id);
+      if (created?.length) outputs.push(...created.map(owner => ({ owner })));
+      else outputs.push({ owner: bodyOwners.get(step.id) });
+    }
+    if (step.type === "combine") outputs.push({
+      owner: bodyOwners.get(step.toolBodyId), repair: step.toolBodyId === missing,
+      consumed: !step.keepTool && !step.suppressed && (paused || state?.status !== "error"),
+    });
+    if (step.type === "split" && !step.suppressed && (paused || state?.status === "ok")) {
+      outputs.push({ owner: bodyOwners.get(step.targetBodyId), consumed: true });
+    }
+    return outputs;
+  }
   const menuBody = bodyOwners.get(timelineMenu?.bodyId ?? timelineMenu?.anchorId ?? "");
   const repairCreator = timelineMenu?.kind === "repairBody" && timelineMenu.bodyId
     ? findFeature(doc, bodyCreatorId(timelineMenu.bodyId)) : undefined;
@@ -8964,13 +8986,14 @@ export function App() {
               const missingName = missingId && (bodyOwners.get(missingId)?.bodyName ??
                 (missingCreator && "outputProperties" in missingCreator ? missingCreator.outputProperties?.[missingId]?.bodyName : undefined) ??
                 bodyOwners.get(missingId)?.name ?? (missingCreator ? `Output of ${missingCreator.name}` : "Missing body"));
-              const repairChip = missingId && <button type="button" className="body-chip body-count lost-body"
+              const repairChip = missingId && <button key="repair" type="button" className="body-chip body-count lost-body"
                 aria-label={`Repair missing body: ${missingName}`} aria-haspopup="dialog"
                 onClick={event => {
                   event.stopPropagation();
                   if (timelineMenu?.trigger === event.currentTarget) { closeTimelineMenu(); return; }
                   setTimelineMenu({ kind: "repairBody", bodyId: missingId, anchorId: feature.id, trigger: event.currentTarget, atStart: false });
                 }}>! {missingName}</button>;
+              const chips = timelineOutputs(feature, index);
               const renderOutput = (bodyOwner: ReturnType<typeof bodyOwners.get>, consumed = false) => {
                 const eyeOwner = feature.type === "sketch" || feature.type === "datum" ? feature : bodyOwner;
                 const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
@@ -8982,6 +9005,7 @@ export function App() {
                 const eyeLabel = `${outputHidden ? "Show" : "Hide"} ${output.kind}`;
                 return (
                   <span
+                    key={bodyOwner?.id ?? feature.id}
                     className={`body-chip is-${output.kind}`}
                     data-body-id={bodyOwner?.id}
                     data-output-op={consumed ? "−" : output.op}
@@ -9183,7 +9207,7 @@ export function App() {
                       )}
                     </span>
                     <span className="step-bodies">
-                      {missingId && !(feature.type === "combine" && feature.toolBodyId === missingId) ? repairChip : (createdBodies.get(feature.id)?.length ?? 0) > 1 ? (
+                      {chips.length > 2 ? (
                         <button type="button" className="body-chip body-count" aria-haspopup="dialog"
                           aria-label={`Outputs of ${feature.name}`}
                           aria-expanded={timelineMenu?.anchorId === feature.id && timelineMenu.listScroll !== undefined}
@@ -9193,12 +9217,9 @@ export function App() {
                             cancelOpenOperationRef.current();
                             setTimelineMenu({ kind: "outputs", trigger: event.currentTarget, atStart: false, anchorId: feature.id, listScroll: 0 });
                           }}>
-                          + {createdBodies.get(feature.id)!.length} bodies
+                          {chips.some(chip => chip.consumed) ? "" : "+ "}{chips.length} bodies ▾
                         </button>
-                      ) : renderOutput(createdBodies.get(feature.id)?.[0] ?? bodyOwners.get(feature.id))}
-                      {feature.type === "split" && !feature.suppressed && (status === "ok" || paused) && renderOutput(bodyOwners.get(feature.targetBodyId), true)}
-                      {feature.type === "combine" && (feature.toolBodyId === missingId ? repairChip : renderOutput(bodyOwners.get(feature.toolBodyId),
-                        !feature.keepTool && !feature.suppressed && status !== "error"))}
+                      ) : chips.map(chip => chip.repair ? repairChip : renderOutput(chip.owner, chip.consumed))}
                     </span>
                   </div>
               );
@@ -9240,9 +9261,13 @@ export function App() {
                 <div className="output-body-list" ref={el => {
                   if (el && timelineMenu.listScroll) el.scrollTop = timelineMenu.listScroll;
                 }}>
-                  {(createdBodies.get(timelineMenu.anchorId ?? "") ?? []).map(body => {
+                  {menuFeature && timelineOutputs(menuFeature).map(({ owner: body, consumed }) => {
+                    if (!body) return null;
                     const name = body.bodyName ?? body.name;
-                    return <div key={body.id} className="body-chip" data-body-id={body.id}>
+                    if (consumed) return <div key={body.id} className="body-chip" data-body-id={body.id} data-output-op="−">
+                      <span className="chip-label" title={`${name} consumed by ${menuFeature.name}`}>− <s>{name}</s></span>
+                    </div>;
+                    return <div key={body.id} className="body-chip" data-body-id={body.id} data-output-op="+">
                       <button type="button" className="chip-label body-trigger"
                         data-initial-focus={timelineMenu.bodyId === body.id || undefined}
                         onClick={event => setTimelineMenu({ ...timelineMenu, kind: "body", bodyId: body.id,

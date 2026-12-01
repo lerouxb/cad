@@ -35,14 +35,19 @@ testWithExample(null)("split previews both signed halves, preserves a downstream
   const id = (await split.getAttribute("data-feature-id"))!;
   const sides = [splitOutputId(id, "positive"), splitOutputId(id, "negative")];
   const canvas = app.locator("canvas.viewport-canvas");
-  await expect(split.locator('[data-output-op="−"]')).toHaveAttribute("data-body-id", "block");
+  await expect(split.locator(".step-bodies > *")).toHaveCount(1);
   await expect(canvas).toHaveAttribute("data-visible-bodies", JSON.stringify(sides));
   const outputs = split.getByRole("button", { name: "Outputs of Split body" });
+  await expect(outputs).toHaveText("3 bodies ▾");
   await outputs.click();
   const list = app.getByRole("dialog", { name: "Output bodies" });
+  await expect(list.locator('[data-output-op="−"]')).toHaveAttribute("data-body-id", "block");
   await list.getByRole("button", { name: /Hide .*negative/ }).click();
   await expect(canvas).toHaveAttribute("data-visible-bodies", JSON.stringify([sides[0]]));
   await list.getByRole("button", { name: /Show .*negative/ }).click();
+  await list.locator(".body-trigger").first().click();
+  await app.getByRole("button", { name: "Back to bodies" }).click();
+  await expect(list.locator(".body-trigger").first()).toBeFocused();
   await list.locator(".body-trigger").first().click();
   await app.getByRole("button", { name: "Move…", exact: true }).click();
   const moveDialog = app.getByRole("dialog", { name: "Move body" });
@@ -135,16 +140,15 @@ testWithExample(null)("an offset on the split face stays attached as the parting
 });
 
 testWithExample("gauge-pins")("splitting a gauge pin from its chip keeps the other extrude output", async ({ app }) => {
-  await app.getByRole("button", { name: "Outputs of Ground pins", exact: true }).click();
   const list = app.getByRole("dialog", { name: "Output bodies" });
-  const small = await list.locator(".body-chip").nth(1).getAttribute("data-body-id");
-  await list.getByRole("button", { name: "Large pin", exact: true }).click();
+  const pins = app.locator('[data-feature-type="extrude"] .step-bodies');
+  const small = await pins.locator(".body-chip").nth(1).getAttribute("data-body-id");
+  await pins.getByRole("button", { name: "Body controls for Large pin", exact: true }).click();
   await app.getByRole("button", { name: "Appearance…", exact: true }).click();
   const appearance = app.getByRole("dialog", { name: "Body appearance" });
   await appearance.getByLabel("Body colour").fill("#a27643");
   await appearance.getByRole("button", { name: "Apply" }).click();
-  await app.getByRole("button", { name: "Outputs of Ground pins", exact: true }).click();
-  await list.getByRole("button", { name: "Large pin", exact: true }).click();
+  await pins.getByRole("button", { name: "Body controls for Large pin", exact: true }).click();
   await app.getByRole("button", { name: "Split body…", exact: true }).click();
   const dialog = app.getByRole("dialog", { name: "Split body" });
   await expect(dialog.getByLabel("Splitting plane")).toHaveValue("XZ");

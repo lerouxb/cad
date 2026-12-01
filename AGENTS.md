@@ -708,7 +708,7 @@ docs/
   menu: it lives on the selected sketch step. There is no header New Sketch/New Extrude
   button and no implicit XY or first-consumer fallback.
 - **History workspace target.** Each step reserves a workshop drawing, an
-  index/kind, a name, meta and one output row. A soft wash behind the drawing
+  index/kind, a name, meta and its output chips. Stack two chips vertically. Three or more share a count pill. A soft wash behind the drawing
   fades to paper at every edge. Keep its geometry stable when focused. Select
   a step to render its prefix. Lift the drawing to reorder and show dependency
   feedback at the destination. A separate three-dot control opens the anchored
