@@ -30,12 +30,16 @@ function pointOnMark(mark: Element, box: DOMRect): Point {
 
 function nextToSketch(
   canvas: Element, rect: DOMRect, origin: Point, w: number, h: number,
-  fit: (x: number, y: number) => Point,
+  fit: (x: number, y: number) => Point, fields?: DOMRect,
 ): Point {
   const choices = [
     fit(rect.right + 24, origin.y - h / 2), fit(rect.left - w - 24, origin.y - h / 2),
     fit(origin.x - w / 2, rect.bottom + 24), fit(origin.x - w / 2, rect.top - h - 24),
   ];
+  if (fields) {
+    choices.push(fit(fields.right + 12, origin.y - h / 2), fit(fields.left - w - 12, origin.y - h / 2),
+      fit(origin.x - w / 2, fields.bottom + 12), fit(origin.x - w / 2, fields.top - h - 12));
+  }
   // A selected label can sit in the middle of a small sketch. Also try
   // just outside its geometry so the next edge or point remains pickable.
   const obstacles = Array.from(canvas.querySelectorAll("[data-geometry-id], [data-point-id], [data-dimension-id]"),
@@ -51,6 +55,7 @@ function nextToSketch(
   let home = choices[0]!;
   let lowestCost = Infinity;
   for (const p of choices) {
+    if (fields && covers(p, fields)) continue;
     const cost = Number(covers(p, rect)) * (obstacles.length + 1) + obstacles.filter(r => covers(p, r)).length;
     if (cost < lowestCost) { home = p; lowestCost = cost; }
     if (cost === 0) break;
@@ -92,7 +97,14 @@ export function useDialogLeader(ref: RefObject<HTMLDivElement | null>, anchor: A
       const bottom = Math.min(area.bottom, foot.getBoundingClientRect().top);
       const top = modelTools ? Math.max(area.top, modelTools.getBoundingClientRect().bottom) : area.top;
       panel.style.setProperty("--leader-width", Math.max(0, area.width - 16) + "px");
-      panel.style.maxHeight = Math.max(0, bottom - top - 16) + "px";
+      const fields = !manual && canvas
+        ? canvas.parentElement?.querySelector(".point-inline-editor")?.getBoundingClientRect() : undefined;
+      let availableHeight = bottom - top - 16;
+      // On a narrow stage the panel may only fit above or below the X/Y fields.
+      if (fields && Math.max(fields.left - area.left, area.right - fields.right) < panel.offsetWidth + 20) {
+        availableHeight = Math.min(availableHeight, Math.max(fields.top - top, bottom - fields.bottom) - 20);
+      }
+      panel.style.maxHeight = Math.max(0, availableHeight) + "px";
       const w = panel.offsetWidth, h = panel.offsetHeight;
       const fit = (x: number, y: number): Point => ({
         x: clamp(x, area.left + 8, area.right - w - 8),
@@ -102,7 +114,7 @@ export function useDialogLeader(ref: RefObject<HTMLDivElement | null>, anchor: A
       const rect = mark?.getBoundingClientRect();
       const origin = rect && mark ? pointOnMark(mark, rect) : { x: area.left + 12, y: bottom };
       let home = fit(origin.x - w / 2, bottom - h - 8);
-      if (canvas && rect && !manual) home = nextToSketch(canvas, rect, origin, w, h, fit);
+      if (canvas && rect && !manual) home = nextToSketch(canvas, rect, origin, w, h, fit, fields);
       const pos = manual ? fit(manual.x, manual.y) : home;
       panel.style.left = pos.x + "px";
       panel.style.top = pos.y + "px";
@@ -150,8 +162,10 @@ export function useDialogLeader(ref: RefObject<HTMLDivElement | null>, anchor: A
     for (const el of [stage, scope, foot, panel]) resize.observe(el);
     if (modelTools) resize.observe(modelTools);
     const changes = new MutationObserver(place);
-    changes.observe(scope, { childList: true, subtree: true, attributes: !!canvas,
-      ...(canvas && { attributeFilter: ["viewBox", "transform", "cx", "cy", "x1", "x2", "y1", "y2", "d", "r", "x", "y"] }) });
+    // The inline point editor is an HTML sibling of the SVG. It mounts and
+    // updates its screen position after the sketch geometry has been drawn.
+    changes.observe(canvas?.parentElement ?? scope, { childList: true, subtree: true, attributes: !!canvas,
+      ...(canvas && { attributeFilter: ["style", "viewBox", "transform", "cx", "cy", "x1", "x2", "y1", "y2", "d", "r", "x", "y"] }) });
     track.addEventListener("scroll", place);
     return () => {
       resize.disconnect();

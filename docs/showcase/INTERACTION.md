@@ -40,6 +40,7 @@ Anything that *configures* something â€” a tool, a feature, a sketch operation â
 a small popover anchored near the thing it changes.
 
 - Body editors and Extrude/Revolve open above the stage status line. Their **Direct** leader connects the originating chip or feature drawing to the editor. Sketch editors open beside the first selected element and track it through pan and zoom. The endpoint on the editor slides along its perimeter as the header moves. See the [interactive routing study](../../work/dialog-leader-lines.html).
+- When selecting a sketch point, keep its inline X/Y fields clear of the selection dialog. On narrow stages the dialog can sit above or below the fields.
 - It is **draggable by its header** so it never blocks the geometry. Once moved,
   it stays where you put it (a re-render must not snap it back).
 - It is clamped inside the stage, and its footer is always visible.

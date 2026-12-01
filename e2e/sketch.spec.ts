@@ -14,6 +14,7 @@ import {
   lassoSketch,
   enterSketch,
   readProfileRect,
+  settleSketch,
 } from "./support/sketch";
 import { waitForCameraSettled } from "./support/model";
 
@@ -1027,10 +1028,29 @@ test("edits a point's x/y to exact values", async ({ emptySketch: page }) => {
   await page.keyboard.press("Escape");
 
   await clickSketch(page, 40, 20);
-  await expect(page.getByTestId("point-position")).toBeVisible();
-  await page.getByTestId("point-x").fill("60");
-  await page.getByTestId("point-y").fill("30");
-  await page.getByTestId("point-y").press("Enter");
+  const coordinates = page.getByTestId("point-position");
+  await expect(coordinates).toBeVisible();
+  const editorClearance = () => coordinates.evaluate(editor => {
+    const fields = editor.getBoundingClientRect();
+    const dialog = document.querySelector('[data-testid="selection-panel"]')!.getBoundingClientRect();
+    return Math.max(dialog.left - fields.right, fields.left - dialog.right,
+      dialog.top - fields.bottom, fields.top - dialog.bottom);
+  });
+  await expect.poll(editorClearance).toBeGreaterThanOrEqual(5);
+  await page.getByTestId("zoom-select").selectOption("50");
+  const viewport = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 440, height: viewport.height });
+    await settleSketch(page);
+    await expect.poll(editorClearance).toBeGreaterThanOrEqual(5);
+    await page.getByTestId("point-x").click();
+    await page.getByTestId("point-x").fill("60");
+    await page.getByTestId("point-y").click();
+    await page.getByTestId("point-y").fill("30");
+    await page.getByTestId("point-y").press("Enter");
+  } finally {
+    await page.setViewportSize(viewport);
+  }
 
   const ends = await page.locator("[data-geometry-id]").evaluate((element) => [
     [
