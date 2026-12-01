@@ -7,7 +7,7 @@
 > (the popover surface) and [`MODES.md`](MODES.md) (the draft's inputs).
 >
 > The current kernel paths cover planar/prismatic and supported slanted walls,
-> complete faces on turned parts, cylindrical walls with planar rims, and
+> extruded line/arc outlines, complete faces on turned parts, cylindrical walls with planar rims, and
 > radial-capped partial cylinders. Tangent-chain selection remains open. Do not fake unsupported cases with a
 > whole-body offset, a shell, a scale or an unchecked extrusion.
 
@@ -311,13 +311,18 @@ Landed (schema v12, current 2026-11-10):
 - Full cylindrical walls move within their own pair of planar rims. The worker
   adds or removes an annulus and checks its expected volume. Several complete
   walls on one body can move together, including patterned blind wells. Partial cylinders with two straight radial planar caps build an annular
-  sector revolved around the same axis; tangent-capped partial cylinders
-  (fillets) still reject.
+  sector revolved around the same axis; partial cylinders created by a later solid fillet still require editing the fillet.
 - A planar inner or outer wall on a shelled body follows the same paths and
   stays one watertight shell in the tested inner-wall case.
 - Adjacent planar selections move in a stable order. Each move follows the
   previous face to its new boundary. The final body must contain every selected
   supporting plane at its requested distance.
+- A single side wall from an extruded line/arc outline can move while its adjoining
+  walls keep their original contact angles. On the radio, moving one cabinet side
+  changes the arch radius by half the distance. On the chair, moving the bottom runner
+  translates its bend and extends the upright. A selected arc changes radius about its
+  original centre. The worker replays subsequent extrude cuts and joins and follows
+  each changed wall into the result. A collapse or split reports an error on the step.
 - A full revolve with one line/arc outline can offset a complete cap, cone,
   cylinder or rounded band directly in its section. The neighbouring segments
   extend or trim to the new boundary. Later extrude cuts and joins replay, and the result
@@ -339,7 +344,7 @@ Landed (schema v12, current 2026-11-10):
 
 Still missing:
 
-- tangent top-edge fillets and tangent-capped partial cylinders (a blend must
+- tangent walls created by a solid fillet (the blend must
   be rebuilt; use history order and place the offset before the fillet);
 - general curved faces (cone/sphere/torus/B-spline) without a local offset
   kernel operation;

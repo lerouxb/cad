@@ -1,5 +1,30 @@
 # Offset Faces example audit
 
+## Extruded-wall follow-up
+
+Every face of the finished radio and chair was offset individually by +0.25 mm and
+−0.25 mm. A pass requires one valid solid and a volume change in the requested direction.
+
+| Example | Faces | Passed both directions before | Passed both directions now |
+| --- | ---: | ---: | ---: |
+| Cathedral radio | 35 | 11 | 34 |
+| Cantilever chair | 22 | 4 | 22 |
+
+The radio’s arched cabinet sides and all five grille slots now work in either
+direction. The one remaining failure is the broad rear face at (0, 0, 31.45) mm,
+whose curved boundary meets the stepped plinth. It is an end face of the extrusion.
+The chair’s bent ribbon and carry slot pass at every tested face.
+
+Across all 23 examples, 623 of the 742 individual signed offsets now pass at
+these distances, up from 529. Every previously passing face and direction still
+passes. The Watercolour palette and Listening room also gained working offsets.
+
+The browser suite independently checks cabinet, grille and runner volumes, an offset
+reusing the original cabinet wall reference, and a grille radius collapse that retains
+the preceding solid.
+
+## Baseline and dependency-upgrade audit
+
 Each test started from the final history of a stock example in Chromium. Each distinct selectable face on every body received its own offset step, first +0.25 mm, then −0.25 mm from the original solid. A pass required a successful worker rebuild, one valid solid in the addressed body and a volume change in the requested direction. A face reference includes its history role and geometric hint. For example, the bishop has three individually selectable crown patches with the same role. The status bar counts 18 roles and the audit exercises all 20 face picks.
 
 The same 23 examples and 371 face picks were exercised before and after the geometry changes, with brepjs 20.11.0 and occt-wasm 5.8.1. The count covers these distances and documents. The Bishop foot and Watercolour palette also have independent volume checks in the browser suite.
@@ -37,14 +62,14 @@ Three bishop faces had area differences below 0.0002 mm².
 | Beveled plate | 11 | 11 | 11 | 11 | 11 |
 | **Total** | 371 | 235 | 265 | 264 | 262 |
 
-## What still blocks an offset
+## Limitations recorded before the extruded-wall extension
 
 - **Mitre bishop.** The bottom disk, tapered foot, collar, waist and crown tip can follow the generating section. The slit splits the upper cone into separate patches. Moving the whole section there would also move unselected patches. Its three planar cut faces would need new intersections with the curved crown. Near the foot, the cylinder and its neighbouring round each reach a limit in one direction at this distance.
 - **Cathedral radio and Cantilever chair.** Many faces meet sketched rounds tangentially. Moving a straight wall while keeping that round tangent requires trimming or moving the adjoining arc as well. A slot end can be open even when its top lies below the highest point of the body. The diagnostic now identifies its bounding walls. Extending an extruded line/arc sketch profile is a practical next geometry slice.
 - **Top-edge fillet plate and Rounded plate.** A face meeting a fillet can require rebuilding the fillet. Inserting the offset before the fillet is the available history workflow.
 - **Direction-dependent results.** A small wall can disappear, or a translated line can stop intersecting its neighbouring circle. A valid solid alone cannot establish that the adjoining wall was continued correctly. The worker checks the section joins, final face and volume for turned edits.
 
-## Individual failures
+## Individual failures before the extruded-wall extension
 
 The table lists every face that failed in at least one direction. Centroids are in model-space millimetres. A dash means the direction passed. Identical failure reasons appear once per row.
 

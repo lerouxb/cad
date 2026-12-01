@@ -675,6 +675,9 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
 - [x] **Complete faces on turned parts.** Offset the exact line/arc section of a
       full revolve and replay subsequent extrude cuts and joins. Covers the bishop's foot,
       collar and crown tip. See the [example face audit](OFFSET_FACE_AUDIT.md).
+- [x] **Straight and curved walls on extruded parts.** Offset a single wall in a
+      line/arc outline and preserve the contact angles at its joins. Later extrude cuts
+      and joins replay. The radio cabinet, grille slots and chair runner have volume checks.
 - [ ] **General curved face offsets.** Extend to trimmed curved patches, tangent
       chains, mixed surface selections and B-spline faces.
 - [ ] **Direct blend rebuild during offset** — revisit with a feature-graph ADR.

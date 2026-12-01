@@ -40,7 +40,8 @@ tangent-capped partial cylinders. The shipped workaround is deliberately narrow:
 - planar/prismatic sweep when the sweep preserves the neighbours;
 - a ruled loft for convex planar faces with slanted planar neighbours;
 - full/partial cylindrical sectors with planar radial caps;
-- blind cylinders with planar caps.
+- blind cylinders with planar caps;
+- a side wall of an extruded line/arc outline, including sketch rounds, with later extrude cuts and joins replayed.
 
 **Upstream asks:** a local face offset (OCCT `BRepOffset` face selection or an
 equivalent), or a face-replacement/sewing API that lets the caller rebuild the

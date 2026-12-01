@@ -1,4 +1,4 @@
-import { bishop, watercolourPalette } from "../src/core/doc/workshopExamples";
+import { bishop, cantileverChair, cathedralRadio, watercolourPalette } from "../src/core/doc/workshopExamples";
 import { createExampleDocument } from "../src/core/doc/example";
 import { createOffsetFaceFeature } from "../src/core/doc/create";
 import { expect, type Page } from "@playwright/test";
@@ -284,6 +284,110 @@ testWithExample("mitre-bishop")("extends the bishop foot taper and preserves its
   await expect.poll(() => volume(page)).toBeCloseTo(before + added, 0);
 
 });
+
+testWithExample("cathedral-radio")(
+  "moves the cabinet wall, follows its arch and preserves the grille",
+  async ({ app: page }) => {
+    const before = await volume(page);
+    const doc = cathedralRadio();
+    const wall = createOffsetFaceFeature(
+      [
+        {
+          kind: "face",
+          source: doc.features[1]!.id,
+          role: "extrude:face_1",
+          hint: {
+            entityType: "face",
+            surfaceType: "PLANE",
+            centroid: [26, -9, 22],
+            normal: [1, 0, 0],
+          },
+        },
+      ],
+      0.5,
+    );
+    doc.features.push(wall);
+    const open = () =>
+      page.getByTestId("file-open-input").setInputFiles({
+        name: "Arched cabinet.cad",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(doc)),
+      });
+    const cabinetDelta = (d: number) =>
+      18 * (36 * d + (Math.PI / 2) * ((26 + d / 2) ** 2 - 26 ** 2));
+    await open();
+    await expect.poll(() => volume(page)).toBeCloseTo(before + cabinetDelta(0.5), 1);
+    // Cross the original wall using the same stored face ref after the first offset.
+    doc.features.push(createOffsetFaceFeature(wall.faces, -1));
+    await open();
+    await expect.poll(() => volume(page)).toBeCloseTo(before + cabinetDelta(-0.5), 1);
+    // Closing a semicircular grille end narrows the slot, retaining both tangent sides.
+    const slot = createOffsetFaceFeature(
+      [
+        {
+          kind: "face",
+          source: doc.features[5]!.id,
+          role: "extrude:face_1",
+          hint: {
+            entityType: "face",
+            surfaceType: "CYLINDRE",
+            centroid: [0, -9, 58.59],
+            radius: 2.5,
+            radialSign: -1,
+          },
+        },
+      ],
+      0.5,
+    );
+    doc.features.push(slot);
+    await open();
+    const slotDelta = 18 * (2 * 33 * 0.5 + Math.PI * (2.5 ** 2 - 2 ** 2));
+    await expect.poll(() => volume(page)).toBeCloseTo(before + cabinetDelta(-0.5) + slotDelta, 1);
+    await expect(page.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
+    slot.distance = 3;
+    await open();
+    await expect(page.getByTestId("rebuild-status")).toContainText("collapse");
+    await expect.poll(() => volume(page)).toBeCloseTo(before + cabinetDelta(-0.5), 1);
+  },
+);
+
+testWithExample("cantilever-chair")(
+  "offsets the runner through its bend in both directions",
+  async ({ app: page }) => {
+    const before = await volume(page);
+    const doc = cantileverChair();
+    const wall = createOffsetFaceFeature(
+      [
+        {
+          kind: "face",
+          source: doc.features[1]!.id,
+          role: "extrude:face_0",
+          hint: {
+            entityType: "face",
+            surfaceType: "PLANE",
+            centroid: [3, 0, 0],
+            normal: [0, 0, -1],
+          },
+        },
+      ],
+      0.5,
+    );
+    doc.features.push(wall);
+    await page.getByTestId("file-open-input").setInputFiles({
+      name: "Chair runner.cad",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(doc)),
+    });
+    // The R9 bend translates with the bottom wall. Its outer tangent is 39 mm
+    // from the end of the runner and spans the 33 mm width of the chair.
+    await expect.poll(() => volume(page)).toBeCloseTo(before + 39 * 33 * 0.5, 1);
+    await page.locator('[data-feature-type="offset"]').last().click();
+    await page.getByTestId("offset-face-in").click();
+    await expect.poll(() => volume(page)).toBeCloseTo(before - 39 * 33 * 0.5, 1);
+    await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "22");
+    await expect(page.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
+  },
+);
 
 testWithExample("watercolour-palette")("resizes two blind wells together and keeps their floors", async ({ app: page }) => {
   const before = await volume(page);

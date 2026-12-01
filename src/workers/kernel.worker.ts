@@ -1,3 +1,4 @@
+import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
 import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
@@ -489,7 +490,18 @@ function circumradius(a: Vec3, b: Vec3, c: Vec3): number | null {
   return (ab * bc * ca) / (4 * area);
 }
 
+interface PrismSource {
+  id: string;
+  params: ExtrudeParams;
+}
+type PrismTool = PrismSource & { operation: "join" | "cut" };
+interface PrismHistory {
+  source: PrismSource;
+  tools: readonly PrismTool[];
+}
+
 interface BodyState {
+  prism?: PrismHistory;
   id: string;
   solid: Solid;
   roles: RoleTable;
@@ -639,9 +651,15 @@ function evaluateBody(
     const toolRoles: RoleTable = new Map([[feature.featureId, toolFaceRoles]]);
     if (feature.operation === "new") {
       retained = tool;
-      const turn = feature.kind === "revolve" && feature.params.angle === 360
-        ? { params: feature.params, tools: [] } : undefined;
-      return { body: { id, solid: tool, roles: toolRoles, turn } };
+      const turn =
+        feature.kind === "revolve" && feature.params.angle === 360
+          ? { params: feature.params, tools: [] }
+          : undefined;
+      const prism =
+        feature.kind === "extrude"
+          ? { source: { id: feature.featureId, params: feature.params }, tools: [] }
+          : undefined;
+      return { body: { id, solid: tool, roles: toolRoles, turn, prism } };
     }
     if (!before) throw new Error(`Nothing exists to ${feature.operation}.`);
     const base = before.solid;
@@ -683,7 +701,19 @@ function evaluateBody(
     const turn = before.turn && feature.kind === "extrude" &&
       (feature.operation === "cut" || feature.operation === "join")
       ? { params: before.turn.params, tools: [...before.turn.tools, { operation: feature.operation, params: feature.params }] } : undefined;
-    return { body: { id, solid: resultSolid, roles, turn }, diff };
+    const prism =
+      before.prism &&
+      feature.kind === "extrude" &&
+      (feature.operation === "cut" || feature.operation === "join")
+        ? {
+            source: before.prism.source,
+            tools: [
+              ...before.prism.tools,
+              { id: feature.featureId, operation: feature.operation, params: feature.params },
+            ],
+          }
+        : undefined;
+    return { body: { id, solid: resultSolid, roles, turn, prism }, diff };
   } finally {
     if (!existingTool && retained !== tool) tool.delete();
     if (resultSolid && retained !== resultSolid) resultSolid.delete();
@@ -697,8 +727,14 @@ function buildProfileBodies(feature: KernelExtrudeFeature): BodyState[] {
   try {
     for (const output of feature.outputs!) {
       const regions = output.regions.map(i => feature.params.regions[i]!);
-      const solid = buildSolid({ ...feature.params, regions }, null);
-      const body = { id: output.id, solid, roles: new Map<string, ReadonlyMap<string, readonly number[]>>() };
+      const params = { ...feature.params, regions };
+      const solid = buildSolid(params, null);
+      const body = {
+        id: output.id,
+        solid,
+        prism: { source: { id: output.id, params }, tools: [] },
+        roles: new Map<string, ReadonlyMap<string, readonly number[]>>(),
+      };
       built.push(body);
       body.roles.set(output.id, assignRoles(solid, "extrude"));
     }
@@ -2023,6 +2059,123 @@ function transferCylinderRole(
   return next;
 }
 
+/** Takes ownership of the temporary source. Cached prefixes are never mutated. */
+function replayExtrusions(
+  solid: Solid,
+  tools: readonly { params: ExtrudeParams; operation: "join" | "cut" }[],
+): Solid {
+  try {
+    for (const step of tools) {
+      using tool = buildSolid(step.params, solid);
+      const volume = unwrap(measureVolume(solid));
+      const next = unwrap(step.operation === "cut" ? cut(solid, tool) : fuse(solid, tool)) as Solid;
+      solid.delete();
+      solid = next;
+      if (
+        !isValid(solid) ||
+        getSolids(solid).length !== 1 ||
+        (unwrap(measureVolume(solid)) - volume) * (step.operation === "cut" ? -1 : 1) <= 1e-8
+      )
+        throw new Error(
+          "The moved wall would disconnect a body or remove a later extrusion. Reduce the distance.",
+        );
+    }
+    return solid;
+  } catch (error) {
+    solid.delete();
+    throw error;
+  }
+}
+
+/** Side-wall edges lie on the source segment in sketch coordinates. Use the actual
+ * trim, including intermediate edge points so an arc cannot match its chord. */
+function wallSamples(face: Face, frame: ExtrudeParams["frame"]) {
+  const edges = getEdges(face);
+  return edges.flatMap((edge) =>
+    [0, 0.5, 1].map((t) => sectionPoint(frame, curvePointAt(edge, t))),
+  );
+}
+
+function moveExtrudedWall(body: BodyState, selected: Face, feature: KernelOffsetFaceFeature) {
+  if (!body.prism) return;
+  const hash = getHashCode(selected);
+  for (const step of [body.prism.source, ...body.prism.tools]) {
+    const owners = body.roles.get(step.id);
+    if (!owners || ![...owners.values()].some((hashes) => hashes.includes(hash))) continue;
+    const { regions, frame } = step.params;
+    if (!regions.some((r) => r.outer.kind === "path")) continue;
+    const samples = wallSamples(selected, frame);
+    if (!samples.length) continue;
+    const matches = regions.flatMap((region, regionIndex) => {
+      const loop = region.outer;
+      if (loop.kind !== "path") return [];
+      return loop.segments.flatMap((s, i) =>
+        samples.every((p) => onSegment(s, p)) ? [{ loop, i, regionIndex }] : [],
+      );
+    });
+    if (matches.length !== 1) continue;
+    const { loop, i, regionIndex } = matches[0]!;
+    const moved = offsetSectionWall(
+      loop,
+      i,
+      feature.distance * ("operation" in step && step.operation === "cut" ? -1 : 1),
+    );
+    if (!moved) continue;
+    const params = {
+      ...step.params,
+      regions: regions.map((r, j) => (j === regionIndex ? { ...r, outer: moved } : r)),
+    };
+    const prism: PrismHistory = {
+      source: step === body.prism.source ? { ...step, params } : body.prism.source,
+      tools: body.prism.tools.map((tool) => (tool === step ? { ...tool, params } : tool)),
+    };
+    const solid = replayExtrusions(buildSolid(prism.source.params, null), prism.tools);
+    try {
+      const preFaces = getFaces(body.solid) as Face[],
+        postFaces = getFaces(solid) as Face[];
+      if (
+        !isValid(solid) ||
+        getSolids(solid).length !== 1 ||
+        postFaces.length !== preFaces.length ||
+        (unwrap(measureVolume(solid)) - unwrap(measureVolume(body.solid))) *
+          Math.sign(feature.distance) <=
+          1e-8
+      )
+        throw new Error(
+          "The offset would collapse a wall or change the body topology. Reduce the distance.",
+        );
+      const pre = preFaces.map((face) => ({ face, points: wallSamples(face, frame) }));
+      const post = postFaces.map((face) => ({ face, points: wallSamples(face, frame) }));
+      const successors = new Map<number, Face>();
+      for (const [j, segment] of moved.segments.entries()) {
+        if (segment === loop.segments[j]) continue;
+        const old = pre.filter(
+          (f) => f.points.length && f.points.every((p) => onSegment(loop.segments[j]!, p)),
+        );
+        const after = post.filter(
+          (f) => f.points.length && f.points.every((p) => onSegment(segment, p)),
+        );
+        if (!old.length && !after.length) continue; // Covered by a later extrusion.
+        if (old.length !== 1 || after.length !== 1)
+          throw new Error(
+            "The extrusion wall is split or missing. Move the offset before the feature that trims it.",
+          );
+        successors.set(getHashCode(old[0]!.face), after[0]!.face);
+      }
+      if (
+        !successors.has(hash) ||
+        new Set([...successors.values()].map((f) => getHashCode(f))).size !== successors.size
+      )
+        throw new Error("The offset could not follow each moved wall.");
+      const remap = remapRolesByGeometry(body.solid, solid, body.roles, successors);
+      return { solid, roles: adoptUnnamedFaces(solid, remap, feature.featureId, "offset"), prism };
+    } catch (error) {
+      solid.delete();
+      throw error;
+    }
+  }
+}
+
 function moveTurnedFace(body: BodyState, source: Face, feature: KernelOffsetFaceFeature) {
   if (!body.turn) return;
   const owners = body.roles.get(body.id);
@@ -2031,24 +2184,8 @@ function moveTurnedFace(body: BodyState, source: Face, feature: KernelOffsetFace
   const { distance } = feature;
   const section = offsetTurnedSection(body.turn.params, captureHint(source), distance);
   if (!section) return;
-  let solid = buildRevolveSolid(section.params);
+  const solid = replayExtrusions(buildRevolveSolid(section.params), body.turn.tools);
   try {
-    for (const step of body.turn.tools) {
-      using tool = buildSolid(step.params, solid);
-      const next = unwrap(step.operation === "cut" ? cut(solid, tool) : fuse(solid, tool)) as Solid;
-      const previousVolume = unwrap(measureVolume(solid));
-      solid.delete();
-      solid = next;
-      const delta = unwrap(measureVolume(solid)) - previousVolume;
-      if (
-        !isValid(solid) ||
-        getSolids(solid).length !== 1 ||
-        (step.operation === "cut" ? -delta : delta) < 1e-8
-      )
-        throw new Error(
-          "The moved profile would disconnect or remove a later extrusion. Reduce the distance.",
-        );
-    }
     const successors = (getFaces(solid) as Face[]).filter((face) =>
       section.matchesResult(captureHint(face)),
     );
@@ -2101,6 +2238,8 @@ function buildOffsetFaceFeature(
   if (selected.length === 1) {
     const turned = moveTurnedFace(body, selected[0]!, feature);
     if (turned) return turned;
+    const prism = moveExtrudedWall(body, selected[0]!, feature);
+    if (prism) return prism;
   }
   const cylinders = selected.filter((face) =>
     String(faceGeomType(face)).toUpperCase().includes("CYL"),

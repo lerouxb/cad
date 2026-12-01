@@ -181,3 +181,18 @@ wall or an invalid result. The stored document uses the same face references
 and signed distance. Adjacent planar sets follow their supporting planes
 through intermediate solids. Full cylinders use the annulus between their own
 planar rims. The [example audit](../OFFSET_FACE_AUDIT.md) records the limits.
+
+## Extruded line/arc outlines
+
+The worker retains the source extrusion and subsequent extrude cuts and joins for
+each eligible body. A side face projects onto one bounded segment of an outer
+profile. The selected plane translates along its normal, or the selected arc changes
+radius on its original axis. Adjoining lines keep their directions and their contact
+angles with the arcs. A bend between angled walls keeps its radius. For parallel
+walls the new spacing determines the radius.
+
+The original sketches stay editable. Only the Offset Faces result uses the rebuilt
+section. Replay must preserve a valid single solid, face count, signed volume change
+and a distinct successor for every exposed wall that moved. A wall buried by a later
+join can stay buried. Split or disappearing walls require reordering the offset or
+choosing a smaller distance. Separate solid fillets still use their own history steps.

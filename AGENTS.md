@@ -302,7 +302,9 @@ docs/
   Full cylindrical walls with planar rims move by an annulus over their own
   height. Partial cylinders require radial caps. Complete faces of a full
   revolve can rebuild from its exact line/arc section and replay extrude cuts and joins.
-  Trimmed curved patches, tangent blends and mixed plane/cylinder sets remain
+  Extruded line/arc outlines also support moving a single side wall while preserving
+  the contact angles and replaying later extrusion tools. Trimmed curved patches,
+  solid-feature fillets and mixed plane/cylinder sets remain
   limited. Preserve the earlier solid, selected face lineage and signed
   added/removed preview. Pass the boolean result directly to `unifySameDomain`.
   The kernel isolates shared edges internally so subsequent offsets can reuse the prefix. If a
