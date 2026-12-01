@@ -48,6 +48,8 @@ a small popover anchored near the thing it changes.
 
 **Sketch mirror.** Select the source curves and choose Sketch mirror. A saved mirror has one mark on its axis. In Select, hovering the mark or a reflected edge highlights the source, axis and copy. Clicking either opens the mirror editor with its leader attached to the mark. Tab to the mark and press Enter or Space for the same action. Drag a round source point to reshape the copy. The reflected contour uses a muted teal stroke and hollow diamond endpoints. A reflected circle carries one diamond on its circumference. See the [Axis mark study](../../work/sketch-mirror-marks.html).
 
+**Sketch patterns.** A rectangular pattern carries a grid mark halfway along its first spacing. A circular pattern carries a turn mark just off its centre, leaving the centre point available to pick. In Select, hover the mark or a generated edge to highlight the source and that pattern’s copies and reveal its spacing guide or sweep arc. Click either to edit, or focus the mark and press Enter or Space. The editor’s leader ends at the mark. Multiple patterns can share an editable source. Each generated edge opens its own pattern. See the [Pitch marks study](../../work/sketch-pattern-marks.html).
+
 ### 2. Actions live in the popover footer
 
 Every popover ends with the same two-part footer: a one-line **summary** of what

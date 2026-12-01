@@ -839,6 +839,7 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
       Its axis mark and reflected edges reopen the mirror in the sketch.
 - [x] Selecting source curves opens the layout actions. A dashed preview shows the proposal.
       Apply is one undo entry. Saved operations reopen in the sketch with the same controls.
+      Rectangular and circular patterns reopen from their pitch mark or any generated edge.
       The timeline keeps one sketch step.
 - [x] Patterned and mirrored profiles support model-view picking, extrudes and cuts. The
       mounting-hole and mirrored half-section journeys cover re-editing downstream solids.

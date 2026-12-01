@@ -1,7 +1,7 @@
 import { testWithExample, expect, meshBounds, volume } from "./support/app";
 import { clickSketch, dragSketch } from "./support/sketch";
 import { createDocument } from "../src/core/doc/create";
-import { emptySketch } from "../src/core/sketch/create";
+import { addCircle, emptySketch } from "../src/core/sketch/create";
 
 testWithExample(null)(
   "a mirrored half-section closes the extrude and remains editable after reopening",
@@ -79,3 +79,47 @@ testWithExample(null)(
     await expect(app.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
   },
 );
+
+testWithExample(null)("pitch marks and generated edges edit their own pattern on a shared source", async ({ app }) => {
+  const sketch = addCircle(emptySketch(), { point: [6, 4] }, 1.5);
+  const source = [sketch.curves[0]!.id];
+  sketch.layouts = [
+    { id: "row", kind: "rectangular", source, direction: "x", spacing: 8, count: 3, rows: 1, rowSpacing: 8 },
+    { id: "ring", kind: "circular", source, center: "origin", count: 4, angle: 360, rotate: true },
+  ];
+  await app.getByTestId("file-open-input").setInputFiles({
+    name: "Shared pilot.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(createDocument(sketch))),
+  });
+  await app.getByTestId("timeline-sketch").locator(".step-drawing").click();
+  const canvas = app.locator("svg.sketch-canvas");
+  const editor = app.getByTestId("sketch-layout-editor");
+  const grid = canvas.getByRole("button", { name: "Edit Rectangular pattern 1" });
+  const wheel = canvas.getByRole("button", { name: "Edit Circular pattern 1" });
+  await grid.press("Space");
+  await expect(editor.getByLabel("Spacing (mm)", { exact:true })).toHaveValue("8");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await wheel.click();
+  await expect(editor.getByLabel("Pattern centre")).toHaveValue("origin");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  await app.getByRole("button", { name:"curves", exact:true }).click();
+  await clickSketch(app, 14, 5.5);
+  await expect(editor.getByLabel("Spacing (mm)", { exact:true })).toHaveValue("8");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await clickSketch(app, -4, 7.5);
+  await expect(editor.getByLabel("Sweep (°)")).toHaveValue("360");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  const rowHole = canvas.locator('[data-layout-edges="row"] circle').first();
+  const ringHole = canvas.locator('[data-layout-edges="ring"] circle').first();
+  await expect(rowHole).toHaveAttribute("cx","14");
+  await expect(ringHole).toHaveAttribute("cy","6");
+  await app.getByRole("button", { name: "points", exact:true }).click();
+  await dragSketch(app, [6,4], [8,4]);
+  await app.getByRole("button", { name: "curves", exact:true }).click();
+  await expect(rowHole).not.toHaveAttribute("cx","14");
+  await expect(ringHole).not.toHaveAttribute("cy","6");
+  await app.getByTestId("undo").click();
+  await expect(rowHole).toHaveAttribute("cx","14");
+  await expect(ringHole).toHaveAttribute("cy","6");
+});

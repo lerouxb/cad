@@ -1,4 +1,4 @@
-import { arcPathData, MirrorMarks, SketchLayoutLayer } from "./SketchLayoutLayer";
+import { arcPathData, LayoutMarks, SketchLayoutLayer } from "./SketchLayoutLayer";
 import { expandLayouts, layoutCopies, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { segmentCircleParameters } from "../core/sketch/arrangement";
 import {
@@ -88,7 +88,7 @@ export type SketchTone = "under" | "full" | "conflict";
 
 export interface SketchCanvasProps {
   layoutDraft?: SketchLayout | null;
-  onEditMirror?: (op: SketchLayout) => void;
+  onEditLayout?: (op: SketchLayout) => void;
   onLayoutClick?: (id: string | null) => void;
   sketch: Sketch;
   points: Record<string, Vec2>;
@@ -192,7 +192,7 @@ interface Snap {
 const MAJOR_EVERY = 5;
 
 export function SketchCanvas({
-  layoutDraft, onLayoutClick, onEditMirror,
+  layoutDraft, onLayoutClick, onEditLayout,
   sketch,
   points,
   radii,
@@ -297,7 +297,7 @@ export function SketchCanvas({
     lineId: string;
     point: DraftVertex;
   } | null>(null);
-  const [hoveredMirrorId, setHoveredMirrorId] = useState<string | null>(null);
+  const [hoveredLayoutId, setHoveredLayoutId] = useState<string | null>(null);
   const [hoveredConstraintId, setHoveredConstraintId] = useState<string | null>(
     null,
   );
@@ -423,17 +423,19 @@ export function SketchCanvas({
       : null;
   const selectedNow = (id: string): boolean =>
     selected.has(id) || selectedConstraintParticipants.has(id) || (layoutDraft?.kind === "mirror" && layoutDraft.axis === id);
-  const mirrorInteraction = {
-    palette, px, onHover: setHoveredMirrorId,
-    hovered: tool === "select" && !layoutDraft ? hoveredMirrorId : null,
-    onEdit: tool === "select" && !layoutDraft && onEditMirror ? (op: SketchLayout) => {
-      setHoveredMirrorId(null);
-      onEditMirror(op);
+  const layoutInteraction = {
+    palette, px, onHover: setHoveredLayoutId,
+    hovered: tool === "select" && !layoutDraft ? hoveredLayoutId : null,
+    onEdit: tool === "select" && !layoutDraft && onEditLayout ? (op: SketchLayout) => {
+      setHoveredLayoutId(null);
+      onEditLayout(op);
     } : undefined,
   };
-  const hoveredMirror = sketch.layouts?.find(op => op.id === mirrorInteraction.hovered);
+  const hoveredLayout = sketch.layouts?.find(op => op.id === layoutInteraction.hovered);
   const hoveredNow = (id: string): boolean =>
-    (hoveredMirror?.kind === "mirror" && (hoveredMirror.axis === id || hoveredMirror.source.includes(id))) ||
+    hoveredLayout?.source.includes(id) === true ||
+    (hoveredLayout?.kind === "mirror" && hoveredLayout.axis === id) ||
+    (hoveredLayout?.kind === "circular" && hoveredLayout.center === id) ||
     hoveredCurveId === id ||
     hoveredPointId === id ||
     hoveredConstraintParticipants.has(id);
@@ -2243,7 +2245,7 @@ export function SketchCanvas({
         );
       })}
 
-      {layoutLayers.map(layer => <SketchLayoutLayer key={layer.op.id} layer={layer} color={color} {...mirrorInteraction} onEdit={curvesSelectable ? mirrorInteraction.onEdit : undefined} />)}
+      {layoutLayers.map(layer => <SketchLayoutLayer key={layer.op.id} layer={layer} {...layoutInteraction} onEdit={curvesSelectable ? layoutInteraction.onEdit : undefined} />)}
 
       {sketch.curves.map((curve) => {
         if (curve.type !== "line") return null;
@@ -3234,7 +3236,7 @@ export function SketchCanvas({
           data-testid="lasso-marquee"
         />
       ) : null}
-      <MirrorMarks layers={layoutLayers} sketch={sketch} points={points} {...mirrorInteraction} />
+      <LayoutMarks layers={layoutLayers} sketch={sketch} points={points} {...layoutInteraction} />
     </svg>
       {editor ? (
         <div

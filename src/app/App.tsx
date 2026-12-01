@@ -1,4 +1,4 @@
-import { SavedSketchLayouts, SketchLayoutPopover } from "./SketchLayoutPopover";
+import { SketchLayoutPopover } from "./SketchLayoutPopover";
 import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { DocumentHeader } from "./DocumentHeader";
 import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePreview";
@@ -7429,7 +7429,7 @@ export function App() {
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
-  const sketchAnchorId = layoutDraft?.kind === "mirror" ? layoutDraft.id : layoutDraft?.source[0] ?? selectedConstraintId ?? profileSelection[0] ?? selection[0];
+  const sketchAnchorId = layoutDraft?.id ?? selectedConstraintId ?? profileSelection[0] ?? selection[0];
   const previewKind = extrudeDraft ? "extrude" : "revolve";
   const previewIndex = revolveDraft?.mode === "new"
     ? featureInsertionIndex(doc, revolveDraft.anchorId, [revolveDraft.sketchId])
@@ -8049,9 +8049,6 @@ export function App() {
                   testId="tool-project"
                 />
                 <span className="tool-separator" />
-                {activeFeature?.type === "sketch" && !extrudeDraft && !revolveDraft && !projectDraft && !!sketch.layouts?.length && (
-                  <SavedSketchLayouts layouts={sketch.layouts} onEdit={editLayout} />
-                )}
                 <button
                   className="text-action is-quiet"
                   type="button"
@@ -8162,7 +8159,7 @@ export function App() {
               <div className="sketch-canvas-wrap">
                 <SketchCanvas
                   layoutDraft={layoutDraft}
-                  onEditMirror={activeFeature?.type === "sketch" && !extrudeDraft && !revolveDraft && !projectDraft ? editLayout : undefined}
+                  onEditLayout={activeFeature?.type === "sketch" && !extrudeDraft && !revolveDraft && !projectDraft ? editLayout : undefined}
                   onLayoutClick={pickLayoutEntity}
                   sketch={sketch}
                   points={geometry.points}

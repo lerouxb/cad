@@ -2,50 +2,6 @@ import { allCurves, allPoints, type Sketch } from "../core/sketch/types";
 import { layoutNames, type SketchLayout } from "../core/sketch/layout";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
-export function SavedSketchLayouts({
-  layouts: allLayouts,
-  onEdit,
-}: {
-  layouts: SketchLayout[];
-  onEdit: (layout: SketchLayout) => void;
-}) {
-  const layouts = allLayouts.filter(op => op.kind !== "mirror");
-  if (!layouts.length) return null;
-  if (layouts.length === 1) {
-    const op = layouts[0]!;
-    return (
-      <button
-        type="button"
-        className="text-action"
-        onClick={() => onEdit(op)}
-        aria-label={`Edit ${layoutNames[op.kind]} 1`}
-      >
-        {layoutNames[op.kind]}
-      </button>
-    );
-  }
-  return (
-    <select
-      className="text-action"
-      aria-label="Edit sketch layout"
-      value=""
-      onChange={(event) => {
-        const op = layouts.find((op) => op.id === event.target.value);
-        if (op) onEdit(op);
-      }}
-    >
-      <option value="" disabled>
-        Layouts ({layouts.length})
-      </option>
-      {layouts.map((op, i) => (
-        <option key={op.id} value={op.id}>
-          {layoutNames[op.kind]} {i + 1}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function SketchLayoutPopover({
   draft,
   sketch,

@@ -1,7 +1,7 @@
 import { Fragment, type PointerEvent } from "react";
 import type { SketchPalette } from "../app/theme";
 import { arcGeometry } from "../core/sketch/geometry";
-import type { SketchLayout } from "../core/sketch/layout";
+import { layoutNames, type SketchLayout } from "../core/sketch/layout";
 import { allCurves, type Sketch, type SketchArc, type SketchCurve } from "../core/sketch/types";
 import type { Vec2 } from "../core/types";
 
@@ -38,7 +38,6 @@ function pick(event: PointerEvent<SVGElement>, op: SketchLayout, edit: (op: Sket
 
 export function SketchLayoutLayer({
   layer,
-  color,
   palette,
   px,
   hovered,
@@ -46,11 +45,9 @@ export function SketchLayoutLayer({
   onEdit,
 }: Interaction & {
   layer: LayoutLayer;
-  color: string;
 }) {
   const { op, curves, positions, preview } = layer;
-  const mirror = op.kind === "mirror";
-  const active = mirror && (hovered === op.id || preview);
+  const active = hovered === op.id || preview;
   const endpoints = new Set<string>();
   const diamonds: Vec2[] = [];
   function shape(c: SketchCurve) {
@@ -65,7 +62,7 @@ export function SketchLayoutLayer({
     }
     return <path d={arcPathData(c, positions) ?? ""} vectorEffect="non-scaling-stroke" />;
   }
-  if (mirror && !preview) {
+  if (!preview) {
     for (const curve of curves) {
       if (curve.type === "circle") {
         const [x, y] = positions[curve.center]!;
@@ -89,7 +86,7 @@ export function SketchLayoutLayer({
       )}
       <g
         data-layout-preview={preview}
-        stroke={mirror ? palette.mirror : color}
+        stroke={palette.layoutCopy}
         strokeWidth={1.5}
         opacity={preview ? 0.65 : 1}
       >
@@ -108,14 +105,14 @@ export function SketchLayoutLayer({
           height={4.8}
           transform={`translate(${x} ${y}) scale(${px}) rotate(45)`}
           fill={palette.halo}
-          stroke={palette.mirror}
+          stroke={palette.layoutCopy}
           strokeWidth={1.3}
           vectorEffect="non-scaling-stroke"
         />
       ))}
-      {mirror && onEdit && (
+      {onEdit && (
         <g
-          data-mirror-edges={op.id}
+          data-layout-edges={op.id}
           stroke="transparent"
           strokeWidth={12}
           pointerEvents="stroke"
@@ -124,7 +121,7 @@ export function SketchLayoutLayer({
           onPointerLeave={() => onHover(null)}
           onPointerDown={(event) => pick(event, op, onEdit)}
         >
-          <title>Mirrored geometry · edit mirror</title>
+          <title>Edit {layoutNames[op.kind]}</title>
           {curves.map((c) => (
             <Fragment key={c.id}>{shape(c)}</Fragment>
           ))}
@@ -134,9 +131,103 @@ export function SketchLayoutLayer({
   );
 }
 
-/** Project the source onto its axis. Keep the screen-sized mark clear of
- * editable vertices and other mirrors that share this part of the axis. */
-export function MirrorMarks({
+const markGlyph = {
+  mirror: "M0 -5v10 M-8 0l4 -3v6z M8 0l-4 -3v6z",
+  rectangular: "M-6 -4h12v8h-12z M-2 -4v8 M2 -4v8 M-6 0h12",
+  circular: "M5 -1a5 5 0 1 0 -1 4 M2 -2l3 2 2 -3",
+};
+
+function sourceCentre(op: SketchLayout, sketch: Sketch, points: Record<string, Vec2>): Vec2 {
+  const sources = new Set(op.source);
+  const ids = new Set<string>();
+  for (const curve of sketch.curves) {
+    if (!sources.has(curve.id)) continue;
+    if (curve.type === "line") {
+      ids.add(curve.a);
+      ids.add(curve.b);
+    } else if (curve.type === "circle") ids.add(curve.center);
+    else {
+      ids.add(curve.start);
+      ids.add(curve.end);
+      if (op.kind !== "mirror") ids.add(curve.center);
+    }
+  }
+  const positions = [...ids].map((id) => points[id]).filter((p) => p !== undefined);
+  const centre: [number, number] = [0, 0];
+  for (const p of positions) {
+    centre[0] += p[0] / positions.length;
+    centre[1] += p[1] / positions.length;
+  }
+  return centre;
+}
+
+type Placement = { position: Vec2; shift: Vec2; rotation: number; guide?: string };
+
+function markPlacement(
+  op: SketchLayout,
+  source: Vec2,
+  sketch: Sketch,
+  points: Record<string, Vec2>,
+  px: number,
+): Placement {
+  const [sx, sy] = source;
+  if (op.kind === "rectangular") {
+    const alongX = op.direction === "x";
+    const pitch = Number.isFinite(op.spacing) ? op.spacing : 0;
+    const span = pitch * (Number.isFinite(op.count) ? op.count - 1 : 0);
+    const offset = -18 * px;
+    const tick = 4 * px;
+    const x = alongX ? sx : sx + offset;
+    const y = alongX ? sy + offset : sy;
+    const endX = alongX ? x + span : x;
+    const endY = alongX ? y : y + span;
+    const tickX = alongX ? 0 : tick;
+    const tickY = alongX ? tick : 0;
+    return {
+      position: alongX ? [x + pitch / 2, y] : [x, y + pitch / 2],
+      shift: alongX ? [0, -1] : [-1, 0],
+      rotation: 0,
+      guide: `M${x} ${y}L${endX} ${endY}
+        M${x - tickX} ${y - tickY}l${2 * tickX} ${2 * tickY}
+        M${endX - tickX} ${endY - tickY}l${2 * tickX} ${2 * tickY}`,
+    };
+  }
+  if (op.kind === "circular") {
+    const [cx, cy] = points[op.center] ?? source;
+    const start = Math.atan2(sy - cy, sx - cx);
+    const radius = Math.hypot(sx - cx, sy - cy) + 15 * px;
+    const degrees = Math.abs(op.angle) === 360 ? (op.angle * (op.count - 1)) / op.count : op.angle;
+    const end = start + (degrees * Math.PI) / 180;
+    return {
+      position: [cx + 16 * px, cy - 16 * px],
+      shift: [1, -1],
+      rotation: 0,
+      guide:
+        Number.isFinite(end) && points[op.center]
+          ? `M${cx + radius * Math.cos(start)} ${cy + radius * Math.sin(start)} A${radius} ${radius} 0 ${Math.abs(degrees) > 180 ? 1 : 0} ${degrees > 0 ? 1 : 0} ${cx + radius * Math.cos(end)} ${cy + radius * Math.sin(end)}`
+          : undefined,
+    };
+  }
+  const axis = allCurves(sketch).find((c) => c.id === op.axis);
+  const a = axis?.type === "line" ? points[axis.a] : undefined;
+  const b = axis?.type === "line" ? points[axis.b] : undefined;
+  if (a && b) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length > 0) {
+      const dx = (b[0] - a[0]) / length,
+        dy = (b[1] - a[1]) / length;
+      const t = (sx - a[0]) * dx + (sy - a[1]) * dy;
+      return {
+        position: [a[0] + t * dx, a[1] + t * dy],
+        shift: [dx, dy],
+        rotation: (Math.atan2(dy, dx) * 180) / Math.PI - 90,
+      };
+    }
+  }
+  return { position: source, shift: [0, 1], rotation: 0 };
+}
+
+export function LayoutMarks({
   layers,
   sketch,
   points,
@@ -150,94 +241,88 @@ export function MirrorMarks({
   sketch: Sketch;
   points: Record<string, Vec2>;
 }) {
-  const placed: Vec2[] = [];
+  if (!layers.length) return null;
+  const placed = Object.values(points);
+  const numbers = { rectangular: 0, circular: 0, mirror: 0 };
   return layers.map(({ op, preview }) => {
-    if (op.kind !== "mirror") return null;
-    const axis = allCurves(sketch).find((c) => c.id === op.axis);
-    const sourceIds = new Set(op.source);
-    const sourcePoints = new Set<string>();
-    for (const curve of sketch.curves) {
-      if (!sourceIds.has(curve.id)) continue;
-      if (curve.type === "line") {
-        sourcePoints.add(curve.a);
-        sourcePoints.add(curve.b);
-      } else if (curve.type === "arc") {
-        sourcePoints.add(curve.start);
-        sourcePoints.add(curve.end);
-      } else sourcePoints.add(curve.center);
-    }
-    const a = axis?.type === "line" ? points[axis.a] : undefined;
-    const b = axis?.type === "line" ? points[axis.b] : undefined;
-    let [x, y] = a ?? [0, 0];
-    let count = 0;
-    for (const id of sourcePoints) {
-      const p = points[id];
-      if (!p) continue;
-      count++;
-      x += (p[0] - x) / count;
-      y += (p[1] - y) / count;
-    }
-    let dx = 0,
-      dy = 1;
-    if (a && b) {
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (length > 0) {
-        dx = (b[0] - a[0]) / length;
-        dy = (b[1] - a[1]) / length;
-        const t = (x - a[0]) * dx + (y - a[1]) * dy;
-        x = a[0] + t * dx;
-        y = a[1] + t * dy;
-      }
-    }
-    // A lost input still needs a visible handle to repair or remove its relation.
-    const occupied = [...placed, ...Object.values(points)];
-    for (let i = 0; i < occupied.length; i++) {
-      if (!occupied.some((p) => Math.hypot(p[0] - x, p[1] - y) < 19 * px)) break;
+    const source = sourceCentre(op, sketch, points);
+    const mark = markPlacement(op, source, sketch, points, px);
+    let [x, y] = mark.position;
+    const [dx, dy] = mark.shift;
+    // Leave room to pick editable points and nearby relation marks.
+    for (let i = 0; i < placed.length; i++) {
+      if (!placed.some((p) => Math.hypot(p[0] - x, p[1] - y) < 19 * px)) break;
       x += dx * 39 * px;
       y += dy * 39 * px;
     }
     placed.push([x, y]);
-    const label = `Edit Sketch mirror ${placed.length}`;
+    const label = `Edit ${layoutNames[op.kind]} ${++numbers[op.kind]}`;
+    const active = preview || hovered === op.id;
     return (
-      <g
-        key={op.id}
-        data-mirror-id={op.id}
-        transform={`translate(${x} ${y}) scale(${px})`}
-        role={onEdit ? "button" : undefined}
-        aria-label={label}
-        tabIndex={onEdit ? 0 : undefined}
-        pointerEvents={onEdit ? "all" : "none"}
-        cursor={onEdit ? "pointer" : undefined}
-        onPointerEnter={() => onEdit && onHover(op.id)}
-        onPointerLeave={() => onHover(null)}
-        onPointerDown={(event) => onEdit && pick(event, op, onEdit)}
-        onKeyDown={(event) => {
-          if (onEdit && (event.key === "Enter" || event.key === " ")) {
-            event.preventDefault();
-            event.stopPropagation();
-            onEdit(op);
-          }
-        }}
-      >
-        <title>{label}</title>
-        <g transform={`rotate(${(Math.atan2(dy, dx) * 180) / Math.PI - 90})`}>
-          <rect
-            x={-12}
-            y={-8}
-            width={24}
-            height={16}
-            rx={2}
-            fill={preview || hovered === op.id ? palette.markerSoft : palette.halo}
-            stroke={palette.mirror}
-          />
+      <Fragment key={op.id}>
+        {active && mark.guide && (
           <path
-            d="M0 -5v10 M-8 0l4 -3v6z M8 0l-4 -3v6z"
-            stroke={palette.mirror}
+            d={mark.guide}
             fill="none"
-            strokeLinejoin="round"
+            stroke={palette.construction}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
           />
+        )}
+        {active && op.kind === "circular" && points[op.center] && (
+          <line
+            x1={points[op.center]![0]}
+            y1={points[op.center]![1]}
+            x2={x}
+            y2={y}
+            stroke={palette.construction}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
+        <g
+          data-layout-id={op.id}
+          transform={`translate(${x} ${y}) scale(${px})`}
+          role={onEdit ? "button" : undefined}
+          aria-label={label}
+          tabIndex={onEdit ? 0 : undefined}
+          pointerEvents={onEdit ? "all" : "none"}
+          cursor={onEdit ? "pointer" : undefined}
+          onFocus={() => onEdit && onHover(op.id)}
+          onBlur={() => onHover(null)}
+          onPointerEnter={() => onEdit && onHover(op.id)}
+          onPointerLeave={() => onHover(null)}
+          onPointerDown={(event) => onEdit && pick(event, op, onEdit)}
+          onKeyDown={(event) => {
+            if (onEdit && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              event.stopPropagation();
+              onEdit(op);
+            }
+          }}
+        >
+          <title>{label}</title>
+          <g transform={`rotate(${mark.rotation})`}>
+            <rect
+              x={-12}
+              y={-8}
+              width={24}
+              height={16}
+              rx={2}
+              fill={active ? palette.markerSoft : palette.halo}
+              stroke={palette.layoutCopy}
+            />
+            <path
+              d={markGlyph[op.kind]}
+              stroke={palette.layoutCopy}
+              fill="none"
+              strokeLinejoin="round"
+            />
+          </g>
         </g>
-      </g>
+      </Fragment>
     );
   });
 }
