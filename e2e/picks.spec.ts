@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { applyFeaturePreview, readyFeatureApply, collectErrors, test, volume } from "./support/app";
 import {
   fitView,
+  plateFacePoint,
   pickRightFace,
   scanVisibleEdges,
   waitForCameraSettled,
@@ -64,7 +65,8 @@ test("a blend form forces the edges filter and restores all", async ({
   );
 
   // A face click is filtered out: it must not replace the edge input.
-  await page.mouse.click(700, 330);
+  const facePoint = await plateFacePoint(page);
+  await page.mouse.click(facePoint.x, facePoint.y);
   await expect(page.getByTestId("fillet-feature-edges")).toHaveText(
     "1 selected",
   );

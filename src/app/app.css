@@ -1,3 +1,5 @@
+@import "../assets/fonts/instrument.css";
+
 :root,
 html[data-theme="day"] {
   --bg: #fbfbf9;
@@ -23,25 +25,24 @@ html[data-theme="day"] {
   --font-sans:
     "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI",
     sans-serif;
-  --font-serif:
-    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
-    "Times New Roman", serif;
+  --font-heading: "DIN Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --font-mono:
     ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono",
     monospace;
 
   --type-display: 27px;
-  --type-name: 17px;
-  --type-row: 15px;
+  --type-name: 21px;
+  --type-row: 17px;
   --type-prose: 12px;
-  --type-control: 9.5px;
-  --type-value: 10px;
-  --type-label: 9px;
-  --type-micro: 8.5px;
+  --type-control: 11px;
+  --type-value: 11px;
+  --type-label: 11px;
+  --type-micro: 10px;
 
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;
+  --weight-heading: 700;
 
   --leading-display: 1.05;
   --leading-name: 1.15;
@@ -52,13 +53,13 @@ html[data-theme="day"] {
   --leading-value: 1.4;
   --leading-micro: 1.45;
 
-  --tracking-display: -0.02em;
-  --tracking-name: -0.01em;
-  --tracking-row: -0.01em;
+  --tracking-display: 0;
+  --tracking-name: 0;
+  --tracking-row: 0;
   --tracking-prose: 0;
-  --tracking-control: 0.05em;
+  --tracking-control: 0.06em;
   --tracking-value: 0.02em;
-  --tracking-label: 0.1em;
+  --tracking-label: 0.06em;
   --tracking-micro: 0.02em;
   /* typography tokens: end */
 
@@ -474,6 +475,7 @@ body {
 }
 
 .sketch-canvas {
+  font-family: var(--font-mono);
   display: block;
   width: 100%;
   height: 100%;
@@ -1451,9 +1453,9 @@ body {
 }
 
 .brand-name {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-prose);
 }
 
@@ -1577,9 +1579,9 @@ body {
 
 .selection-title {
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
 }
 
 .selection-item {
@@ -1715,7 +1717,7 @@ body {
   min-width: 116px;
   max-width: min(216px, 80vw);
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 34px 13px 21px 15px 19px;
+  grid-template-rows: 34px 14px calc(var(--type-name) * var(--leading-name)) 15px 19px;
   justify-items: start;
   align-items: center;
   gap: 1px;
@@ -1799,9 +1801,9 @@ body {
 
 .step-name {
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-name);
   line-height: var(--leading-name);
 }
@@ -1844,7 +1846,8 @@ body {
   border-radius: 999px;
   background: none;
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
 }
@@ -1878,7 +1881,8 @@ body {
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 2px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-micro);
 }
 .step-output-action:hover {
@@ -2089,7 +2093,8 @@ body {
   grid-row: span 2;
 }
 .timeline-lift b {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-row);
 }
 .timeline-lift span {
@@ -2143,7 +2148,8 @@ body {
 .insert-menu-head {
   padding-bottom: 6px;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2208,9 +2214,9 @@ body {
   border-bottom: 1px solid var(--ink-2);
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-name);
   line-height: var(--leading-name);
   outline: none;
@@ -2240,7 +2246,8 @@ body {
 
 .detail-key {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2483,7 +2490,8 @@ body {
 }
 
 .example-name {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-row);
   letter-spacing: var(--tracking-row);
 }
@@ -2501,7 +2509,8 @@ body {
   align-items: baseline;
   min-width: 0;
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-name);
   letter-spacing: var(--tracking-name);
   line-height: var(--leading-name);
@@ -2519,6 +2528,7 @@ body {
   font-family: var(--font-mono);
   font-size: var(--type-value);
   letter-spacing: var(--tracking-value);
+  font-weight: var(--weight-regular);
 }
 
 .doc-sep {
@@ -2532,7 +2542,8 @@ body {
   border: 0;
   background: transparent;
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -2808,7 +2819,8 @@ body {
   border-radius: 0;
   background: transparent;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   line-height: var(--leading-control);
@@ -2878,7 +2890,8 @@ body {
 .tool-kicker {
   flex: none;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2896,7 +2909,8 @@ body {
   border-radius: 0;
   background: none;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   line-height: var(--leading-control);
@@ -3018,9 +3032,9 @@ body {
 
 .selection-title {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--type-label);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -3041,7 +3055,8 @@ body {
 
 .selection-item > span:first-child {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3070,7 +3085,8 @@ body {
   border-radius: 0;
   background: transparent;
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -3281,7 +3297,8 @@ body {
   border-bottom: 1px solid var(--ink-2);
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-name);
   letter-spacing: var(--tracking-name);
   outline: none;
@@ -3359,8 +3376,9 @@ body {
 .file-list-head {
   padding-bottom: 4px;
   color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -3390,7 +3408,8 @@ body {
 
 .file-row-name {
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-row);
   letter-spacing: var(--tracking-row);
 }
@@ -3441,8 +3460,9 @@ body {
 
 .stage-popover-kicker {
   color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-micro);
   text-transform: uppercase;
@@ -3450,15 +3470,18 @@ body {
 
 .stage-popover-title {
   color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: var(--type-name);
-  letter-spacing: var(--tracking-name);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--type-display);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
 }
 
 .stage-popover-grip {
   color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -3495,7 +3518,8 @@ body {
 .feature-error {
   margin: 0;
   color: var(--danger);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -3604,8 +3628,9 @@ body {
   border: 0;
   background: var(--bg-2);
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
   text-transform: uppercase;
@@ -3667,7 +3692,8 @@ body {
 
 .selection-popover .selection-item > span:first-child {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3694,8 +3720,9 @@ body {
   border: 1px solid var(--rule-strong);
   background: none;
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
   text-transform: uppercase;
@@ -3775,8 +3802,9 @@ body {
   border: 0;
   background: var(--bg-2);
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
   text-transform: uppercase;
@@ -3809,6 +3837,7 @@ body {
 .point-inline-editor {
   transform: translate(-50%, -100%);
   gap: 4px;
+  line-height: var(--leading-control);
 }
 
 .point-field {
@@ -3850,8 +3879,9 @@ body {
   border: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--type-value);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
 }
 .group-bracket button, .group-stack { cursor: pointer; }
 .group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3899,8 +3929,9 @@ body {
   width: 112px;
   text-align: center;
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-value);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
 }
 .model-navigation button,
 .model-navigation select {

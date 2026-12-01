@@ -6,6 +6,7 @@ import {
 } from "./support/app";
 import {
   fitView,
+  plateFacePoint,
   waitForCameraSettled,
   modelScreenPoint,
   scanVisibleEdges,
@@ -43,7 +44,9 @@ test("the model filter row limits picks and Select Other cycles", async ({
   await expect(filters).not.toContainText("picked");
 
   // A face interior is not pickable under the edges filter.
-  const facePoint = { x: 700, y: 330 };
+  const facePoint = await plateFacePoint(page);
+  await page.mouse.move(facePoint.x, facePoint.y);
+  await expect(canvas).toHaveAttribute("data-hover-kind", "face");
   await page.getByTestId("model-filter-edges").click();
   await page.mouse.move(facePoint.x, facePoint.y);
   await expect(canvas).toHaveAttribute("data-hover-kind", "");
@@ -217,7 +220,8 @@ test("v, b and g select model tools by name", async ({ app: page }) => {
   // v returns to a real click tool: no marquee is drawn and the pick works.
   await page.keyboard.press("v");
   await expect(select).toHaveAttribute("aria-pressed", "true");
-  await page.mouse.click(700, 330);
+  const facePoint = await plateFacePoint(page);
+  await page.mouse.click(facePoint.x, facePoint.y);
   await expect(marquee).toHaveCount(0);
   await expect(page.getByTestId("body-pick")).toHaveAttribute(
     "data-kind",

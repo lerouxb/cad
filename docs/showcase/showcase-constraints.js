@@ -77,7 +77,7 @@
   function badge(x, y, label, cls) {
     var w = 7 + String(label).length * 5.2;
     return (
-      '<g class="con-badge ' + (cls || "") + '">' +
+      '<g font-size="9" class="con-badge ' + (cls || "") + '">' +
       '<rect class="con-badge-box" x="' + f(x - w / 2) + '" y="' + f(y - 6) +
       '" width="' + f(w) + '" height="12" rx="2"/>' +
       text(x, y + 3, label, "con-badge-text") +
@@ -1141,8 +1141,8 @@
       filledDot(x, y) +
       '<g transform="translate(158 56)">' +
       '<rect x="0" y="0" width="86" height="34" class="con-badge-box"/>' +
-      '<text x="6" y="13" class="con-badge-text" text-anchor="start">point on line</text>' +
-      '<text x="6" y="27" class="con-badge-text" text-anchor="start">horizontal</text>' +
+      '<text x="6" y="13" font-size="9" class="con-badge-text" text-anchor="start">point on line</text>' +
+      '<text x="6" y="27" font-size="9" class="con-badge-text" text-anchor="start">horizontal</text>' +
       "</g>"
     );
   }

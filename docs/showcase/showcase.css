@@ -294,7 +294,8 @@
 .tool-panel-kicker {
   margin-bottom: 3px;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -303,9 +304,9 @@
 .tool-panel-title {
   margin: 0;
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-name);
   line-height: var(--leading-name);
 }
@@ -333,7 +334,8 @@
 
 .tool-label {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -360,8 +362,9 @@
   border: 0;
   background: var(--bg-2);
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
 }
@@ -444,8 +447,9 @@
   border: 1px solid var(--rule-strong);
   background: none;
   color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
 }
@@ -499,7 +503,8 @@
   border: 1px solid var(--rule-strong);
   background: var(--bg);
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
@@ -665,7 +670,8 @@
 
 .c-opt-label {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -795,8 +801,9 @@
   border: 1px solid var(--rule-strong);
   background: none;
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
   cursor: pointer;
@@ -843,7 +850,8 @@
   border: 0;
   background: none;
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
   cursor: pointer;
@@ -982,7 +990,8 @@
   outline: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
 }
@@ -1045,7 +1054,8 @@
 
 .tool-options .tool-kicker {
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -1062,7 +1072,8 @@
   appearance: none;
   background: none;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   text-transform: lowercase;
@@ -1288,9 +1299,9 @@
 
 .study-head h1 {
   margin: 6px 0 10px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-display);
-  font-weight: 400;
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-display);
 }
 
@@ -1308,8 +1319,9 @@
   gap: 8px 16px;
   margin-top: 18px;
   color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
 }
 
@@ -1326,9 +1338,9 @@
   margin: 0;
   padding-top: 14px;
   border-top: 1px solid var(--rule-strong);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: 400;
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-row);
 }
 
@@ -1375,7 +1387,8 @@
 }
 
 .con-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-row);
   letter-spacing: var(--tracking-row);
 }
@@ -1400,8 +1413,9 @@
   border: 1px solid var(--rule-strong);
   background: var(--bg);
   color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
 }
 
@@ -1476,7 +1490,6 @@
 .con-badge-text {
   fill: var(--ink-2);
   font-family: var(--font-mono);
-  font-size: var(--type-label);
   letter-spacing: var(--tracking-prose);
 }
 
@@ -1770,7 +1783,8 @@
 
 .con-constraint-pop .con-pop-title {
   margin: 2px 0 5px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
   font-size: var(--type-row);
 }
 
@@ -1909,9 +1923,9 @@ circle.con-link-wash {
 
 .sel-card h3 {
   margin: 0 0 4px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-row);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-row);
 }
 
@@ -2709,9 +2723,9 @@ html[data-theme="night"] {
 
 .draft-closed-card h3 {
   margin: 2px 0 6px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--type-name);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-name);
 }
 
@@ -2902,7 +2916,7 @@ html[data-theme="night"] {
   border: 0;
   padding: 0;
   cursor: pointer;
-  font: var(--type-display) var(--font-serif);
+  font: var(--weight-heading) var(--type-display) var(--font-heading);
 }
 #combine-history button[aria-pressed=true] { text-decoration: underline var(--marker) 2px; }
 #combine-history small, #combine-chips {

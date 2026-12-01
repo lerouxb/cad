@@ -123,9 +123,14 @@ export async function pickTopFace(page: Page): Promise<void> {
     [EXAMPLE_PLATE.width / 4, 0, EXAMPLE_PLATE.thickness]);
 }
 
+const plateFrontCenter: [number, number, number] = [0, -EXAMPLE_PLATE.height / 2, EXAMPLE_PLATE.thickness / 2];
+
+export function plateFacePoint(page: Page) {
+  return modelScreenPoint(page, plateFrontCenter);
+}
+
 export async function pickSideFace(page: Page): Promise<void> {
-  await pickFace(page, normal => Math.abs(normal[1]) > 0.9,
-    [0, -EXAMPLE_PLATE.height / 2, EXAMPLE_PLATE.thickness / 2]);
+  await pickFace(page, normal => Math.abs(normal[1]) > 0.9, plateFrontCenter);
 }
 
 export async function pickRightFace(page: Page): Promise<void> {

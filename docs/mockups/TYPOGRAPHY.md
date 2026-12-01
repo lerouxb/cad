@@ -1,36 +1,34 @@
 # Typography
 
-The mockups are typography-led, so the type system is the design system. This is a
-small, enforced contract: three families, eight app roles, and a separate
-editorial layer for the design-document page.
+The app uses **Instrument Lettering** in day and night modes. Condensed names let the timeline carry longer feature names beside the drawings. Controls use a wider sans face and dimensions keep fixed-width digits.
 
-See the [specimen page](typography.html) for every role in the browser.
+See the [specimen page](typography.html) for the eight roles at actual size.
 
 ## Families
 
 | Token | Family | Use |
 | --- | --- | --- |
-| `--font-sans` | System sans | Prose, notes, long explanatory copy |
-| `--font-serif` | Iowan / Palatino / Georgia | Names, titles, body names, file names |
-| `--font-mono` | System mono | Labels, controls, measurements, data, metadata |
+| `--font-sans` | Helvetica Neue / system sans | Labels, controls and prose |
+| `--font-heading` | DIN Condensed / Arial Narrow / Roboto Condensed | Names, titles, body names, file names |
+| `--font-mono` | System mono | Measurements, data and compact metadata |
 
-No new family is added without a deliberate decision and a note here.
+The app uses an installed DIN Condensed or Arial Narrow face when available. It bundles the bold Latin subset of Roboto Condensed (SIL Open Font License) for other systems.
 
 ## App roles
 
 | Token | Family | Size | Weight | Leading | Tracking | Use |
 | --- | --- | --- | --- | --- | --- | --- |
-| `--type-display` | Serif | 27 | 400 | `--leading-display` | `--tracking-display` | Panel, body, export and error titles |
-| `--type-name` | Serif | 17 | 400 | `--leading-name` | `--tracking-name` | File name, timeline step, body name |
-| `--type-row` | Serif | 15 | 400 | `--leading-row` | `--tracking-row` | Support rows, file rows, material names |
+| `--type-display` | Condensed | 27 | 700 | `--leading-display` | `--tracking-display` | Panel, body, export and error titles |
+| `--type-name` | Condensed | 21 | 700 | `--leading-name` | `--tracking-name` | File name, timeline step, body name |
+| `--type-row` | Condensed | 17 | 700 | `--leading-row` | `--tracking-row` | Support rows, file rows, material names |
 | `--type-prose` | Sans | 12 | 400 | `--leading-prose` | `--tracking-prose` | Notes, descriptions, error copy |
-| `--type-control` | Mono | 9.5 | 400 | `--leading-control` | `--tracking-control` | Actions, tools, view controls |
-| `--type-value` | Mono | 10 | 400 | `--leading-value` | `--tracking-value` | Measurements and state values |
-| `--type-label` | Mono | 9 | 500 | `--leading-label` | `--tracking-label` | Uppercase labels and section heads |
-| `--type-micro` | Mono | 8.5 | 400 | `--leading-micro` | `--tracking-micro` | Step meta, timestamps, tiny notes |
+| `--type-control` | Sans | 11 | 500 | `--leading-control` | `--tracking-control` | Actions, tools, view controls |
+| `--type-value` | Mono | 11 | 400 | `--leading-value` | `--tracking-value` | Measurements and state values |
+| `--type-label` | Sans | 11 | 500 | `--leading-label` | `--tracking-label` | Uppercase labels and section heads |
+| `--type-micro` | Mono | 10 | 400 | `--leading-micro` | `--tracking-micro` | Step meta, timestamps, tiny notes |
 
-Weights are limited to `--weight-regular` (400), `--weight-medium` (500) and
-`--weight-strong` (600). There are no 550/650/700 one-offs.
+Weights are limited to `--weight-regular` (400), `--weight-medium` (500),
+`--weight-strong` (600) and `--weight-heading` (700).
 
 ## Editorial layer
 
@@ -54,7 +52,7 @@ These do not leak into the app. App screens use the eight roles above.
    `var(--tracking-*)`.
 3. **Uppercase is a label treatment**, not a heading treatment.
 4. **Numbers, measurements and state values are mono.**
-5. **Names and titles are serif.** Prose is sans.
+5. **Names and titles use bold condensed lettering.** Labels, controls and prose use the sans family.
 6. **Leading and tracking belong to the role**, not to individual components.
 7. **The highlighter is colour, not type.** Typography stays ink; the marker is
    a state treatment.
@@ -77,16 +75,3 @@ The check:
 
 Adding a family or role is therefore a deliberate change: update this document and
 the expected list in `check-typography.mjs` together.
-
-Current result:
-
-```
-Typography audit passed: 3170 CSS lines checked, no raw font/leading/tracking values outside the token block.
-```
-
-## Applying it to the app
-
-The React app should import the same values, either as CSS variables or as a
-typed token map. If the app later uses CSS-in-JS or utility classes, keep one
-source of truth and extend this audit to the app styles. The roles are the
-contract; the implementation can change.

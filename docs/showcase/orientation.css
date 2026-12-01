@@ -43,7 +43,7 @@
   border-color: var(--rule-strong);
 }
 .part-head h1 {
-  font: var(--type-display)/var(--leading-display) var(--font-serif);
+  font: var(--weight-heading) var(--type-display)/var(--leading-display) var(--font-heading);
   margin: 0;
 }
 .part-head h1 span {

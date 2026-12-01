@@ -3,7 +3,7 @@ import { readyFeatureApply, test } from "./support/app";
 import { activeStepMeta, collectErrors, setSlider, volume } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
 import { openInsert } from "./support/workflow";
-import { fitView } from "./support/model";
+import { fitView, plateFacePoint } from "./support/model";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 
 test("Enter only finishes an idle sketch, never a selection or a form", async ({
@@ -94,7 +94,8 @@ test("a background click dismisses a datum editor without selecting through it",
   // A face interior that a normal click would pick. The dismissal swallows it
   // (F6): the operation closes and no body selection appears behind it. Extrude
   // and revolve previews are the exception: the canvas is their orbit surface.
-  await page.mouse.click(700, 330);
+  const facePoint = await plateFacePoint(page);
+  await page.mouse.click(facePoint.x, facePoint.y);
   await expect(page.getByTestId("datum-popover")).toHaveCount(0);
   await expect(page.getByTestId("body-pick")).toHaveCount(0);
 });

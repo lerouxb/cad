@@ -23,8 +23,8 @@ const PROPERTIES = [
 const propertyPattern = new RegExp(`(${PROPERTIES.join("|")})\\s*:\\s*([^;]+);`);
 const tokenValuePattern =
   /^var\(--(?:font|type|weight|leading|tracking)-[a-z0-9-]+\)$/;
-const EXPECTED_FONTS = ["--font-sans", "--font-serif", "--font-mono"];
-const EXPECTED_WEIGHTS = ["--weight-regular", "--weight-medium", "--weight-strong"];
+const EXPECTED_FONTS = ["--font-sans", "--font-heading", "--font-mono"];
+const EXPECTED_WEIGHTS = ["--weight-regular", "--weight-medium", "--weight-strong", "--weight-heading"];
 const EXPECTED_TYPES = [
   "--type-display",
   "--type-name",

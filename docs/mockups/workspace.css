@@ -9,7 +9,7 @@
   background: var(--p);
   color: var(--ink);
   border: 1px solid var(--rule);
-  font: var(--type-prose)/var(--leading-control) var(--font-mono);
+  font: var(--weight-medium) var(--type-control)/var(--leading-control) var(--font-sans);
 }
 .paper-history * {
   box-sizing: border-box;
@@ -27,7 +27,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .paper-history header strong {
-  font: var(--type-display) var(--font-serif);
+  font: var(--weight-heading) var(--type-display) var(--font-heading);
 }
 .paper-history header strong span {
   color: var(--quiet);
@@ -77,7 +77,7 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8px;
-  font: var(--type-name) var(--font-serif);
+  font: var(--weight-heading) var(--type-name) var(--font-heading);
 }
 .paper-history aside label {
   display: grid;
@@ -153,12 +153,17 @@
   padding-right: 16px;
 }
 .paper-history .pick b {
-  font: var(--type-name) var(--font-serif);
+  font: var(--weight-heading) var(--type-name) var(--font-heading);
 }
 .paper-history .pick small,
 .paper-history .meta,
 .paper-history .chips {
   font-size: var(--type-value);
+}
+.paper-history .meta,
+.paper-history .health {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-regular);
 }
 .paper-history .meta {
   color: var(--quiet);
@@ -273,7 +278,7 @@
 }
 .paper-history {
   border-color: var(--rule);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 .paper-history .scroll {
   padding-inline: 8px;
@@ -302,7 +307,7 @@
   border-top: 1px solid var(--rule);
 }
 .paper-history .band {
-  font: italic var(--type-prose) var(--font-serif);
+  font: italic var(--weight-heading) var(--type-prose) var(--font-heading);
 }
 .paper-history .band:after {
   opacity: 0.7;
@@ -426,9 +431,9 @@
 #workspace-study .pick {
   position: absolute;
   inset: 0 0 auto;
-  height: 87px;
+  height: 91px;
   display: grid;
-  grid-template-rows: 34px 12px 20px 15px;
+  grid-template-rows: 34px 13px 24px 15px;
   gap: 1px;
   padding: 2px 4px;
   align-items: center;
@@ -448,7 +453,7 @@
 }
 #workspace-study .chips {
   position: absolute;
-  top: 88px;
+  top: 92px;
   left: 3px;
   right: 1px;
   height: 24px;
@@ -744,7 +749,7 @@
   border: 1px solid var(--quiet);
   box-shadow: 2px 3px 0 color-mix(in srgb, var(--quiet) 21%, transparent);
   transform: rotate(-2deg);
-  font: var(--type-row) var(--font-serif);
+  font: var(--weight-heading) var(--type-row) var(--font-heading);
 }
 #workspace-study .lift .study-drawing {
   width: 39px;
@@ -775,7 +780,7 @@
   border-right: 1px solid var(--quiet);
 }
 #workspace-study .group-name {
-  font: italic var(--type-row) var(--font-serif);
+  font: italic var(--weight-heading) var(--type-row) var(--font-heading);
   max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -788,7 +793,7 @@
 #workspace-study .stack {
   height: 114px;
   min-width: 95px;
-  font: italic var(--type-row) var(--font-serif);
+  font: italic var(--weight-heading) var(--type-row) var(--font-heading);
 }
 #workspace-study .exit {
   position: absolute;
@@ -833,7 +838,7 @@
   inset: 0 0 auto;
   width: auto;
   height: auto;
-  font: var(--type-row) var(--font-serif);
+  font: var(--weight-heading) var(--type-row) var(--font-heading);
   color: var(--quiet);
 }
 #workspace-study .moving .gap.legal.aim:before {
@@ -1129,7 +1134,7 @@ body.is-embed #workspace-study .paper-history {
   height: 22px;
   border: 1px solid var(--ink);
   background: var(--p);
-  font: var(--type-name) var(--font-serif);
+  font: var(--weight-heading) var(--type-name) var(--font-heading);
 }
 #workspace-study .failed .meta {
   text-decoration: underline dotted;

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { readyFeatureApply, collectErrors, test } from "./support/app";
 import { clickSketch, dragSketch, enterSketch } from "./support/sketch";
-import { fitView, pickTopFace } from "./support/model";
+import { pickTopFace } from "./support/model";
 
 test("a filled region selects the profile; extrude is the feature chip", async ({
   emptySketch: page,
@@ -267,8 +267,7 @@ test("a face offers new sketch and shell, never extrude", async ({
   app: page,
 }) => {
   const errors = collectErrors(page);
-  await fitView(page);
-  await page.mouse.click(700, 330);
+  await pickTopFace(page);
 
   const face = page.getByTestId("face-selection-popover");
   await expect(face).toBeVisible();

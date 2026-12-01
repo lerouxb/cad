@@ -22,8 +22,8 @@ The mockup HTML/CSS is illustrative. The **index and notes prose** are the desig
 The app should feel like an annotated drawing on paper, not a dashboard.
 
 1. **Typography carries the interface.** Feature names, dimensions and states are set as
-   type. Thin rules instead of cards; boxes only when a decision needs a boundary. Sans
-   for prose, serif for names/titles, mono for labels/values/controls.
+   type. Thin rules instead of cards; boxes only when a decision needs a boundary. Instrument Lettering uses bold condensed names and titles,
+   sans controls and labels, and monospaced measurements.
 2. **One highlighter, used for state.** Yellow, pink, blue or green; one at a time. It
    means current, selected or changed. It is never decoration.
 3. **Day and night are the same system, inverted.** Every surface must work in both.
@@ -277,7 +277,7 @@ the shell (header, stage foot, timeline) first, then the sketch view controls.
 ### Shell and typography
 
 - [x] Typography tokens from `docs/mockups/TYPOGRAPHY.md` in `src/app/app.css`; the
-      shell uses serif names, mono labels/values and sans prose
+      shell uses Instrument Lettering for names, sans controls and monospaced values
 - [x] Header: filename + appearance, not a brand toolbar or creation buttons; solver/
       kernel health moved to the stage status line and the extrude parameters to the
       feature popover
