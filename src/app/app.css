@@ -1990,7 +1990,7 @@ body {
   display: grid;
   align-items: center;
 }
-.pencil-join svg {
+.pencil-arrow {
   width: 100%;
   fill: none;
   stroke: currentColor;
@@ -2004,41 +2004,26 @@ body {
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
 }
 .endpoint .pencil-join {
   width: 100%;
   right: 0;
 }
-.endpoint .insert-mark::before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
+.insert-mark path { display: none; }
 .insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark {
   background: var(--marker);
   color: var(--marker-ink);
 }
-.insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark::before {
-  content: "+";
-  background: none;
-  width: auto;
-  height: auto;
-}
+.insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark circle { display: none; }
+.insert-gap:is(:hover, :focus-visible, .is-open) .insert-mark path { display: block; }
 @media (pointer: coarse) {
   .insert-gap {
     flex-basis: 44px;
     height: 44px;
   }
-  .insert-gap .insert-mark::before {
-    content: "+";
-    background: var(--bg);
-    width: auto;
-    height: auto;
-  }
+  .insert-mark { background: var(--bg); }
+  .insert-mark circle { display: none; }
+  .insert-mark path { display: block; }
 }
 .timeline-track[data-dragging] .insert-gap {
   height: auto;
@@ -3856,8 +3841,7 @@ body {
   width: 46px;
 }
 
-/* Reserve the bracket band even on a history with no groups. */
-.timeline-track { padding-top: 30px; }
+.timeline-track:has(> .timeline-group) { padding-top: 30px; }
 .timeline-group {
   min-height: 110px;
   display: flex;

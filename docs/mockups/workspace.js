@@ -424,7 +424,7 @@
       i +
       '" aria-label="Insert ' +
       position +
-      '"><i class="ink-hit" aria-hidden="true"></i><i class="join-mark" aria-hidden="true"><i class="shaft"></i><i class="wing upper"></i><i class="wing lower"></i><i class="cross"></i></i><span aria-hidden="true">+</span></button>'
+      '"><i class="ink-hit" aria-hidden="true"></i><i class="join-mark" aria-hidden="true"><i class="shaft"></i><i class="wing upper"></i><i class="wing lower"></i><i class="cross"></i></i><span aria-hidden="true"><svg viewBox="-10 -10 20 20"><path d="M-4 0h8 M0 -4v8" stroke="currentColor" stroke-width="1.5"/></svg></span></button>'
     );
   }
   function illustration(s) {

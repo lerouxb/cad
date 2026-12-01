@@ -4121,11 +4121,14 @@ export function App() {
       >
         <span className="pencil-join" aria-hidden="true">
           {!edge && (
-            <svg viewBox="0 0 84 12">
+            <svg className="pencil-arrow" viewBox="0 0 84 12">
               <path d="M1 7 81 5m-7-4 7 4-7 5" />
             </svg>
           )}
-          <span className="insert-mark" />
+          <svg className="insert-mark" viewBox="-9.5 -9.5 19 19">
+            {edge && <circle r="2" fill="currentColor" />}
+            <path d="M-3.5 0h7 M0 -3.5v7" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
         </span>
       </button>
     );

@@ -118,6 +118,9 @@
 }
 .paper-history .group {
   display: grid;
+  grid-template-rows: 0 auto;
+}
+.paper-history .track:has(.group-head) > .group {
   grid-template-rows: 28px auto;
 }
 .paper-history .band {
@@ -525,6 +528,11 @@
   color: var(--ink);
   border-radius: 50%;
   opacity: 0;
+}
+#workspace-study .gap span svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 #workspace-study .gap:is(:hover, :focus-visible, .open) span {
   opacity: 1;

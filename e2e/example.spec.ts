@@ -925,6 +925,8 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   const sketch = page.getByTestId("timeline-sketch");
   const extrude = page.getByTestId("timeline-extrude");
   const group = page.locator(".timeline-group");
+  const trackHeight = () => page.locator(".timeline-track").evaluate(el => el.getBoundingClientRect().height);
+  const ungroupedHeight = await trackHeight();
   const sketchHeight = await sketch.evaluate(el => el.getBoundingClientRect().height);
   const dragTo = async (target: ReturnType<typeof page.locator>, liftOut = false) => {
     await sketch.scrollIntoViewIfNeeded();
@@ -943,11 +945,14 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   };
   await dragTo(extrude);
   await expect(group.locator(".timeline-item")).toHaveCount(2);
+  const groupedHeight = await trackHeight();
+  expect(groupedHeight).toBeGreaterThan(ungroupedHeight);
   expect(await sketch.evaluate(el => el.getBoundingClientRect().height)).toBe(sketchHeight);
   await sketch.click();
   await group.getByRole("button", { name: "Collapse group" }).click();
   await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
   await expect(group).toContainText("2 steps");
+  expect(await trackHeight()).toBe(groupedHeight);
   await group.getByRole("button", { name: "Edit group Group", exact: true }).click();
   await page.getByRole("textbox", { name: "Group name" }).fill("Plate blank");
   await page.getByRole("button", { name: "Rename", exact: true }).click();
@@ -961,8 +966,10 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   await group.getByRole("button", { name: "Edit group Plate blank" }).click();
   await page.getByRole("button", { name: "Disband group" }).click();
   await expect(group).toHaveCount(0);
+  expect(await trackHeight()).toBe(ungroupedHeight);
   await page.getByTestId("undo").click();
   await expect(group.locator(".timeline-item")).toHaveCount(2);
+  expect(await trackHeight()).toBe(groupedHeight);
 });
 
 testWithExample("mitre-bishop")("sizes the bishop timeline to its labels and keeps the eye reachable", async ({ app: page }) => {

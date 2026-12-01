@@ -114,8 +114,7 @@ exists at that step*. So:
 A pencil arrow connects adjacent drawings. Hovering or keyboard-focusing the
 join crosses its shaft to form the insert `+` while the arrowhead stays visible.
 Reserve the space in every gap, including between group members. On touch,
-expose the insert cue without hover. At either end a small mark anchors the
-same action. Keep the menu pointer aligned with the centre of the visible mark.
+expose the insert cue without hover. At either end a dot becomes a plus centred on the same point. Keep the menu pointer aligned with the centre of the visible mark.
 
 - **Clicking a gap selects the step before it**, then opens the insert menu — so a
   click on a far-away gap re-anchors first.
@@ -157,10 +156,10 @@ and leads to rename and creator-owned appearance.
 These are what stop the timeline looking broken as groups and insert points come
 and go:
 
-- **Every step is the same height, grouped or not.** The group-head band sits
-  *above* the step band; an ungrouped step starts below the band via a **margin**,
-  not padding, so its box does not grow to include the band. Same for the gap
-  columns.
+- **Every step is the same height, grouped or not.** The first group adds a
+  shared bracket row above all steps and insert gaps. That row stays while a
+  group is collapsed. Disbanding or dissolving the last group returns the space
+  to the stage.
 - **Indices align** across grouped and ungrouped steps, and the step **bottoms
   align**.
 - Horizontal rules separate the stage readout, history and timeline footer.
