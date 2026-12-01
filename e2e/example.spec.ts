@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { applyFeaturePreview, readyFeatureApply, testWithExample, loadExample, toggleStepSuppression, test } from "./support/app";
+import { openCadFile, applyFeaturePreview, readyFeatureApply, testWithExample, loadExample, toggleStepSuppression, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -1035,7 +1035,7 @@ test("body chip visibility follows the body across its history and survives open
   await creator.click();
   await expect(reference).toHaveAccessibleName("Hide body");
   await expect(canvas).toHaveAttribute("data-body-visible", "true");
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Hidden.cad", mimeType: "application/json", buffer: Buffer.from(json),
   });
   await expect(canvas).toHaveAttribute("data-body-visible", "false");

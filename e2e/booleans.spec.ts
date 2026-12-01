@@ -2,7 +2,7 @@ import { createDocument, createExtrudeFeature, createRevolveFeature, createSketc
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
 import { regionsFromSketch } from "../src/core/sketch/loops";
 import { expect } from "@playwright/test";
-import { readyFeatureApply, applyFeaturePreview, testWithExample, collectErrors, loadExample, toggleStepSuppression, test, volume } from "./support/app";
+import { openCadFile, readyFeatureApply, applyFeaturePreview, testWithExample, collectErrors, loadExample, toggleStepSuppression, test, volume } from "./support/app";
 import { clickSketch, dragSketch } from "./support/sketch";
 
 test("extrude and revolve show each operation label inside its button", async ({ app: page }) => {
@@ -151,7 +151,7 @@ for (const kind of ["extrude", "revolve"] as const) {
     const regions = regionsFromSketch(sketch.sketch).map(region => region.id);
     const feature = kind === "extrude" ? createExtrudeFeature(sketch.id) : createRevolveFeature(sketch.id);
     doc.features.push(sketch, { ...feature, operation: "join", targetBodyId: "base", regions });
-    await app.getByTestId("file-open-input").setInputFiles({
+    await openCadFile(app, {
       name: "Join.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
     });
     const step = app.locator(`[data-feature-id="${feature.id}"]`);

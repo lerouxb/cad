@@ -3,7 +3,7 @@ import { gaugePins } from "../src/core/doc/workshopExamples";
 import { profileBodyId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import type { Doc } from "../src/core/doc/types";
-import { testWithExample, expect, volume } from "./support/app";
+import { openCadFile, testWithExample, expect, volume } from "./support/app";
 
 testWithExample("gauge-pins")("a profile edit preserves the other output's identity, name, visibility and downstream Move", async ({ app }) => {
   const chips = app.locator('[data-feature-type="extrude"] .step-bodies .body-chip');
@@ -35,7 +35,7 @@ testWithExample("gauge-pins")("a profile edit preserves the other output's ident
   const doc = JSON.parse(readFileSync(file, "utf8")) as Doc;
   const last = doc.features.at(-1)!;
   expect(last).toMatchObject({ type: "move", targetBodyId: id });
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Saved pins.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   // Reverse the area ordering using the driving diameter in the sketch editor.
@@ -62,7 +62,7 @@ testWithExample(null)("repair a missing pin from its Move chip or restore the or
   const small = profileBodyId(pins.id, pins.primaryRegion!, [secondary]);
   pins.outputProperties = { [small]: { bodyName: "Pilot pin" } };
   doc.features.push({ id: "lift", type: "move", name: "Lift pilot", targetBodyId: small, delta: [0, 0, 5] });
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Pins.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   const move = app.getByTestId("feature-lift");

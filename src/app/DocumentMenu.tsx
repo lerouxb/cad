@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from "react";
+import { copyDocument } from "../core/doc/create";
+import { deserializeDoc, loadLocalFile, type LocalFileEntry } from "../core/doc/persistence";
+import type { Doc } from "../core/doc/types";
+import { objectNameInput } from "../ui/objectNameInput";
+
+export interface DocumentMenuActions {
+  entries: readonly LocalFileEntry[];
+  error: string | null;
+  canExport: boolean;
+  download(): void;
+  openDocument(doc: Doc): void;
+  openExport(): void;
+  openLocal(entry: LocalFileEntry): void;
+  deleteLocal(entry: LocalFileEntry): void;
+  rename(name: string): void;
+  copy(): void;
+  create(): void;
+}
+
+interface ImportConflict {
+  incoming: Doc;
+  filename: string;
+  localName: string;
+}
+
+export function DocumentMenu({ doc, actions }: {
+  doc: Pick<Doc, "name" | "id">;
+  actions: DocumentMenuActions;
+}) {
+  const [library, setLibrary] = useState(false);
+  const [rename, setRename] = useState<string | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ImportConflict | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const readSequence = useRef(0);
+  useEffect(() => () => { readSequence.current++; }, []);
+
+  async function importFile(file: File) {
+    const sequence = ++readSequence.current;
+    setReadError(null);
+    try {
+      const incoming = deserializeDoc(await file.text());
+      if (sequence !== readSequence.current) return;
+      if (!incoming) {
+        setReadError("That file is not a valid .cad document.");
+        return;
+      }
+      const local = incoming.id === doc.id ? doc : loadLocalFile(incoming.id);
+      if (local) setConflict({ incoming, filename: file.name, localName: local.name });
+      else actions.openDocument(incoming);
+    } catch (error) {
+      if (sequence === readSequence.current) {
+        setReadError(error instanceof Error ? error.message : "Could not open the file.");
+      }
+    }
+  }
+
+  const entries = library ? actions.entries : actions.entries.filter(entry => entry.id !== doc.id).slice(0, 2);
+  const error = readError ?? actions.error;
+  const fileList = (
+    <div className="file-list" data-testid={library ? "local-file-list" : "recent-file-list"}>
+      {entries.map(entry => (
+        <div className="file-entry" key={entry.id}>
+          <button type="button" className="file-row" data-testid={`local-file-${entry.id}`}
+            onClick={() => actions.openLocal(entry)} aria-current={entry.id === doc.id ? "true" : undefined}>
+            <span className="file-row-name">{entry.name}.cad</span>
+            <span className="file-row-meta">
+              {entry.id === doc.id && "Current · "}{entry.featureCount} {entry.featureCount === 1 ? "step" : "steps"} · {formatFileWhen(entry.updatedAt)}
+            </span>
+          </button>
+          {library && entry.id !== doc.id && (removeId === entry.id ? (
+            <div className="document-actions">
+              <button type="button" onClick={() => setRemoveId(null)}>Cancel</button>
+              <button type="button" aria-label={`Confirm delete ${entry.name}`} onClick={() => {
+                actions.deleteLocal(entry);
+                setRemoveId(null);
+              }}>Delete</button>
+            </div>
+          ) : (
+            <button type="button" data-testid={`delete-file-${entry.id}`} aria-label={`Remove ${entry.name}`}
+              onClick={() => setRemoveId(entry.id)}>Remove…</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="file-menu document-menu" data-testid="file-menu-popover" onKeyDown={event => {
+      if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      if (conflict) setConflict(null);
+      else if (rename !== null) setRename(null);
+      else if (removeId !== null) setRemoveId(null);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    }}>
+      {conflict ? (
+        <section>
+          <h2 className="file-list-head">Already saved in this browser</h2>
+          <p>Opening {conflict.filename}. A local version is saved as <strong>{conflict.localName}.cad</strong>.</p>
+          <button type="button" autoFocus onClick={() => actions.openDocument(copyDocument(conflict.incoming))}>Open as a separate copy</button>
+          <button type="button" onClick={() => actions.openDocument(conflict.incoming)}>Replace local version</button>
+          <button type="button" onClick={() => setConflict(null)}>Cancel</button>
+        </section>
+      ) : (
+        <>
+          {library ? (
+            <>
+              <button type="button" onClick={() => { setRemoveId(null); setLibrary(false); }}>‹ Document menu</button>
+              <section>
+                <h2 className="file-list-head">Saved in this browser</h2>
+                {fileList}
+              </section>
+            </>
+          ) : (
+            <>
+              <section>
+                <h2 className="file-list-head">Current document</h2>
+                {rename === null ? (
+                  <button type="button" data-testid="rename-doc" onClick={() => setRename(doc.name)}>Rename…</button>
+                ) : (
+                  <form className="document-rename" onSubmit={event => {
+                    event.preventDefault();
+                    if (!rename.trim()) return;
+                    actions.rename(rename.trim());
+                    setRename(null);
+                  }}>
+                    <input {...objectNameInput} className="file-rename" aria-label="Document name" autoFocus
+                      value={rename} data-testid="doc-rename-input" onChange={event => setRename(event.target.value)} />
+                    <button type="submit" disabled={!rename.trim()}>Apply</button>
+                    <button type="button" onClick={() => setRename(null)}>Cancel</button>
+                  </form>
+                )}
+                <button type="button" data-testid="copy-doc" onClick={actions.copy}>Make a copy</button>
+              </section>
+              <section>
+                <h2 className="file-list-head">On disk</h2>
+                <button type="button" data-testid="download-doc" onClick={actions.download}>Download editable .cad</button>
+                <button type="button" data-testid="open-export" disabled={!actions.canExport} onClick={actions.openExport}
+                  title={actions.canExport ? "Inspect and export the current body" : "There is no body at this step to export"}>Export solid…</button>
+              </section>
+              <section>
+                <h2 className="file-list-head">In this browser</h2>
+                {fileList}
+                <button type="button" onClick={() => { setLibrary(true); setRename(null); }}>All local files…</button>
+              </section>
+            </>
+          )}
+          <div className="document-actions document-footer">
+            <button type="button" data-testid="new-file" onClick={actions.create}>New document</button>
+            <button type="button" data-testid="open-doc" onClick={() => input.current?.click()}>Open .cad from disk…</button>
+          </div>
+        </>
+      )}
+      {error && <span className="file-error" role="alert">{error}</span>}
+      <input ref={input} type="file" accept=".cad,.json,application/json" hidden data-testid="file-open-input"
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void importFile(file);
+        }} />
+    </div>
+  );
+}
+
+function formatFileWhen(updatedAt: number): string {
+  const elapsed = Math.max(0, Date.now() - updatedAt);
+  if (elapsed < 60_000) return "just now";
+  if (elapsed < 3_600_000) {
+    return `${Math.max(1, Math.floor(elapsed / 60_000))} min ago`;
+  }
+  if (elapsed < 86_400_000) {
+    return `${Math.floor(elapsed / 3_600_000)} h ago`;
+  }
+  return new Date(updatedAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}

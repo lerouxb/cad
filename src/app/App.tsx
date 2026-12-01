@@ -59,7 +59,6 @@ import {
 } from "../core/sketch/projection";
 import {
   deleteLocalFile,
-  deserializeDoc,
   loadDoc,
   loadFileIndex,
   loadLocalFile,
@@ -882,7 +881,6 @@ export function App() {
   const [fileIndex, setFileIndex] = useState<LocalFileEntry[]>(() =>
     loadFileIndex(),
   );
-  const [fileDeleteId, setFileDeleteId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(
     null,
   );
@@ -6719,7 +6717,7 @@ export function App() {
       setFileIndex(loadFileIndex());
       setExampleMenuOpen(false);
     }
-    setFileDeleteId(null);
+    setFileError(null);
     setFileMenuOpen((open) => !open);
   };
 
@@ -6746,17 +6744,12 @@ export function App() {
       setFileError(`Could not open "${entry.name}".`);
       return;
     }
-    setFileDeleteId(null);
     openDocument(next);
   };
 
-  const requestDeleteLocalFile = (entry: LocalFileEntry): void => {
-    if (fileDeleteId !== entry.id) {
-      setFileDeleteId(entry.id);
-      return;
-    }
+  const removeLocalFile = (entry: LocalFileEntry): void => {
+    if (entry.id === getState().doc.id) return;
     deleteLocalFile(entry.id);
-    setFileDeleteId(null);
     setFileIndex(loadFileIndex());
     setFileError(null);
   };
@@ -6799,21 +6792,6 @@ export function App() {
       );
     } finally {
       setExporting(null);
-    }
-  };
-
-  const openDocumentFile = async (file: File): Promise<void> => {
-    try {
-      const next = deserializeDoc(await file.text());
-      if (!next) {
-        setFileError("That file is not a valid .cad document.");
-        return;
-      }
-      openDocument(next);
-    } catch (error) {
-      setFileError(
-        error instanceof Error ? error.message : "Could not open the file.",
-      );
     }
   };
 
@@ -7680,9 +7658,9 @@ export function App() {
         doc={doc}
         fileMenu={{
           open: fileMenuOpen, toggle: toggleFileMenu, entries: fileIndex,
-          deleteId: fileDeleteId, error: fileError, canExport: Boolean(activeCacheKey),
-          openExport, openFile: openDocumentFile, openLocal: openLocalDocument,
-          deleteLocal: requestDeleteLocalFile, rename: commitDocumentRename,
+          error: fileError, canExport: Boolean(activeCacheKey),
+          openExport, openDocument, openLocal: openLocalDocument,
+          deleteLocal: removeLocalFile, rename: commitDocumentRename,
           download: downloadDocument, copy: makeDocumentCopy, create: newDocument,
         }}
         examples={{ open: exampleMenuOpen, toggle: toggleExampleMenu, load: loadExample }}

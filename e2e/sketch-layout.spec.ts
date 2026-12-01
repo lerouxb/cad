@@ -1,4 +1,4 @@
-import { testWithExample, expect, meshBounds, volume } from "./support/app";
+import { openCadFile, testWithExample, expect, meshBounds, volume } from "./support/app";
 import { clickSketch, dragSketch } from "./support/sketch";
 import { createDocument, createExtrudeFeature, createSketchFeature } from "../src/core/doc/create";
 import { addCircle, addRectangle, emptySketch } from "../src/core/sketch/create";
@@ -17,8 +17,7 @@ testWithExample(null)(
       { id: "centreline", type: "line", a: "start", b: "end", construction: true },
     ];
     const doc = createDocument(section, { height: 5 });
-    const input = app.getByTestId("file-open-input");
-    await input.setInputFiles({
+    await openCadFile(app, {
       name: "Half section.cad",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(doc)),
@@ -57,7 +56,7 @@ testWithExample(null)(
     await expect(form.getByLabel("Mirror axis")).toHaveValue("centreline");
     await form.getByRole("button", { name: "Cancel" }).click();
     const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
-    await input.setInputFiles({
+    await openCadFile(app, {
       name: "Mirrored.cad",
       mimeType: "application/json",
       buffer: Buffer.from(saved),
@@ -87,7 +86,7 @@ testWithExample(null)("pitch marks and generated edges edit their own pattern on
     { id: "row", kind: "rectangular", source, direction: "x", spacing: 8, count: 3, rows: 1, rowSpacing: 8 },
     { id: "ring", kind: "circular", source, center: "origin", count: 4, angle: 360, rotate: true },
   ];
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Shared pilot.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(createDocument(sketch))),
   });
   await app.getByTestId("timeline-sketch").locator(".step-drawing").click();
@@ -155,8 +154,7 @@ testWithExample(null)("a closed-loop offset previews and drives an editable roun
   const outline = createSketchFeature(addRectangle(emptySketch(), [-6,-4], [6,4]), {id: "outline", name: "Groove outline"});
   doc.features.push(outline, { ...createExtrudeFeature(outline.id, {id: "groove", height: 3}),
     operation: "cut", targetBodyId: "plate" });
-  const input = app.getByTestId("file-open-input");
-  await input.setInputFiles({name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc))});
+  await openCadFile(app, {name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc))});
   const baseVolume = 40 * 40 * 8;
   await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - 12 * 8 * 3, 1);
   const step = app.getByTestId("feature-outline").locator(".step-drawing");
@@ -177,7 +175,7 @@ testWithExample(null)("a closed-loop offset previews and drives an editable roun
   await app.getByTestId("finish-sketch").click();
   await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - (16 * 12 - 12 * 8) * 3, 1);
   const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
-  await input.setInputFiles({name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(saved)});
+  await openCadFile(app, {name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(saved)});
   await step.click();
   await app.getByRole("button", {name: "Edit Sketch offset 1"}).press("Enter");
   await form.getByLabel("Corners").selectOption("round");

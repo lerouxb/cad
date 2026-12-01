@@ -311,7 +311,7 @@ the shell (header, stage foot, timeline) first, then the sketch view controls.
 - [x] Error styling everywhere: `--danger` is ink in both themes, with dotted rules for
       error text; no red error remains in the app. Removed material is the separate cut-red
       material signal from `BOOLEANS.md`, never an error style.
-- [x] Header filename as the real file menu (M3 local files), not just a label
+- [x] Header filename opens the Document menu with recent browser files, editable downloads, solid export and explicit copy or replacement on import ([ADR 0012](decisions/0012-document-menu.md))
 
 ### Sketch view controls
 

@@ -272,7 +272,7 @@ Notes:
 | M10 | New-sketch support picker `[popover]` | create the sketch if the support is valid | leave Pick first, then cancel the form | while picking, click a face or datum to set it. Empty canvas preserves the current choice. Outside the canvas: cancel D8 | `nav` · cancel | — |
 | M11 | Export page | — | close | close | close, then `nav` | — |
 | M12 | Insert menu | activate the focused item (native) | close the menu only | close | close, then `nav` | — |
-| M13 | File menu | activate the focused item (native) | close the menu | close | close | — |
+| M13 | Document menu | activate the focused item or apply a rename | cancel a rename, deletion confirmation or import choice first, otherwise close the menu | close | close | — |
 | M14 | Rename input (document / feature) | commit | cancel | commit on blur (text field) | blur commits, then `nav` | text edit |
 | M15 | Measure mode `[popover]` (0–2 targets) | — | close, drop the targets | canvas: `input` (add/remove a target); elsewhere close | close, then `nav` | — |
 | M16 | Offset face draft/editor `[popover]` | apply when all face rows resolve and the preview is valid | exit row reselect first, then cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |

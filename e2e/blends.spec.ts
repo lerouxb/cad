@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { toggleStepSuppression, test } from "./support/app";
+import { openCadFile, toggleStepSuppression, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -282,7 +282,7 @@ for (const kind of ["fillet", "chamfer"] as const) {
     edge.faces[0] = { ...face, source: kind === "chamfer" ? pin.id : face.source,
       role: "vanished", hint: { entityType: "face", normal: [0.6, 0, 0.8] } };
     feature.edges[1] = edge;
-    await page.getByTestId("file-open-input").setInputFiles({
+    await openCadFile(page, {
       name: "Repair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
     });
     const step = page.locator(`[data-feature-id="${feature.id}"]`);

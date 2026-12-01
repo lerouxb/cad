@@ -7,6 +7,20 @@ import {
 import type { ExampleId } from "../../src/core/doc/examples";
 import { examplePlateVolume } from "../../src/core/doc/exampleMetrics";
 
+/** Restore the supplied file, explicitly replacing its earlier local version on a round trip. */
+export async function openCadFile(page: Page, file: Parameters<Locator["setInputFiles"]>[0]): Promise<void> {
+  const trigger = page.getByTestId("file-menu");
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  await page.getByTestId("file-open-input").setInputFiles(file);
+  const replace = page.getByRole("button", { name: "Replace local version", exact: true });
+  const closed = trigger.and(page.locator('[aria-expanded="false"]'));
+  const error = page.getByTestId("file-menu-popover").getByRole("alert");
+  await closed.or(replace).or(error).first().waitFor();
+  if (await error.isVisible()) throw new Error(await error.innerText());
+  if (await replace.isVisible()) await replace.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+}
+
 /**
  * Reuse one app page per worker. A fresh page per test re-downloads and
  * re-instantiates the solver and OCCT WASM, which dominates the suite.

@@ -481,9 +481,11 @@ symmetric). The sketch is no longer React component state.
   replaced with a fake overlay. Steps are
   drag-reordered; an invalid order (extrude before its sketch) is refused with a notice.
   The stage builds only the prefix through the active step; downstream steps are paused
-  until selected. The file menu handles `.cad` download/open/rename/new; the local file list supports open,
-  copy and a two-step delete, and the built-in example keeps a stable id so reloading
-  updates one entry.
+  until selected.
+- **Document storage.** The filename opens the Document menu. The browser library and
+  disk transfers have separate sections. A disk import checks the document ID against
+  the active and locally stored documents before writing. A match requires an explicit
+  copy or replacement decision. See [ADR 0012](decisions/0012-document-menu.md).
 - **The tool options row follows the tool, not the mode.** A second row under the tool
   line holds the current tool's options and collapses when there are none. Sketch select
   filters are `all/points/curves/dimensions`; they gate the point/curve/dimension hit

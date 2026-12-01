@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./support/app";
+import { openCadFile, test } from "./support/app";
 import {
   collectErrors,
   volume,
@@ -236,7 +236,7 @@ test("edges that share a face pair are hovered and picked separately", async ({
 }) => {
   const errors = collectErrors(page);
   await page.getByTestId("file-menu").click();
-  await page.getByTestId("file-open-input").setInputFiles(
+  await openCadFile(page,
     "e2e/fixtures/cat-face.cad.json",
   );
   await expect.poll(() => volume(page)).toBeGreaterThan(1000);

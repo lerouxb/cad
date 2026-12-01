@@ -1,7 +1,7 @@
 import { copyOutputId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import { createExampleDocumentById } from "../src/core/doc/examples";
-import {
+import { openCadFile,
   applyFeaturePreview,
   testWithExample,
   expect,
@@ -67,7 +67,7 @@ locatingPlateTest("per-body eyes, face picks and separate STEP solids survive a 
   const file = await (await downloading).path();
   if (!file) throw new Error("Missing .cad download");
   await loadExample(page);
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Two bodies.cad",
     mimeType: "application/json",
     buffer: readFileSync(file),
@@ -240,9 +240,7 @@ locatingPlateTest("body colour and finish survive a downstream cut, rollback and
   const part = JSON.parse(json.toString());
   expect(part.features.filter((f: { appearance?: unknown }) => f.appearance)).toHaveLength(1);
   await loadExample(page);
-  await page
-    .getByTestId("file-open-input")
-    .setInputFiles({ name: "Plate.cad", mimeType: "application/json", buffer: json });
+  await openCadFile(page, { name: "Plate.cad", mimeType: "application/json", buffer: json });
   await controls.click();
   await page.getByRole("button", { name: "Appearance…", exact: true }).click();
   await expect(page.getByLabel("Custom colour")).toHaveValue("#689687");
@@ -301,9 +299,7 @@ locatingPlateTest("a saved translation preserves body identity and exact face me
   if (!file) throw new Error("Missing .cad download");
   const data = readFileSync(file);
   await loadExample(page);
-  await page
-    .getByTestId("file-open-input")
-    .setInputFiles({ name: "Moved pin.cad", mimeType: "application/json", buffer: data });
+  await openCadFile(page, { name: "Moved pin.cad", mimeType: "application/json", buffer: data });
   await expect(step).toHaveAttribute("data-status", "ok");
   await step.locator(".step-drawing").click();
   await expect(move.getByLabel("Move Z")).toHaveValue("3.5");
@@ -336,7 +332,7 @@ testWithExample("rounded-plate")("a move inserted before a fillet carries its fo
     targetBodyId: creator.id,
     delta: [23, 7, 100],
   });
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Raised rounded plate.cad",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(part)),
@@ -395,7 +391,7 @@ testWithExample("listening-room")("copy the reading lamp by translation and edit
   const saved = JSON.parse(buffer.toString());
   expect(saved.features.at(-1)).toMatchObject({ id, type: "move", copy: true, delta: [32, 0, 0],
     targetBodyId: lampId, bodyName: "Desk lamp", appearance: {color: "#346678"} });
-  await app.getByTestId("file-open-input").setInputFiles({ name: "Lamps.cad", mimeType: "application/json", buffer });
+  await openCadFile(app, { name: "Lamps.cad", mimeType: "application/json", buffer });
   await step.locator(".step-drawing").click();
   await dialog.getByLabel("Move X").fill("40");
   await dialog.getByRole("button", { name: "Apply" }).click();
@@ -459,7 +455,7 @@ testWithExample("listening-room")("a linear pattern retains the chosen lamp when
   await app.getByTestId("file-menu").click();
   const download = app.waitForEvent("download");
   await app.getByTestId("download-doc").click();
-  await app.getByTestId("file-open-input").setInputFiles((await (await download).path())!);
+  await openCadFile(app, (await (await download).path())!);
   await expect(app.getByTestId("body-health")).toContainText("7 bodies");
   await expect(downstream).toHaveAttribute("data-status", "ok");
 });

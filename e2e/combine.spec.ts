@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createSketchFeature } from "../src/core/doc/create";
 import type { PlaneRef } from "../src/core/doc/types";
 import { createExampleDocumentById } from "../src/core/doc/examples";
-import { expect, test, volume } from "./support/app";
+import { openCadFile, expect, test, volume } from "./support/app";
 import { fitView, modelScreenPoint } from "./support/model";
 
 const base = 60 * 40 * 12;
@@ -129,7 +129,7 @@ test("creates Combine at a gap, saves its input IDs and cancels an invalid edit"
   part.features = part.features.filter((feature) => feature.type !== "combine");
   const tool = part.features.find((f) => f.name === "Round punch")!;
   const target = part.features.find((f) => f.name === "Die plate")!;
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Combine input.cad",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(part)),
@@ -161,9 +161,7 @@ test("creates Combine at a gap, saves its input IDs and cancels an invalid edit"
     toolBodyId: tool.id,
     keepTool: true,
   });
-  await app
-    .getByTestId("file-open-input")
-    .setInputFiles({ name: "Reloaded.cad", mimeType: "application/json", buffer });
+  await openCadFile(app, { name: "Reloaded.cad", mimeType: "application/json", buffer });
   await expect(step).toHaveAttribute("data-status", "ok");
   // At the end of history the punch is retracted and cannot be joined.
   await app
@@ -207,9 +205,7 @@ test("consumption breaks only later face supports and undo restores the editable
   const cutIndex = part.features.indexOf(combine);
   part.features.splice(cutIndex, 0, probe);
   part.features.push({ ...probe, id: "late-probe", name: "Later probe" });
-  await app
-    .getByTestId("file-open-input")
-    .setInputFiles({
+  await openCadFile(app, {
       name: "Supports.cad",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(part)),

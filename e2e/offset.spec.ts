@@ -2,7 +2,7 @@ import { bishop, cantileverChair, cathedralRadio, watercolourPalette } from "../
 import { createExampleDocument } from "../src/core/doc/example";
 import { createOffsetFaceFeature } from "../src/core/doc/create";
 import { expect, type Page } from "@playwright/test";
-import {
+import { openCadFile,
   applyFeaturePreview,
   testWithExample,
   collectErrors,
@@ -256,7 +256,7 @@ testWithExample("mitre-bishop")("extends the bishop foot taper and preserves its
     kind: "face", source: turn.id, role: "revolve:face_0",
     hint: { entityType: "face", surfaceType: "PLANE", centroid: [0, 0, 0], normal: [0, 0, -1] },
   }], 1));
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Bishop foot.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   // The original taper grows from R14 to R15 in 2 mm. Extending 1 mm
@@ -273,7 +273,7 @@ testWithExample("mitre-bishop")("extends the bishop foot taper and preserves its
     hint: { entityType: "face", surfaceType: "TORUS", centroid: [0, 0, 21.74] },
   }], 0.25);
   doc.features.push(waist);
-  const reopen = () => page.getByTestId("file-open-input").setInputFiles({
+  const reopen = () => openCadFile(page, {
     name: "Bishop waist.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   await reopen();
@@ -308,7 +308,7 @@ testWithExample("cathedral-radio")(
     );
     doc.features.push(wall);
     const open = () =>
-      page.getByTestId("file-open-input").setInputFiles({
+      openCadFile(page, {
         name: "Arched cabinet.cad",
         mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify(doc)),
@@ -373,7 +373,7 @@ testWithExample("cantilever-chair")(
       0.5,
     );
     doc.features.push(wall);
-    await page.getByTestId("file-open-input").setInputFiles({
+    await openCadFile(page, {
       name: "Chair runner.cad",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(doc)),
@@ -397,7 +397,7 @@ testWithExample("watercolour-palette")("resizes two blind wells together and kee
     kind: "face", source: cut.id, role: i === 0 ? "extrude:face_0" : "extrude:face_3",
     hint: { entityType: "face", surfaceType: "CYLINDRE", centroid: [x, -9, 2.5], radius: 6.5, radialSign: -1 },
   })), 1));
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Paint wells.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   await expect.poll(() => volume(page)).toBeCloseTo(before + 2 * Math.PI * (6.5 ** 2 - 5.5 ** 2) * 5, 0);
@@ -935,7 +935,7 @@ test("repairs one lost offset face and Cancel restores both saved inputs", async
   const lost = { ...bottom, source: pin.id, role: "pin-cap" };
   const offset = createOffsetFaceFeature([bottom, lost], -1);
   doc.features.push(offset);
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Offset repair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   const step = page.locator('[data-feature-type="offset"]');

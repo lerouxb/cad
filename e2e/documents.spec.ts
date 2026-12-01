@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { testWithExample, loadExample, resetExample, test } from "./support/app";
+import { openCadFile, testWithExample, loadExample, resetExample, test } from "./support/app";
 import {
   setSlider,
   volume,
@@ -155,7 +155,31 @@ test("downloads, renames and opens a .cad document", async ({ app: page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("file-menu")).toContainText("Bracket.cad");
 
-  await page.getByTestId("file-open-input").setInputFiles({
+  const downloadedFile = await download.path();
+  if (!downloadedFile) throw new Error("Missing .cad download");
+  const input = page.getByTestId("file-open-input");
+  await input.setInputFiles({ name: "broken.cad", mimeType: "application/json", buffer: Buffer.from("{") });
+  await expect(page.getByRole("alert")).toContainText("valid .cad");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open .cad from disk…" }).click();
+  await (await chooser).setFiles(downloadedFile);
+  await expect(page.getByText("Already saved in this browser")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByTestId("doc-name")).toHaveText("Bracket");
+  await input.setInputFiles(downloadedFile);
+  await page.getByRole("button", { name: "Open as a separate copy" }).click();
+  await expect(page.getByTestId("doc-name")).toHaveText("Example copy");
+  await page.getByTestId("file-menu").click();
+  await expect(page.getByTestId("recent-file-list")).toContainText("Bracket.cad");
+  await input.setInputFiles(downloadedFile);
+  await expect(page.getByTestId("file-menu-popover")).toContainText("Bracket.cad");
+  await page.getByRole("button", { name: "Replace local version" }).click();
+  await expect(page.getByTestId("doc-name")).toHaveText("Example");
+  await page.getByTestId("file-menu").click();
+  await expect(page.getByTestId("recent-file-list")).toContainText("Example copy.cad");
+  await expect(page.getByTestId("recent-file-list")).not.toContainText("Bracket.cad");
+
+  await openCadFile(page, {
     name: "part.cad",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(multiFeatureDoc())),
@@ -175,6 +199,7 @@ test("reloading the example reuses its local file entry", async ({ app: page }) 
   await loadExample(page);
   await page.waitForTimeout(400);
   await page.getByTestId("file-menu").click();
+  await page.getByRole("button", { name: "All local files…" }).click();
   const rows = page.getByTestId("local-file-list").locator(".file-entry");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Example.cad");
@@ -183,7 +208,7 @@ test("reloading the example reuses its local file entry", async ({ app: page }) 
 
 test("lists, copies and reopens local files", async ({ app: page }) => {
   await page.getByTestId("file-menu").click();
-  await expect(page.getByTestId("local-file-list")).toContainText("Example.cad");
+  await expect(page.getByRole("heading", { name: "In this browser" })).toBeVisible();
   // Switching documents immediately must flush the current edit before its autosave timer expires.
   await page.getByTestId("rename-doc").click();
   await page.getByTestId("doc-rename-input").fill("Bench");
@@ -192,23 +217,25 @@ test("lists, copies and reopens local files", async ({ app: page }) => {
   await expect(page.getByTestId("file-menu")).toContainText("Bench copy.cad");
 
   await page.getByTestId("file-menu").click();
-  await expect(page.getByTestId("local-file-list")).toContainText(
-    "Bench copy.cad",
-  );
-  await expect(page.getByTestId("local-file-list")).toContainText("Bench.cad");
-  await page
-    .getByTestId("local-file-list")
+  const recent = page.getByTestId("recent-file-list");
+  await expect(recent).not.toContainText("Bench copy.cad");
+  await expect(recent).toContainText("Bench.cad");
+  await recent
     .getByText("Bench.cad", { exact: true })
     .click();
   await expect(page.getByTestId("file-menu")).toContainText("Bench.cad");
 
   // A non-current local file can be removed with an explicit confirm.
   await page.getByTestId("file-menu").click();
+  await page.getByRole("button", { name: "All local files…" }).click();
+  await expect(page.locator('.file-row[aria-current="true"]')).toContainText("Bench.cad");
   const copyRow = page
     .locator(".file-entry")
     .filter({ hasText: "Bench copy.cad" });
-  await copyRow.getByRole("button", { name: "delete" }).click();
-  await copyRow.getByRole("button", { name: "confirm" }).click();
+  await copyRow.getByRole("button", { name: "Remove Bench copy" }).click();
+  await copyRow.getByRole("button", { name: "Cancel" }).click();
+  await copyRow.getByRole("button", { name: "Remove Bench copy" }).click();
+  await copyRow.getByRole("button", { name: "Confirm delete Bench copy" }).click();
   await expect(page.getByTestId("local-file-list")).not.toContainText(
     "Bench copy.cad",
   );
@@ -444,8 +471,7 @@ testWithExample("cathedral-radio")("opens and saves a v16 radio with all five gr
   // In this saved file the five-slot sketch is scaled by 1.00123. The
   // old solver/arrangement disagreed on one of its five boundary hashes.
   const expected = cabinetVolume - slotVolume * 1.00123 ** 2;
-  const input = page.getByTestId("file-open-input");
-  await input.setInputFiles("src/core/sketch/__fixtures__/five-slot-grille-v16.cad.json");
+  await openCadFile(page, "src/core/sketch/__fixtures__/five-slot-grille-v16.cad.json");
   await expect.poll(() => volume(page)).toBeCloseTo(expected, 0);
   await page.getByTestId("file-menu").click();
   const downloading = page.waitForEvent("download");
@@ -453,7 +479,7 @@ testWithExample("cathedral-radio")("opens and saves a v16 radio with all five gr
   const file = await (await downloading).path();
   if (!file) throw new Error("The .cad download has no path");
   await resetExample(page);
-  await input.setInputFiles({ name: "Grille.cad", mimeType: "application/json", buffer: readFileSync(file) });
+  await openCadFile(page, { name: "Grille.cad", mimeType: "application/json", buffer: readFileSync(file) });
   await expect.poll(() => volume(page)).toBeCloseTo(expected, 0);
 });
 
@@ -465,8 +491,7 @@ test("a v20 hidden plate keeps its mounting-face cut through a height edit and f
   const cut = old.features.find((step) => step.type === "extrude" && step.operation === "cut")!;
   creator.bodyHidden = true;
   cut.suppressed = false;
-  const input = page.getByTestId("file-open-input");
-  await input.setInputFiles({
+  await openCadFile(page, {
     name: "Legacy plate.cad",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ ...old, schemaVersion: 20 })),
@@ -489,7 +514,7 @@ test("a v20 hidden plate keeps its mounting-face cut through a height edit and f
   await page.getByTestId("download-doc").click();
   const file = await (await downloading).path();
   if (!file) throw new Error("Missing migrated .cad download");
-  await input.setInputFiles({
+  await openCadFile(page, {
     name: "Migrated plate.cad",
     mimeType: "application/json",
     buffer: readFileSync(file),

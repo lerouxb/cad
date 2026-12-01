@@ -4,7 +4,7 @@ import { splitOutputId } from "../src/core/doc/bodies";
 import { datumDefinitionFrame } from "../src/core/doc/support";
 import type { DatumPlaneDefinition, Doc } from "../src/core/doc/types";
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
-import { testWithExample, expect, volume } from "./support/app";
+import { openCadFile, testWithExample, expect, volume } from "./support/app";
 import { fitView, modelScreenPoint } from "./support/model";
 
 function blockWithPartingPlane() {
@@ -16,7 +16,7 @@ function blockWithPartingPlane() {
 
 testWithExample(null)("split previews both signed halves, preserves a downstream Move and recovers after the plane misses", async ({ app }) => {
   const doc = blockWithPartingPlane();
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Block.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   const blockVolume = 40 * 24 * 12;
@@ -62,7 +62,7 @@ testWithExample(null)("split previews both signed halves, preserves a downstream
   const buffer = readFileSync(file);
   const saved = JSON.parse(buffer.toString()) as Doc;
   expect(saved.features.at(-1)).toMatchObject({ type: "move", targetBodyId: sides[0] });
-  await app.getByTestId("file-open-input").setInputFiles({ name: "Split.cad", mimeType: "application/json", buffer });
+  await openCadFile(app, { name: "Split.cad", mimeType: "application/json", buffer });
   const editPlane = async (distance: number) => {
     await app.getByTestId("feature-parting").locator(".step-drawing").click();
     await app.getByTestId("datum-distance").fill(String(distance));
@@ -91,7 +91,7 @@ testWithExample(null)("repair a missing splitting plane and explicitly reassign 
   doc.features.push({ id: "part", type: "split", name: "Part the blank", targetBodyId: "blank",
     plane: { kind: "datum", featureId: "lost-datum" } },
     { id: "shift", type: "move", name: "Raise blank", targetBodyId: "blank", delta: [0, 0, 15] });
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Repair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   const split = app.getByTestId("feature-part");
@@ -122,7 +122,7 @@ testWithExample(null)("an offset on the split face stays attached as the parting
       faces: [{ kind: "face", source: positive, role: "split:section", hint: {
         entityType: "face", surfaceType: "PLANE", centroid: [3, 0, 6], normal: [-1, 0, 0], area: 24 * 12,
       } }] });
-  await app.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(app, {
     name: "Relief.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   const relief = app.getByTestId("feature-relief");

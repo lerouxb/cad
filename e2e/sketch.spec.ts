@@ -1,7 +1,7 @@
 import { createDocument } from "../src/core/doc/create";
 import { addCircle, emptySketch } from "../src/core/sketch/create";
 import { expect } from "@playwright/test";
-import { readyFeatureApply, test } from "./support/app";
+import { openCadFile, readyFeatureApply, test } from "./support/app";
 import {
   volume,
   collectErrors,
@@ -1531,7 +1531,7 @@ test("drawing a vertical diameter snaps both endpoints onto the circumference", 
 test("a line from an off-axis circle centre reuses the centre and constrains its rim endpoint", async ({ app: page }) => {
   const x = 12, y = 9, radius = 5;
   const doc = createDocument(addCircle(emptySketch(), { point: [x, y] }, radius));
-  await page.getByTestId("file-open-input").setInputFiles({
+  await openCadFile(page, {
     name: "Circle.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
   await expect(page.locator(".timeline-item")).toHaveCount(2);
