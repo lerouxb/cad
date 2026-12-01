@@ -216,6 +216,7 @@ cursor (full document, no step, track at the end).
 | S1 | Sketch geometry / dimensions selected (any mix; `selection-panel`) | — | clear selection / close popover | `clear` | `nav` | delete the selected geometry/dimensions (references skipped; one undo) |
 | S1b | **Constraint mark selected** (the constraint's marks highlight; participant geometry is washed; constraint popover) | — | clear selection / close popover | `clear` | `nav` · clear | remove the constraint (one undo; no geometry change) |
 | S1c | **Profile selected** (normal sketch select; profile popover) | — | clear profile selection / close popover | `clear` | `nav` · clear | clear the profile selection; no geometry change |
+| S1d | Sketch pattern or mirror editor | apply valid draft | exit centre/axis pick first, then cancel | exit pick or cancel draft | cancel draft and navigate | field editing only |
 | S2 | Tool armed, no gesture (`line`/`rect`/`circle`/`arc`/`dimension`/`trim`/`box`/`lasso`) | end tool → `select` D3 | → `select` | `input` (see S3–S6) | `nav` · abort | — |
 | S3 | Line draft · 1 point | — | drop draft, stay in `line` D1 | `input` · add vertex | `nav` · drop draft | — D11 |
 | S4 | Line draft · ≥ 2 points | commit open polyline, stay in `line` | drop draft, stay in `line` D1 | `input` · add vertex / close on first point | `nav` · drop draft | — D11 |

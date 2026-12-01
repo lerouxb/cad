@@ -1,3 +1,5 @@
+import { SavedSketchLayouts, SketchLayoutPopover } from "./SketchLayoutPopover";
+import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { DocumentHeader } from "./DocumentHeader";
 import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePreview";
 import { SplitBodyControls } from "./SplitBodyControls";
@@ -560,6 +562,11 @@ function revolveAxisAtPoint(
 /** Local sketch point -> world, using the resolved plane frame. */
 function sketchDrawingCurves(sketch: Sketch, geometry: ReturnType<typeof sketchGeometry>,
   revolveAxisPicking = false, draftAxisHover: RevolveAxis | null = null) {
+  const axisCandidates = revolveAxisPicking ? new Set(sketch.curves.map(c => c.id)) : null;
+  if (sketch.layouts?.length) {
+    sketch = expandLayouts(applySolution(sketch, geometry)).sketch;
+    geometry = sketchGeometry(sketch);
+  }
   const curves: Array<SketchOverlayData["curves"][number]> = [];
   const points = geometry.points;
   for (const curve of sketch.curves) {
@@ -570,7 +577,7 @@ function sketchDrawingCurves(sketch: Sketch, geometry: ReturnType<typeof sketchG
         curves.push({
           points: [a, b],
           ...(curve.construction ? { construction: true } : {}),
-          ...(revolveAxisPicking ? { candidate: true } : {}),
+          ...(axisCandidates?.has(curve.id) ? { candidate: true } : {}),
           ...(draftAxisHover?.kind === "line" &&
           draftAxisHover.curveId === curve.id
             ? { hover: true }
@@ -712,6 +719,8 @@ export function App() {
   const [filletRadiusBefore, setFilletRadiusBefore] = useState<number | null>(
     null,
   );
+  const [layoutDraft, setLayoutDraft] = useState<SketchLayout | null>(null);
+  const [layoutPicking, setLayoutPicking] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
   /** The profile family: filled regions selected in ordinary sketch editing. */
   const [modelProfileSource, setModelProfileSource] = useState<string | null>(null);
@@ -2165,6 +2174,50 @@ export function App() {
     commitDoc(applySolution(next, outcome), outcome, mergeKey);
     return true;
   };
+
+  const layoutError = useMemo(() => layoutDraft ? layoutCopies(sketch, layoutDraft).error : null, [sketch, layoutDraft]);
+  function closeLayout() {
+    setLayoutDraft(null);
+    setLayoutPicking(false);
+  }
+  function editLayout(op: SketchLayout) {
+    setLayoutDraft(op);
+    setSelection(op.source);
+    setSelectedConstraintId(null);
+    setProfileSelection([]);
+    setTool("select");
+    setLayoutPicking(false);
+  }
+  function startLayout(kind: SketchLayout["kind"]) {
+    const source = sketch.curves.filter(c => selection.includes(c.id)).map(c => c.id);
+    if (!source.length) return;
+    const base = {id:newId("layout"), source};
+    if (kind === "rectangular") editLayout({...base,kind,direction:"x",count:3,spacing:10,rows:1,rowSpacing:10});
+    if (kind === "circular") editLayout({...base,kind,center:sketch.references?.origin.id ?? "",count:4,angle:360,rotate:true});
+    if (kind === "mirror") editLayout({...base,kind,axis:"axis-y",keepOriginals:true});
+  }
+  function applyLayout() {
+    if (!layoutDraft || layoutError) return;
+    const source = currentSketch();
+    if (!source.layouts?.includes(layoutDraft)) commitDoc(withLayout(source, layoutDraft), currentSolve());
+    setSelection([]);
+    closeLayout();
+  }
+  function pickLayoutEntity(id: string | null) {
+    if (!layoutDraft) return;
+    if (layoutPicking && id) {
+      if (layoutDraft.kind === "circular" && findSketchPoint(sketch,id)) {
+        setLayoutDraft({...layoutDraft,center:id});
+      } else if (layoutDraft.kind === "mirror" && !layoutDraft.source.includes(id) &&
+          [...sketch.curves,...(sketch.references?.lines ?? [])].some(c => c.type === "line" && c.id === id)) {
+        setLayoutDraft({...layoutDraft,axis:id});
+      } else return;
+      setLayoutPicking(false);
+    } else if (!id) {
+      if (layoutPicking) setLayoutPicking(false);
+      else closeLayout();
+    }
+  }
 
   const changeTool = (
     next: SketchTool,
@@ -3820,6 +3873,7 @@ export function App() {
   /** Enter/Done while an extrude is active returns to the model without
    * switching the active feature to a different consuming extrude. */
   const finishActiveMode = (): void => {
+    closeLayout();
     setSelectedConstraintId(null);
     setProfileSelection([]);
     if (revolveDraft) {
@@ -6399,6 +6453,7 @@ export function App() {
 
   /** Sketch-scoped reset: empty this sketch, not the file. */
   const clearActiveSketch = (): void => {
+    closeLayout();
     const empty = emptySketch();
     const outcome = isSolverReady() ? solveSketch(empty) : null;
     replaceActiveSketch(empty, outcome);
@@ -6411,6 +6466,7 @@ export function App() {
 
   /** Development reset: keep the file identity, remove every history step. */
   const clearDocument = (): void => {
+    closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6465,6 +6521,7 @@ export function App() {
   };
 
   const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
+    closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6526,6 +6583,7 @@ export function App() {
   };
 
   const openDocument = (next: Doc): void => {
+    closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6723,6 +6781,7 @@ export function App() {
   useEffect(() => {
     cancelOpenOperationRef.current = (options) => {
       const history = options?.history !== false;
+      if (layoutDraft) { closeLayout(); return; }
       if (filletOpen) {
         cancelFillet();
         return;
@@ -6786,6 +6845,23 @@ export function App() {
             tag === "SELECT" ||
             target.isContentEditable),
       );
+      if (layoutDraft && !event.defaultPrevented) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (layoutPicking) setLayoutPicking(false);
+          else closeLayout();
+          return;
+        }
+        if (event.key === "Enter" && tag !== "BUTTON" && tag !== "SELECT" && tag !== "A") {
+          event.preventDefault();
+          applyLayout();
+          return;
+        }
+        if (!textField && (event.key === "Delete" || event.key === "Backspace")) {
+          event.preventDefault();
+          return;
+        }
+      }
       if (event.key === "Escape") {
         if (viewOptionsOpen && mode === "model") {
           setViewOptionsOpen(false);
@@ -7927,6 +8003,9 @@ export function App() {
                   testId="tool-project"
                 />
                 <span className="tool-separator" />
+                {activeFeature?.type === "sketch" && !extrudeDraft && !revolveDraft && !projectDraft && !!sketch.layouts?.length && (
+                  <SavedSketchLayouts layouts={sketch.layouts} onEdit={editLayout} />
+                )}
                 <button
                   className="text-action is-quiet"
                   type="button"
@@ -8036,6 +8115,8 @@ export function App() {
 
               <div className="sketch-canvas-wrap">
                 <SketchCanvas
+                  layoutDraft={layoutDraft}
+                  onLayoutClick={pickLayoutEntity}
                   sketch={sketch}
                   points={geometry.points}
                   radii={geometry.radii}
@@ -8050,7 +8131,7 @@ export function App() {
                   onSelectRegion={handleSelectRegion}
                   onMarqueeSelectEntities={handleMarqueeSelectEntities}
                   tool={tool}
-                  selectionFilter={sketchFilter}
+                  selectionFilter={layoutPicking ? (layoutDraft?.kind === "mirror" ? "curves" : "points") : sketchFilter}
                   dimensionMode="distance"
                   radiusDimensions={false}
                   cancelToken={cancelToken}
@@ -8133,7 +8214,15 @@ export function App() {
               />
             ) : null}
 
-            {popoverInfo.length > 0 && !revolveDraft ? (
+            {mode === "sketch" && layoutDraft && <SketchLayoutPopover draft={layoutDraft} sketch={sketch} error={layoutError}
+              picking={layoutPicking} onPick={() => setLayoutPicking(!layoutPicking)} onChange={setLayoutDraft}
+              onCancel={closeLayout} onApply={applyLayout} position={popoverPosition} onMove={setPopoverPosition}
+              onRemove={sketch.layouts?.some(op=>op.id === layoutDraft.id) ? () => {
+                const source = currentSketch();
+                commitDoc({...source,layouts:source.layouts?.filter(op=>op.id !== layoutDraft.id)},currentSolve());
+                closeLayout(); setSelection([]);
+              } : undefined}/>}
+            {popoverInfo.length > 0 && !revolveDraft && !layoutDraft ? (
               !constraintSelected && filletOpen && filletSelection ? (
                 <FilletPopover
                   radius={filletRadius}
@@ -8146,6 +8235,10 @@ export function App() {
                 />
               ) : (
                 <SelectionPopover
+                  layoutActions={activeFeature?.type === "sketch" && !extrudeDraft && !projectDraft && !constraintSelected &&
+                    selection.length > 0 && selection.every(id => sketch.curves.some(c=>c.id === id)) ?
+                    (Object.keys(layoutNames) as SketchLayout["kind"][]).map(kind =>
+                      <button className="sc-chip" key={kind} onClick={()=>startLayout(kind)}>{layoutNames[kind]}</button>) : undefined}
                   info={popoverInfo}
                   actions={constraintSelected ? [] : constraintActions}
                   construction={constraintSelected ? null : construction}

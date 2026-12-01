@@ -1,3 +1,4 @@
+import { isSketchLayout } from "../sketch/layout";
 import { bindSingleBodyTargets, bodyCreatorId } from "./bodies";
 import type { Sketch, SketchConstraint, SketchCurve, SketchPoint } from "../sketch/types";
 import type { PlaneFrame } from "../types";
@@ -47,7 +48,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // Older extrudes without a primary region keep their original compound body.
   // v25 adds a plane-based Split Body feature. v24 identity and presentation carry over.
   // v26 gives a translation an optional copy mode. Earlier translations still move their input.
-  if (version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
+  // v27 adds sketch layouts. An absent list means zero operations.
+  if (version === 26 || version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -707,6 +709,8 @@ function isSketch(raw: unknown): raw is Sketch {
   if (!Array.isArray(raw.curves)) return false;
   if (!Array.isArray(raw.constraints)) return false;
   return (
+    (raw.layouts === undefined || (Array.isArray(raw.layouts) && raw.layouts.every(isSketchLayout) &&
+      new Set(raw.layouts.map(op => op.id)).size === raw.layouts.length)) &&
     raw.points.every(isSketchPoint) &&
     raw.curves.every(isSketchCurve) &&
     raw.constraints.every(isConstraintLike) &&

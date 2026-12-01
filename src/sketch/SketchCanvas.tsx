@@ -1,3 +1,4 @@
+import { expandLayouts, layoutCopies, type SketchLayout } from "../core/sketch/layout";
 import { segmentCircleParameters } from "../core/sketch/arrangement";
 import {
   useCallback,
@@ -86,6 +87,8 @@ export type DimensionMode = "distance" | "angle";
 export type SketchTone = "under" | "full" | "conflict";
 
 export interface SketchCanvasProps {
+  layoutDraft?: SketchLayout | null;
+  onLayoutClick?: (id: string | null) => void;
   sketch: Sketch;
   points: Record<string, Vec2>;
   radii: Record<string, number>;
@@ -188,6 +191,7 @@ interface Snap {
 const MAJOR_EVERY = 5;
 
 export function SketchCanvas({
+  layoutDraft, onLayoutClick,
   sketch,
   points,
   radii,
@@ -332,6 +336,19 @@ export function SketchCanvas({
   const dimensionCommittedRef = useRef(false);
 
   const scale = Math.min(size.width / viewBox.w, size.height / viewBox.h) || 1;
+  const replacedSources = useMemo(() => {
+    const ops = (sketch.layouts ?? []).filter(op => op.id !== layoutDraft?.id);
+    if (layoutDraft) ops.push(layoutDraft);
+    return new Set(ops.flatMap(op => op.kind === "mirror" && !op.keepOriginals ? op.source : []));
+  }, [sketch.layouts, layoutDraft]);
+  const layoutLayers = useMemo(() => {
+    const saved = (sketch.layouts ?? []).filter(op => op.id !== layoutDraft?.id);
+    return [...saved, ...(layoutDraft ? [layoutDraft] : [])].map(op => {
+      const copies = layoutCopies(sketch, op);
+      const positions: Record<string, Vec2> = Object.fromEntries(copies.points.map(p=>[p.id,[p.x,p.y]]));
+      return {id:op.id, preview:op.id === layoutDraft?.id, curves:copies.curves, positions};
+    });
+  }, [layoutDraft, sketch]);
   const fitted = useMemo(() => fitView(sketch, radii), [sketch, radii]);
   const px = 1 / scale;
   const pointsSelectable =
@@ -1936,6 +1953,12 @@ export function SketchCanvas({
       style={{ cursor: tool === "select" ? "default" : "crosshair" }}
       viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
       preserveAspectRatio="xMidYMid meet"
+      onPointerDownCapture={e => {
+        if (!layoutDraft || e.button !== 0) return;
+        e.stopPropagation();
+        const target = e.target as SVGElement;
+        onLayoutClick?.(target.dataset.pointId ?? target.dataset.curveId ?? target.dataset.referenceId ?? target.dataset.geometryId ?? null);
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishInteraction}
@@ -1943,7 +1966,7 @@ export function SketchCanvas({
       onPointerLeave={() => {
         if (!dragRef.current && !panRef.current) setHover(null);
       }}
-      onDoubleClick={onDoubleClick}
+      onDoubleClick={layoutDraft ? undefined : onDoubleClick}
       onContextMenu={(event) => event.preventDefault()}
       role="img"
       aria-label="Sketch editor"
@@ -2201,6 +2224,8 @@ export function SketchCanvas({
             ) : null}
             <circle
               data-geometry-id={circle.id}
+              opacity={replacedSources.has(circle.id) ? 0.45 : undefined}
+              strokeDasharray={replacedSources.has(circle.id) ? "5 4" : undefined}
               cx={center[0]}
               cy={center[1]}
               r={radius}
@@ -2212,6 +2237,22 @@ export function SketchCanvas({
           </g>
         );
       })}
+
+      {layoutLayers.map(layer => <g key={layer.id} data-layout-preview={layer.preview} pointerEvents="none"
+        stroke={color} fill="none" opacity={layer.preview ? 0.55 : 1}>
+        {layer.curves.map(c => {
+          const attrs = {vectorEffect:"non-scaling-stroke", strokeWidth:1.5, strokeDasharray:layer.preview || c.construction ? "5 4" : undefined};
+          if (c.type === "line") {
+            const a=layer.positions[c.a]!, b=layer.positions[c.b]!;
+            return <line key={c.id} {...attrs} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}/>;
+          }
+          if (c.type === "circle") {
+            const at=layer.positions[c.center]!;
+            return <circle key={c.id} {...attrs} cx={at[0]} cy={at[1]} r={c.radius}/>;
+          }
+          return <path key={c.id} {...attrs} d={arcPathData(c,layer.positions) ?? ""}/>;
+        })}
+      </g>)}
 
       {sketch.curves.map((curve) => {
         if (curve.type !== "line") return null;
@@ -2251,13 +2292,14 @@ export function SketchCanvas({
             ) : null}
             <line
               data-geometry-id={curve.id}
+              opacity={replacedSources.has(curve.id) ? 0.45 : undefined}
               x1={a[0]}
               y1={a[1]}
               x2={b[0]}
               y2={b[1]}
               stroke={curve.construction ? palette.construction : color}
               strokeWidth={1.6}
-              strokeDasharray={curve.construction ? "5 4" : undefined}
+              strokeDasharray={curve.construction || replacedSources.has(curve.id) ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -2298,11 +2340,12 @@ export function SketchCanvas({
             ) : null}
             <path
               data-geometry-id={curve.id}
+              opacity={replacedSources.has(curve.id) ? 0.45 : undefined}
               d={d}
               fill="none"
               stroke={curve.construction ? palette.construction : color}
               strokeWidth={1.6}
-              strokeDasharray={curve.construction ? "5 4" : undefined}
+              strokeDasharray={curve.construction || replacedSources.has(curve.id) ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -4203,6 +4246,7 @@ function sketchExtent(
 ): SketchExtent | null {
   // An empty sketch gets the fixed 100 mm default view, not a tiny box around
   // the reference origin: that box would zoom the grid in and change snapping.
+  if (sketch.layouts?.length) sketch = expandLayouts(sketch).sketch;
   const projectedPoints =
     sketch.references?.points.filter(
       (point) => point.projectionId !== undefined,

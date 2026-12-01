@@ -1,5 +1,6 @@
+import { withLayout, type SketchLayout } from "../sketch/layout";
 import { describe, expect, it } from "vitest";
-import { createDocument } from "../doc/create";
+import { createDocument, createExtrudeFeature, createSketchFeature } from "../doc/create";
 import {
   addChamferFeature,
   addDatumPlaneFeature,
@@ -41,6 +42,26 @@ function solved(sketch: Sketch): SolveOutcome {
     conflicting: [],
   };
 }
+
+it("rebuilds the selected bolt-circle cut at its edited angles from solved source geometry", () => {
+  const plate = createDocument(addRectangle(emptySketch(), [-25,-25], [25,25]));
+  const source = addCircle(emptySketch(), {point:[12,0]}, 1);
+  const pattern: SketchLayout = {id:"holes",kind:"circular",source:[source.curves[0]!.id],center:"origin",count:4,angle:360,rotate:true};
+  const holes = createSketchFeature(withLayout(source,pattern));
+  const cut = {...createExtrudeFeature(holes.id),operation:"cut" as const,end:"throughAll" as const,
+    regions:regionsFromSketch(holes.sketch).map(r=>r.id)};
+  const deps=countingDeps().deps;
+  for (const angle of [360,180]) {
+    const feature = {...holes,sketch:withLayout(source,{...pattern,angle})};
+    const built=rebuildDocument({...plate,features:[...plate.features,feature,cut]}, {}, deps);
+    const last=extractKernelFeatures(built).at(-1);
+    expect(last?.kind).toBe("extrude");
+    if (last?.kind !== "extrude") throw new Error("Missing patterned cut");
+    expect(last.params.regions).toHaveLength(4);
+    const positions=last.params.regions.map(r=>r.outer.kind === "circle" ? r.outer.center.map(v=>Number(v.toFixed(5)) || 0) : []);
+    expect(positions).toContainEqual(angle === 360 ? [0,-12] : [6,10.3923]);
+  }
+});
 
 function countingDeps(): {
   calls: { solve: number; regions: number; extrude: number };

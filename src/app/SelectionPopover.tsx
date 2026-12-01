@@ -11,6 +11,7 @@ export interface SelectionInfo {
 type ConstructionState = "none" | "mixed" | "all" | null;
 
 interface SelectionPopoverProps {
+  layoutActions?: React.ReactNode;
   info: readonly SelectionInfo[];
   actions: readonly ConstraintAction[];
   construction: ConstructionState;
@@ -54,6 +55,7 @@ function selectionTitle(info: readonly SelectionInfo[]): string {
  * draggable; the body is click-through so it never steals canvas picks.
  */
 export function SelectionPopover({
+  layoutActions,
   info,
   actions,
   construction,
@@ -103,6 +105,7 @@ export function SelectionPopover({
           </div>
         ))}
       </div>
+      {layoutActions && <div className="sc-chip-row">{layoutActions}</div>}
       {actions.length > 0 ||
       construction !== null ||
       onSourceFace ||

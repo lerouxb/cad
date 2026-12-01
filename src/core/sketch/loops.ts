@@ -1,3 +1,4 @@
+import { expandLayouts } from "./layout";
 import type { ProfileLoop, ProfileSegment, Vec2 } from "../types";
 import { arcGeometry, arcPointAt, normalizeAngle } from "./geometry";
 import { allPoints, type Sketch } from "./types";
@@ -379,7 +380,9 @@ interface RegionCandidate {
  * Region ids hash the outer and direct-hole curve ids, so a selection survives
  * dimension/constraint edits and invalidates when the boundary itself changes.
  */
-export function regionsFromSketch(sketch: Sketch): SketchRegion[] {
+export function regionsFromSketch(source: Sketch): SketchRegion[] {
+  const {sketch, error} = expandLayouts(source);
+  if (error) return [];
   const arrangement = planarArrangement(sketch);
   const loops = findFacesFromArrangement(arrangement);
   const loopProfiles = new Map<SketchLoop, ProfileLoop>();

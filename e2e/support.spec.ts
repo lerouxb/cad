@@ -832,4 +832,58 @@ test("selects visible sketch profiles in model context and starts a feature from
   await page.getByTestId("extrude-cancel").click();
   await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
   await expect(canvas).toBeVisible();
+
+  await sketch.click();
+  await page.getByRole("button",{name:"curves",exact:true}).click();
+  await clickSketch(page, 18, 3);
+  await expect(page.getByTestId("selection-panel")).toContainText(/circle/i);
+  await page.getByRole("button", {name:"Rectangular pattern", exact:true}).click();
+  const form = page.getByTestId("sketch-layout-editor");
+  await form.getByLabel("Direction").selectOption("y");
+  await form.getByLabel("Spacing (mm)", { exact:true }).fill("8");
+  await form.getByLabel("Rows").fill("2");
+  await expect(page.locator('[data-layout-preview="true"] circle')).toHaveCount(5);
+  await form.getByLabel("Rows").fill("1");
+  await form.getByRole("button",{name:"Apply"}).click();
+  const edit = page.getByRole("button",{name:"Edit Rectangular pattern 1"});
+  await edit.click();
+  await form.getByLabel("Count").fill("5");
+  await form.getByRole("button",{name:"Cancel"}).click();
+  await expect(page.locator('[data-layout-preview="false"] circle')).toHaveCount(2);
+  await page.getByTestId("finish-sketch").click();
+  await page.keyboard.press("Escape");
+  await fitView(page);
+  await page.getByTestId("model-filter-profiles").click();
+  for (const y of [0,8,16]) {
+    const at = await modelScreenPoint(page,[18,y,EXAMPLE_PLATE.thickness]);
+    if (y) await page.keyboard.down("Shift");
+    await page.mouse.click(at.x,at.y);
+    if (y) await page.keyboard.up("Shift");
+  }
+  await expect(page.getByTestId("profile-popover")).toContainText("3 profiles");
+  await page.getByTestId("profile-extrude").click();
+  await page.getByTestId("extrude-operation-cut").click();
+  await page.getByTestId("extrude-end").selectOption("throughAll");
+  await applyFeaturePreview(page, "extrude-apply");
+  const drilled = (radius:number) => examplePlateVolume() - 3*Math.PI*radius**2*EXAMPLE_PLATE.thickness;
+  await expect.poll(()=>volume(page)).toBeCloseTo(drilled(3),0);
+  await sketch.click();
+  await edit.click();
+  await form.getByLabel("Spacing (mm)", {exact:true}).fill("7");
+  await form.getByRole("button",{name:"Apply"}).click();
+  await expect(page.locator('[data-layout-preview="false"] circle').last()).toHaveAttribute("cy", "14");
+  const source = await sketch.getAttribute("data-feature-id");
+  const dimension = await page.evaluate(id=>{
+    const f = JSON.parse(localStorage.getItem("cad.doc")!).features.find((s:{id:string})=>s.id===id);
+    return f.sketch.constraints.find((c:{circle:string})=>c.circle===f.sketch.layouts[0].source[0]).id as string;
+  },source);
+  await page.getByRole("button",{name:"dimensions",exact:true}).click();
+  await page.locator(`[data-dimension-id="${dimension}"]`).dblclick();
+  await expect(page.getByTestId("dimension-input")).toBeVisible();
+  await page.getByTestId("dimension-input").fill("4");
+  await page.getByTestId("dimension-input").press("Enter");
+  await page.getByTestId("finish-sketch").click();
+  await page.keyboard.press("Escape");
+  await expect.poll(()=>volume(page)).toBeCloseTo(drilled(2),0);
+
 });

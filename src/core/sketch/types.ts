@@ -1,3 +1,4 @@
+import type { SketchLayout } from "./layout";
 import type { Vec2 } from "../types";
 
 /**
@@ -148,6 +149,7 @@ export interface SketchReferences {
 }
 
 export interface Sketch {
+  layouts?: SketchLayout[];
   points: SketchPoint[];
   curves: SketchCurve[];
   constraints: SketchConstraint[];

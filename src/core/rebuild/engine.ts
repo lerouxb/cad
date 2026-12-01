@@ -1,3 +1,4 @@
+import { expandLayouts } from "../sketch/layout";
 import { bodyCreatorId, profileBodyId, supportBodySources } from "../doc/bodies";
 import {
   isChamferFeature,
@@ -299,7 +300,9 @@ function evaluateSketch(
     return { ...base, status: "error", output: null, diagnostics };
   }
 
-  const sketch = applySolution(feature.sketch, outcome);
+  const source = applySolution(feature.sketch, outcome);
+  const {sketch, error} = expandLayouts(source);
+  if (error) return { ...base, status: "error", output: null, diagnostics: [{severity:"error", code:"sketch-layout", message:error}] };
   const regions = deps.regionsFromSketch(sketch);
   const diagnostics: RebuildDiagnostic[] = [];
 
@@ -335,7 +338,7 @@ function evaluateSketch(
       });
   const output: SketchRebuildOutput = {
     kind: "sketch",
-    sketch,
+    sketch: source,
     regions,
     ...(frame ? { frame } : {}),
     dof: outcome.dof,

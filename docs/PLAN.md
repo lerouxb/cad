@@ -826,34 +826,26 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
-**Status** — Planned
+**Status** — In progress
 
-Design target: [`showcase/`](showcase/). These are **sketch-mode, parametric,
-re-editable** operations, not one-shot copied geometry. See **ADR-0004**.
+- [x] Schema v27 stores parametric layout operations inside a sketch. Rebuild generates exact
+      lines, circles and arcs from the solved source. Instance IDs survive parameter edits
+      and file round trips.
+- [x] Rectangular patterns support rows and grids, with independent counts and signed spacing.
+- [x] Circular patterns support a sketch centre point, count, full or partial sweep, and
+      rotating the copies or keeping their orientation.
+- [x] Sketch mirror reflects curves across a line or reference axis, with optional originals.
+- [x] Selecting source curves opens the layout actions. A dashed preview shows the proposal.
+      Apply is one undo entry. Saved operations reopen in the sketch with the same controls.
+      The timeline keeps one sketch step.
+- [x] Patterned and mirrored profiles support model-view picking, extrudes and cuts. The
+      mounting-hole and mirrored half-section journeys cover re-editing downstream solids.
+- [ ] Sketch offset for closed loops, including side, distance and miter or round corners.
+      Diagnose open chains, collapsed loops and self-intersections. Verify re-edit and cut volume.
+- [ ] Move / Copy sketch geometry using the same preview and re-edit interaction.
 
-- [ ] `SketchLayoutOperation` records on `SketchFeature` (plain JSON, schema bump):
-      source ids + kind-specific params; derived instances are regenerated on every
-      rebuild, never persisted as independent curves
-- [ ] Rectangular pattern: count + direction/spacing (one direction first, optional second)
-- [ ] Circular pattern: centre point, count, full/partial angle, rotate copies
-- [ ] Mirror: line/axis source, optional keep-original
-- [ ] Offset: closed loops, distance, side, miter/round; open chains and
-      self-intersections are explicit errors, not bad profiles
-- [ ] Select first, then tool; live preview: source ink + highlighter,
-      derived copies dashed/faint; apply/cancel is one undo entry
-- [ ] Re-edit: select the operation (or its sources) and reopen the same popup with its
-      current parameters; changing count/spacing/axis/mirror/offset regenerates copies
-- [ ] Derived instances participate in regions/profiles/extrude but are not individually
-      draggable or constrainable in v1; constrain the source
-- [ ] Move / Copy sketch geometry, using the same preview/apply/re-edit grammar
-- [ ] Keep the sketch as one history step. Pattern / mirror / offset are **sketch
-      objects**, not history steps: the sketch step's detail lists them, the way a
-      constraint persists. Do not nest them as timeline rows.
-- [ ] Tests: pattern/mirror/offset volumes, re-edit updates downstream, JSON round-trip,
-      undo, invalid offset reports, e2e preview/apply/re-edit
-
-**Acceptance criterion** — a rectangular pattern and a mirror can be applied in a sketch, extruded,
-reopened, tweaked, and the solid updates — with no materialised copies in the document.
+The design and stored-operation decision are recorded in the [showcase](showcase/) and
+[ADR-0004](decisions/0004-sketch-layout-operations.md).
 
 ### Feature/body patterns and shape
 
