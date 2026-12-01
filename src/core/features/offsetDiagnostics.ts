@@ -27,25 +27,21 @@ export function offsetSurfaceLabel(type: string): string {
 export function offsetSelectedSurfaceMessage(type: string): string {
   return `The selected face is ${offsetSurfaceLabel(
     type,
-  )}. Offset faces v1 moves planar faces and full cylindrical through holes/bosses only; move this offset before the operation that creates it, or edit that operation.`;
-}
-
-export function offsetNonParallelSelectionMessage(): string {
-  return "The selected faces do not share one normal. Offset faces moves one face direction at a time; offset them in separate steps, or select parallel faces together.";
+  )}. Offset Faces needs a complete supported surface. For a trimmed revolve, insert the offset before the cut or edit the revolve sketch.`;
 }
 
 export function offsetTangentFilletMessage(): string {
-  return "A neighbouring face is a top-edge fillet, so the sweep would leave an undercut. Move this offset before the fillet in the timeline, or edit the fillet after this step.";
+  return "The neighbouring round is tangent to this face. Move this offset before the fillet if it is a top-edge fillet, or edit the round in its source sketch.";
 }
 
 export function offsetHorizontalCylinderMessage(): string {
-  return "A neighbouring face is a horizontal cylindrical wall that is not parallel to the move, so the sweep would leave an undercut. Move this offset before that feature, or edit it.";
+  return "A neighbouring face is a cylindrical wall whose axis is oblique or perpendicular to the move, so the sweep would leave an undercut. Move this offset before that feature, or edit it.";
 }
 
 export function offsetCurvedNeighbourMessage(type: string): string {
   return `A neighbouring face is ${offsetSurfaceLabel(
     type,
-  )}, which v1 cannot follow. Move this offset before the operation that creates it, or edit that operation.`;
+  )}, whose boundary this offset cannot extend. Move this offset before the operation that creates it, or edit that operation.`;
 }
 
 export function offsetMixedSlantedCurvedMessage(type: string): string {
@@ -63,17 +59,9 @@ export function offsetHoleWallMessage(): string {
 }
 
 export function offsetPartialCapMessage(): string {
-  return "The selected partial cylindrical face is not bounded by two straight radial caps. Offset faces v1.5 supports partial cylinders with planar radial caps only; offset the face before the fillet or edit that feature.";
-}
-
-export function offsetSealedCylinderMessage(): string {
-  return "The selected cylindrical hole does not open on the body. Offset faces needs an opening to rebuild the wall; reselect the hole or edit the feature.";
-}
-
-export function offsetBlindCapMessage(): string {
-  return "The selected blind hole has a non-planar bottom. Offset faces v1.5 supports blind holes with planar caps only; edit the hole feature or offset it before the cap is created.";
+  return "The selected partial cylindrical face is not bounded by two straight radial caps. Offset Faces supports partial cylinders with planar radial caps only. Edit the source arc or insert this offset before the fillet.";
 }
 
 export function offsetMultipleCylinderSelectionMessage(): string {
-  return "A cylindrical face was selected with other faces. Offset one full cylindrical hole or boss at a time, or select only planar faces.";
+  return "Offset planar faces and cylindrical walls in separate steps.";
 }

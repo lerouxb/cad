@@ -669,11 +669,14 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       with a dashed source-face boundary.
 - [ ] **Offset tangent-chain selection** — expand the face pick and retain the
       current offset validation.
-- [ ] **Adjacent non-parallel face offsets** — intersect and resew shared edges.
-      Disjoint non-parallel faces may be a smaller slice if validation and role transfer
-      keep them in one feature.
-- [ ] **General curved face offsets** — cones, spheres, tori and B-spline surfaces
-      need a local kernel offset entry point or a custom B-rep edit.
+- [x] **Adjacent planar offsets and patterned cylindrical walls.** Select multiple
+      distinct supporting planes or complete cylindrical walls on the same body.
+      Shared corners rebuild and blind wells retain their floors.
+- [x] **Complete faces on turned parts.** Offset the exact line/arc section of a
+      full revolve and replay subsequent extrude cuts and joins. Covers the bishop's foot,
+      collar and crown tip. See the [example face audit](OFFSET_FACE_AUDIT.md).
+- [ ] **General curved face offsets.** Extend to trimmed curved patches, tangent
+      chains, mixed surface selections and B-spline faces.
 - [ ] **Direct blend rebuild during offset** — revisit with a feature-graph ADR.
       The supported workflow is to insert the offset before the fillet in history.
 - [x] Selection UX: box and lasso select model edges, hover prehighlight, selection

@@ -291,29 +291,16 @@ docs/
   `lost · line removed` and re-picked. A shell marks each lost opening and offers
   Reselect in its row. Fillets and chamfers offer the same repair for each lost edge. Offset Faces supports the same repair and preserves the signed distance.
   The new-sketch support row uses Pick for a model face, world plane or named datum.
-- **Offset faces v1.5 is planar/prismatic plus cylindrical-with-planar-caps.**
-  `docs/showcase/OFFSET_FACES.md` is the contract. `OffsetFaceFeature` (schema v13) stores
-  face refs and a signed distance. The planar path sweeps a face and fuses/cuts it; it
-  only accepts parallel selected faces and neighbours the sweep preserves (perpendicular
-  planes, parallel cylinders). A slanted planar neighbour uses a ruled loft between the
-  old and moved boundary: each moved vertex is the intersection of the moved plane and
-  the two adjacent planes, so convex outer loops grow/shrink with the walls; holes are
-  translated through straight or parallel-cylindrical walls. The cylindrical path
-  accepts a full 360° wall or a partial wall bounded by two straight radial planar caps.
-  A hole is enlarged with a bigger cut and shrunk by fusing an annular tube; a boss is
-  grown with an annular shell (a solid cylinder would fill a coaxial bore, e.g. a revolve
-  tube) and shrunk by cutting an annular tube. A blind cylinder uses the wall's axial
-  extent, pads only the open end, and requires a planar cap. A planar inner/outer wall on
-  a shelled body follows the same paths. `TopoRef.hint.radius`/`radialSign` feed the
-  `Ø old → new` readout.
-  Still rejected: tangent top-edge fillets and tangent-capped partial cylinders (a blend
-  must be rebuilt; place the offset before the fillet in history), general curved
-  surfaces (cone/sphere/torus/B-spline), adjacent non-parallel selected faces and
-  non-convex outer loops. The tangent-chain selection helper and the adaptive adjacent
-  ceiling remain open. The offset diagnostics module names the blocking neighbour and the
-  workaround. The draft draws the dashed source-face boundary and a normal arrow per
-  selected face, and returns true added/removed boolean-difference meshes (added in the
-  highlighter, removed in red) over a faint ghost of the pre-offset body. Same-domain
+- **Offset Faces** uses signed face references and operates on one cached body.
+  See `docs/showcase/OFFSET_FACES.md`. Planar offsets sweep perpendicular
+  walls and loft convex straight boundaries against slanted neighbours.
+  Adjacent planar sets resolve each supporting plane after each move.
+  Full cylindrical walls with planar rims move by an annulus over their own
+  height. Partial cylinders require radial caps. Complete faces of a full
+  revolve can rebuild from its exact line/arc section and replay extrude cuts and joins.
+  Trimmed curved patches, tangent blends and mixed plane/cylinder sets remain
+  limited. Preserve the earlier solid, selected face lineage and signed
+  added/removed preview. Same-domain
   faces are merged through `unifySameDomain` on an isolated BREP copy: calling it directly
   on a shape that shares subshapes with the cached prefix corrupts a later fuse. If a
   kernel build still leaves one adjacent cylinder split (seen on a filleted plate after a

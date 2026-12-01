@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  offsetBlindCapMessage,
-  offsetSealedCylinderMessage,
   offsetCurvedNeighbourMessage,
   offsetHoleWallMessage,
   offsetMixedSlantedCurvedMessage,
   offsetMultipleCylinderSelectionMessage,
   offsetNonConvexFaceMessage,
-  offsetNonParallelSelectionMessage,
   offsetPartialCapMessage,
   offsetSelectedSurfaceMessage,
   offsetSurfaceLabel,
@@ -41,17 +38,9 @@ describe("offset diagnostics", () => {
     expect(offsetSelectedSurfaceMessage("SPHERE")).toContain(
       "The selected face is a spherical face",
     );
-    expect(offsetNonParallelSelectionMessage()).toContain(
-      "offset them in separate steps",
-    );
     expect(offsetMultipleCylinderSelectionMessage()).toContain(
-      "one full cylindrical hole or boss",
+      "in separate steps",
     );
-  });
-
-  it("distinguishes sealed and blind cylinders", () => {
-    expect(offsetSealedCylinderMessage()).toContain("does not open");
-    expect(offsetBlindCapMessage()).toContain("non-planar bottom");
   });
 
   it("names the slanted-move limits", () => {

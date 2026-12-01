@@ -180,3 +180,15 @@ faces still need a real local-offset/sewing kernel operation.
 - Tests assert volume, bounds, validity and the hole; failure tests cover a tangent-capped
   partial cylinder and an inward collapse. The multi-face L-step and undercut are rejected
   by the adjacency checks.
+
+
+## Extension for turned parts and face sets
+
+A full revolve retains its exact generating section and subsequent extrude cuts and joins.
+A complete face can be identified by its surface family, area and centroid.
+Offset the generating line or arc, intersect it with its neighbours, revolve
+the edited section, and replay those tools. Reject an ambiguous match, a vanished
+wall or an invalid result. The stored document uses the same face references
+and signed distance. Adjacent planar sets follow their supporting planes
+through intermediate solids. Full cylinders use the annulus between their own
+planar rims. The [example audit](../OFFSET_FACE_AUDIT.md) records the limits.

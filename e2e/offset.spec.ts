@@ -1,3 +1,4 @@
+import { bishop, watercolourPalette } from "../src/core/doc/workshopExamples";
 import { createExampleDocument } from "../src/core/doc/example";
 import { createOffsetFaceFeature } from "../src/core/doc/create";
 import { expect, type Page } from "@playwright/test";
@@ -234,7 +235,70 @@ test("offsets a side wall and grows the plate", async ({ app: page }) => {
     -30, -20, 0, 35, 20, 12,
   ]);
   expect(exampleBounds()).toBe("-30,-20,0,30,20,12");
+  // The added top follows the already widened right wall through their shared corner.
+  await step.click();
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.click(top.x, top.y);
+  await expect(page.getByTestId("offset-face-list")).toHaveAttribute("data-count", "2");
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(17) + 5 * 40 * 17, -1);
+  await page.getByTestId("offset-face-in").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(7) - 5 * 40 * 7, -1);
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "7");
   expect(errors).toEqual([]);
+});
+
+testWithExample("mitre-bishop")("extends the bishop foot taper and preserves its through-cut", async ({ app: page }) => {
+  const before = await volume(page);
+  const faces = await page.getByTestId("mesh-stats").getAttribute("data-faces");
+  const doc = bishop();
+  const turn = doc.features.find(f => f.type === "revolve")!;
+  doc.features.push(createOffsetFaceFeature([{
+    kind: "face", source: turn.id, role: "revolve:face_0",
+    hint: { entityType: "face", surfaceType: "PLANE", centroid: [0, 0, 0], normal: [0, 0, -1] },
+  }], 1));
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Bishop foot.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  // The original taper grows from R14 to R15 in 2 mm. Extending 1 mm
+  // below the base produces R13.5 there, so the added material is a frustum.
+  const added = Math.PI / 3 * (14 ** 2 + 14 * 13.5 + 13.5 ** 2);
+  await expect.poll(() => volume(page)).toBeCloseTo(before + added, 0);
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", faces!);
+  await expect(page.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
+
+  // Follow the same waist through two opposite offsets. This catches a sleeve
+  // added at a join, an arc converted to chords, or lost lineage on rebuild.
+  const waist = createOffsetFaceFeature([{
+    kind: "face", source: turn.id, role: "revolve:face_8",
+    hint: { entityType: "face", surfaceType: "TORUS", centroid: [0, 0, 21.74] },
+  }], 0.25);
+  doc.features.push(waist);
+  const reopen = () => page.getByTestId("file-open-input").setInputFiles({
+    name: "Bishop waist.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await reopen();
+  await expect.poll(() => volume(page)).toBeGreaterThan(before + added + 1);
+  doc.features.push(createOffsetFaceFeature(waist.faces, -0.25));
+  await reopen();
+  await expect(page.locator('[data-feature-type="offset"][data-status="ok"]')).toHaveCount(3);
+  await expect.poll(() => volume(page)).toBeCloseTo(before + added, 0);
+
+});
+
+testWithExample("watercolour-palette")("resizes two blind wells together and keeps their floors", async ({ app: page }) => {
+  const before = await volume(page);
+  const doc = watercolourPalette();
+  const cut = doc.features.at(-1)!;
+  doc.features.push(createOffsetFaceFeature([-34, -17].map((x, i) => ({
+    kind: "face", source: cut.id, role: i === 0 ? "extrude:face_0" : "extrude:face_3",
+    hint: { entityType: "face", surfaceType: "CYLINDRE", centroid: [x, -9, 2.5], radius: 6.5, radialSign: -1 },
+  })), 1));
+  await page.getByTestId("file-open-input").setInputFiles({
+    name: "Paint wells.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await expect.poll(() => volume(page)).toBeCloseTo(before + 2 * Math.PI * (6.5 ** 2 - 5.5 ** 2) * 5, 0);
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "23");
+  await expect(page.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
 });
 
 test("offsets a through hole wall and shows the diameter change", async ({

@@ -1,14 +1,14 @@
 # Offset faces
 
-> Status: **implemented v1.5**. The visual companion is
+> Status: **implemented**, with supported face families listed in §12. The visual companion is
 > [`offset-faces.html`](offset-faces.html). This is the contract for moving
 > selected faces by a distance. It complements [`SELECTION.md`](SELECTION.md)
 > (the face selection and its feature chips), [`INTERACTION.md`](INTERACTION.md)
 > (the popover surface) and [`MODES.md`](MODES.md) (the draft's inputs).
 >
 > The current kernel paths cover planar/prismatic and supported slanted walls,
-> full cylinders, blind cylinders with a planar cap, and radial-capped partial
-> cylinders (§12). Tangent-chain selection remains open. Do not fake unsupported cases with a
+> complete faces on turned parts, cylindrical walls with planar rims, and
+> radial-capped partial cylinders. Tangent-chain selection remains open. Do not fake unsupported cases with a
 > whole-body offset, a shell, a scale or an unchecked extrusion.
 
 ## The one line
@@ -280,7 +280,7 @@ different feature.
 | O2 | Store a signed distance or positive + `flip`? | **Decided: signed `distance`**; the UI shows a magnitude and an out/in flip. | Implemented |
 | O3 | Is `chain` a selection helper or a kernel offset mode? | Selection helper that expands to tangent faces; the same distance applies. | Open — not in v1 |
 | O4 | Show a diameter/radius readout for a single cylindrical face? | Yes, derived: `Ø 20.0 → 20.4 mm`; `enlarge`/`shrink`. | Implemented for full and partial cylindrical faces |
-| O5 | Are disjoint/opposite faces one feature? | Yes, one distance, one step; each face moves along its normal. | Implemented for parallel sets; adjacent non-parallel sets are still rejected |
+| O5 | Are disjoint/opposite faces one feature? | Yes, one distance, one step; each face moves along its normal. | Parallel sets and adjacent planar faces with uniquely identifiable supporting planes are implemented |
 | O6 | Symmetric or two-sided offset? | Not v1. | Deferred |
 | O7 | Offset to a face/reference? | Not v1; a different relation. | Deferred |
 | O8 | Faces on a shelled body? | A planar inner/outer wall follows the same limits. | Implemented for a planar wall; other shell topology keeps the same limits |
@@ -310,13 +310,21 @@ Landed (schema v12, current 2026-11-10):
   the moved face plane and the two adjacent planes, so the outline grows or
   shrinks with the walls; holes are translated through straight or
   parallel-cylindrical walls. Convex outer loops only.
-- Blind full cylinders use the wall's axial extent: the open end gets a small
-  pad, the closed end stays at its plane, and the closed end must be a planar
-  cap. Partial cylinders with two straight radial planar caps build an annular
+- Full cylindrical walls move within their own pair of planar rims. The worker
+  adds or removes an annulus and checks its expected volume. Several complete
+  walls on one body can move together, including patterned blind wells. Partial cylinders with two straight radial planar caps build an annular
   sector revolved around the same axis; tangent-capped partial cylinders
   (fillets) still reject.
 - A planar inner or outer wall on a shelled body follows the same paths and
   stays one watertight shell in the tested inner-wall case.
+- Adjacent planar selections move in a stable order. Each move follows the
+  previous face to its new boundary. The final body must contain every selected
+  supporting plane at its requested distance.
+- A full revolve with one line/arc outline can offset a complete cap, cone,
+  cylinder or rounded band directly in its section. The neighbouring segments
+  extend or trim to the new boundary. Later extrude cuts and joins replay, and the result
+  must retain a single valid solid, its face count and the entire moved face.
+  Faces split by a cut and joins between two profile arcs need further work.
 - The draft draws a dashed source-face boundary and a normal arrow per selected
   face, both taken from the pre-offset ghost mesh; the form errors name the
   blocking neighbour and a workaround.
@@ -337,8 +345,7 @@ Still missing:
   be rebuilt; use history order and place the offset before the fillet);
 - general curved faces (cone/sphere/torus/B-spline) without a local offset
   kernel operation;
-- adjacent non-parallel selected faces (a move-face set, not independent
-  sweeps);
+- mixed plane/cylinder selections and ambiguous coplanar patches in adjacent sets;
 - the tangent-chain selection helper (O3);
 - the adaptive slider ceiling from the shortest **adjacent** dimension (the
   current ceiling is the body's shortest dimension).

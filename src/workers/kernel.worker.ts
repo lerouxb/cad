@@ -1,3 +1,4 @@
+import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
 import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { bodyCreatorId, copyOutputId, splitOutputId } from "../core/doc/bodies";
@@ -112,15 +113,12 @@ import type {
 } from "../core/kernel/protocol";
 import { faceRefKey, edgeRefKey } from "../core/kernel/protocol";
 import {
-  offsetBlindCapMessage,
-  offsetSealedCylinderMessage,
   offsetCurvedNeighbourMessage,
   offsetHoleWallMessage,
   offsetHorizontalCylinderMessage,
   offsetMixedSlantedCurvedMessage,
   offsetMultipleCylinderSelectionMessage,
   offsetNonConvexFaceMessage,
-  offsetNonParallelSelectionMessage,
   offsetPartialCapMessage,
   offsetSelectedSurfaceMessage,
   offsetTangentFilletMessage,
@@ -498,8 +496,8 @@ interface BodyState {
   id: string;
   solid: Solid;
   roles: RoleTable;
-  /** Exact source section survives only a full turn followed by through cuts. */
-  turn?: { params: RevolveParams; cuts: readonly ExtrudeParams[] };
+  /** Exact section and fixed sketch tools available for a local turned-face edit. */
+  turn?: { params: RevolveParams; tools: readonly { operation: "cut" | "join"; params: ExtrudeParams }[] };
 }
 
 interface PrefixEntry {
@@ -610,7 +608,7 @@ function evaluateBody(
       feature.kind === "shell"
         ? buildShellFeature(feature, before, statuses)
         : feature.kind === "offsetFace"
-          ? buildOffsetFaceFeature(feature, solid, roles, statuses)
+          ? buildOffsetFaceFeature(feature, before, statuses)
           : buildEdgeBlendFeature(feature, solid, roles, statuses);
     return {
       body: { id, ...next },
@@ -645,7 +643,7 @@ function evaluateBody(
     if (feature.operation === "new") {
       retained = tool;
       const turn = feature.kind === "revolve" && feature.params.angle === 360
-        ? { params: feature.params, cuts: [] } : undefined;
+        ? { params: feature.params, tools: [] } : undefined;
       return { body: { id, solid: tool, roles: toolRoles, turn } };
     }
     if (!before) throw new Error(`Nothing exists to ${feature.operation}.`);
@@ -686,8 +684,8 @@ function evaluateBody(
       : null;
     retained = resultSolid;
     const turn = before.turn && feature.kind === "extrude" &&
-      feature.operation === "cut" && feature.params.end === "throughAll"
-      ? { params: before.turn.params, cuts: [...before.turn.cuts, feature.params] } : undefined;
+      (feature.operation === "cut" || feature.operation === "join")
+      ? { params: before.turn.params, tools: [...before.turn.tools, { operation: feature.operation, params: feature.params }] } : undefined;
     return { body: { id, solid: resultSolid, roles, turn }, diff };
   } finally {
     if (!existingTool && retained !== tool) tool.delete();
@@ -1454,7 +1452,7 @@ function orderedWirePoints(wire: ClosedWire): Vec3[] {
   for (const list of incidents.values()) {
     if (list.length !== 2) {
       throw new Error(
-        "The selected face has a non-manifold outer boundary; edit the sketch or the feature.",
+        "The outer edges could not be ordered into one loop. Edit the outline or move the offset earlier.",
       );
     }
   }
@@ -1790,12 +1788,9 @@ function buildPartialCylinderTool(
   });
 }
 
-function buildCylindricalOffset(
-  feature: KernelOffsetFaceFeature,
-  base: Solid,
-  baseRoles: RoleTable,
-  face: Parameters<typeof captureHint>[0],
-): { solid: Solid; roles: RoleTable } {
+function moveCylindricalWall(
+  distance: number, base: Solid, face: Face,
+): Solid {
   const axis = faceAxis(face as Face);
   if (!axis) {
     throw new Error("The selected cylindrical face has no stable axis.");
@@ -1814,23 +1809,11 @@ function buildCylindricalOffset(
   if (area === undefined) {
     throw new Error("The selected cylindrical face has no usable area.");
   }
-  const full =
-    Math.abs(area - fullArea) <= Math.max(1e-3, fullArea * 0.01);
-  const [bodyLo, bodyHi] = solidAxialExtent(base, axis);
-  const openAtLo = Math.abs(lo - bodyLo) < 1e-2;
-  const openAtHi = Math.abs(hi - bodyHi) < 1e-2;
-  const through = openAtLo && openAtHi;
-  if (info.radialSign < 0 && !openAtLo && !openAtHi) {
-    throw new Error(offsetSealedCylinderMessage());
-  }
-  if (info.radialSign < 0 && !through) {
-    const blindAxial = openAtHi ? lo : hi;
-    if (!blindEndIsPlanar(base, face, axis, blindAxial)) {
-      throw new Error(offsetBlindCapMessage());
-    }
+  const full = Math.abs(area - fullArea) <= Math.max(1e-5, fullArea * 1e-6);
+  if (full && (!hasPlanarRim(base, face, axis, lo) || !hasPlanarRim(base, face, axis, hi))) {
+    throw new Error("This cylindrical wall meets a curved or oblique shoulder. Edit its profile to continue that shoulder.");
   }
 
-  const distance = feature.distance;
   const newRadius = info.radius + distance * info.radialSign;
   if (!(newRadius > 1e-6)) {
     throw new Error("The offset is too large for this hole or boss.");
@@ -1842,6 +1825,9 @@ function buildCylindricalOffset(
   if (!full) {
     const grows = newRadius > info.radius;
     const holeGrows = info.radialSign < 0 && grows;
+    const [bodyLo, bodyHi] = solidAxialExtent(base, axis);
+    const openAtLo = Math.abs(lo - bodyLo) < 1e-2;
+    const openAtHi = Math.abs(hi - bodyHi) < 1e-2;
     const partial = buildPartialCylinderTool(
       base,
       face,
@@ -1856,64 +1842,14 @@ function buildCylindricalOffset(
     );
     tool = partial.tool;
     mode = partial.mode;
-  } else if (info.radialSign < 0) {
-    if (newRadius > info.radius) {
-      // Hole grows: cut a larger cylinder. Pad only the open end(s), so a
-      // blind hole keeps its bottom cap at the same depth.
-      const pad = 0.25;
-      // The open end is at hi when openAtHi, otherwise at lo. The blind end
-      // (lo or hi) stays exactly where it is.
-      const from =
-        through || openAtLo
-          ? add(basePoint, scale(axis.direction, -pad))
-          : basePoint;
-      const cutHeight = through ? height + 2 * pad : height + pad;
-      tool = cylinder(newRadius, cutHeight, {
-        at: from,
-        axis: axis.direction,
-      });
-      mode = "cut";
-    } else {
-      // Hole shrinks: fill the annular gap between the old and new radius.
-      const outer = cylinder(info.radius, height, {
-        at: basePoint,
-        axis: axis.direction,
-      });
-      const inner = cylinder(newRadius, height, {
-        at: basePoint,
-        axis: axis.direction,
-      });
-      tool = unwrap(cut(outer, inner));
-      mode = "fuse";
-    }
-  } else if (newRadius > info.radius) {
-    // Boss grows: add an annular shell, not a solid cylinder. A solid cylinder
-    // fills a coaxial bore (a revolve/tube) and turns a hollow boss into a
-    // solid plug. A small inward overlap makes the fuse clean against the
-    // existing wall; the union gain is still π(new² - old²)·height.
-    const overlap = Math.min(0.01, info.radius * 0.5);
-    const outer = cylinder(newRadius, height, {
-      at: basePoint,
-      axis: axis.direction,
-    });
-    const inner = cylinder(info.radius - overlap, height, {
-      at: basePoint,
-      axis: axis.direction,
-    });
-    tool = unwrap(cut(outer, inner));
-    mode = "fuse";
   } else {
-    // Boss shrinks: remove its outer annular shell.
-    const outer = cylinder(info.radius + 0.01, height, {
-      at: basePoint,
-      axis: axis.direction,
-    });
-    const inner = cylinder(newRadius, height, {
-      at: basePoint,
-      axis: axis.direction,
-    });
+    // Limit the change to the annulus between this wall's own planar rims.
+    // Other bosses can extend above a hole, and a coaxial pin may sit inside it.
+    const options = { at: basePoint, axis: axis.direction };
+    using outer = cylinder(Math.max(info.radius, newRadius), height, options);
+    using inner = cylinder(Math.min(info.radius, newRadius), height, options);
     tool = unwrap(cut(outer, inner));
-    mode = "cut";
+    mode = distance > 0 ? "fuse" : "cut";
   }
 
   let solid: Solid;
@@ -1947,28 +1883,24 @@ function buildCylindricalOffset(
     }
     const before = unwrap(measureVolume(base));
     const after = unwrap(measureVolume(solid));
+    if (full) {
+      const expected = Math.sign(distance) * Math.PI * height * Math.abs(newRadius ** 2 - info.radius ** 2);
+      if (Math.abs(after - before - expected) > 1e-5 * Math.max(1, Math.abs(expected)))
+        throw new Error("The moved cylindrical wall meets another feature. Reduce the distance.");
+      uniqueOffsetFace(solid, offsetSurface(face), distance);
+    }
     if (Math.abs(after - before) < 1e-6) {
       throw new Error("The offset did not change the body.");
     }
-    const remap = remapRolesByGeometry(base, solid, baseRoles);
-    const roles = transferCylinderRole(
-      solid,
-      remap,
-      baseRoles,
-      getHashCode(face),
-      axis,
-      newRadius,
-      feature.featureId,
-    );
-    return { solid, roles };
+    return solid;
   } catch (error) {
     solid.delete();
     throw error;
   }
 }
 
-/** A blind hole is supported only when its closed end is a planar cap. */
-function blindEndIsPlanar(
+/** A circular rim can extend radially within a plane normal to its axis. */
+function hasPlanarRim(
   base: Solid,
   face: Parameters<typeof captureHint>[0],
   axis: { origin: Vec3; direction: Vec3 },
@@ -1987,7 +1919,8 @@ function blindEndIsPlanar(
     );
     if (
       neighbours.some((candidate) =>
-        String(faceGeomType(candidate)).toUpperCase().includes("PLANE"),
+        String(faceGeomType(candidate)).toUpperCase().includes("PLANE") &&
+        Math.abs(dot(facePlane(candidate as Face).normal, axis.direction)) > 1 - 1e-6,
       )
     ) {
       return true;
@@ -2109,92 +2042,266 @@ function transferCylinderRole(
   return next;
 }
 
-/**
- * Move planar faces along their normals. A face is swept by the signed
- * distance and fused (outward) or cut (inward). This is exact only when every
- * neighbouring surface is preserved by the sweep: planar neighbours must
- * contain the sweep direction and cylindrical neighbours must have their axis
- * parallel to it. A tangent top-edge fillet or a slanted wall would leave an
- * undercut/step, so it is rejected instead of producing silent wrong geometry.
- */
+function moveTurnedFace(body: BodyState, source: Face, feature: KernelOffsetFaceFeature) {
+  if (!body.turn) return;
+  const owners = body.roles.get(body.id);
+  if (!owners || ![...owners.values()].some((hashes) => hashes.includes(getHashCode(source))))
+    return;
+  const { distance } = feature;
+  const section = offsetTurnedSection(body.turn.params, captureHint(source), distance);
+  if (!section) return;
+  let solid = buildRevolveSolid(section.params);
+  try {
+    for (const step of body.turn.tools) {
+      using tool = buildSolid(step.params, solid);
+      const next = unwrap(step.operation === "cut" ? cut(solid, tool) : fuse(solid, tool)) as Solid;
+      const previousVolume = unwrap(measureVolume(solid));
+      solid.delete();
+      solid = next;
+      const delta = unwrap(measureVolume(solid)) - previousVolume;
+      if (
+        !isValid(solid) ||
+        getSolids(solid).length !== 1 ||
+        (step.operation === "cut" ? -delta : delta) < 1e-8
+      )
+        throw new Error(
+          "The moved profile would disconnect or remove a later extrusion. Reduce the distance.",
+        );
+    }
+    const successors = (getFaces(solid) as Face[]).filter((face) =>
+      section.matchesResult(captureHint(face)),
+    );
+    if (
+      successors.length !== 1 ||
+      !isValid(solid) ||
+      getSolids(solid).length !== 1 ||
+      getFaces(solid).length !== getFaces(body.solid).length ||
+      (unwrap(measureVolume(solid)) - unwrap(measureVolume(body.solid))) * Math.sign(distance) <=
+        1e-8
+    )
+      throw new Error("The offset would remove a face or trim its boundary. Reduce the distance.");
+    const moved = new Map([[getHashCode(source), successors[0]!]]);
+    const remap = remapRolesByGeometry(body.solid, solid, body.roles, moved);
+    return {
+      solid,
+      roles: adoptUnnamedFaces(solid, remap, feature.featureId, "offset"),
+      turn: { params: section.params, tools: body.turn.tools },
+    };
+  } catch (error) {
+    solid.delete();
+    throw error;
+  }
+}
+
+/** Resolve every input on its prefix and atomically rebuild the selected surfaces. */
 function buildOffsetFaceFeature(
+  feature: KernelOffsetFaceFeature,
+  body: BodyState,
+  upstream: readonly FeatureBuildStatus[],
+): Omit<BodyState, "id"> {
+  const { solid: base, roles: baseRoles } = body;
+  const { distance } = feature;
+  if (!Number.isFinite(distance) || distance === 0)
+    throw new Error("Offset distance must be greater than zero.");
+  if (!feature.faces.length) throw new Error("Select at least one face to offset.");
+  const refs = [...feature.faces].sort(
+    (a, b) =>
+      faceRefKey(a).localeCompare(faceRefKey(b)) ||
+      JSON.stringify(a.hint.centroid ?? []).localeCompare(JSON.stringify(b.hint.centroid ?? [])),
+  );
+  const faces = resolveInputFaces(
+    refs,
+    base,
+    baseRoles,
+    upstream,
+    "An offset face is missing on the input body. Reselect or remove each lost face.",
+  );
+  const selected = [...new Map(faces.map((face) => [getHashCode(face), face])).values()];
+  if (selected.length === 1) {
+    const turned = moveTurnedFace(body, selected[0]!, feature);
+    if (turned) return turned;
+  }
+  const cylinders = selected.filter((face) =>
+    String(faceGeomType(face)).toUpperCase().includes("CYL"),
+  );
+  if (cylinders.length && cylinders.length !== selected.length)
+    throw new Error(offsetMultipleCylinderSelectionMessage());
+  if (selected.length === 1 && cylinders.length) {
+    const face = cylinders[0]!;
+    const axis = faceAxis(face)!;
+    const hint = cylinderHint(face);
+    const solid = moveCylindricalWall(distance, base, face);
+    try {
+      const roles = transferCylinderRole(
+        solid,
+        remapRolesByGeometry(base, solid, baseRoles),
+        baseRoles,
+        getHashCode(face),
+        axis,
+        hint.radius! + distance * hint.radialSign!,
+        feature.featureId,
+      );
+      return { solid, roles };
+    } catch (error) {
+      solid.delete();
+      throw error;
+    }
+  }
+  if (!cylinders.length) {
+    for (const face of selected) {
+      const type = String(faceGeomType(face)).toUpperCase();
+      if (!type.includes("PLANE")) throw new Error(offsetSelectedSurfaceMessage(type));
+    }
+    const planes = selected.map(facePlane);
+    if (planes.every((p) => Math.abs(dot(p.normal, planes[0]!.normal)) > 1 - 1e-9)) {
+      return buildPlanarOffset(feature, base, baseRoles, selected);
+    }
+  }
+  // Old face trims are no longer correct once an adjacent face moves. Follow each
+  // supporting surface on the intermediate B-rep, then check every final face.
+  const surfaces = selected.map(offsetSurface);
+  let solid = base;
+  try {
+    for (const surface of surfaces) {
+      const face = uniqueOffsetFace(solid, surface, 0);
+      const next =
+        surface.kind === "plane"
+          ? movePlanarFaces(distance, solid, [face])
+          : moveCylindricalWall(distance, solid, face);
+      if (solid !== base) solid.delete();
+      solid = next;
+    }
+    const moved = new Map(
+      selected.map((face, i) => [
+        getHashCode(face),
+        uniqueOffsetFace(solid, surfaces[i]!, distance),
+      ]),
+    );
+    if (new Set([...moved.values()].map((face) => getHashCode(face))).size !== selected.length)
+      throw new Error("The offset would merge selected faces. Reduce the distance.");
+    const remap = remapRolesByGeometry(base, solid, baseRoles, moved);
+    return { solid, roles: adoptUnnamedFaces(solid, remap, feature.featureId, "offset") };
+  } catch (error) {
+    if (solid !== base) solid.delete();
+    throw error;
+  }
+}
+
+type OffsetSurface =
+  | ({ kind: "plane" } & OffsetPlane)
+  | {
+      kind: "cylinder";
+      axis: NonNullable<ReturnType<typeof faceAxis>>;
+      radius: number;
+      radialSign: number;
+      lo: number;
+      hi: number;
+    };
+
+function offsetSurface(face: Face): OffsetSurface {
+  if (String(faceGeomType(face)).toUpperCase().includes("PLANE"))
+    return { kind: "plane", ...facePlane(face) };
+  const axis = faceAxis(face);
+  const { radius, radialSign } = cylinderHint(face);
+  if (!axis || radius === undefined || !radialSign)
+    throw new Error("The cylindrical wall has no stable axis or radius.");
+  const [lo, hi] = faceAxialExtent(face, axis);
+  const area = 2 * Math.PI * radius * (hi - lo);
+  if (Math.abs((captureHint(face).area ?? 0) - area) > 1e-5 * Math.max(1, area))
+    throw new Error(
+      "Select full cylindrical walls together. Offset a partial cylinder separately.",
+    );
+  return { kind: "cylinder", axis, radius, radialSign, lo, hi };
+}
+
+function uniqueOffsetFace(solid: Solid, surface: OffsetSurface, distance: number): Face {
+  const tol = 1e-5;
+  const matches = (getFaces(solid) as Face[]).filter((face) => {
+    const type = String(faceGeomType(face)).toUpperCase();
+    if (surface.kind === "plane") {
+      if (!type.includes("PLANE")) return false;
+      const plane = facePlane(face);
+      return (
+        dot(plane.normal, surface.normal) > 1 - 1e-9 &&
+        Math.abs(dot(surface.normal, faceCenter(face)) - surface.d - distance) < tol
+      );
+    }
+    if (!type.includes("CYL")) return false;
+    const axis = faceAxis(face);
+    if (!axis || Math.abs(dot(axis.direction, surface.axis.direction)) < 1 - 1e-9) return false;
+    const delta = add(axis.origin, scale(surface.axis.origin, -1));
+    if (Math.hypot(...cross3(delta, surface.axis.direction)) > tol) return false;
+    const { radius, radialSign } = cylinderHint(face);
+    if (
+      radius === undefined ||
+      radialSign !== surface.radialSign ||
+      Math.abs(radius - surface.radius - distance * radialSign) > tol
+    )
+      return false;
+    const [lo, hi] = faceAxialExtent(face, surface.axis);
+    const area = 2 * Math.PI * radius * (hi - lo);
+    return (
+      Math.abs(lo - surface.lo) < tol &&
+      Math.abs(hi - surface.hi) < tol &&
+      Math.abs((captureHint(face).area ?? 0) - area) <= 1e-5 * Math.max(1, area)
+    );
+  });
+  if (matches.length !== 1)
+    throw new Error(
+      "The offset cannot keep each selected face distinct. Reduce the distance or offset these faces separately.",
+    );
+  return matches[0]!;
+}
+
+type PlanarOffsetInput = { face: Face; normal: Vec3; center: Vec3; hash: number };
+function buildPlanarOffset(
   feature: KernelOffsetFaceFeature,
   base: Solid,
   baseRoles: RoleTable,
-  upstream: readonly FeatureBuildStatus[],
-): { solid: Solid; roles: RoleTable } {
-  const distance = feature.distance;
-  if (!Number.isFinite(distance) || distance === 0) {
-    throw new Error("Offset distance must be greater than zero.");
-  }
-  if (feature.faces.length === 0) {
-    throw new Error("Select at least one face to offset.");
-  }
-
-  type Face3D = Parameters<typeof captureHint>[0];
-  // Cylindrical hole/boss walls need a different rebuild (a concentric
-  // cylinder or tube), not a planar sweep.
-  const resolvedFaces = resolveInputFaces(feature.faces, base, baseRoles, upstream,
-    "An offset face is missing on the input body. Reselect or remove each lost face.");
-  const cylinderFaces = resolvedFaces.filter((face) =>
-    String(faceGeomType(face as Face)).toUpperCase().includes("CYL"),
-  );
-  if (cylinderFaces.length > 0) {
-    if (resolvedFaces.length !== 1) {
-      throw new Error(offsetMultipleCylinderSelectionMessage());
-    }
-    return buildCylindricalOffset(
-      feature,
-      base,
-      baseRoles,
-      resolvedFaces[0]!,
-    );
-  }
-
-  const selected: Array<{
-    face: Face3D;
-    normal: Vec3;
-    center: Vec3;
-    hash: number;
-    method: "prism" | "planarMove";
-  }> = [];
-
-  for (const face of resolvedFaces) {
-    const type = String(faceGeomType(face as Face)).toUpperCase();
-    if (!type.includes("PLANE")) {
-      throw new Error(offsetSelectedSurfaceMessage(type));
-    }
-    const center = faceCenter(face as Face);
-    const normal = unit(normalAt(face as Face, center));
-    selected.push({
+  faces: Face[],
+) {
+  const solid = movePlanarFaces(feature.distance, base, faces);
+  try {
+    const inputs = faces.map((face) => ({
       face,
-      normal,
-      center,
+      normal: facePlane(face).normal,
+      center: faceCenter(face),
       hash: getHashCode(face),
-      method: "prism",
-    });
+    }));
+    const remap = remapRolesByGeometry(base, solid, baseRoles);
+    return {
+      solid,
+      roles: transferOffsetRoles(
+        solid,
+        remap,
+        baseRoles,
+        inputs,
+        feature.distance,
+        feature.featureId,
+      ),
+    };
+  } catch (error) {
+    solid.delete();
+    throw error;
   }
+}
 
-  const first = selected[0]!;
-  for (const entry of selected.slice(1)) {
-    if (Math.abs(dot(entry.normal, first.normal)) < 0.999) {
-      throw new Error(offsetNonParallelSelectionMessage());
-    }
-  }
-
-  const sweep: Vec3 = scale(first.normal, distance > 0 ? 1 : -1);
+function movePlanarFaces(distance: number, base: Solid, resolvedFaces: Face[]): Solid {
+  const selected = resolvedFaces.map(face => ({
+    face, normal: facePlane(face).normal, hasSlantedPlane: false,
+  }));
   for (const entry of selected) {
     let hasSlantedPlane = false;
     for (const neighbour of adjacentFaces(base, entry.face as Face)) {
       const type = String(faceGeomType(neighbour)).toUpperCase();
       if (type.includes("PLANE")) {
         const normal = unit(normalAt(neighbour, faceCenter(neighbour)));
-        if (Math.abs(dot(normal, sweep)) > 0.01) hasSlantedPlane = true;
+        if (Math.abs(dot(normal, entry.normal)) > 0.01) hasSlantedPlane = true;
         continue;
       }
       if (type.includes("CYL")) {
         const axis = faceAxis(neighbour);
-        if (!axis || Math.abs(dot(unit(axis.direction), sweep)) < 0.99) {
+        if (!axis || Math.abs(dot(unit(axis.direction), entry.normal)) < 0.99) {
           throw new Error(
             tangentNeighbour(
               entry.face as Parameters<typeof captureHint>[0],
@@ -2210,14 +2317,14 @@ function buildOffsetFaceFeature(
         offsetCurvedNeighbourMessage(String(faceGeomType(neighbour))),
       );
     }
-    if (hasSlantedPlane) entry.method = "planarMove";
+    entry.hasSlantedPlane = hasSlantedPlane;
   }
 
   let solid = base;
   try {
     for (const entry of selected) {
       const tool =
-        entry.method === "planarMove"
+        entry.hasSlantedPlane
           ? buildPlanarMoveTool(
               base,
               entry.face,
@@ -2270,16 +2377,7 @@ function buildOffsetFaceFeature(
       throw new Error("The offset did not change the body.");
     }
 
-    const remap = remapRolesByGeometry(base, solid, baseRoles);
-    const roles = transferOffsetRoles(
-      solid,
-      remap,
-      baseRoles,
-      selected,
-      distance,
-      feature.featureId,
-    );
-    return { solid, roles };
+    return solid;
   } catch (error) {
     if (solid !== base) solid.delete();
     throw error;
@@ -2293,7 +2391,7 @@ function transferOffsetRoles(
   post: Solid,
   remap: RoleRemap,
   baseRoles: RoleTable,
-  selected: ReadonlyArray<{ face: Parameters<typeof captureHint>[0]; normal: Vec3; center: Vec3; hash: number }>,
+  selected: ReadonlyArray<PlanarOffsetInput>,
   distance: number,
   featureId: string,
 ): RoleTable {
@@ -2410,13 +2508,14 @@ function resolveInputFaces(
 
 /** Hollow a revolved section while preserving wall clearance around its through cuts. */
 function shellTurn(body: BodyState, opening: Face, thickness: number): Solid | undefined {
-  if (!body.turn || !rawKernel || !kernelAdapter) return;
+  if (!body.turn || !rawKernel || !kernelAdapter ||
+      body.turn.tools.some(step => step.operation !== "cut" || step.params.end !== "throughAll")) return;
   const kernel = rawKernel;
   const chamber = revolvedCavity(kernel, body.turn.params, captureHint(opening), thickness);
   if (chamber === undefined) return;
   let cavity = chamber;
   try {
-    for (const cut of body.turn.cuts) {
+    for (const { params: cut } of body.turn.tools) {
       using tool = buildSolid(cut, body.solid);
       const expanded = kernel.offset(kernelAdapter.shapeId(tool.wrapped) as ShapeHandle, thickness, 1e-4);
       try {
@@ -2487,19 +2586,21 @@ function buildShellFeature(
     throw new Error("The shell thickness is too large for this body.");
   }
   const remap = remapRolesByGeometry(base, solid, baseRoles);
-  const roles = adoptShellFaces(
+  const roles = adoptUnnamedFaces(
     solid,
     remap,
     feature.featureId,
+    "shell",
   );
   return { solid, roles };
 }
 
 /** Name the inner and rim faces a shell generated under its feature step. */
-function adoptShellFaces(
+function adoptUnnamedFaces(
   post: Solid,
   remap: RoleRemap,
   featureId: string,
+  prefix: "shell" | "offset",
 ): RoleTable {
   const claimed = new Set(remap.claimed);
   const featureRoles = new Map<string, number[]>();
@@ -2507,7 +2608,7 @@ function adoptShellFaces(
   for (const face of getFaces(post) as Array<Parameters<typeof captureHint>[0]>) {
     const hash = getHashCode(face);
     if (claimed.has(hash)) continue;
-    featureRoles.set(`shell:face_${anonymous++}`, [hash]);
+    featureRoles.set(`${prefix}:face_${anonymous++}`, [hash]);
     claimed.add(hash);
   }
   if (featureRoles.size === 0) return remap.roles;
@@ -2678,6 +2779,7 @@ function remapRolesByGeometry(
   pre: Solid,
   post: Solid,
   roles: RoleTable,
+  moved?: ReadonlyMap<number, Face>,
 ): RoleRemap {
   type Face3D = Parameters<typeof captureHint>[0];
   const preFaces = getFaces(pre) as Face3D[];
@@ -2688,7 +2790,7 @@ function remapRolesByGeometry(
   for (const preFace of preFaces) {
     const preHash = getHashCode(preFace);
     if (faceMap.has(preHash)) continue;
-    const match = matchFaceGeometrically(preFace, postFaces);
+    const match = moved?.get(preHash) ?? matchFaceGeometrically(preFace, postFaces);
     faceMap.set(preHash, match);
     if (match) claimed.add(getHashCode(match));
   }
