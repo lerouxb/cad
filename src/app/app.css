@@ -1285,17 +1285,32 @@ body {
   backdrop-filter: blur(1.5px);
 }
 
-.viewport-message.error {
-  inset: auto 14px auto 14px;
-  top: 56px;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 123, 114, 0.35);
-  border-radius: 9px;
-  background: rgba(43, 22, 22, 0.92);
-  color: var(--danger);
-  backdrop-filter: none;
+.kernel-notice {
+  position: absolute;
+  bottom: 46px;
+  left: 14px;
+  max-width: min(42ch, calc(100% - 28px));
+  max-height: 50%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--weight-regular) var(--type-prose) / var(--leading-prose) var(--font-sans);
+}
+
+.kernel-notice summary {
+  margin-top: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.kernel-notice p {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
 }
 
 .viewport-message.subtle {
@@ -1318,12 +1333,6 @@ body {
 .viewport-message.subtle span {
   max-width: 260px;
   color: var(--muted);
-  font-size: var(--type-prose);
-}
-
-.viewport-message.error span {
-  color: var(--danger);
-  font-family: var(--font-mono);
   font-size: var(--type-prose);
 }
 
@@ -2288,16 +2297,6 @@ body {
   color: var(--ink-2);
 }
 
-.viewport-message.error {
-  border-color: var(--danger);
-  background: var(--overlay-strong);
-  color: var(--danger);
-}
-
-.viewport-message.error span {
-  color: var(--danger);
-}
-
 .viewport-message.subtle {
   border-color: var(--rule);
   background: var(--overlay-strong);
@@ -3169,7 +3168,6 @@ body {
 }
 
 /* Error is an ink state, not a red one. */
-.viewport-message.error strong,
 .sketch-notice,
 .dof-row.conflict .conflict-list,
 .timeline-note.is-error {

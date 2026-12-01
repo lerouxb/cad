@@ -2027,7 +2027,7 @@ export function App() {
     ({ diagnostic }) => diagnostic.severity === "error",
   );
   const rebuildStatus =
-    rebuild?.status === "error" ||
+    kernelError || rebuild?.status === "error" ||
     activeWorkerStatuses.some((s) => s.status !== "ok")
       ? "error"
       : rebuild
@@ -7406,6 +7406,7 @@ export function App() {
   const activeState = activeFeature
     ? featureStates.get(activeFeature.id)
     : undefined;
+  const otherStepMessages = activeState?.messages.filter(message => message !== firstRebuildError?.diagnostic.message);
   const activeSupportLost =
     activeState?.result?.diagnostics.some(
       (diagnostic) => diagnostic.code === "support-lost",
@@ -7973,10 +7974,13 @@ export function App() {
               </div>
             ) : null}
 
-            {kernelError ? (
-              <div className="viewport-message error">
-                <strong>Kernel error</strong>
-                <span>{kernelError}</span>
+            {kernelError && workerDiagnostics.length === 0 ? (
+              <div className="kernel-notice" role="alert">
+                <strong>The geometry kernel could not build the model.</strong>
+                <details>
+                  <summary>Technical details</summary>
+                  <p>{kernelError}</p>
+                </details>
               </div>
             ) : null}
 
@@ -9537,8 +9541,8 @@ export function App() {
                 </span>
               </>
             )}
-            {activeState?.messages.length ? (
-              <span className="timeline-note is-error">{activeState.messages.join(" · ")}</span>
+            {otherStepMessages?.length ? (
+              <span className="timeline-note is-error">{otherStepMessages.join(" · ")}</span>
             ) : null}
             {historyNotice ? <span className="timeline-note is-error">{historyNotice}</span> : null}
             <span
@@ -9553,7 +9557,9 @@ export function App() {
                   : undefined
               }
             >
-              {firstRebuildError ? firstRebuildError.diagnostic.message : "Autosaved locally"}
+              {firstRebuildError?.diagnostic.code === "kernel-error"
+                ? "Model rebuild failed"
+                : firstRebuildError?.diagnostic.message ?? "Autosaved locally"}
             </span>
           </div>
         </footer>

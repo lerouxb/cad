@@ -149,6 +149,10 @@ npm run e2e:all    # report every failure in CI
 npm run verify     # typecheck + lint + typography audit + test  <-- run this before saying you're done
 ```
 
+After updating the geometry dependencies, restart the running development server with
+`npm run dev -- --force` and reload the CAD tab. This refreshes Vite’s dependency cache
+and starts a new geometry worker.
+
 **While editing**, run the owning spec or a named test, for example
 `npm run e2e -- e2e/measure.spec.ts -g "mounting holes"`. Use
 `npm run verify` for the cached typecheck, lint, typography audit and unit tests.

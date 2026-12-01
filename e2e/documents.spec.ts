@@ -335,6 +335,7 @@ test("reports a join with nothing to join instead of creating a body", async ({ 
     "data-status",
     "error",
   );
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await context.close();
 });
 
@@ -490,4 +491,26 @@ test("a v20 hidden plate keeps its mounting-face cut through a height edit and f
   );
   await expect(cutChip).toHaveAttribute("data-body-id", creator.id);
   await expect.poll(() => volume(page)).toBeCloseTo(expected, 1);
+});
+
+
+test("a kernel runtime failure shows one readable diagnostic and clears on recovery", async ({ page }) => {
+  const technical = "unknown function pointer with signature : 0";
+  const workerScript = /\/kernel\.worker(?:\.ts|-[^/]+\.js)(?:\?|$)/;
+  await page.route(workerScript, route => route.fulfill({
+    contentType: "text/javascript",
+    body: `self.onmessage = () => self.postMessage({type: "error", gen: 0, message: ${JSON.stringify(technical)}});`,
+  }));
+  await page.goto("/");
+  const notice = page.getByRole("alert");
+  await expect(notice).toContainText("The geometry kernel could not build the model.");
+  await expect(page.getByTestId("rebuild-status")).toHaveAttribute("data-status", "error");
+  await expect(page.getByTestId("timeline-detail")).not.toContainText(technical);
+  await expect(notice.getByText(technical, { exact: true })).toBeHidden();
+  await notice.getByText("Technical details").click();
+  await expect(notice.getByText(technical, { exact: true })).toBeVisible();
+  await page.unroute(workerScript);
+  await page.reload();
+  await expect(page.getByTestId("body-health")).toContainText("valid B-rep");
+  await expect(notice).toHaveCount(0);
 });
