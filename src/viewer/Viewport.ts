@@ -313,6 +313,7 @@ export class Viewport {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
+      stencil: true,
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -2512,6 +2513,12 @@ export class Viewport {
         linewidth: width,
         transparent: true,
         opacity,
+        // Blend the wash once per visible sample, including where two round
+        // caps meet on a curve or the hovered edge is already selected.
+        stencilWrite: opacity < 1,
+        stencilRef: 1,
+        stencilFunc: THREE.NotEqualStencilFunc,
+        stencilZPass: THREE.ReplaceStencilOp,
         // The pair sits slightly in front of the body so it reads on its own
         // face, but it still respects other geometry: a selected edge behind a
         // cylinder must not paint over it.
@@ -2525,6 +2532,16 @@ export class Viewport {
           Math.max(1, this.canvas.clientHeight),
         ),
       });
+      // The expanded stroke straddles the edge. On a sloped face its near
+      // half can sink into the face. Lift only its depth by one stroke radius
+      // at this projection and zoom, keeping the centerline fixed on screen.
+      material.vertexShader = material.vertexShader.replace("gl_Position = clip;", `
+        vec4 edgeView = position.y < 0.5 ? start : end;
+        edgeView.z += linewidth * clip.w / (resolution.y * projectionMatrix[1][1]);
+        vec4 lifted = projectionMatrix * edgeView;
+        clip.z = max(-clip.w, lifted.z / max(lifted.w, 1e-6) * clip.w);
+        gl_Position = clip;
+      `);
       this.overlayLineMaterials.add(material);
       const overlay = new LineSegments2(geometry, material);
       overlay.renderOrder = renderOrder;
@@ -2532,8 +2549,8 @@ export class Viewport {
       group.add(overlay);
     };
 
-    addLine(this.highlightColor, selected ? 9 : 5, selected ? 0.5 : 0.3, 5);
-    addLine(this.edgeColor(), selected ? 1.7 : 1.4, 1, 6);
+    addLine(this.highlightColor, selected ? 9 : 5, selected ? 0.5 : 0.3, selected ? 5 : 6);
+    addLine(this.edgeColor(), selected ? 1.7 : 1.4, 1, 7);
   }
 
   private clearGroup(group: THREE.Group): void {
