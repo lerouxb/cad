@@ -47,6 +47,10 @@ editor. The user drags and constrains the **source**; the operation copies that 
 is an ordinary undoable sketch edit and regenerates the instances. The sketch stays one
 history step; operations are nested inside it (a nested timeline row can come later).
 
+A closed-loop offset retains its source and generates an exact second contour. Its
+distance, side and corner style live in the layout record. An unsplit offset contour
+keeps its profile identity when a corner edit adds or removes joining arcs.
+
 Feature-level patterns/mirror on solids and faces (M6) are separate: they consume B-rep
 outputs and use `TopoRef` evolution. They should reuse the same popup/preview grammar, not
 this sketch operation engine.

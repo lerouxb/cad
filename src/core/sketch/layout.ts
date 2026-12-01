@@ -1,3 +1,4 @@
+import { offsetCopies } from "./offset";
 import type { Vec2 } from "../types";
 import { allCurves, allPoints, type Sketch, type SketchCurve, type SketchPoint } from "./types";
 
@@ -17,11 +18,13 @@ export type SketchLayout = LayoutBase &
       }
     | { kind: "circular"; center: string; count: number; angle: number; rotate: boolean }
     | { kind: "mirror"; axis: string }
+    | { kind: "offset"; distance: number; side: "in" | "out"; corner: "miter" | "round" }
   );
 export const layoutNames = {
   rectangular: "Rectangular pattern",
   circular: "Circular pattern",
   mirror: "Sketch mirror",
+  offset: "Sketch offset",
 };
 const isCount = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 256;
@@ -61,6 +64,9 @@ export function isSketchLayout(raw: unknown): raw is SketchLayout {
       Math.abs(r.angle) <= 360 &&
       typeof r.rotate === "boolean"
     );
+  if (r.kind === "offset")
+    return finite(r.distance) && r.distance > 0 && (r.side === "in" || r.side === "out") &&
+      (r.corner === "miter" || r.corner === "round");
   return r.kind === "mirror" && typeof r.axis === "string";
 }
 
@@ -85,9 +91,10 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
   const points: SketchPoint[] = [],
     curves: SketchCurve[] = [];
   const fail = (error: string) => ({ points, curves, error });
+  const offset = layout.kind === "offset";
   if (!isSketchLayout(layout))
     return fail(
-      "Use finite spacing and 2–256 instances. A circular sweep must be within one turn.",
+      offset ? "Enter a positive offset distance in millimetres." : "Use finite spacing and 2–256 instances. A circular sweep must be within one turn.",
     );
   const byId = new Map(sketch.curves.map((c) => [c.id, c]));
   const sources = layout.source.map((id) => byId.get(id)).filter((c) => c !== undefined);
@@ -95,6 +102,7 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
   const ids = [...new Set(sources.flatMap(definingPoints))];
   if (sources.length !== layout.source.length || ids.some((id) => !pointMap.has(id)))
     return fail("A source curve or point is missing.");
+  if (layout.kind === "offset") return offsetCopies(sketch, layout, sources);
   const originals = ids.map((id) => pointMap.get(id)!);
   function copy(i: number, j: number, transform: (x: number, y: number) => Vec2) {
     const id = (source: string) =>
@@ -195,7 +203,9 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
   };
 }
 
-export function expandLayouts(sketch: Sketch): { sketch: Sketch; error: string | null } {
+export function expandLayouts(sketch: Sketch): {
+  sketch: Sketch; error: string | null; offsetBoundaries?: Map<string, string>;
+} {
   if (!sketch.layouts?.length) return { sketch, error: null };
   const derived: Sketch = {
     ...sketch,
@@ -203,12 +213,18 @@ export function expandLayouts(sketch: Sketch): { sketch: Sketch; error: string |
     points: [...sketch.points],
     curves: [...sketch.curves],
   };
+  const offsetBoundaries = new Map<string, string>();
   for (const layout of sketch.layouts) {
     const copy = layoutCopies(sketch, layout);
     if (copy.error)
       return { sketch: derived, error: layoutNames[layout.kind] + " · " + copy.error };
+    if (layout.kind === "offset") {
+      // A whole offset has one profile identity across edits that add or remove rounded corners.
+      const boundary = JSON.stringify(copy.curves.map(c => c.id).sort());
+      offsetBoundaries.set(boundary, "offset-loop:" + layout.id);
+    }
     for (const point of copy.points) derived.points.push(point);
     for (const curve of copy.curves) derived.curves.push(curve);
   }
-  return { sketch: derived, error: null };
+  return { sketch: derived, offsetBoundaries, error: null };
 }

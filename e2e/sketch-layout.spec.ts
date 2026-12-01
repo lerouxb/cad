@@ -1,7 +1,7 @@
 import { testWithExample, expect, meshBounds, volume } from "./support/app";
 import { clickSketch, dragSketch } from "./support/sketch";
-import { createDocument } from "../src/core/doc/create";
-import { addCircle, emptySketch } from "../src/core/sketch/create";
+import { createDocument, createExtrudeFeature, createSketchFeature } from "../src/core/doc/create";
+import { addCircle, addRectangle, emptySketch } from "../src/core/sketch/create";
 
 testWithExample(null)(
   "a mirrored half-section closes the extrude and remains editable after reopening",
@@ -132,4 +132,43 @@ testWithExample(null)("pitch marks and generated edges edit their own pattern on
   await app.getByTestId("undo").click();
   await expect(rowHole).toHaveAttribute("cx","14");
   await expect(ringHole).toHaveAttribute("cy","6");
+});
+
+testWithExample(null)("a closed-loop offset previews and drives an editable rounded groove", async ({app}) => {
+  const doc = createDocument(addRectangle(emptySketch(), [-20,-20], [20,20]), {height: 8, extrudeId: "plate"});
+  const outline = createSketchFeature(addRectangle(emptySketch(), [-6,-4], [6,4]), {id: "outline", name: "Groove outline"});
+  doc.features.push(outline, { ...createExtrudeFeature(outline.id, {id: "groove", height: 3}),
+    operation: "cut", targetBodyId: "plate" });
+  const input = app.getByTestId("file-open-input");
+  await input.setInputFiles({name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc))});
+  const baseVolume = 40 * 40 * 8;
+  await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - 12 * 8 * 3, 1);
+  const step = app.getByTestId("feature-outline").locator(".step-drawing");
+  await step.click();
+  await app.getByRole("button", {name: "curves", exact: true}).click();
+  await clickSketch(app, 3.5, 4);
+  await app.getByRole("button", {name: "Sketch offset", exact: true}).click();
+  const form = app.getByTestId("sketch-layout-editor");
+  await expect(app.locator('[data-layout-preview="true"] line')).toHaveCount(4);
+  await form.getByRole("slider", {name: "Adjust offset distance"}).press("ArrowRight");
+  await expect(form.getByLabel("Distance (mm)")).toHaveValue("2.1");
+  await form.getByLabel("Side").selectOption("in");
+  await form.getByLabel("Distance (mm)").fill("5");
+  await expect(form.getByRole("button", {name: "Apply"})).toBeDisabled();
+  await form.getByLabel("Side").selectOption("out");
+  await form.getByLabel("Distance (mm)").fill("2");
+  await form.getByRole("button", {name: "Apply"}).click();
+  await app.getByTestId("finish-sketch").click();
+  await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - (16 * 12 - 12 * 8) * 3, 1);
+  const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
+  await input.setInputFiles({name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(saved)});
+  await step.click();
+  await app.getByRole("button", {name: "Edit Sketch offset 1"}).press("Enter");
+  await form.getByLabel("Corners").selectOption("round");
+  await form.getByLabel("Distance (mm)").fill("3");
+  await expect(app.locator('[data-layout-preview="true"] path')).toHaveCount(4);
+  await form.getByRole("button", {name: "Apply"}).click();
+  await app.getByTestId("finish-sketch").click();
+  await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - (40 * 3 + Math.PI * 9) * 3, 1);
+  await expect(app.getByTestId("body-health")).toHaveAttribute("data-valid","true");
 });

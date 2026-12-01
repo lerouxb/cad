@@ -846,8 +846,10 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
       The timeline keeps one sketch step.
 - [x] Patterned and mirrored profiles support model-view picking, extrudes and cuts. The
       mounting-hole and mirrored half-section journeys cover re-editing downstream solids.
-- [ ] Sketch offset for closed loops, including side, distance and miter or round corners.
-      Diagnose open chains, collapsed loops and self-intersections. Verify re-edit and cut volume.
+- [x] Closed-loop Sketch Offset follows its source lines, arcs or circle. The sketch mark
+      and generated edges reopen the distance, side and corner controls. Open chains,
+      collapsed loops and self-intersections report an error. The groove cut journey
+      checks the rebuilt volume after reopening and switching from miter to round corners.
 - [ ] Move / Copy sketch geometry using the same preview and re-edit interaction.
 
 The design and stored-operation decision are recorded in the [showcase](showcase/) and

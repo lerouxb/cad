@@ -63,6 +63,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   }
   if (version === 26 || version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
+  // v29 adds a closed-loop offset layout. Earlier layouts retain their parameters.
+  if (version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;

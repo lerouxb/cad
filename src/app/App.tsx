@@ -1,3 +1,4 @@
+import { offsetSources } from "../core/sketch/offset";
 import { SketchLayoutPopover } from "./SketchLayoutPopover";
 import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { DocumentHeader } from "./DocumentHeader";
@@ -2197,6 +2198,7 @@ export function App() {
     const base = {id:newId("layout"), source};
     if (kind === "rectangular") editLayout({...base,kind,direction:"x",count:3,spacing:10,rows:1,rowSpacing:10});
     if (kind === "circular") editLayout({...base,kind,center:sketch.references?.origin.id ?? "",count:4,angle:360,rotate:true});
+    if (kind === "offset") editLayout({...base, kind, source: offsetSources(sketch, source), distance: 2, side: "out", corner: "miter"});
     if (kind === "mirror") editLayout({...base,kind,axis:"axis-y"});
   }
   function applyLayout() {

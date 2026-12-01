@@ -301,9 +301,10 @@ function evaluateSketch(
   }
 
   const source = applySolution(feature.sketch, outcome);
-  const {sketch, error} = expandLayouts(source);
+  const expanded = expandLayouts(source);
+  const {error} = expanded;
   if (error) return { ...base, status: "error", output: null, diagnostics: [{severity:"error", code:"sketch-layout", message:error}] };
-  const regions = deps.regionsFromSketch(sketch);
+  const regions = deps.regionsFromSketch(source, expanded);
   const diagnostics: RebuildDiagnostic[] = [];
 
   if (outcome.status === "redundant") {

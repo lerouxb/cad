@@ -121,8 +121,10 @@ selection/dimension inspector; there is no permanent sidebar.
   which are design targets only and are never imported by `src/`.
 
 History supports create/edit, drag-reorder, suppress, cascading delete, and rollback.
-Select sketch curves to create a rectangular pattern, circular pattern, or mirror. Reopen
-the operation from the sketch toolbar to edit the copies and rebuild downstream cuts.
+Select sketch curves to create a rectangular pattern, circular pattern, mirror, or
+closed-loop offset. For **Sketch offset**, pick an edge of a closed outline, choose inward
+or outward, and adjust the distance. Miter and round corners are available. Click the
+operation’s mark or a generated edge in the sketch to edit it and rebuild downstream cuts.
 Sketches can use world planes, planar faces, and offset or midplane datums. Live
 projected edges and face boundaries are fixed sketch references. Extrude and revolve
 drafts open in the model view with an on-plane source overlay. Constant-size fillet,
@@ -132,7 +134,7 @@ rebuild prefix can export STL or STEP.
 New solid drafts require explicit profiles. Legacy extrudes can still resolve to the
 largest region automatically. Trim supports lines and arcs. See the
 [design audit](docs/DESIGN_AUDIT.md) for study-to-app gaps and the [plan](docs/PLAN.md)
-for upcoming milestones, including sketch offsets and scripted features.
+for upcoming milestones, including scripted features.
 
 ## The stack in one line
 

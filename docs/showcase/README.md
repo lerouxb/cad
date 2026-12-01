@@ -180,12 +180,17 @@ geometry stays on its plane. The contract is
 - When a pattern/mirror lands as a **feature** (M6) rather than a sketch edit,
   the same popup grammar should still apply to solids and faces.
 
+- **Sketch offset** starts from a circle or a closed outline of sketch lines and arcs.
+  One edge selects an unambiguous loop. For a shared edge, select the curves of the
+  desired outline together. Choose inward or outward, a distance in mm and miter or
+  round corners. The dashed preview shows the result. A collapsed or self-intersecting
+  contour shows a diagnostic and disables Apply. Reopen from the offset mark or a
+  generated edge.
+
 ## Open questions
 
 - Circular pattern axis: is it always a sketch point (axis normal to the plane),
   or can it be a projected edge / axis? The study only offers a point today.
-- Offset corner style (miter/round) and "flip side" are shown; a full offset also
-  needs open-chain vs closed-loop and self-intersection handling.
 - Should the popup be draggable and remember its position, like Fusion's?
 - What is the keyboard story? Fusion uses `R`/`P`/`M`/`O`; the app already gives
   `P` to the point tool, so the shortcuts in the tool line are placeholders.

@@ -13,7 +13,7 @@ import type {
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
-import type { SketchRegion } from "../sketch/loops";
+import type { regionsFromSketch, SketchRegion } from "../sketch/loops";
 import type { SolveOutcome, SolveStatus } from "../sketch/solver";
 import type { Sketch } from "../sketch/types";
 import type { PlaneFrame } from "../types";
@@ -161,7 +161,7 @@ export interface RebuildInputs {
 
 export interface RebuildDeps {
   solveSketch: (sketch: Sketch) => SolveOutcome;
-  regionsFromSketch: (sketch: Sketch) => SketchRegion[];
+  regionsFromSketch: typeof regionsFromSketch;
   extrudeParams: (
     regions: readonly SketchRegion[],
     height: number,

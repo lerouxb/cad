@@ -60,7 +60,7 @@ e2e/
   extrude.spec.ts      extrude create/edit/cancel, symmetric, through-all
   shell.spec.ts        face multi-selection, box/lasso faces, shell create/edit/fail
   sketch.spec.ts       sketch tools, constraints, dimensions, region gestures
-  sketch-layout.spec.ts mirrored arc profile, undo/redo, round trip and downstream extrude
+  sketch-layout.spec.ts mirrored arc profile, pattern pitch marks, closed-loop offset, undo/redo, round trip and downstream extrude/cut volumes
   variants.spec.ts     collinear, rectangle/circle/arc create variants
   selection.spec.ts    profile→extrude, marquee+delete, mixed dimensions, face actions
   documents.spec.ts    autosave, files, download/open, export page + STL/STEP, boot from a saved doc

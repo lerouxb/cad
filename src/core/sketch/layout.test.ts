@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createDocument } from "../doc/create";
+import { cathedralRadio, cantileverChair } from "../doc/workshopExamples";
 import { migrateDoc } from "../doc/migrations";
 import { primarySketch } from "../doc/selectors";
-import { addCircle, emptySketch } from "./create";
+import { offsetSources } from "./offset";
+import { addCircle, addRectangle, addPolyline, emptySketch } from "./create";
 import { expandLayouts, layoutCopies, withLayout, type SketchLayout } from "./layout";
 import { regionsFromSketch } from "./loops";
 import type { Sketch } from "./types";
@@ -65,6 +67,61 @@ describe("parametric sketch layouts", () => {
     ],
   };
   const edges = slot.curves.map((c) => c.id);
+  it("offsets a closed outline with exact corners and keeps the selected region across edits", () => {
+    const rect = addRectangle(emptySketch(), [0, 0], [20, 10]);
+    const source = offsetSources(rect, [rect.curves[2]!.id]);
+    expect(source).toHaveLength(4);
+    const op: SketchLayout = { id: "rim", kind: "offset", source, distance: 2, side: "out", corner: "miter" };
+    const rim = (layout: typeof op) => regionsFromSketch(withLayout(rect, layout)).find(r => r.holes.length)!;
+    expect(rim(op).area).toBeCloseTo(24 * 14 - 200);
+    const rounded = { ...op, corner: "round" as const, source: [...source].reverse() };
+    expect(rim(rounded).area).toBeCloseTo(120 + 4 * Math.PI, 1);
+    expect(rim(rounded).id).toBe(rim(op).id);
+    expect(layoutCopies(rect, rounded).curves.filter(c => c.type === "arc")).toHaveLength(4);
+    expect(rim({...op, side: "in"}).area).toBeCloseTo(200 - 16 * 6);
+    expect(layoutCopies(rect, {...op, side: "in", distance: 6}).error).toMatch(/collapse/);
+    const inset = { ...op, source: edges, side: "in" as const, distance: 1 };
+    const capsule = layoutCopies(slot, inset);
+    expect(capsule.error).toBeNull();
+    expect(capsule.curves.filter(c => c.type === "arc")).toHaveLength(2);
+    expect(layoutCopies(slot, { ...inset, distance: 2 }).error).toMatch(/collapse/);
+    const shifted = withLayout(hole, { ...op, source: [hole.curves[0]!.id] });
+    const reopened = primarySketch(migrateDoc(JSON.parse(JSON.stringify(createDocument(shifted))))!);
+    expect(regionsFromSketch(reopened).find(r => r.holes.length)?.area).toBeCloseTo(12 * Math.PI);
+    expect(layoutCopies(hole, { ...op, source: [hole.curves[0]!.id], side: "in" }).error).toMatch(/collapse/);
+    expect(layoutCopies(slot, {...inset, source: [edges[0]!]}).error).toMatch(/open/i);
+    const bow = addPolyline(emptySketch(), [[0,0],[10,10],[0,10],[10,0]].map(([x,y])=>({point: [x!,y!] })), true);
+    expect(layoutCopies(bow, {...op, source: bow.curves.map(c => c.id)}).error).toMatch(/self-intersect/);
+  });
+  it("trims meeting arcs and lines, and rejects an inset that splits a narrow waist", () => {
+    const profile: Sketch = { ...slot, curves: [
+      slot.curves[1]!, { id: "diameter", type: "line", a: "c", b: "b" }
+    ] };
+    const op: SketchLayout = { id: "inset", kind: "offset", source: ["end", "diameter"],
+      distance: 0.4, side: "in", corner: "miter" };
+    const halfDisk = layoutCopies(profile, op);
+    expect(halfDisk.error).toBeNull();
+    expect(halfDisk.curves.filter(c => c.type === "arc")).toHaveLength(1);
+    // Two chambers joined by a 2 mm throat, with concave corners on either side.
+    const waist = addPolyline(emptySketch(), [
+      [0,0],[6,0],[6,3],[10,3],[10,0],[16,0],[16,8],[10,8],[10,5],[6,5],[6,8],[0,8],
+    ].map(([x,y])=>({ point: [x!, y!] })), true);
+    const throat = { ...op, source: waist.curves.map(c => c.id), corner: "round" as const };
+    expect(layoutCopies(waist, throat).curves.filter(c => c.type === "arc")).toHaveLength(4);
+    expect(layoutCopies(waist, { ...throat, distance: 1.2 }).error).toMatch(/collapse/);
+  });
+  it("keeps the cabinet arch and chair bends analytic when their sketch outlines are offset", () => {
+    for (const doc of [cathedralRadio(), cantileverChair()]) {
+      const sketch = primarySketch(doc);
+      const source = offsetSources(sketch, [sketch.curves[0]!.id]);
+      expect(source).toHaveLength(sketch.curves.length);
+      for (const side of ["out", "in"] as const) {
+        const copy = layoutCopies(sketch, { id: "rim", kind: "offset", source, side, corner: "miter", distance: 0.5 });
+        expect(copy.error, doc.name + " " + side).toBeNull();
+        expect(copy.curves.filter(c => c.type === "arc")).toHaveLength(sketch.curves.filter(c => c.type === "arc").length);
+      }
+    }
+  });
   it("sweeps exact slots through a full or partial turn with optional rotation", () => {
     const op: SketchLayout = {
       id: "ring",

@@ -1,5 +1,6 @@
 import { allCurves, allPoints, type Sketch } from "../core/sketch/types";
 import { layoutNames, type SketchLayout } from "../core/sketch/layout";
+import { MeasureField } from "./MeasureField";
 import { AngleField } from "./AngleField";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
@@ -89,7 +90,35 @@ export function SketchLayoutPopover({
             )}
         </>
       )}
-      {draft.kind !== "rectangular" && (
+      {draft.kind === "offset" && (
+        <>
+          <MeasureField
+            label="Distance"
+            ariaLabel="Distance (mm)"
+            sliderAriaLabel="Adjust offset distance"
+            testId="sketch-offset-distance"
+            value={draft.distance}
+            min={0.1}
+            max={Math.max(10, draft.distance)}
+            numberMin={0}
+            numberStep="any"
+            onChange={distance => onChange({ ...draft, distance })}
+          />
+          <label className="feature-row">
+            <span className="detail-key">Side</span>
+            <select className="detail-select" value={draft.side} onChange={e => onChange({ ...draft, side: e.target.value === "in" ? "in" : "out" })}>
+              <option value="out">Outward</option><option value="in">Inward</option>
+            </select>
+          </label>
+          <label className="feature-row">
+            <span className="detail-key">Corners</span>
+            <select className="detail-select" value={draft.corner} onChange={e => onChange({ ...draft, corner: e.target.value === "round" ? "round" : "miter" })}>
+              <option value="miter">Miter</option><option value="round">Round</option>
+            </select>
+          </label>
+        </>
+      )}
+      {(draft.kind === "circular" || draft.kind === "mirror") && (
         <div className="feature-row">
           <span className="detail-key">{draft.kind === "mirror" ? "Axis" : "Centre"}</span>
           {draft.kind === "mirror" ? (

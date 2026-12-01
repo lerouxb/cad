@@ -1,6 +1,6 @@
 import { Fragment, type PointerEvent } from "react";
 import type { SketchPalette } from "../app/theme";
-import { arcGeometry } from "../core/sketch/geometry";
+import { arcGeometry, arcPointAt } from "../core/sketch/geometry";
 import { layoutNames, type SketchLayout } from "../core/sketch/layout";
 import { allCurves, type Sketch, type SketchArc, type SketchCurve } from "../core/sketch/types";
 import type { Vec2 } from "../core/types";
@@ -132,6 +132,7 @@ export function SketchLayoutLayer({
 }
 
 const markGlyph = {
+  offset: "M-7 4v-8h12 M-3 6v-6h10",
   mirror: "M0 -5v10 M-8 0l4 -3v6z M8 0l-4 -3v6z",
   rectangular: "M-6 -4h12v8h-12z M-2 -4v8 M2 -4v8 M-6 0h12",
   circular: "M5 -1a5 5 0 1 0 -1 4 M2 -2l3 2 2 -3",
@@ -208,6 +209,21 @@ function markPlacement(
           : undefined,
     };
   }
+  if (op.kind === "offset") {
+    const curve = sketch.curves.find(c => c.id === op.source[0]);
+    let anchor = source;
+    if (curve?.type === "line") {
+      const a = points[curve.a], b = points[curve.b];
+      if (a && b) anchor = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    } else if (curve?.type === "circle") {
+      const c = points[curve.center];
+      if (c) anchor = [c[0] + curve.radius, c[1]];
+    } else if (curve?.type === "arc") {
+      const arc = arcGeometry(curve, points);
+      if (arc) anchor = arcPointAt(arc, 0.5);
+    }
+    return { position: [anchor[0] + 14 * px, anchor[1] + 16 * px], shift: [1, 1], rotation: 0 };
+  }
   const axis = allCurves(sketch).find((c) => c.id === op.axis);
   const a = axis?.type === "line" ? points[axis.a] : undefined;
   const b = axis?.type === "line" ? points[axis.b] : undefined;
@@ -243,7 +259,7 @@ export function LayoutMarks({
 }) {
   if (!layers.length) return null;
   const placed = Object.values(points);
-  const numbers = { rectangular: 0, circular: 0, mirror: 0 };
+  const numbers = { rectangular: 0, circular: 0, mirror: 0, offset: 0 };
   return layers.map(({ op, preview }) => {
     const source = sourceCentre(op, sketch, points);
     const mark = markPlacement(op, source, sketch, points, px);
