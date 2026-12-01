@@ -196,7 +196,7 @@
   display: inline-block;
   width: 24px;
   height: 0;
-  border-top: 2px solid var(--ink);
+  border-top: var(--dialog-rule);
 }
 
 .sc-legend .swatch.is-selected {
@@ -295,7 +295,7 @@
   margin-bottom: 3px;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -335,7 +335,7 @@
 .tool-label {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -363,7 +363,7 @@
   background: var(--bg-2);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
@@ -448,7 +448,7 @@
   background: none;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
@@ -504,7 +504,7 @@
   background: var(--bg);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
@@ -655,7 +655,7 @@
   fill: var(--marker-ink);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   text-anchor: middle;
 }
 
@@ -671,7 +671,7 @@
 .c-opt-label {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -802,7 +802,7 @@
   background: none;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   text-transform: uppercase;
@@ -851,7 +851,7 @@
   background: none;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
   cursor: pointer;
@@ -991,7 +991,7 @@
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
 }
@@ -1055,7 +1055,7 @@
 .tool-options .tool-kicker {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -1073,7 +1073,7 @@
   background: none;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   text-transform: lowercase;
@@ -1320,7 +1320,7 @@
   margin-top: 18px;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
 }
@@ -1414,7 +1414,7 @@
   background: var(--bg);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
 }
@@ -2046,7 +2046,7 @@ circle.con-link-wash {
 
 .sel-rules b {
   color: var(--ink);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 @media (max-width: 720px) {
@@ -2083,7 +2083,7 @@ circle.con-link-wash {
 }
 
 .off-error b {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .sel-card .tool-panel .text-action:disabled {

@@ -380,7 +380,7 @@ test("switches and persists the appearance theme", async ({ app: page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   await expect(page.locator(".doc-head")).toHaveCSS(
     "background-color",
-    "rgb(17, 17, 16)",
+    "rgb(21, 22, 23)",
   );
 
   await page.getByTestId("highlight-pink").click();
@@ -405,7 +405,7 @@ test("switches and persists the appearance theme", async ({ app: page }) => {
   await enterSketch(page);
   await expect(page.locator("line[data-geometry-id]").first()).toHaveCSS(
     "stroke",
-    "rgb(242, 239, 227)",
+    "rgb(246, 247, 248)",
   );
 
   // A new document in the same context reads the saved appearance before React
@@ -420,7 +420,7 @@ test("switches and persists the appearance theme", async ({ app: page }) => {
   await page.getByTestId("highlight-yellow").click();
   await expect(page.locator(".doc-head")).toHaveCSS(
     "background-color",
-    "rgb(251, 251, 249)",
+    "rgb(255, 255, 255)",
   );
 });
 

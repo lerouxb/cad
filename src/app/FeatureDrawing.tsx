@@ -122,7 +122,7 @@ export const FeatureDrawing = memo(function FeatureDrawing({ feature, outline }:
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.15"
+      strokeWidth="1.55"
       strokeLinejoin="round"
       strokeLinecap="round"
     >

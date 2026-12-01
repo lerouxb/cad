@@ -638,14 +638,16 @@ test("a polygon crossing the example keeps every profile selectable", async ({
   const errors = collectErrors(page);
   await enterSketch(page);
 
-  // A four-sided polygon crossing both the plate boundary and the central hole.
+  // Keep the four vertices on a known grid and clear of the sketch axes:
+  // this journey tests the regions around the plate and hole.
+  await page.getByTestId("grid-step").fill("5");
   await page.getByTestId("tool-line").click();
   for (const [x, y] of [
-    [-40, 0],
-    [2, 27],
-    [39, 7.5],
-    [16, -27],
-    [-40, 0],
+    [-40, 5],
+    [5, 30],
+    [40, 10],
+    [15, -30],
+    [-40, 5],
   ] as const) {
     await clickSketch(page, x, y);
   }

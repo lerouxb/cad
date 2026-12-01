@@ -1,15 +1,13 @@
 .paper-history {
-  --p: light-dark(#faf9f4, #20221f);
-  --ink: light-dark(#22251f, #eeeae0);
-  --quiet: light-dark(#606459, #b5b8aa);
-  --rule: light-dark(#c1c3b7, #51554c);
-  --hi: light-dark(#e2ec69, #b8be52);
+  --p: var(--bg);
+  --quiet: var(--ink-3);
+  --hi: var(--marker);
   --metal: light-dark(#d4d6c9, #686e61);
   --side: light-dark(#afb3a5, #52574f);
   background: var(--p);
   color: var(--ink);
   border: 1px solid var(--rule);
-  font: var(--weight-medium) var(--type-control)/var(--leading-control) var(--font-sans);
+  font: var(--weight-strong) var(--type-control)/var(--leading-control) var(--font-sans);
 }
 .paper-history * {
   box-sizing: border-box;
@@ -24,7 +22,7 @@
   padding: 8px 14px;
 }
 .paper-history header {
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--section-rule);
 }
 .paper-history header strong {
   font: var(--weight-heading) var(--type-display) var(--font-heading);
@@ -366,7 +364,7 @@
   opacity: 0.68;
 }
 #workspace-study .active .study-drawing {
-  background: radial-gradient(ellipse closest-side at center, var(--hi) 0 30%, transparent 95%);
+  background: radial-gradient(ellipse closest-side at center, var(--step-wash) 0 30%, transparent 95%);
 }
 #workspace-study .chip {
   margin-left: 4px;
@@ -1046,6 +1044,7 @@
   min-height: 33px;
   flex-wrap: wrap;
   border-block: 1px solid var(--rule);
+  border-bottom: var(--section-rule);
 }
 #workspace-study .timeline-paper {
   border-top: 0;
@@ -1150,5 +1149,5 @@ body.is-embed #workspace-study .paper-history {
   color: var(--ink);
 }
 #workspace-study .active .pick:has(.study-drawing:hover) .study-drawing {
-  background: radial-gradient(ellipse closest-side, var(--hi) 30%, transparent 95%);
+  background: radial-gradient(ellipse closest-side, var(--step-wash) 30%, transparent 95%);
 }

@@ -1,0 +1,25 @@
+/* Carbon print paper and ink, shared by the workspace and its design studies. */
+:root,
+html[data-theme="day"] {
+  --bg: #ffffff;
+  --bg-2: #f3f4f4;
+  --bg-3: #e6e7e8;
+  --ink: #121314;
+  --ink-2: #313335;
+  --ink-3: #47494b;
+  --rule: #a5a7a9;
+  --rule-strong: #313335;
+  --section-rule: 2px solid var(--rule-strong);
+  --dialog-rule: 3px solid var(--ink);
+  --step-wash: color-mix(in srgb, var(--marker) 62%, transparent);
+}
+html[data-theme="night"] {
+  --bg: #151617;
+  --bg-2: #202123;
+  --bg-3: #2b2d2f;
+  --ink: #f6f7f8;
+  --ink-2: #dee0e2;
+  --ink-3: #bfc3c6;
+  --rule: #5b5e61;
+  --rule-strong: #c4c8cb;
+}

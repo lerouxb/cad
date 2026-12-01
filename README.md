@@ -115,7 +115,7 @@ selection/dimension inspector; there is no permanent sidebar.
   Two circular rims show both clearance and centre spacing.
 - Exact volume/face/triangle stats, and e2e tests that check them numerically while
   dragging, dimensioning, drawing, selecting/deleting, and undoing.
-- A typography-first **paper-and-ink** interface with day/night themes and one
+- **Carbon print** day/night themes with Instrument Lettering and one
   highlighter colour (yellow, pink, blue, or green). The appearance is saved locally and
   survives reload; it follows the static studies in [`docs/mockups/`](docs/mockups/),
   which are design targets only and are never imported by `src/`.

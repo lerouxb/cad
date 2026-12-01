@@ -49,8 +49,8 @@ pickers in [`../showcase/PICKS.md`](../showcase/PICKS.md).
    Staedtler highlighter colours — yellow, pink, blue, or green. The chosen
    colour means current, selected, or changed. It is never decoration.
    Everything else is ink on paper, or paper on ink at night.
-3. **Day and night are the same system.** Day is a clean, near-white sheet with
-   ink; night is ink with paper. Every study works in both.
+3. **Carbon print pairs white stock and black ink by day, charcoal and chalk by night.**
+   Major section rules are 2 px, feature dialog caps are 3 px and internal rules are 1 px.
 4. **The timeline is the only permanent structure.** No sidebar, ribbon, or mode
    switcher. Selecting a step changes the stage; editing a step is the same
    gesture. Every step has an editable name, because names are the handle you

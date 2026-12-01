@@ -2,6 +2,8 @@
 
 The app uses **Instrument Lettering** in day and night modes. Condensed names let the timeline carry longer feature names beside the drawings. Controls use a wider sans face and dimensions keep fixed-width digits.
 
+Carbon print uses white paper and black ink by day, charcoal paper and chalk ink by night. Controls and labels are semibold. A 2 px rule separates the major workspace sections, and a 3 px ink rule caps the feature dialog. Timeline drawings use a heavier stroke and a 62% highlighter wash on the focused step. [Colour study](../../work/workspace-ink.html)
+
 See the [specimen page](typography.html) for the eight roles at actual size.
 
 ## Families
@@ -22,9 +24,9 @@ The app uses an installed DIN Condensed or Arial Narrow face when available. It 
 | `--type-name` | Condensed | 21 | 700 | `--leading-name` | `--tracking-name` | File name, timeline step, body name |
 | `--type-row` | Condensed | 17 | 700 | `--leading-row` | `--tracking-row` | Support rows, file rows, material names |
 | `--type-prose` | Sans | 12 | 400 | `--leading-prose` | `--tracking-prose` | Notes, descriptions, error copy |
-| `--type-control` | Sans | 11 | 500 | `--leading-control` | `--tracking-control` | Actions, tools, view controls |
+| `--type-control` | Sans | 11 | 600 | `--leading-control` | `--tracking-control` | Actions, tools, view controls |
 | `--type-value` | Mono | 11 | 400 | `--leading-value` | `--tracking-value` | Measurements and state values |
-| `--type-label` | Sans | 11 | 500 | `--leading-label` | `--tracking-label` | Uppercase labels and section heads |
+| `--type-label` | Sans | 11 | 600 | `--leading-label` | `--tracking-label` | Uppercase labels and section heads |
 | `--type-micro` | Mono | 10 | 400 | `--leading-micro` | `--tracking-micro` | Step meta, timestamps, tiny notes |
 
 Weights are limited to `--weight-regular` (400), `--weight-medium` (500),

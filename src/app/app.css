@@ -1,15 +1,8 @@
+@import "../assets/carbon-print.css";
 @import "../assets/fonts/instrument.css";
 
 :root,
 html[data-theme="day"] {
-  --bg: #fbfbf9;
-  --bg-2: #f3f3ef;
-  --bg-3: #e9e9e3;
-  --ink: #141412;
-  --ink-2: #47453e;
-  --ink-3: #87847a;
-  --rule: rgba(20, 20, 18, 0.14);
-  --rule-strong: rgba(20, 20, 18, 0.38);
   --marker: #ddff00;
   --marker-soft: rgba(221, 255, 0, 0.42);
   --marker-wash: rgba(221, 255, 0, 0.46);
@@ -17,10 +10,10 @@ html[data-theme="day"] {
   --marker-ink: #101010;
   --cut: #b83b3b;
   --danger: var(--ink);
-  --overlay: rgba(251, 251, 249, 0.91);
-  --overlay-soft: rgba(251, 251, 249, 0.55);
-  --overlay-strong: rgba(251, 251, 249, 0.97);
-  --stage: radial-gradient(circle at 50% 45%, #ffffff 0%, #fbfbf9 72%);
+  --overlay: rgba(255, 255, 255, 0.91);
+  --overlay-soft: rgba(255, 255, 255, 0.55);
+  --overlay-strong: rgba(255, 255, 255, 0.97);
+  --stage: var(--bg);
   /* typography tokens: start */
   --font-sans:
     "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI",
@@ -79,14 +72,6 @@ html[data-theme="day"] {
 }
 
 html[data-theme="night"] {
-  --bg: #111110;
-  --bg-2: #171715;
-  --bg-3: #1e1e1b;
-  --ink: #f2efe3;
-  --ink-2: #c4c0b4;
-  --ink-3: #807d72;
-  --rule: rgba(242, 239, 227, 0.16);
-  --rule-strong: rgba(242, 239, 227, 0.4);
   --marker: #d8ff3e;
   --marker-soft: rgba(216, 255, 62, 0.32);
   --marker-wash: rgba(216, 255, 62, 0.3);
@@ -94,10 +79,10 @@ html[data-theme="night"] {
   --marker-ink: #101010;
   --cut: #e26a6a;
   --danger: var(--ink);
-  --overlay: rgba(17, 17, 16, 0.92);
-  --overlay-soft: rgba(17, 17, 16, 0.55);
-  --overlay-strong: rgba(17, 17, 16, 0.97);
-  --stage: radial-gradient(circle at 50% 45%, #151513 0%, #111110 72%);
+  --overlay: rgba(21, 22, 23, 0.92);
+  --overlay-soft: rgba(21, 22, 23, 0.55);
+  --overlay-strong: rgba(21, 22, 23, 0.97);
+  --stage: var(--bg);
 }
 
 html[data-theme="day"][data-highlight="yellow"] {
@@ -1673,7 +1658,7 @@ body {
 
 .timeline {
   background: var(--bg);
-  border-top: 1px solid var(--rule-strong);
+  border-top: var(--section-rule);
   gap: 0;
   padding: 0 22px;
   height: 84px;
@@ -1694,7 +1679,7 @@ body {
   height: auto;
   min-height: 84px;
   padding: 0;
-  border-top: 1px solid var(--rule-strong);
+  border-top: var(--section-rule);
   background: var(--bg);
 }
 
@@ -1745,7 +1730,7 @@ body {
   touch-action: none;
 }
 .timeline-item.is-active .step-drawing {
-  background: radial-gradient(ellipse closest-side, var(--marker) 30%, transparent 95%);
+  background: radial-gradient(ellipse closest-side, var(--step-wash) 30%, transparent 95%);
 }
 .timeline-item.is-active .step-name {
   text-decoration: underline var(--marker) 2px;
@@ -1848,7 +1833,7 @@ body {
   background: none;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-value);
 }
@@ -1883,7 +1868,7 @@ body {
   text-decoration: underline dotted;
   text-underline-offset: 2px;
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-micro);
 }
 .step-output-action:hover {
@@ -2135,7 +2120,7 @@ body {
   padding-bottom: 6px;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2233,7 +2218,7 @@ body {
 .detail-key {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2406,7 +2391,7 @@ body {
   gap: 18px;
   height: 56px;
   padding: 0 22px;
-  border-bottom: 1px solid var(--rule-strong);
+  border-bottom: var(--section-rule);
   background: var(--bg);
 }
 
@@ -2529,7 +2514,7 @@ body {
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -2594,11 +2579,11 @@ body {
 }
 
 .theme-swatch.is-day {
-  background: #fbfbf9;
+  background: #ffffff;
 }
 
 .theme-swatch.is-night {
-  background: #111110;
+  background: #151617;
 }
 
 .appearance-controls {
@@ -2806,7 +2791,7 @@ body {
   background: transparent;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   line-height: var(--leading-control);
@@ -2877,7 +2862,7 @@ body {
   flex: none;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -2896,7 +2881,7 @@ body {
   background: none;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-value);
   line-height: var(--leading-control);
@@ -3020,7 +3005,7 @@ body {
   color: var(--ink-3);
   font-family: var(--font-sans);
   font-size: var(--type-label);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -3042,7 +3027,7 @@ body {
 .selection-item > span:first-child {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3072,7 +3057,7 @@ body {
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -3272,7 +3257,7 @@ body {
   min-width: 220px;
   padding: 14px 16px;
   border: 1px solid var(--rule);
-  border-top: 2px solid var(--ink);
+  border-top: var(--dialog-rule);
   background: var(--overlay-strong);
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12);
 }
@@ -3363,7 +3348,7 @@ body {
   padding-bottom: 4px;
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3421,9 +3406,9 @@ body {
   width: 310px;
   padding: 12px 14px;
   border: 1px solid var(--rule);
-  border-top: 2px solid var(--ink);
-  background: var(--overlay-strong);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.14);
+  border-top: var(--dialog-rule);
+  background: var(--bg);
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 .stage-popover-head {
@@ -3447,7 +3432,7 @@ body {
 .stage-popover-kicker {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-micro);
@@ -3466,7 +3451,7 @@ body {
 .stage-popover-grip {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3505,7 +3490,7 @@ body {
   margin: 0;
   color: var(--danger);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   line-height: var(--leading-label);
@@ -3615,7 +3600,7 @@ body {
   background: var(--bg-2);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -3679,7 +3664,7 @@ body {
 .selection-popover .selection-item > span:first-child {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-label);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -3707,7 +3692,7 @@ body {
   background: none;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -3789,7 +3774,7 @@ body {
   background: var(--bg-2);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
   letter-spacing: var(--tracking-control);
   line-height: var(--leading-control);
@@ -3865,7 +3850,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
 }
 .group-bracket button, .group-stack { cursor: pointer; }
@@ -3914,7 +3899,7 @@ body {
   text-align: center;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   font-size: var(--type-control);
 }
 .model-navigation button,

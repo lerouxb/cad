@@ -1189,7 +1189,7 @@ export class Viewport {
     const value = getComputedStyle(this.canvas)
       .getPropertyValue("--ink-3")
       .trim();
-    return value || (this.theme === "night" ? "#807d72" : "#87847a");
+    return value || (this.theme === "night" ? "#bfc3c6" : "#47494b");
   }
 
   private addDiffMesh(
@@ -2655,7 +2655,7 @@ export class Viewport {
   }
 
   private background(): number {
-    return this.theme === "day" ? 0xfbfbf9 : 0x111110;
+    return this.theme === "day" ? 0xffffff : 0x151617;
   }
 
   private bodyColor(): number {
@@ -2663,7 +2663,7 @@ export class Viewport {
   }
 
   private edgeColor(): number {
-    return this.theme === "day" ? 0x161614 : 0xf2efe3;
+    return this.theme === "day" ? 0x121314 : 0xf6f7f8;
   }
 
   private rebuildSketchOverlay(): void {
@@ -2677,8 +2677,8 @@ export class Viewport {
 
   private drawSketchOverlay(overlay: SketchOverlayData): void {
     const highlighter = this.highlightColor;
-    const ink = this.theme === "day" ? "#141412" : "#f2efe3";
-    const dim = this.theme === "day" ? "#87847a" : "#807d72";
+    const ink = this.theme === "day" ? "#121314" : "#f6f7f8";
+    const dim = this.theme === "day" ? "#47494b" : "#bfc3c6";
     const resolution = new THREE.Vector2(
       Math.max(1, this.canvas.clientWidth),
       Math.max(1, this.canvas.clientHeight),

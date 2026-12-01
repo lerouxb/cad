@@ -22,7 +22,7 @@ The mockup HTML/CSS is illustrative. The **index and notes prose** are the desig
 The app should feel like an annotated drawing on paper, not a dashboard.
 
 1. **Typography carries the interface.** Feature names, dimensions and states are set as
-   type. Thin rules instead of cards; boxes only when a decision needs a boundary. Instrument Lettering uses bold condensed names and titles,
+   type. Thin rules instead of cards; boxes only when a decision needs a boundary. Carbon print sets the day and night paper, ink and line weights. Instrument Lettering uses bold condensed names and titles,
    sans controls and labels, and monospaced measurements.
 2. **One highlighter, used for state.** Yellow, pink, blue or green; one at a time. It
    means current, selected or changed. It is never decoration.

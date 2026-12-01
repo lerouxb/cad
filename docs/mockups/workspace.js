@@ -469,7 +469,7 @@
     else if (s.kind === "Combine") lines = plate + cylinder(26, 15);
     else lines = s.kind === "Sketch" ? outline : plate;
     return (
-      '<svg class="study-drawing" viewBox="0 0 76 44" aria-hidden="true"><g fill="var(--p)" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round">' +
+      '<svg class="study-drawing" viewBox="0 0 76 44" aria-hidden="true"><g fill="var(--p)" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' +
       lines +
       "</g></svg>"
     );
