@@ -1,3 +1,4 @@
+import { expandLayouts } from "../core/sketch/layout";
 import type { RevolveAxis } from "../core/doc/types";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { Sketch } from "../core/sketch/types";
@@ -179,6 +180,7 @@ export function resolveRevolveAxis(
       direction: axis.axis === "x" ? [1, 0] : [0, 1],
     };
   }
+  sketch = expandLayouts(sketch).sketch;
   const curve = sketch.curves.find(
     (candidate) => candidate.id === axis.curveId && candidate.type === "line",
   );

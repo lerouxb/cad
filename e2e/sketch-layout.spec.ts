@@ -132,6 +132,22 @@ testWithExample(null)("pitch marks and generated edges edit their own pattern on
   await app.getByTestId("undo").click();
   await expect(rowHole).toHaveAttribute("cx","14");
   await expect(ringHole).toHaveAttribute("cy","6");
+  await clickSketch(app, 6, 5.5);
+  await app.getByRole("button", { name: "Move / Copy", exact: true }).click();
+  const apply = editor.getByRole("button", { name: "Apply" });
+  await editor.getByLabel("X offset (mm)").fill("0");
+  await expect(apply).toBeDisabled();
+  await editor.getByLabel("Y offset (mm)").fill("-5");
+  await expect(canvas.locator('[data-layout-preview="true"] circle').first()).toHaveAttribute("cy", "-1");
+  await apply.click();
+  const moveMark = canvas.getByRole("button", { name: "Edit Move / Copy 1" });
+  await moveMark.press("Enter");
+  await editor.getByLabel("Operation").selectOption("copy");
+  await apply.click();
+  await moveMark.press("Enter");
+  await expect(editor.getByLabel("Operation")).toHaveValue("copy");
+  await editor.getByRole("button", { name: "Remove" }).click();
+  await expect(moveMark).toHaveCount(0);
 });
 
 testWithExample(null)("a closed-loop offset previews and drives an editable rounded groove", async ({app}) => {

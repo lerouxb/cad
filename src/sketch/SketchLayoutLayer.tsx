@@ -132,6 +132,7 @@ export function SketchLayoutLayer({
 }
 
 const markGlyph = {
+  translate: "M-7 0H7 M2 -4l5 4-5 4",
   offset: "M-7 4v-8h12 M-3 6v-6h10",
   mirror: "M0 -5v10 M-8 0l4 -3v6z M8 0l-4 -3v6z",
   rectangular: "M-6 -4h12v8h-12z M-2 -4v8 M2 -4v8 M-6 0h12",
@@ -172,6 +173,15 @@ function markPlacement(
   px: number,
 ): Placement {
   const [sx, sy] = source;
+  if (op.kind === "translate") {
+    const dx = Number.isFinite(op.dx) ? op.dx : 0;
+    const dy = Number.isFinite(op.dy) ? op.dy : 0;
+    return {
+      position: [sx + dx / 2, sy + dy / 2], shift: [0, 1],
+      rotation: Math.atan2(dy, dx) * 180 / Math.PI,
+      guide: `M${sx} ${sy}l${dx} ${dy}`,
+    };
+  }
   if (op.kind === "rectangular") {
     const alongX = op.direction === "x";
     const pitch = Number.isFinite(op.spacing) ? op.spacing : 0;
@@ -259,7 +269,7 @@ export function LayoutMarks({
 }) {
   if (!layers.length) return null;
   const placed = Object.values(points);
-  const numbers = { rectangular: 0, circular: 0, mirror: 0, offset: 0 };
+  const numbers = { rectangular: 0, circular: 0, mirror: 0, offset: 0, translate: 0 };
   return layers.map(({ op, preview }) => {
     const source = sourceCentre(op, sketch, points);
     const mark = markPlacement(op, source, sketch, points, px);

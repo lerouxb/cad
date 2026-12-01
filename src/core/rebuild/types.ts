@@ -10,6 +10,7 @@ import type {
   KernelMoveBodyFeature,
   KernelCombineFeature,
   KernelSplitFeature,
+  KernelPatternFeature,
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
@@ -104,6 +105,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
+  | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "copy" | "delta" | "targetBodyId">
@@ -166,6 +168,7 @@ export interface RebuildDeps {
     regions: readonly SketchRegion[],
     height: number,
     options?: {
+      startOffset?: number;
       symmetric?: boolean;
       end?: "blind" | "throughAll";
       frame?: PlaneFrame;

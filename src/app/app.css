@@ -2083,7 +2083,8 @@ body {
 }
 .insert-menu {
   position: absolute;
-  z-index: 12;
+  /* A timeline command must stay reachable over the selection that seeded it. */
+  z-index: 41;
   width: max-content;
   max-width: min(300px, calc(100% - 8px));
   min-width: min(176px, calc(100% - 8px));

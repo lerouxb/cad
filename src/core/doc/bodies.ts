@@ -1,4 +1,4 @@
-import type { BodyProperties, Doc, ExtrudeFeature, Feature, MoveBodyFeature, RevolveFeature } from "./types";
+import type { BodyPatternFeature, BodyProperties, Doc, ExtrudeFeature, Feature, MoveBodyFeature, RevolveFeature } from "./types";
 
 /** Presentation resolved for one live or historical output in the timeline. */
 export interface BodyOwner extends BodyProperties {
@@ -66,9 +66,9 @@ export function bodyCreatorId(id: string): string {
 export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperties): Doc {
   const creatorId = bodyCreatorId(id);
   return { ...doc, features: doc.features.map(feature => {
-    if (feature.id !== creatorId || (!createsBody(feature) && feature.type !== "split")) return feature;
+    if (feature.id !== creatorId || (!createsBody(feature) && feature.type !== "split" && feature.type !== "pattern")) return feature;
     if (id === creatorId || (feature.type === "move" && id === copyOutputId(creatorId))) return { ...feature, ...changes };
-    if (feature.type !== "extrude" && feature.type !== "split") return feature;
+    if (feature.type !== "extrude" && feature.type !== "split" && feature.type !== "pattern") return feature;
     return { ...feature, outputProperties: { ...feature.outputProperties,
       [id]: { ...feature.outputProperties?.[id], ...changes } } };
   }) };
@@ -77,6 +77,18 @@ export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperti
 /** Distinct from the Move step's face origin when the translation changes mode. */
 export function copyOutputId(step: string): string {
   return `output:${encodeURIComponent(step)}/copy`;
+}
+
+export function patternOutputIds(step: { id: string; count: number }): string[] {
+  return Array.from({ length: step.count - 1 }, (_, index) =>
+    `output:${encodeURIComponent(step.id)}/instance-${index + 2}`);
+}
+
+export function patternParameterError({ count, pitch }: Pick<BodyPatternFeature, "count" | "pitch">) {
+  if (!Number.isInteger(count) || count < 2 || count > 256)
+    return "Enter 2–256 instances, including the original body.";
+  if (!Number.isFinite(pitch) || pitch === 0) return "Enter a nonzero pitch in millimetres.";
+  return null;
 }
 
 export function splitOutputId(step: string, side: "positive" | "negative"): string {

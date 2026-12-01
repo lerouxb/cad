@@ -17,6 +17,7 @@ export function BodyControls({
   onMove,
   onCombine,
   onSplit,
+  onPattern,
 }: {
   owner: BodyOwner;
   creatorChip: boolean;
@@ -28,6 +29,7 @@ export function BodyControls({
   onMove: () => void;
   onCombine?: () => void;
   onSplit?: () => void;
+  onPattern?: () => void;
 }) {
   const name = owner.bodyName ?? owner.name;
   return (
@@ -63,6 +65,7 @@ export function BodyControls({
           Appearance…
         </button>
       )}
+      {onPattern && <button type="button" className="grid-option" onClick={onPattern}>Linear pattern…</button>}
       {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
       <button className="grid-option" disabled={!canMove} onClick={onIsolate}>

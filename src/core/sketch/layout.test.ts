@@ -22,6 +22,26 @@ describe("parametric sketch layouts", () => {
     rows: 1,
     rowSpacing: 7,
   };
+  it("moves a constrained outline without breaking its profile ID and can keep it as a copy", () => {
+    const rectangle = addRectangle(emptySketch(), [0, 0], [8, 6]);
+    const original = regionsFromSketch(rectangle)[0]!;
+    const op: SketchLayout = { id: "shift", kind: "translate", mode: "move",
+      source: rectangle.curves.map(c => c.id), dx: 8, dy: 0 };
+    const moved = withLayout(rectangle, op);
+    expect(regionsFromSketch(moved)).toHaveLength(1);
+    expect(regionsFromSketch(moved)[0]).toMatchObject({ id: original.id, area: 48 });
+    const copied = withLayout(moved, { ...op, mode: "copy", dx: -12, dy: 3 });
+    const regions = regionsFromSketch(copied);
+    expect(regions).toHaveLength(2);
+    expect(regions.some(r => r.id === original.id)).toBe(true);
+    for (const sketch of [moved, copied]) {
+      const reopened = primarySketch(migrateDoc(JSON.parse(JSON.stringify(createDocument(sketch))))!);
+      expect(regionsFromSketch(reopened)).toEqual(regionsFromSketch(sketch));
+      expect(reopened.constraints).toEqual(rectangle.constraints);
+    }
+    expect(layoutCopies(rectangle, { ...op, dx: 0 }).error).toMatch(/nonzero/);
+    expect(layoutCopies(moved, { ...op, id: "again" }).error).toMatch(/existing displacement/);
+  });
   it("preserves row identities across grid edits, parameter changes and file round trips", () => {
     const saved = withLayout(hole, row);
     const ids = regionsFromSketch(saved)

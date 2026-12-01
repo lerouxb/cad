@@ -1,4 +1,4 @@
-import type { SplitBodyFeature } from "./types";
+import type { BodyPatternFeature, SplitBodyFeature } from "./types";
 import { bodyCreatorId } from "./bodies";
 import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
@@ -316,7 +316,7 @@ export function featureInsertionIndex(
   return index;
 }
 
-export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | SplitBodyFeature, afterId: string | null): Doc {
+export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
   if (feature.type === "split" && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
@@ -414,6 +414,7 @@ export function addExtrudeFeature(
     operation?: ExtrudeOperation;
     regions?: string[];
     symmetric?: boolean;
+    startOffset?: number;
     end?: ExtrudeFeature["end"];
   } = {},
 ): { doc: Doc; feature: ExtrudeFeature } | null {
@@ -437,6 +438,7 @@ export function addExtrudeFeature(
     ...(operation === "new" && options.regions && options.regions.length > 1 && { primaryRegion: options.regions[0]! }),
     regions: [...(options.regions ?? base.regions)],
     symmetric: options.symmetric ?? base.symmetric,
+    ...(options.startOffset !== undefined && { startOffset: options.startOffset }),
     end: options.end ?? base.end,
   };
   return {
@@ -767,6 +769,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "combine":
         sources = [feature.targetBodyId, feature.toolBodyId];
         break;
+      case "pattern":
       case "move":
         sources = [feature.targetBodyId];
         break;

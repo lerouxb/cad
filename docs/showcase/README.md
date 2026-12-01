@@ -180,6 +180,15 @@ geometry stays on its plane. The contract is
 - When a pattern/mirror lands as a **feature** (M6) rather than a sketch edit,
   the same popup grammar should still apply to solids and faces.
 
+- **Move / Copy** translates selected sketch curves by signed X and Y distances. Move leaves the constrained
+  source in the sketch as a dashed editing guide and moves its profile. Copy keeps both profiles.
+  The arrow mark or translated curve reopens the operation. Other layout records continue to reference
+  their own solved source geometry.
+- **Linear body pattern** opens from a body chip or insert gap. The source remains in place. Count includes
+  the original, and signed pitch spaces the copies along the selected world axis. Removing a copy by lowering
+  the count makes its downstream references visibly unresolved. Restoring the count restores the same IDs.
+- **Extrude start offset** shifts a blind extrusion along the support normal. Symmetric distance is centred
+  on the shifted plane. Through all cuts across the target’s entire depth and hides the start control.
 - **Sketch offset** starts from a circle or a closed outline of sketch lines and arcs.
   One edge selects an unambiguous loop. For a shared edge, select the curves of the
   desired outline together. Choose inward or outward, a distance in mm and miter or

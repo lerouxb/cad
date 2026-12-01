@@ -190,12 +190,14 @@ test("creates a new sketch and a joining extrude", async ({ app: page }) => {
   await expect(join).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("extrude-apply")).toBeDisabled();
   await clickSketch(page, 60, 10);
+  await page.getByTestId("extrude-start-offset").fill("3");
   await applyFeaturePreview(page, "extrude-apply");
   await expect(page.locator("[data-feature-id]")).toHaveCount(10);
   await expect(
     page.locator('[data-feature-type="extrude"]').last(),
   ).toContainText("Extrude 4");
   await expect.poll(() => volume(page)).toBeCloseTo(80 * 20 * 12, -1);
+  await expect.poll(() => meshBounds(page)).toBe("0,0,0,80,20,15");
   // Clearing the example's base sketch legitimately loses the face supports of
   // the mounting sketch and the midplane, so the whole history is not "ok".
   // The new sketch and join must still build cleanly.
@@ -263,6 +265,9 @@ test("edits, suppresses and deletes an extrude", async ({ app: page }) => {
   await page.getByTestId("extrude-symmetric").click();
   await expect(page.getByTestId("extrude-symmetric")).toContainText("symmetric");
   await expect.poll(() => meshBounds(page)).toBe("-30,-20,-15,30,20,15");
+
+  await page.getByTestId("extrude-start-offset").fill("-4");
+  await expect.poll(() => meshBounds(page)).toBe("-30,-20,-19,30,20,11");
 
   // Editing the only creator into a join leaves no valid body in the prefix.
   await page.getByTestId("extrude-operation-join").click();

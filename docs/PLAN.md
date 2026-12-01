@@ -607,7 +607,7 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
 
 ### Model refinement
 
-- [ ] Extrude start offset — begin the solid at a distance from the sketch plane
+- [x] Extrude start offset — blind and symmetric extrudes accept a signed displacement along the sketch normal.
 - [ ] Extrude taper angle — drafted side walls without a separate Draft feature
 
 - [x] Fillet (constant radius) on selected edges, with failure handling
@@ -833,7 +833,7 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
 
 ### M6.0 — Sketch layout operations (pattern, mirror, offset)
 
-**Status** — In progress
+**Status** — Complete
 
 - [x] Schema v27 stores parametric layout operations inside a sketch. Rebuild generates exact
       lines, circles and arcs from the solved source. Instance IDs survive parameter edits
@@ -853,16 +853,17 @@ isolated, styled and translated from its timeline chip. In **Punch and die**, Co
       and generated edges reopen the distance, side and corner controls. Open chains,
       collapsed loops and self-intersections report an error. The groove cut journey
       checks the rebuilt volume after reopening and switching from miter to round corners.
-- [ ] Move / Copy sketch geometry using the same preview and re-edit interaction.
+- [x] Move / Copy selected sketch curves by signed X/Y offsets. The displacement mark reopens the layout and moving a closed profile preserves its identity.
 
 The design and stored-operation decision are recorded in the [showcase](showcase/) and
 [ADR-0004](decisions/0004-sketch-layout-operations.md).
 
 ### Feature/body patterns and shape
 
-Plane-based Split Body is available. Patterns, mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
+Plane-based Split Body is available. Circular patterns, feature patterns, mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
 
-- [ ] Feature/body linear and circular patterns (reuse the M6.0 popup/preview grammar)
+- [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
+- [ ] Feature patterns, two-direction body grids and circular body patterns.
 - [ ] Feature/body mirror (sketch mirror lives in M6.0; this one uses `TopoRef` evolution)
 - [ ] Datum axes and points (through-point planes, sweep paths) as enabling infrastructure
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.

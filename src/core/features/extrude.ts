@@ -76,6 +76,7 @@ export function extrudeParams(
   regions: readonly SketchRegion[],
   height: number,
   options: {
+    startOffset?: number;
     symmetric?: boolean;
     end?: "blind" | "throughAll";
     frame?: PlaneFrame;
@@ -89,6 +90,7 @@ export function extrudeParams(
       }),
     ),
     height,
+    ...(options.startOffset && options.end !== "throughAll" ? { startOffset: options.startOffset } : {}),
     ...(options.symmetric ? { symmetric: true } : {}),
     ...(options.end === "throughAll" ? { end: "throughAll" } : {}),
     ...(options.frame ? { frame: options.frame } : {}),

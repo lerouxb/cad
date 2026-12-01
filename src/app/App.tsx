@@ -1,3 +1,4 @@
+import { BodyPatternControls } from "./BodyPatternControls";
 import { offsetSources } from "../core/sketch/offset";
 import { SketchLayoutPopover } from "./SketchLayoutPopover";
 import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
@@ -6,7 +7,7 @@ import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePrev
 import { SplitBodyControls } from "./SplitBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
-import { type BodyOwner, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { type BodyOwner, patternOutputIds, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -45,6 +46,7 @@ import {
   stabilizeFrame,
   supportFrame,
   supportLabel,
+  offsetFrame,
   worldPlaneFrame,
 } from "../core/doc/support";
 import {
@@ -122,6 +124,7 @@ import {
   type MoveBodyFeature,
   type CombineFeature,
   type SplitBodyFeature,
+  type BodyPatternFeature,
   type BodyAppearance,
   type PlaneRef,
   type RevolveAxis,
@@ -338,7 +341,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   ) {
     return { op: "→", kind: "body", name: "body" };
   }
-  if (feature.type === "split") return { op: "+", kind: "body", name: "body" };
+  if (feature.type === "pattern" || feature.type === "split") return { op: "+", kind: "body", name: "body" };
   if (isRevolveFeature(feature)) {
     return {
       op: feature.operation === "new" ? "+" : "→",
@@ -382,6 +385,7 @@ interface ExtrudeDraft {
   sketchId: string;
   regions: string[];
   height: number;
+  startOffset?: number;
   symmetric: boolean;
   operation: ExtrudeFeature["operation"];
   targetBodyId?: string;
@@ -539,10 +543,12 @@ function revolveAxisAtPoint(
   sketch: Sketch,
   point: readonly [number, number],
 ): RevolveAxis | null {
+  const candidateIds = new Set(sketch.curves.map(c => c.id));
+  sketch = expandLayouts(sketch).sketch;
   const points = sketchGeometry(sketch).points;
   let best: { axis: RevolveAxis; distance: number } | null = null;
   for (const curve of sketch.curves) {
-    if (curve.type !== "line" || curve.reference === true) continue;
+    if (curve.type !== "line" || curve.reference === true || !candidateIds.has(curve.id)) continue;
     const a = points[curve.a];
     const b = points[curve.b];
     if (!a || !b) continue;
@@ -837,11 +843,11 @@ export function App() {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "appearance";
+    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "pattern" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
-    bodyOperation?: MoveBodyFeature | CombineFeature | SplitBodyFeature;
+    bodyOperation?: MoveBodyFeature | CombineFeature | SplitBodyFeature | BodyPatternFeature;
     trigger: HTMLElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -972,6 +978,7 @@ export function App() {
   const bodyOperation = timelineMenu?.bodyOperation;
   const moveDraft = bodyOperation?.type === "move" ? bodyOperation : undefined;
   const combineDraft = bodyOperation?.type === "combine" ? bodyOperation : undefined;
+  const patternDraft = bodyOperation?.type === "pattern" ? bodyOperation : undefined;
   const splitDraft = bodyOperation?.type === "split" ? bodyOperation : undefined;
   const combineTargetId = combineDraft?.targetBodyId;
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
@@ -979,13 +986,13 @@ export function App() {
   const visibleMesh = useMemo(() => {
     const hiddenIds = new Set(doc.features.flatMap(f => [
       ...(createsBody(f) && f.bodyHidden ? [f.type === "move" ? copyOutputId(f.id) : f.id] : []),
-      ...Object.entries(f.type === "extrude" || f.type === "split" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
+      ...Object.entries(f.type === "extrude" || f.type === "split" || f.type === "pattern" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      body.id === combineTargetId || body.id === movePreviewId || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft]);
   const previewDoc = useMemo(() => {
     if (bodyOperation) {
       const part = placeBodyOperation(buildDoc, bodyOperation, activeFeatureId);
@@ -1420,7 +1427,8 @@ export function App() {
     ) {
       return null;
     }
-    const frame = modelSketchOverlay?.frame;
+    const support = modelSketchOverlay?.frame;
+    const frame = feature.startOffset ? offsetFrame(support ?? worldPlaneFrame("XY"), feature.startOffset) : support;
     const outer = activeRegions[0]!.outer;
     const anchor: Vec2 =
       outer.kind === "circle" ? outer.center : outer.points[0] ?? [0, 0];
@@ -1465,6 +1473,7 @@ export function App() {
     () =>
       activeExtrude && activeRegions.length > 0
         ? extrudeParams(activeRegions, extrudeHeight, {
+            startOffset: activeExtrude.startOffset,
             symmetric: activeExtrude.symmetric,
             end: activeExtrude.end,
           })
@@ -1676,7 +1685,7 @@ export function App() {
         feature.output.kind === "fillet" ||
         feature.output.kind === "chamfer" ||
         feature.output.kind === "shell" ||
-        feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
+        feature.output.kind === "pattern" || feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
       ) {
         return feature.cacheKey;
       }
@@ -1866,6 +1875,15 @@ export function App() {
   const createdBodies = useMemo(() => {
     const map = new Map<string, BodyOwner[]>();
     for (const step of doc.features) {
+      if (step.type === "pattern") {
+        const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
+        map.set(step.id, patternOutputIds(step).map((id, i) => {
+          const properties = step.outputProperties?.[id];
+          return { type: "body", id, name: `${input?.bodyName ?? input?.name ?? "Body"} · ${i + 2}`, suppressed: step.suppressed,
+            ...properties, inheritedAppearance: input?.appearance, appearance: properties?.appearance ?? input?.appearance };
+        }));
+        continue;
+      }
       if (step.type === "split") {
         const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
         map.set(step.id, (["positive", "negative"] as const).map(side => {
@@ -1913,7 +1931,7 @@ export function App() {
   const bodyOwners = useMemo(() => {
     const owners = new Map<string, BodyOwner>();
     for (const step of doc.features) {
-      if (createsBody(step) || step.type === "split") {
+      if (createsBody(step) || step.type === "pattern" || step.type === "split") {
         for (const body of createdBodies.get(step.id) ?? []) owners.set(body.id, body);
         continue;
       }
@@ -2199,6 +2217,7 @@ export function App() {
     if (kind === "rectangular") editLayout({...base,kind,direction:"x",count:3,spacing:10,rows:1,rowSpacing:10});
     if (kind === "circular") editLayout({...base,kind,center:sketch.references?.origin.id ?? "",count:4,angle:360,rotate:true});
     if (kind === "offset") editLayout({...base, kind, source: offsetSources(sketch, source), distance: 2, side: "out", corner: "miter"});
+    if (kind === "translate") editLayout({ ...base, kind, dx: 10, dy: 0, mode: "move" });
     if (kind === "mirror") editLayout({...base,kind,axis:"axis-y"});
   }
   function applyLayout() {
@@ -3621,6 +3640,7 @@ export function App() {
         regions: original.regions,
         primaryRegion: original.primaryRegion,
         height: original.height,
+        startOffset: original.startOffset,
         operation: original.operation,
         targetBodyId: original.targetBodyId,
         end: original.end,
@@ -3830,7 +3850,7 @@ export function App() {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
-    if (feature.type === "move" || feature.type === "combine" || feature.type === "split") {
+    if (feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
       const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
         `[data-feature-id="${CSS.escape(feature.id)}"]`);
       if (trigger) {
@@ -4086,6 +4106,13 @@ export function App() {
     } });
   };
   const splitDatums = bodyOperationPrefix.filter(isDatumPlaneFeature).filter(d => !d.suppressed);
+  const beginPattern = (targetBodyId: string) => {
+    if (!timelineMenu) return;
+    setMode("model");
+    setTimelineMenu({ ...timelineMenu, kind: "pattern", bodyOperation: {
+      type: "pattern", id: newId("feat"), name: "Linear pattern", targetBodyId, axis: "X", pitch: 20, count: 3,
+    } });
+  };
   const beginSplit = (targetId: string) => {
     if (!timelineMenu) return;
     setMode("model");
@@ -4097,7 +4124,7 @@ export function App() {
   };
   const affectedByCombine = combineDraft ? doc.features.slice(bodyPreviewIndex + (doc.features[bodyPreviewIndex]?.id === combineDraft.id ? 1 : 0))
     .filter(step => !step.suppressed && (step.type === "combine" && step.toolBodyId === combineDraft.toolBodyId ||
-      (step.type === "split" || step.type === "move") && step.targetBodyId === combineDraft.toolBodyId ||
+      (step.type === "pattern" || step.type === "split" || step.type === "move") && step.targetBodyId === combineDraft.toolBodyId ||
       !createsBody(step) && bodyOwners.get(step.id)?.id === combineDraft.toolBodyId ||
       supportBodySources(step).some(source => bodyOwners.get(source)?.id === combineDraft.toolBodyId)))
     .map(step => step.name) : [];
@@ -5805,6 +5832,13 @@ export function App() {
       if (appearance) looks.set(copyOutputId(moveDraft.id), appearance);
       else looks.delete(copyOutputId(moveDraft.id));
     }
+    if (patternDraft && !patternParameterError(patternDraft)) {
+      for (const id of patternOutputIds(patternDraft)) {
+        const appearance = patternDraft.outputProperties?.[id]?.appearance ?? looks.get(patternDraft.targetBodyId);
+        if (appearance) looks.set(id, appearance);
+        else looks.delete(id);
+      }
+    }
     if (splitDraft) {
       for (const side of ["positive", "negative"] as const) {
         const id = splitOutputId(splitDraft.id, side);
@@ -5814,7 +5848,7 @@ export function App() {
       }
     }
     viewportRef.current?.setBodyAppearances(looks, previewToolId);
-  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft, moveDraft]);
+  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft, moveDraft, patternDraft]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -6911,7 +6945,7 @@ export function App() {
           document.getElementById("view-options-trigger")?.focus();
           return;
         }
-        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
+        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "pattern" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
           event.preventDefault();
           closeTimelineMenu();
           return;
@@ -7425,6 +7459,7 @@ export function App() {
         sketchId: extrudeDraft.sketchId,
         regions: extrudeDraft.regions,
         height: extrudeDraft.height,
+        startOffset: extrudeDraft.startOffset,
         operation: extrudeDraft.operation,
         targetBodyId: extrudeDraft.targetBodyId,
         symmetric: extrudeDraft.symmetric,
@@ -8635,6 +8670,10 @@ export function App() {
               onApply={extrudeDraft ? commitExtrudeDraft : finishActiveMode}
               onHeight={applyExtrudeHandleHeight}
               onHeightEnd={endExtrudeHandle}
+              onStartOffset={startOffset => {
+                if (extrudeDraft) updateExtrudeDraft(draft => ({ ...draft, startOffset }));
+                else updateActiveExtrude(feature => ({ ...feature, startOffset }), "extrude-start-offset");
+              }}
               onSketchChange={handleExtrudeSketch}
               showSketchRow={!extrudeDraft}
               onToggleSymmetric={extrudeDraft
@@ -8979,7 +9018,7 @@ export function App() {
               const kind = feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
-              const meta = feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9268,12 +9307,12 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? "Linear body pattern" : splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "pattern" ? "Linear body pattern" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9324,6 +9363,7 @@ export function App() {
                   isolated={isolatedBody === menuBody.id}
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
+                  onPattern={combineBodies.some(body => body.id === menuBody.id) ? () => beginPattern(menuBody.id) : undefined}
                   onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginSplit(menuBody.id) : undefined}
                   onCombine={combineBodies.length > 1 && combineBodies.some(body => body.id === menuBody.id) ? () => beginCombine(menuBody.id) : undefined}
                   onAppearance={() => setTimelineMenu({
@@ -9359,6 +9399,11 @@ export function App() {
                     closeTimelineMenu();
                   }}
                 />
+              ) : patternDraft ? (
+                <BodyPatternControls feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
+                  error={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
+                  onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
+                  onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
               ) : splitDraft ? (
                 <SplitBodyControls feature={splitDraft} datums={splitDatums}
                   bodies={combineBodies.map(body => ({ id: body.id, name: body.bodyName ?? body.name }))}
@@ -9435,6 +9480,8 @@ export function App() {
                     <span>plane</span>
                     <span className="grid-option-note">datum plane</span>
                   </button>
+                  {!timelineMenu.atStart && combineBodies.length > 0 &&
+                    <button type="button" className="grid-option" onClick={() => beginPattern(combineBodies[0]!.id)}>Linear pattern…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
                     <button type="button" className="grid-option" onClick={() => beginSplit(combineBodies[0]!.id)}>Split body…</button>}
                   {!timelineMenu.atStart && combineBodies.length >= 2 &&

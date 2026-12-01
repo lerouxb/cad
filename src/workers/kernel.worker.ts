@@ -1,8 +1,8 @@
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelExtrudeFeature, KernelSplitFeature } from "../core/kernel/protocol";
-import { bodyCreatorId, copyOutputId, splitOutputId } from "../core/doc/bodies";
+import type { KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import { bodyCreatorId, copyOutputId, patternOutputIds, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -531,6 +531,10 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
     throw new UnresolvedInputs(split ? "Split Body consumed the original target. Choose a surviving half or restore the input."
       : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.", { missingBodyId: feature.targetBodyId });
   }
+  if (feature.kind === "pattern") {
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The pattern source is missing. Restore or reselect its body.", { missingBodyId: feature.targetBodyId });
+    return feature.targetBodyId;
+  }
   if (feature.kind === "split") {
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The body to split is missing. Restore or reselect it.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
@@ -571,8 +575,58 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   return owner.id;
 }
 
+function translateBody(before: BodyState, delta: Vec3, featureId: string, copyId?: string): BodyState {
+  if (!kernelAdapter) throw new Error("The translation kernel is unavailable.");
+  const hashes = getFaces(before.solid).map(face => getHashCode(face));
+  const result = kernelAdapter.translateWithHistory(
+    before.solid.wrapped, ...delta, hashes, HASH_CODE_MAX,
+  );
+  const solid = castShape(result.shape) as Solid;
+  try {
+    let roles = before.roles;
+    for (const origin of before.roles.keys()) {
+      roles = updateRoles(roles, origin, result.evolution);
+    }
+    // Preserve the original names for old references. New picks depend on
+    // this move and inherit the same face lineage across edits and moves.
+    const movedRoles = new Map<string, readonly number[]>();
+    for (const [origin, originRoles] of roles) {
+      for (const [role, successors] of originRoles) {
+        const name = role.startsWith("moved:") ? role : "moved:" + JSON.stringify([origin, role]);
+        movedRoles.set(name, successors);
+      }
+    }
+    if (copyId) {
+      return { id: copyId, solid, roles: new Map([[copyId, movedRoles]]) };
+    }
+    roles = new Map(roles).set(featureId, movedRoles);
+    return { id: before.id, solid, roles };
+  } catch (error) {
+    solid.delete();
+    throw error;
+  }
+}
+
+function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): BodyState[] {
+  const error = patternParameterError(feature);
+  if (error) throw new Error(error);
+  const copies: BodyState[] = [];
+  const axis = { X: 0, Y: 1, Z: 2 }[feature.axis];
+  try {
+    for (const id of patternOutputIds({ id: feature.featureId, count: feature.count })) {
+      const delta: [number, number, number] = [0, 0, 0];
+      delta[axis] = (copies.length + 1) * feature.pitch;
+      copies.push(translateBody(source, delta, feature.featureId, id));
+    }
+    return copies;
+  } catch (error) {
+    for (const copy of copies) copy.solid.delete();
+    throw error;
+  }
+}
+
 function evaluateBody(
-  feature: Exclude<KernelFeature, KernelSplitFeature>,
+  feature: Exclude<KernelFeature, KernelSplitFeature | KernelPatternFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
@@ -580,35 +634,7 @@ function evaluateBody(
   const before = bodies.get(id);
   if (feature.kind === "move") {
     if (!before || !kernelAdapter) throw new Error("The body to move is unavailable.");
-    const hashes = getFaces(before.solid).map(face => getHashCode(face));
-    const result = kernelAdapter.translateWithHistory(
-      before.solid.wrapped, ...feature.delta, hashes, HASH_CODE_MAX,
-    );
-    const solid = castShape(result.shape) as Solid;
-    try {
-      let roles = before.roles;
-      for (const origin of before.roles.keys()) {
-        roles = updateRoles(roles, origin, result.evolution);
-      }
-      // Preserve the original names for old references. New picks depend on
-      // this move and inherit the same face lineage across edits and moves.
-      const movedRoles = new Map<string, readonly number[]>();
-      for (const [origin, originRoles] of roles) {
-        for (const [role, successors] of originRoles) {
-          const name = role.startsWith("moved:") ? role : "moved:" + JSON.stringify([origin, role]);
-          movedRoles.set(name, successors);
-        }
-      }
-      if (feature.copy) {
-        const copyId = copyOutputId(feature.featureId);
-        return { body: { id: copyId, solid, roles: new Map([[copyId, movedRoles]]) } };
-      }
-      roles = new Map(roles).set(feature.featureId, movedRoles);
-      return { body: { id, solid, roles } };
-    } catch (error) {
-      solid.delete();
-      throw error;
-    }
+    return { body: translateBody(before, feature.delta, feature.featureId, feature.copy ? copyOutputId(feature.featureId) : undefined) };
   }
   if (!("operation" in feature)) {
     if (!before) throw new Error(`Nothing exists to ${feature.kind}.`);
@@ -824,7 +850,10 @@ function buildFeatures(features: KernelFeature[]): {
           let created: BodyState[] | undefined;
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
-          if (feature.kind === "split") {
+          if (feature.kind === "pattern") {
+            created = buildBodyPattern(feature, bodies.get(id)!);
+            body = created[0]!;
+          } else if (feature.kind === "split") {
             created = splitBody(feature, bodies.get(id)!);
             body = created[0]!;
           } else if (feature.kind === "extrude" && feature.operation === "new" && feature.outputs?.length) {
@@ -3078,7 +3107,7 @@ function buildSolid(params: ExtrudeParams, base: Solid | null): Solid {
   for (const region of params.regions) validateRegion(region);
 
   const frame = params.frame;
-  let startZ = 0;
+  let startZ = params.startOffset ?? 0;
   let totalHeight = params.height;
   if (params.end === "throughAll") {
     if (!base) throw new Error("Through-all needs an existing body to cut.");
@@ -3090,7 +3119,7 @@ function buildSolid(params: ExtrudeParams, base: Solid | null): Solid {
     startZ = extent.min - margin;
     totalHeight = span + margin * 2;
   } else if (params.symmetric) {
-    startZ = -params.height / 2;
+    startZ -= params.height / 2;
     totalHeight = params.height;
   }
 

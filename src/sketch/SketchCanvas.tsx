@@ -339,6 +339,8 @@ export function SketchCanvas({
 
   const scale = Math.min(size.width / viewBox.w, size.height / viewBox.h) || 1;
   const layouts = useMemo(() => (layoutDraft ? withLayout(sketch, layoutDraft) : sketch).layouts ?? [], [sketch, layoutDraft]);
+  const moveSources = useMemo(() => new Set(layouts.flatMap(op =>
+    op.kind === "translate" && op.mode === "move" ? op.source : [])), [layouts]);
   const layoutLayers = useMemo(() => {
     return layouts.map(op => {
       const copies = layoutCopies(sketch, op);
@@ -2237,7 +2239,8 @@ export function SketchCanvas({
               cy={center[1]}
               r={radius}
               fill="none"
-              stroke={color}
+              stroke={moveSources.has(circle.id) ? palette.construction : color}
+              strokeDasharray={moveSources.has(circle.id) ? "3 5" : undefined}
               strokeWidth={1.4}
               vectorEffect="non-scaling-stroke"
             />
@@ -2289,9 +2292,9 @@ export function SketchCanvas({
               y1={a[1]}
               x2={b[0]}
               y2={b[1]}
-              stroke={curve.construction ? palette.construction : color}
+              stroke={curve.construction || moveSources.has(curve.id) ? palette.construction : color}
               strokeWidth={1.6}
-              strokeDasharray={curve.construction ? "5 4" : undefined}
+              strokeDasharray={moveSources.has(curve.id) ? "3 5" : curve.construction ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -2334,9 +2337,9 @@ export function SketchCanvas({
               data-geometry-id={curve.id}
               d={d}
               fill="none"
-              stroke={curve.construction ? palette.construction : color}
+              stroke={curve.construction || moveSources.has(curve.id) ? palette.construction : color}
               strokeWidth={1.6}
-              strokeDasharray={curve.construction ? "5 4" : undefined}
+              strokeDasharray={moveSources.has(curve.id) ? "3 5" : curve.construction ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />

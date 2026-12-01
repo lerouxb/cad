@@ -1,3 +1,4 @@
+import { patternParameterError } from "../doc/bodies";
 import { expandLayouts } from "../sketch/layout";
 import { bodyCreatorId, profileBodyId, supportBodySources } from "../doc/bodies";
 import {
@@ -169,7 +170,7 @@ export function featureCacheKey(feature: Feature, upstreamKey: string): string {
 
 /** Presentation-only fields must not invalidate the geometry cache. */
 function cacheContent(feature: Feature): unknown {
-  if (feature.type === "split") {
+  if (feature.type === "split" || feature.type === "pattern") {
     const { outputProperties: _properties, ...geometry } = feature;
     return geometry;
   }
@@ -217,6 +218,14 @@ function evaluateFeature(
         severity: "error", code: "lost-split-plane", message: "The splitting plane is unavailable. Restore it or choose another plane.",
       }] };
       return { ...base, status: "ok", diagnostics: [], output: { kind: "split", frame, targetBodyId: feature.targetBodyId } };
+    }
+    if (feature.type === "pattern") {
+      const { targetBodyId, axis, pitch, count } = feature;
+      const message = patternParameterError(feature);
+      if (message) return { ...base, status: "error", output: null, diagnostics: [{
+        severity: "error", code: "invalid-body-pattern", message,
+      }] };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "pattern", targetBodyId, axis, pitch, count } };
     }
     if (feature.type === "combine") {
       const { targetBodyId, toolBodyId, operation, keepTool } = feature;
@@ -573,6 +582,7 @@ function evaluateExtrude(
       })),
     }),
     params: deps.extrudeParams(selection.regions, feature.height, {
+      startOffset: feature.startOffset,
       symmetric: feature.symmetric,
       end: feature.end,
       frame: source.output.frame,
@@ -664,7 +674,7 @@ function evaluateRevolve(
     }
   }
 
-  const axis = resolveRevolveAxis(source.output.sketch, feature.axis);
+  const axis = resolveRevolveAxis(expandLayouts(source.output.sketch).sketch, feature.axis);
   if (!axis) {
     return {
       ...base,
@@ -1148,7 +1158,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
+    if (feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

@@ -18,6 +18,7 @@ export type SketchLayout = LayoutBase &
       }
     | { kind: "circular"; center: string; count: number; angle: number; rotate: boolean }
     | { kind: "mirror"; axis: string }
+    | { kind: "translate"; dx: number; dy: number; mode: "move" | "copy" }
     | { kind: "offset"; distance: number; side: "in" | "out"; corner: "miter" | "round" }
   );
 export const layoutNames = {
@@ -25,6 +26,7 @@ export const layoutNames = {
   circular: "Circular pattern",
   mirror: "Sketch mirror",
   offset: "Sketch offset",
+  translate: "Move / Copy",
 };
 const isCount = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 256;
@@ -64,6 +66,9 @@ export function isSketchLayout(raw: unknown): raw is SketchLayout {
       Math.abs(r.angle) <= 360 &&
       typeof r.rotate === "boolean"
     );
+  if (r.kind === "translate")
+    return finite(r.dx) && finite(r.dy) && (r.dx !== 0 || r.dy !== 0) &&
+      (r.mode === "move" || r.mode === "copy");
   if (r.kind === "offset")
     return finite(r.distance) && r.distance > 0 && (r.side === "in" || r.side === "out") &&
       (r.corner === "miter" || r.corner === "round");
@@ -92,6 +97,12 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
     curves: SketchCurve[] = [];
   const fail = (error: string) => ({ points, curves, error });
   const offset = layout.kind === "offset";
+  if (layout.kind === "translate" && !isSketchLayout(layout))
+    return fail("Enter a finite X and Y offset. At least one must be nonzero.");
+  const moving = layout.kind === "translate" && layout.mode === "move";
+  if (moving && sketch.layouts?.some(op => op.id !== layout.id && op.kind === "translate" &&
+    op.mode === "move" && op.source.some(id => layout.source.includes(id))))
+    return fail("A selected curve already has a Move. Edit its existing displacement mark.");
   if (!isSketchLayout(layout))
     return fail(
       offset ? "Enter a positive offset distance in millimetres." : "Use finite spacing and 2–256 instances. A circular sweep must be within one turn.",
@@ -115,7 +126,7 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
       points.push({ id: id(p.id), x, y });
     }
     for (const c of sources) {
-      const base = { id: id(c.id), construction: c.construction };
+      const base = { id: moving ? c.id : id(c.id), construction: c.construction };
       if (c.type === "line") curves.push({ ...base, type: "line", a: id(c.a), b: id(c.b) });
       else if (c.type === "circle")
         curves.push({ ...base, type: "circle", center: id(c.center), radius: c.radius });
@@ -129,7 +140,11 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
         });
     }
   }
-  if (layout.kind === "rectangular") {
+  if (layout.kind === "translate") {
+    copy(1, 0, (x, y) => [x + layout.dx, y + layout.dy]);
+    // A move replaces every selected boundary, including edges at an old edge’s location.
+    if (moving) return { points, curves, error: null };
+  } else if (layout.kind === "rectangular") {
     for (let j = 0; j < layout.rows; j++)
       for (let i = 0; i < layout.count; i++) {
         if (!i && !j) continue;
@@ -222,6 +237,10 @@ export function expandLayouts(sketch: Sketch): {
       // A whole offset has one profile identity across edits that add or remove rounded corners.
       const boundary = JSON.stringify(copy.curves.map(c => c.id).sort());
       offsetBoundaries.set(boundary, "offset-loop:" + layout.id);
+    }
+    if (layout.kind === "translate" && layout.mode === "move") {
+      const source = new Set(layout.source);
+      derived.curves = derived.curves.filter(curve => !source.has(curve.id));
     }
     for (const point of copy.points) derived.points.push(point);
     for (const curve of copy.curves) derived.curves.push(curve);

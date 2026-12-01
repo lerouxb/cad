@@ -12,7 +12,8 @@ export interface ExtrudeParams {
   /** Selected regions; each becomes a solid and the solids are fused. */
   regions: ProfileRegion[];
   height: number;
-  /** Two-sided extrude around the sketch plane. */
+  startOffset?: number;
+  /** Two-sided extrude around the displaced start plane. */
   symmetric?: boolean;
   /** `blind` uses height; `throughAll` cuts the current body's full extent. */
   end?: "blind" | "throughAll";
@@ -274,7 +275,16 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
   delta: Vec3;
 }
 
+export interface KernelPatternFeature extends KernelFeatureBase {
+  kind: "pattern";
+  targetBodyId: string;
+  axis: "X" | "Y" | "Z";
+  pitch: number;
+  count: number;
+}
+
 export type KernelFeature =
+  | KernelPatternFeature
   | KernelSplitFeature
   | KernelCombineFeature
   | KernelMoveBodyFeature

@@ -24,6 +24,7 @@ interface FeaturePopoverProps {
   onApply: () => void;
   onHeight: (height: number) => void;
   onHeightEnd: () => void;
+  onStartOffset: (offset: number) => void;
   onSketchChange?: (sketchId: string) => void;
   onToggleSymmetric: () => void;
   targetRow: ReactNode;
@@ -68,6 +69,7 @@ export function FeaturePopover({
   onApply,
   onHeight,
   onHeightEnd,
+  onStartOffset,
   onSketchChange,
   onToggleSymmetric,
   targetRow,
@@ -170,6 +172,18 @@ export function FeaturePopover({
         <ProfileAssistRow assist={profileAssist} testPrefix="extrude" />
       ) : null}
 
+      {feature.end === "blind" && <MeasureField
+        label="start offset"
+        value={feature.startOffset ?? 0}
+        min={Math.min(-50, feature.startOffset ?? 0)}
+        max={Math.max(50, feature.startOffset ?? 0)}
+        numberStep="any"
+        onChange={onStartOffset}
+        onEnd={onHeightEnd}
+        testId="extrude-start-offset"
+        ariaLabel="Start offset in millimetres"
+        sliderAriaLabel="Adjust start offset"
+      />}
       <MeasureField
         label="distance"
         value={feature.height}

@@ -102,6 +102,7 @@ function SketchDrawing({ sketch, frame }: { sketch: Sketch; frame: PlaneFrame })
 const plate = "M4 20 39 8 62 14 26 27Z M4 20v5l22 8 36-13v-6 M26 27v6";
 const paths = {
   extrude: plate,
+  pattern: "M3 19l10-4 8 3-10 4z M23 14l10-4 8 3-10 4z M43 9l10-4 8 3-10 4z",
   split: plate + " M19 15l19 8v5",
   combine: plate + " M22 17a6 2 0 1 0 12 0 6 2 0 1 0-12 0",
   move: plate + " M44 6h17m-5-4 5 4-5 4",

@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 29;
+export const CURRENT_SCHEMA_VERSION = 32;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -126,6 +126,8 @@ export interface ExtrudeFeature {
   /** Selected region ids; empty means the current auto/largest fallback. */
   regions: string[];
   height: number;
+  /** Signed displacement along the support normal for blind extrudes. */
+  startOffset?: number;
   operation: ExtrudeOperation;
   /** Two-sided extrude (the sketch plane is the midplane). */
   symmetric: boolean;
@@ -222,7 +224,21 @@ export interface SplitBodyFeature {
   suppressed?: boolean;
 }
 
+export interface BodyPatternFeature {
+  type: "pattern";
+  id: string;
+  name: string;
+  targetBodyId: string;
+  axis: "X" | "Y" | "Z";
+  pitch: number;
+  /** Total instances including the source. */
+  count: number;
+  outputProperties?: Record<string, BodyProperties>;
+  suppressed?: boolean;
+}
+
 export type Feature =
+  | BodyPatternFeature
   | SplitBodyFeature
   | CombineFeature
   | MoveBodyFeature

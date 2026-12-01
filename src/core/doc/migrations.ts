@@ -1,5 +1,5 @@
 import { isSketchLayout } from "../sketch/layout";
-import { bindSingleBodyTargets, bodyCreatorId } from "./bodies";
+import { bindSingleBodyTargets, bodyCreatorId, patternParameterError } from "./bodies";
 import type { Sketch, SketchConstraint, SketchCurve, SketchPoint } from "../sketch/types";
 import type { PlaneFrame } from "../types";
 import type { EdgeRef, EdgeHint, TopoRef } from "../kernel/protocol";
@@ -64,7 +64,10 @@ function readDocument(raw: UnknownRecord): Doc | null {
   if (version === 26 || version === 25 || version === 24 || version === 23 || version === 22 || version === 21 || version === 20 || version === 19 || version === 18) return validateDoc(raw);
   if (version === 17) return validateDoc({ ...raw, groups: undefined });
   // v29 adds a closed-loop offset layout. Earlier layouts retain their parameters.
-  if (version === 28) return validateDoc(raw);
+  // v30 adds an optional Move / Copy layout. Existing sketches need no new fields.
+  // v31 blind extrudes start on the sketch plane when startOffset is absent.
+  // v32 adds linear body patterns, leaving earlier histories unchanged.
+  if (version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -167,7 +170,7 @@ export function validateDoc(raw: unknown): Doc | null {
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
     if (feature.type === "split" && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
-    if ((feature.type === "move" || feature.type === "split") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
+    if ((feature.type === "move" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -312,6 +315,15 @@ function validateFeature(raw: unknown): Feature | null {
       outputProperties[key] = props;
     }
   }
+  if (raw.type === "pattern") {
+    const { axis, pitch, count, targetBodyId } = raw;
+    if (typeof targetBodyId !== "string" || !targetBodyId ||
+      (axis !== "X" && axis !== "Y" && axis !== "Z") ||
+      typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ pitch, count })) return null;
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count,
+      ...(raw.suppressed === true && { suppressed: true }),
+      ...(Object.keys(outputProperties).length && { outputProperties }) };
+  }
   if (raw.type === "split") {
     const plane = raw.plane;
     if (typeof raw.targetBodyId !== "string" || !raw.targetBodyId || !isRecord(plane)) return null;
@@ -324,6 +336,7 @@ function validateFeature(raw: unknown): Feature | null {
       ...(raw.suppressed === true && { suppressed: true }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }) };
   }
   if (raw.type === "extrude") {
+    if (raw.startOffset !== undefined && (typeof raw.startOffset !== "number" || !Number.isFinite(raw.startOffset))) return null;
     if (raw.primaryRegion !== undefined && (typeof raw.primaryRegion !== "string" || !raw.primaryRegion)) return null;
     if (typeof raw.sketchId !== "string") return null;
     if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) {
@@ -344,6 +357,7 @@ function validateFeature(raw: unknown): Feature | null {
         ? raw.regions.filter((region): region is string => typeof region === "string")
         : [],
       height: raw.height,
+      ...(typeof raw.startOffset === "number" && { startOffset: raw.startOffset }),
       operation: isOperation(raw.operation) ? raw.operation : "new",
       symmetric: raw.symmetric === true,
       end: isEnd(raw.end) ? raw.end : "blind",

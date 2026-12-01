@@ -65,6 +65,19 @@ export function SketchLayoutPopover({
       cancel={{ label: "Cancel", onClick: onCancel }}
       primary={{ label: "Apply", onClick: onApply, disabled: !!error }}
     >
+      {draft.kind === "translate" && (
+        <>
+          <label className="feature-row">
+            <span className="detail-key">Operation</span>
+            <select className="detail-select" aria-label="Operation" value={draft.mode}
+              onChange={e => onChange({ ...draft, mode: e.target.value === "copy" ? "copy" : "move" })}>
+              <option value="move">Move</option><option value="copy">Copy</option>
+            </select>
+          </label>
+          {numberField("X offset (mm)", draft.dx, dx => onChange({ ...draft, dx }))}
+          {numberField("Y offset (mm)", draft.dy, dy => onChange({ ...draft, dy }))}
+        </>
+      )}
       {draft.kind === "rectangular" && (
         <>
           <label className="feature-row">
