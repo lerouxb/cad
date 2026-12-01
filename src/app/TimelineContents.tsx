@@ -3,6 +3,7 @@ import type { Doc, Feature, TimelineGroup } from "../core/doc/types";
 
 interface Props {
   doc: Doc;
+  preview?: { id: string; index: number; node: ReactNode };
   collapsed: ReadonlySet<string>;
   onFold: (group: TimelineGroup) => void;
   onEdit: (group: TimelineGroup, trigger: HTMLButtonElement) => void;
@@ -10,14 +11,28 @@ interface Props {
   children: (feature: Feature, index: number) => ReactNode;
 }
 
-export function TimelineContents({ doc, collapsed, onFold, onEdit, gap, children }: Props) {
+export function TimelineContents({ doc, preview, collapsed, onFold, onEdit, gap, children }: Props) {
   const first = new Map(doc.groups?.map(group => [group.members[0], group]));
   const items: ReactNode[] = [<Fragment key="first-gap">{gap(0)}</Fragment>];
+  function cell(feature: Feature, index: number) {
+    const draft = preview?.index === index + 1 ? preview : undefined;
+    return [
+      <Fragment key={feature.id}>{children(feature, index)}</Fragment>,
+      draft && <Fragment key={draft.id}>
+        <span className="insert-gap preview-join" aria-hidden="true">
+          <span className="pencil-join">
+            <svg className="pencil-arrow" viewBox="0 0 84 12"><path d="M1 7 81 5m-7-4 7 4-7 5" /></svg>
+          </span>
+        </span>
+        {draft.node}
+      </Fragment>,
+    ];
+  }
   for (let index = 0; index < doc.features.length;) {
     const feature = doc.features[index]!;
     const group = first.get(feature.id);
     if (!group) {
-      items.push(<Fragment key={feature.id}>{children(feature, index)}{gap(index + 1, feature)}</Fragment>);
+      items.push(...cell(feature, index), <Fragment key={`gap-${feature.id}`}>{gap(index + 1, feature)}</Fragment>);
       index++;
       continue;
     }
@@ -34,9 +49,9 @@ export function TimelineContents({ doc, collapsed, onFold, onEdit, gap, children
         </div>
         {folded ? <button type="button" className="group-stack" data-group-stack={group.id}
           onClick={() => onFold(group)}>{group.members.length} steps</button> :
-          group.members.map((id, offset) => {
+          group.members.flatMap((id, offset) => {
             const at = index + offset, member = doc.features[at]!;
-            return <Fragment key={id}>{offset > 0 && gap(at, doc.features[at - 1])}{children(member, at)}</Fragment>;
+            return [offset > 0 && <Fragment key={`before-${id}`}>{gap(at, doc.features[at - 1])}</Fragment>, ...cell(member, at)];
           })}
       </section>,
     );

@@ -2095,8 +2095,6 @@ body {
   border-width: 0 1px 1px 0;
   background: var(--bg);
 }
-.insert-menu[data-detached] { position: fixed; }
-.insert-menu[data-detached]::after { display: none; }
 .body-editor-handle {
   display: flex;
   justify-content: space-between;
@@ -4142,3 +4140,31 @@ button.body-trigger {
 .output-body-list .chip-label { padding: 2px 6px; }
 
 .body-chip.lost-body { border-style: dotted; color: var(--ink); }
+
+/* Draggable editors share the stage. History and sketch marks remain pickable
+   beneath the paper-backed leader, including where it crosses the status line. */
+.stage-popover[data-linked], .insert-menu[data-linked] {
+  position: fixed;
+  bottom: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-width: var(--leader-width);
+}
+.insert-menu[data-linked] { max-width: min(300px, var(--leader-width)); }
+.insert-menu[data-linked]::after { display: none; }
+.dialog-leader {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 11;
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-linejoin: round;
+}
+.dialog-leader .leader-halo { stroke: var(--bg); stroke-width: 3px; }
+.dialog-leader circle { fill: var(--marker); stroke: var(--ink); }
+.timeline-item.is-preview .step-drawing { stroke-dasharray: 3 2; cursor: default; }
+
+.preview-join { pointer-events: none; }

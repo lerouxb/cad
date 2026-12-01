@@ -290,7 +290,19 @@ function insertFeature(
   dependencyIds: readonly string[],
   atStart = false,
 ): Doc {
+  const index = featureInsertionIndex(doc, afterFeatureId, dependencyIds, atStart);
   const features = [...doc.features];
+  features.splice(index, 0, feature);
+  return insertIntoGroup(doc, features, index);
+}
+
+export function featureInsertionIndex(
+  doc: Doc,
+  afterFeatureId: string | null | undefined,
+  dependencyIds: readonly string[],
+  atStart = false,
+): number {
+  const features = doc.features;
   const anchor = afterFeatureId
     ? features.findIndex((candidate) => candidate.id === afterFeatureId)
     : -1;
@@ -301,8 +313,7 @@ function insertFeature(
     );
     if (dependency >= 0) index = Math.max(index, dependency + 1);
   }
-  features.splice(Math.max(0, Math.min(features.length, index)), 0, feature);
-  return insertIntoGroup(doc, features, index);
+  return index;
 }
 
 export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | SplitBodyFeature, afterId: string | null): Doc {

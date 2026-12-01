@@ -74,8 +74,7 @@ The transition is a **camera move and a preview**, not a new document state.
    drafting view. *Landed:* `Viewport.frameDraft` builds the direction from the
    resolved frame's axes so a sketch on an inclined face is not viewed edge-on;
    the frame is applied once per draft/editor, not on every value drag.
-5. **The form appears.** The same draggable `FeaturePopover` opens top-right;
-   it is never a modal and never replaces the stage.
+5. **The form appears.** The editor opens above the stage status line. A Direct leader connects it to the temporary timeline drawing at the insertion point. Editing uses the same placement and the saved drawing.
 6. **The stage becomes the draft's input surface.** Orbit/zoom work normally.
    The form's `pick` buttons switch the stage between `preview`, `profiles` and
    `axis`. The model's ordinary face/edge selection is suspended; the draft owns

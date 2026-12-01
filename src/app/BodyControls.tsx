@@ -107,7 +107,7 @@ export function AppearanceControls({
         onApply();
       }}
     >
-      <header><div className="detail-key">Appearance</div><div className="appearance-name">{name}</div></header>
+      <div className="appearance-name">{name}</div>
       <label className="feature-row">
         <span className="detail-key">Material</span>
         <select
@@ -234,8 +234,8 @@ export function MoveBodyControls({
               delta[i] = value;
               onChange({ ...move, delta });
             }}
-          />{" "}
-          mm
+          />
+          <span>mm</span>
         </label>
       ))}
       {error && <div role="status">{error}</div>}

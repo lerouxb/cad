@@ -100,6 +100,15 @@ test("selects, multi-selects, and deletes sketch geometry", async ({ app: page }
   await expect(panel).toHaveAttribute("data-count", "2");
   await expect(panel).toContainText("2 selected");
 
+  // The leader still points to the first edge after adding the second and zooming.
+  const dot = page.locator('[data-leader="sketch"] circle');
+  await page.getByTestId("zoom-select").selectOption("50");
+  const midpoint = await sketchPoint(page, 0, -20);
+  await expect.poll(async () => Math.hypot(
+    Number(await dot.getAttribute("cx")) - midpoint.x,
+    Number(await dot.getAttribute("cy")) - midpoint.y,
+  )).toBeLessThan(1);
+
   await page.getByTestId("delete-selection").click();
   await expect(panel).toHaveCount(0);
   await expect(page.locator("[data-region-id]")).toHaveCount(1);

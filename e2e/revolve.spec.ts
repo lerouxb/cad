@@ -19,10 +19,16 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
 
   await clickSketch(page, 15, 5);
   await expect(page.getByTestId("profile-popover")).toBeVisible();
+  await expect(page.locator('[data-leader="sketch"]')).toBeVisible();
   await page.getByTestId("profile-revolve").click();
   await expect(page.getByTestId("revolve-popover")).toBeVisible();
   await expect(page.getByTestId("revolve-axis")).toContainText("pick one");
   await expect(page.getByTestId("revolve-apply")).toBeDisabled();
+
+  const draft = page.locator("[data-preview-id]");
+  await expect(draft).toContainText("Revolve 1");
+  const draftId = await draft.getAttribute("data-preview-id");
+  await expect(page.locator('[data-leader="feature"] circle')).toBeVisible();
 
   // The axis row enters a candidate pick; clicking the Y reference sets it
   // without stacking a selection popover over the revolve form.
@@ -39,6 +45,8 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
   await applyFeaturePreview(page, "revolve-apply");
   const step = page.locator('[data-feature-type="revolve"]');
+  await expect(step).toHaveAttribute("data-feature-id", draftId!);
+  await expect(draft).toHaveCount(0);
   await expect(step).toHaveAttribute("data-status", "ok");
   await expect(step.locator(".tree-meta")).toContainText("1 profile · 360°");
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
@@ -75,7 +83,9 @@ test("a sketch step starts revolve with an empty live profile pick", async ({ ap
   await start.click();
   await expect(page.getByTestId("revolve-select-profiles")).toHaveText("done");
   await expect(page.getByTestId("revolve-apply")).toBeDisabled();
+  await expect(page.locator("[data-preview-id]")).toHaveCount(1);
   await page.getByTestId("revolve-cancel").click();
+  await expect(page.locator("[data-preview-id]")).toHaveCount(0);
   await expect(page.locator("svg.sketch-canvas")).toBeVisible();
   await expect(page.locator('[data-feature-type="revolve"]')).toHaveCount(0);
 

@@ -707,6 +707,7 @@ docs/
   suppressed while the draft/support picker is open. `extrude` is not in the insert
   menu: it lives on the selected sketch step. There is no header New Sketch/New Extrude
   button and no implicit XY or first-consumer fallback.
+- **Direct dialog leaders** connect body editors to the initiating chip or gap, Extrude/Revolve to a draft or saved timeline drawing, and sketch editors to the first selected element. Keep them attached during dragging, scrolling and sketch navigation. See the placement rules in `docs/showcase/INTERACTION.md` and `docs/showcase/TIMELINE.md`.
 - **History workspace target.** Each step reserves a workshop drawing, an
   index/kind, a name, meta and its output chips. Stack two chips vertically. Three or more share a count pill. A soft wash behind the drawing
   fades to paper at every edge. Keep its geometry stable when focused. Select

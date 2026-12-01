@@ -339,12 +339,15 @@ test("cancel restores the previous extrude and discards a draft", async ({
   await expect(page.getByTestId("feature-popover")).toHaveCount(0);
   await expect(page.getByTestId("model-tool-select")).toBeEnabled();
 
-  // Cancelling a draft never creates a feature.
+  // The preview has a visual slot but only Apply adds a document feature.
   await page.getByTestId("timeline-sketch").click();
   await page.getByTestId("new-extrude").click();
   await expect(page.getByTestId("extrude-draft-popover")).toBeVisible();
   await expect(page.locator("[data-feature-id]")).toHaveCount(8);
+  await expect(page.locator(".timeline-item").last()).toHaveAttribute("data-preview-id", /.+/);
+  await expect(page.locator('[data-leader="feature"] circle')).toBeVisible();
   await page.getByTestId("extrude-cancel").click();
+  await expect(page.locator("[data-preview-id]")).toHaveCount(0);
   await expect(page.getByTestId("extrude-draft-popover")).toHaveCount(0);
   await expect(page.locator("[data-feature-id]")).toHaveCount(8);
   await expect(page.getByTestId("tool-select")).toBeVisible();

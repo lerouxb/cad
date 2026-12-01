@@ -1,7 +1,8 @@
 import {
-  useRef,
+  useRef, useContext,
   type ReactNode,
 } from "react";
+import { DialogAnchorContext, useDialogLeader } from "./DialogLeader";
 import { usePopoverDrag } from "../ui/usePopoverDrag";
 
 export interface PopoverPosition {
@@ -59,7 +60,10 @@ export function StagePopover({
   dataAttributes,
 }: StagePopoverProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const anchor = useContext(DialogAnchorContext);
+  const direct = useDialogLeader(rootRef, anchor, testId);
   const drag = usePopoverDrag(rootRef, (left, top) => {
+    if (anchor) return direct.move(left, top);
     const root = rootRef.current;
     const parent = root?.parentElement;
     if (!root || !parent) return;
@@ -73,10 +77,11 @@ export function StagePopover({
   });
 
   return (
-    <div
+    <>{direct.leader}<div
+      data-linked={anchor ? "" : undefined}
       ref={rootRef}
       className={`stage-popover${className ? ` ${className}` : ""}`}
-      style={{ left: position.x, top: position.y }}
+      style={anchor ? undefined : { left: position.x, top: position.y }}
       role="dialog"
       aria-label={`${title} · ${kicker}`}
       data-testid={testId}
@@ -149,6 +154,6 @@ export function StagePopover({
           ) : null}
         </span>
       </div>
-    </div>
+    </div></>
   );
 }

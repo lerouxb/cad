@@ -259,8 +259,9 @@ A missing explicit body input has a dotted chip on the dependent step. Open it t
   thing. See [`index.html`](index.html) and [`README.md`](README.md).
 - **A body move / copy is a re-editable feature**, like every other step. (Sketch
   move / copy stays a sketch object.) See [`transform.html`](transform.html).
-- Selecting an existing **Move** step opens its editor above the moved body's chip. **Combine** points to the target body's chip, first in the pair. The pointer stays centered on the whole chip as the timeline scrolls. Creating from a gap or body chip anchors the draft to that control.
-- Drag either editor by its header to clear the model or timeline. The pointer disappears and the editor stays where placed while the timeline scrolls. Reopening the editor anchors it again.
+- Body controls, Appearance, Move, Combine and Split open above the stage status line. The Direct leader leaves the initiating chip at its right edge, rises through the step gutter, then meets the nearest edge of the editor. Editing a saved operation uses its first output chip. A draft started at an insert gap uses that gap.
+- Dragging the header parks the editor inside the stage. Scrolling history moves the leader with its owner. When the owner scrolls away, the line reaches the visible edge of history and the endpoint dot disappears.
+- Extrude and Revolve show a temporary drawing at the actual insertion point as soon as the form opens, including while inputs are empty. The leader starts at that drawing. Apply gives the step its draft ID and position in the document. Cancel removes the temporary drawing. Re-editing connects to the saved drawing.
 - **Combine** starts from an insert gap with two available bodies or from a body chip. Its target chip sits above its tool chip. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
 - **Body identity across a split** follows the backlog decision: a
   split mints **new body ids** carrying a role + geometry `TopoRef`, so downstream

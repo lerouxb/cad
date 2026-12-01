@@ -45,12 +45,11 @@ for (const [kind, body, title] of [
       const checkPointer = async () => {
         await expect.poll(async () => {
           const box = (await chip.boundingBox())!;
-          const tip = await dialog.evaluate(panel => panel.getBoundingClientRect().left +
-            panel.clientLeft + parseFloat(getComputedStyle(panel, "::after").left));
-          return Math.abs(tip - (box.x + box.width / 2));
+          const dot = app.locator('[data-leader="body"] circle');
+          return Math.abs(Number(await dot.getAttribute("cx")) - (box.x + box.width));
         }).toBeLessThan(1);
         const panel = (await dialog.boundingBox())!;
-        expect(panel.y + panel.height).toBeLessThan((await chip.boundingBox())!.y);
+        expect(panel.y + panel.height).toBeLessThan((await app.locator(".stage-foot").boundingBox())!.y);
       };
       await step.locator(".step-drawing").click();
       await checkPointer();
@@ -71,6 +70,8 @@ for (const [kind, body, title] of [
       expect(Math.abs(moved.x - (anchored.x + 45 - grip.x - 8))).toBeLessThan(1);
       expect(Math.abs(moved.y - (anchored.y + 150 - grip.y - 5))).toBeLessThan(1);
       await track.evaluate(el => { el.scrollLeft = 0; });
+      await expect(app.locator('[data-leader="body"] circle')).toBeHidden();
+      await expect(app.locator('[data-leader="body"] polyline').last()).toBeVisible();
       if (kind === "move") await dialog.getByLabel("Move Z").fill("32");
       else await dialog.getByRole("button", { name: "Consume" }).click();
       await expect(dialog.getByRole("button", { name: "Apply" })).toBeEnabled();

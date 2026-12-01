@@ -37,6 +37,7 @@ The app should feel like an annotated drawing on paper, not a dashboard.
    decisions (extrude parameters, support choice, pattern/mirror/offset, file browser,
    body appearance, error recovery) live in a floating paper note over the stage. It is
    draggable by its header, stays where it was moved, and is clamped inside the stage.
+   Body and Extrude/Revolve editors use a Direct leader to their timeline owner. Sketch editors follow the first selected element. See the [interaction contract](showcase/INTERACTION.md).
    Every popover ends with one footer: a one-line summary of what will happen, then a
    quiet `cancel`, then the primary `apply` (or the verb of the operation); a destructive
    action is quiet and separated. Editing reopens the identical popover pre-filled, and

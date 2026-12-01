@@ -114,7 +114,7 @@ const paths = {
   offset: plate + " M36 16V2m-4 4 4-4 4 4",
 };
 
-export const FeatureDrawing = memo(function FeatureDrawing({ feature, outline }: { feature: Feature; outline?: string | null }) {
+export const FeatureDrawing = memo(function FeatureDrawing({ feature, outline }: { feature: Feature | { type: "extrude" | "revolve" }; outline?: string | null }) {
   return (
     <svg
       className="step-drawing"

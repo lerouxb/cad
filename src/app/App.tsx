@@ -19,8 +19,9 @@ import {
   useState,
 } from "react";
 import { FeatureDrawing } from "./FeatureDrawing";
+import { DialogAnchorContext } from "./DialogLeader";
 import { TimelineContents } from "./TimelineContents";
-import { disbandGroup, groupSteps, liftFromGroup, renameGroup } from "../core/doc/groups";
+import { disbandGroup, groupSteps, liftFromGroup, renameGroup, stepGroup } from "../core/doc/groups";
 import { TimelinePanel } from "./TimelinePanel";
 import { useTimelineDrag } from "./useTimelineDrag";
 import { copyDocument, createBlankDocument } from "../core/doc/create";
@@ -77,6 +78,8 @@ import {
   extrudesForSketch,
   findFeature,
   moveFeature,
+  nextFeatureName,
+  featureInsertionIndex,
   primaryExtrudeFeature,
   primarySketch,
   primarySketchFeature,
@@ -4452,6 +4455,17 @@ export function App() {
     return true;
   };
 
+  function revealDraftSlot(current: Doc, index: number) {
+    const group = stepGroup(current, current.features[index - 1]?.id);
+    if (group && collapsedGroups.has(group.id)) {
+      setCollapsedGroups(previous => {
+        const expanded = new Set(previous);
+        expanded.delete(group.id);
+        return expanded;
+      });
+    }
+  }
+
   const beginExtrudeDraft = (regions: readonly string[] = [], modelSource?: SketchFeature): void => {
     modelDraftOrigin.current = modelSource ? { cursor: activeFeatureId } : null;
     setSelectedConstraintId(null);
@@ -4468,6 +4482,7 @@ export function App() {
     // A new extrude appends to the end of history, so "is there a body to join"
     // is a document-level question (and a revolve body counts).
     const bodies = availableBodyCreators(current.doc.features);
+    revealDraftSlot(current.doc, current.doc.features.length);
     setExtrudeDraft({
       id: newId("feat"),
       sketchId: source.id,
@@ -4568,6 +4583,7 @@ export function App() {
     setDatumDraft(null);
     setHistoryNotice(null);
     const anchor = modelSource?.id ?? activeFeatureId;
+    revealDraftSlot(doc, featureInsertionIndex(doc, anchor, [source.id]));
     const prefix = anchor ? doc.features.slice(0, doc.features.findIndex(f => f.id === anchor) + 1) : doc.features;
     const bodies = availableBodyCreators(prefix);
     setRevolveDraft({
@@ -7413,6 +7429,11 @@ export function App() {
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
+  const sketchAnchorId = layoutDraft?.source[0] ?? selectedConstraintId ?? profileSelection[0] ?? selection[0];
+  const previewKind = extrudeDraft ? "extrude" : "revolve";
+  const previewIndex = revolveDraft?.mode === "new"
+    ? featureInsertionIndex(doc, revolveDraft.anchorId, [revolveDraft.sketchId])
+    : doc.features.length;
   const hasMultipleBodyCreators = [...createdBodies.values()].flat().length > 1;
   const targetRow =
     formSolid && formSolid.operation !== "new" && (targetBodies.length > 1 || targetLost) ? (
@@ -8221,6 +8242,7 @@ export function App() {
               </div>
             ) : null}
 
+            <DialogAnchorContext.Provider value={sketchAnchorId ? { kind: "sketch", id: sketchAnchorId } : null}>
             {!revolveDraft &&
             mode === "sketch" &&
             selectedProfileRegions.length > 0 ? (
@@ -8325,6 +8347,7 @@ export function App() {
               )
             ) : null}
 
+            </DialogAnchorContext.Provider>
             <div className="sketch-hint">{hint}</div>
           </div>
 
@@ -8594,6 +8617,7 @@ export function App() {
             />
           ) : null}
 
+          <DialogAnchorContext.Provider value={formId ? { kind: "feature", id: formId } : null}>
           {formExtrude && (
             <FeaturePopover
               feature={formExtrude}
@@ -8706,6 +8730,7 @@ export function App() {
               />
             ) : null}
 
+          </DialogAnchorContext.Provider>
           {projectDraft ? (
             <ProjectPopover
               faces={projectDraft.faces}
@@ -8924,6 +8949,13 @@ export function App() {
         >
           <div className="timeline-track" ref={timelineTrackRef} tabIndex={-1}>
             <TimelineContents doc={doc} gap={gapButton} collapsed={collapsedGroups}
+              preview={transientId ? { id: transientId, index: previewIndex, node:
+                <div className="timeline-item is-preview" data-preview-id={transientId} aria-label={`Preview ${previewKind}`}>
+                  <FeatureDrawing feature={{ type: previewKind }} />
+                  <span className="step-head">{String(previewIndex + 1).padStart(2, "0")} · {previewKind}</span>
+                  <span className="step-name">{nextFeatureName(doc, previewKind)}</span>
+                  <span className="tree-meta">{extrudeDraft ? (extrudeDraft.end === "throughAll" ? "through all" : formatLength(extrudeDraft.height) + " mm") : revolveDraft?.angle + "°"} · preview</span>
+                </div> } : undefined}
               onEdit={(group, trigger) => setTimelineMenu({ kind: "group", anchorId: group.id, atStart: false, trigger })}
               onFold={group => {
                 setTimelineMenu(null);
@@ -8931,7 +8963,8 @@ export function App() {
                 if (next.has(group.id)) next.delete(group.id);
                 else {
                   next.add(group.id);
-                  if (activeFeatureId && group.members.includes(activeFeatureId)) clearActiveFeature(false);
+                  const draftOwner = transientId && doc.features[previewIndex - 1];
+                  if ((activeFeatureId && group.members.includes(activeFeatureId)) || (draftOwner && group.members.includes(draftOwner.id))) clearActiveFeature(false);
                 }
                 setCollapsedGroups(next);
               }}>
@@ -9137,7 +9170,7 @@ export function App() {
                       ···
                     </button>
                     <span className="step-head">
-                      <span className="timeline-index">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="timeline-index">{String(index + 1 + Number(!!transientId && index >= previewIndex)).padStart(2, "0")}</span>
                       <span className="step-sep" aria-hidden="true">
                         ·
                       </span>
@@ -9231,7 +9264,7 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
