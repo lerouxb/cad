@@ -75,6 +75,11 @@ export function BodyControls({
   );
 }
 
+const bodyColours = [
+  ["Porcelain", "#f5f2e8"], ["Pewter", "#a9afb2"], ["Graphite", "#535b63"], ["Indigo", "#667ea1"],
+  ["Patina", "#689687"], ["Ochre", "#c29c66"], ["Walnut", "#a8795b"], ["Oxide", "#b5695e"],
+] as const;
+
 export function AppearanceControls({
   name,
   value,
@@ -93,15 +98,16 @@ export function AppearanceControls({
     material: "plastic",
     finish: "matte",
   };
+  const selectedColour = bodyColours.find(([, colour]) => colour === appearance.color.toLowerCase());
   return (
     <form
-      className="body-controls"
+      className="body-controls appearance-controls-form"
       onSubmit={(event) => {
         event.preventDefault();
         onApply();
       }}
     >
-      <div className="insert-menu-head">{name}</div>
+      <header><div className="detail-key">Appearance</div><div className="appearance-name">{name}</div></header>
       <label className="feature-row">
         <span className="detail-key">Material</span>
         <select
@@ -120,15 +126,25 @@ export function AppearanceControls({
           <option value="wood">Wood</option>
         </select>
       </label>
-      <label className="feature-row">
-        <span className="detail-key">Colour</span>
-        <input
-          aria-label="Body colour"
-          type="color"
-          value={appearance.color}
-          onChange={(event) => onPreview({ ...appearance, color: event.target.value })}
-        />
-      </label>
+      <fieldset className="body-colours">
+        <legend className="detail-key">Colour</legend>
+        <div className="body-colour-card">
+          {bodyColours.map(([label, colour]) => (
+            <button type="button" key={colour} aria-pressed={selectedColour?.[1] === colour}
+              onClick={() => onPreview({ ...appearance, color: colour })}>
+              <span className="paint-sample" style={{ backgroundColor: colour }} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="body-colour-detail">
+          <output>{selectedColour?.[0] ?? appearance.color.toUpperCase()}</output>
+          <label className="custom-body-colour">Custom colour…
+            <input aria-label="Custom colour" type="color" value={appearance.color}
+              onChange={event => onPreview({ ...appearance, color: event.target.value })} />
+          </label>
+        </div>
+      </fieldset>
       <label className="feature-row">
         <span className="detail-key">Finish</span>
         <select
@@ -151,7 +167,7 @@ export function AppearanceControls({
         <button type="button" className="grid-option" onClick={onCancel}>
           Cancel
         </button>
-        <button className="grid-option">Apply</button>
+        <button className="text-action is-primary" type="submit">Apply</button>
       </div>
     </form>
   );

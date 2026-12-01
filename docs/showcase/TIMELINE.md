@@ -50,7 +50,7 @@ exists at that step*. So:
 - **Double-click a chip to rename it**, exactly like a step name. Sketches and
   planes rename the same way.
 - **Selecting a body chip** washes that solid at the current history position and opens an anchored popover. The name field spans the available width. Rename sits beneath its right edge with the same highlighter underline as Apply. A thin rule separates this form from the body actions below. Rename updates every chip for the same body. The adjacent eye saves visibility. Isolate temporarily shows just that body. End isolation restores each eye’s saved state.
-- **Appearance** opens at the creating chip. Material, colour and finish preview on the solid. Apply saves the look as one undoable edit. Cancel or Escape restores the saved appearance. The body keeps its look through downstream operations and file round trips.
+- **Appearance** opens at the creating chip. Material, colour and finish preview on the solid. The Colour card shows eight named swatches in two rows of four. A check identifies the current swatch, and Custom colour… opens the native picker. A custom value shows its hex code. Default restores the inherited or default appearance. Apply saves the look as one undoable edit. Cancel or Escape restores the saved appearance. The body keeps its look through downstream operations and file round trips.
 - **Move** previews exact world X, Y and Z distances in millimetres. Apply inserts a history step at the cursor, or appends one when the full model is visible. Selecting that step opens the same editor. The step references the moved body with `→`.
 - **A consumed body strikes through**, but only its **name** — the `−` and the
   type dot stay legible. It is visual only, not selectable.

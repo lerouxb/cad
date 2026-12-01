@@ -208,7 +208,11 @@ locatingPlateTest("body colour and finish survive a downstream cut, rollback and
   await controls.click();
   await page.getByRole("button", { name: "Appearance…", exact: true }).click();
   await page.getByLabel("Body material").selectOption("metal");
-  await page.getByLabel("Body colour").fill("#89604a");
+  const card = page.getByRole("group", { name: "Colour", exact: true });
+  await expect(card.getByRole("button")).toHaveCount(8);
+  await card.getByRole("button", { name: "Patina" }).click();
+  await expect(card.getByRole("button", { name: "Patina" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Custom colour")).toHaveValue("#689687");
   await page.getByLabel("Body finish").selectOption("gloss");
   await page
     .getByRole("dialog", { name: "Body appearance" })
@@ -219,7 +223,9 @@ locatingPlateTest("body colour and finish survive a downstream cut, rollback and
   const painted = await sample(corner);
   await controls.click();
   await page.getByRole("button", { name: "Appearance…", exact: true }).click();
-  await page.getByLabel("Body colour").fill("#ff0055");
+  await page.getByLabel("Custom colour").fill("#ff0055");
+  await expect(card.locator("output")).toHaveText("#FF0055");
+  await expect(card.locator('[aria-pressed="true"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect(await sample(corner)).toEqual(painted);
   await creator.locator(".step-drawing").click();
@@ -239,7 +245,7 @@ locatingPlateTest("body colour and finish survive a downstream cut, rollback and
     .setInputFiles({ name: "Plate.cad", mimeType: "application/json", buffer: json });
   await controls.click();
   await page.getByRole("button", { name: "Appearance…", exact: true }).click();
-  await expect(page.getByLabel("Body colour")).toHaveValue("#89604a");
+  await expect(page.getByLabel("Custom colour")).toHaveValue("#689687");
   await expect(page.getByLabel("Body finish")).toHaveValue("gloss");
 });
 
@@ -380,7 +386,7 @@ testWithExample("listening-room")("copy the reading lamp by translation and edit
   await app.getByLabel("Body name").fill("Desk lamp");
   await app.getByRole("button", { name: "Rename", exact: true }).click();
   await app.getByRole("button", { name: "Appearance…", exact: true }).click();
-  await app.getByLabel("Body colour").fill("#346678");
+  await app.getByLabel("Custom colour").fill("#346678");
   await app.getByRole("dialog", {name: "Body appearance"}).getByRole("button", { name: "Apply" }).click();
   await app.getByTestId("file-menu").click();
   const downloading = app.waitForEvent("download");
