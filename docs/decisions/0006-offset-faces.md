@@ -104,24 +104,13 @@ boundary:
 Volume and `isValid` were unchanged in all three. The hole wall still splits into two
 cylindrical faces on the plated cases.
 
-**Isolation workaround (shipped).** Calling `unifySameDomain` directly on the offset result
-corrupts a later fuse on the same cached prefix: a second fuse from the same base returned
-`isValid === false` (volume still plausible), even though the input base still validated.
-The worker therefore serialises the result through BREP, unifies that independent copy,
-adopts the merged shape back into brepjs, and disposes the copy. The cached prefix is never
-touched, and a second fuse from it stays valid.
-
-Face counts through the worker: the example plate's top offset keeps **7** faces (12
-before the merge), the side offset keeps **7**, and the vertically filleted plate goes
-20 → **12**. A cube stays six. The raw unify bug is still worth reporting upstream; the
-BREP copy costs one serialise/deserialise per offset result but is invisible at this size.
-
-The bug reproduces through the **raw `occt-wasm` API alone** (box, one vertical fillet,
-`unifySameDomain`, then a second `fuse` from the same base returns `isValid === false`).
-It is therefore not in `brepjs`, and `opencascade.js` is a different OCCT-to-WASM project
-that this repo does not use. File it against `occt-wasm`; only an upstream C++/OCCT test can
-say whether the binding's handle ownership or OCCT's `ShapeUpgrade_UnifySameDomain` is at
-fault.
+**Shared prefix ownership.** With occt-wasm 5.8.1, a second fuse on a filleted
+base could return an invalid solid after the first result was unified. We
+temporarily serialized the first result through BREP to isolate its edges.
+Version 5.17.0 moved that isolation into the kernel. Version 5.17.1 fixed the
+related split-face merge. The worker now passes the boolean result directly to
+`unifySameDomain`. The rounded-plate offset journey changes the distance and
+rebuilds a downstream pick on the merged face. [Upstream reproduction](https://github.com/andymai/occt-wasm/issues/462).
 
 ## v1.5 extensions (2026-11-10)
 

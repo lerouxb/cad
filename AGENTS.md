@@ -300,9 +300,8 @@ docs/
   revolve can rebuild from its exact line/arc section and replay extrude cuts and joins.
   Trimmed curved patches, tangent blends and mixed plane/cylinder sets remain
   limited. Preserve the earlier solid, selected face lineage and signed
-  added/removed preview. Same-domain
-  faces are merged through `unifySameDomain` on an isolated BREP copy: calling it directly
-  on a shape that shares subshapes with the cached prefix corrupts a later fuse. If a
+  added/removed preview. Pass the boolean result directly to `unifySameDomain`.
+  The kernel isolates shared edges internally so subsequent offsets can reuse the prefix. If a
   kernel build still leaves one adjacent cylinder split (seen on a filleted plate after a
   top-face offset), `topoRefs` coalesces adjacent same-surface faces for refs, the seam
   edge is not drawn and the face count is the logical one; the B-rep itself is untouched.

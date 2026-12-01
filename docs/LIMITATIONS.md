@@ -18,7 +18,6 @@ or an ADR.
 | ID | Dependency | Blocked capability | Current workaround | Upstream opportunity |
 | --- | --- | --- | --- | --- |
 | U1 | `occt-wasm` / `brepjs` | Local face offset / face replacement on a solid | Planar sweep, ruled loft for slanted planar neighbours, cylindrical sector; unsupported cases are visible errors | Expose a per-face/local offset or face-replacement operation; a high-level `offsetFaces(solid, faces, distance)` |
-| U2 | `occt-wasm` | `unifySameDomain` on shapes sharing subshapes with a cached prefix corrupts a later fuse | Serialize to BREP, unify an isolated copy, adopt it back; coalesce split faces for refs | Fix handle ownership/side effects; document copy-on-unify; add a safe in-place variant |
 | U3 | `slvs` | Tangency between two arcs/circles (only arc↔line and cubic↔line are available) | Offer tangent only where the shared-endpoint arc↔line case is valid | Generic tangent constraint that does not require a shared endpoint |
 | U4 | `slvs` | Collinear primitive | One document `collinear` constraint maps to `parallel` + point-on-line | Native collinear constraint (or an exact helper) |
 | U5 | `slvs` | Robust handling of invalid constraint arguments | The adapter validates types and re-instantiates the module; bad arguments still abort the WASM instance | Return an error instead of `Platform::FatalError`; keep the instance usable |
@@ -29,11 +28,10 @@ or an ADR.
 
 ### U1 — no local face offset
 
-`occt-wasm@5.8.1` exposes whole-solid `offset(solid, distance, tolerance)` and
-`offsetWithHistory`. In this build a whole-solid offset returns a shell, not a
-solid, and there is no face-list argument. `brepjs@20.11.0`'s `offsetFace(face,
-distance)` calls the same whole-shape offset on a face and returns a `Shape3D`
-surface, not a local solid edit.
+`occt-wasm@5.22.2` exposes whole-solid offset and offset with history.
+Both operate on all faces of the input solid. In `brepjs@20.28.5`,
+`offsetFace(face, distance)` takes an individual face and returns a shape.
+A local edit also needs the owning solid so it can trim the neighbouring faces.
 
 This blocks a general **move this face and rebuild its neighbours** operation,
 including cone/sphere/torus/B-spline faces, tangent top-edge fillets and
@@ -48,18 +46,6 @@ tangent-capped partial cylinders. The shipped workaround is deliberately narrow:
 equivalent), or a face-replacement/sewing API that lets the caller rebuild the
 neighbourhood. A brepjs-level `offsetFaces(solid, faces, distance)` would make
 the app-side code much smaller.
-
-### U2 — `unifySameDomain` shared-subshape corruption
-
-Calling `unifySameDomain` directly on a shape that shares subshapes with the
-cached prefix can corrupt a later fuse from that same prefix: the second fuse
-returns `isValid === false` while still producing a plausible volume. The worker
-serialises the result through BREP, unifies the independent copy, adopts the
-merged shape back into brepjs, and disposes the copy.
-
-**Upstream asks:** confirm and fix the handle-ownership/side-effect bug, or
-document that `unifySameDomain` requires an independent copy. A safe in-place
-variant would avoid one serialize/deserialize per offset.
 
 ### U3/U4/U5 — slvs gaps
 
@@ -102,6 +88,5 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 ## Mining this list
 
 When picking an upstream contribution, prefer an entry with a minimal
-reproduction and a clear API shape. The highest-leverage current items are U1
-(local face offset) and U2 (`unifySameDomain` ownership); U3–U5 are smaller,
-well-scoped solver improvements.
+reproduction and a clear API shape. U1 covers local face offset. U3–U5 cover smaller solver improvements.
+U2 was resolved upstream. [Merge ownership and regression coverage](decisions/0006-offset-faces.md).

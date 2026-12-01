@@ -240,10 +240,8 @@ the unchecked prism leaves L-steps at adjacent faces and undercuts at tangent
 top-edge fillets, which is why the checks reject those inputs.
 
 Same-domain merge: `unifySameDomain` restores the minimal face count (a cube goes
-10 → 6 faces; the example plate's top offset stays 7 faces). Calling it directly
-on a shape that shares subshapes with the cached prefix corrupts a later fuse, so
-v1 unifies an **isolated BREP copy** and adopts the result; the prefix is never
-touched. The raw unify bug is still worth an upstream ticket.
+10 → 6 faces; the example plate's top offset stays 7 faces). The worker passes the boolean
+result directly to the kernel and retains the original prefix for later previews.
 
 **Cylindrical slice:** one full 360° wall with `area ≈ 2πrh`. A through hole is
 enlarged with a larger cut cylinder and shrunk by fusing an annular tube; a boss
@@ -350,8 +348,6 @@ Still missing:
 - the adaptive slider ceiling from the shortest **adjacent** dimension (the
   current ceiling is the body's shortest dimension).
 
-Same-domain merging landed through an isolated BREP copy; the raw
-`unifySameDomain` prefix bug is documented for an upstream ticket. A kernel build can
-still leave one adjacent cylinder split after a planar offset on a filleted plate; the
+If the kernel leaves a cylinder split after an offset, the
 worker coalesces adjacent same-surface faces for refs, hides the seam edge and reports
 the logical face count, leaving the B-rep itself untouched.

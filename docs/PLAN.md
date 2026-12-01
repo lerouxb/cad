@@ -659,7 +659,7 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       holes only). The popover shows `Ø old → new`, the draft previews live with true
       added/removed boolean-difference meshes over a faint ghost of the pre-offset body,
       apply inserts a history step, edit commits live and cancel restores the baseline.
-      Roles carry through, and same-domain faces merge on an isolated BREP copy so a cube
+      Roles carry through, and the kernel merges same-domain faces so a cube
       keeps six faces and a plate keeps its wall/hole faces. Partial cylinders, blind holes,
       non-parallel sets and no-op results are visible errors.
       Design: `docs/showcase/OFFSET_FACES.md` + `offset-faces.html`; decision:

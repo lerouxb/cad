@@ -4,6 +4,12 @@ Each test started from the final history of a stock example in Chromium. Each di
 
 The same 23 examples and 371 face picks were exercised before and after the geometry changes, with brepjs 20.11.0 and occt-wasm 5.8.1. The count covers these distances and documents. The Bishop foot and Watercolour palette also have independent volume checks in the browser suite.
 
+The dependency upgrade to brepjs 20.28.5 and occt-wasm 5.22.2 reproduced all
+742 inward and outward outcomes at the same face locations. All 371 saved face
+references and another 11 from an offset rounded plate resolved on the upgraded
+kernel. Measured centroids agreed with their saved hints within 0.00001 mm.
+Three bishop faces had area differences below 0.0002 mm².
+
 | Example | Faces | Before, both directions | After, outward | After, inward | After, both directions |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Cathedral radio | 35 | 11 | 11 | 11 | 11 |

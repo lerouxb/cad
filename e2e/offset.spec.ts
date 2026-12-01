@@ -801,6 +801,22 @@ test("offsets the top face of a vertically filleted plate", async ({
     "data-faces",
     "11",
   );
+  // Save a second pick on the merged face, then rebuild both steps. OCCT #462
+  // used to invalidate the second fuse from this rounded prefix.
+  await pickTopFace(page);
+  await page.getByTestId("start-offset-face").click();
+  await page.getByTestId("offset-face-distance").fill("2");
+  await page.getByTestId("offset-face-apply").click();
+  const offsets = page.locator('[data-feature-type="offset"]');
+  await expect.poll(() => volume(page)).toBeCloseTo((before * 19) / 12, -1);
+  await offsets.first().click();
+  await page.getByTestId("offset-face-distance").fill("3");
+  await page.getByTestId("offset-face-apply").click();
+  await offsets.last().click();
+  await expect(page.getByTestId("offset-face-list")).toHaveAttribute("data-count", "1");
+  await expect(offsets.last()).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).toBeCloseTo((before * 17) / 12, -1);
+  await expect(page.getByTestId("body-health")).toHaveAttribute("data-valid", "true");
   expect(errors).toEqual([]);
 });
 

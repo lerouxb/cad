@@ -32,7 +32,6 @@ import {
   faceGeomType,
   facesOfEdge,
   filletWithEvolution,
-  fromBREP,
   fuse,
   fuseAll,
   fuseWithEvolution,
@@ -69,7 +68,6 @@ import {
   sharedEdges,
   solidFromShell,
   threePointArc,
-  toBREP,
   toBufferGeometryData,
   translate,
   updateRoles,
@@ -128,7 +126,6 @@ import {
 declare const self: DedicatedWorkerGlobalScope;
 
 let kernelReady: Promise<void> | null = null;
-/** Retained for the isolated same-domain merge below. */
 let kernelAdapter: OcctWasmAdapter | null = null;
 let rawKernel: OcctKernel | null = null;
 // A live preview is absent from the committed prefix cache. Hold just its last
@@ -1322,29 +1319,13 @@ interface ResolvedEdge {
   faces: [Face, Face];
 }
 
-/**
- * Merge same-domain faces on an isolated BREP copy.
- *
- * `unifySameDomain` can corrupt a later fuse on a shape it shares subshapes
- * with, which poisons the cached prefix and makes the next offset preview fail.
- * Copying through BREP first keeps the cached prefix untouched. The copy is
- * only the merge input; the adopted result is independent of it.
- */
 function mergeSameDomain(solid: Solid): Solid | null {
-  const adapter = kernelAdapter;
-  const kernel = rawKernel;
-  if (!adapter || !kernel) return null;
-  let copy: Solid | null = null;
+  if (!kernelAdapter || !rawKernel) return null;
   try {
-    copy = unwrap(fromBREP(unwrap(toBREP(solid)))) as Solid;
-    const wrapped = (copy as unknown as { wrapped: unknown }).wrapped;
-    const id = adapter.shapeId(wrapped as never);
-    const unified = kernel.unifySameDomain(id as never);
-    const merged = castShape(adapter.adoptShape(unified)) as Solid;
-    copy.delete();
-    return merged;
+    const handle = kernelAdapter.shapeId(solid.wrapped) as ShapeHandle;
+    const merged = rawKernel.unifySameDomain(handle);
+    return castShape(kernelAdapter.adoptShape(merged)) as Solid;
   } catch {
-    copy?.delete();
     return null;
   }
 }
@@ -2356,9 +2337,7 @@ function movePlanarFaces(distance: number, base: Solid, resolvedFaces: Face[]): 
       throw new Error("The offset did not produce a valid closed body.");
     }
     // A boolean splits same-domain faces at the old boundary. Unify them so a
-    // simple offset does not grow the face count (a cube stays six faces). Work
-    // on an isolated copy so the cached prefix stays usable for the next
-    // preview/edit. If the merge cannot validate, keep the boolean result.
+    // simple offset keeps its face count. Retain the boolean result if the merge fails validation.
     const merged = mergeSameDomain(solid);
     if (merged) {
       if (

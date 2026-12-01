@@ -31,9 +31,10 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
+    // These servers have dedicated ports and may coexist with the user’s Vite session.
     command: fullRun
-      ? `npm run bundle -- --outDir ${bundleDir} && npm run preview -- --outDir ${bundleDir} --host 127.0.0.1 --port ${port} --strictPort`
-      : `npm run dev -- --port ${port} --host 127.0.0.1`,
+      ? `npm run bundle -- --outDir ${bundleDir} && npm run preview -- --outDir ${bundleDir} --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`
+      : `npm run dev -- --port ${port} --host 127.0.0.1 --strictPort --bypass-lock`,
     url: baseURL,
     reuseExistingServer: !fullRun && !process.env.CI,
     timeout: 180_000,
