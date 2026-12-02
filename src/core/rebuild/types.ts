@@ -7,6 +7,7 @@ import type {
 import type {
   EdgeRef,
   ExtrudeParams,
+  KernelExtrudeFeature,
   KernelMoveBodyFeature,
   KernelCombineFeature,
   KernelMirrorFeature,
@@ -64,7 +65,8 @@ export interface ExtrudeRebuildOutput {
   operation: ExtrudeOperation;
   targetBodyId?: string;
   symmetric: boolean;
-  end: "blind" | "throughAll";
+  end: "blind" | "throughAll" | "toPlane";
+  limit?: KernelExtrudeFeature["limit"];
 }
 
 export interface RevolveRebuildOutput {

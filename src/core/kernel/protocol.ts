@@ -1,4 +1,4 @@
-import type { BodyRotation } from "../doc/types";
+import type { BodyFaceTarget, BodyRotation } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -209,6 +209,7 @@ interface KernelFeatureBase {
 /** One resolved extrude in history order, with the main-thread cache key. */
 export interface KernelExtrudeFeature extends KernelFeatureBase {
   kind: "extrude";
+  limit?: { frame: PlaneFrame } | BodyFaceTarget;
   params: ExtrudeParams;
   outputs?: { id: string; regions: number[] }[];
   operation: KernelOperation;

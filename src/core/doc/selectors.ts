@@ -416,6 +416,7 @@ export function addExtrudeFeature(
     symmetric?: boolean;
     startOffset?: number;
     end?: ExtrudeFeature["end"];
+    limit?: ExtrudeFeature["limit"];
   } = {},
 ): { doc: Doc; feature: ExtrudeFeature } | null {
   if (!sketchFeatureById(doc, sketchId)) return null;
@@ -440,6 +441,7 @@ export function addExtrudeFeature(
     symmetric: options.symmetric ?? base.symmetric,
     ...(options.startOffset !== undefined && { startOffset: options.startOffset }),
     end: options.end ?? base.end,
+    ...(options.limit && { limit: options.limit }),
   };
   return {
     doc: insertFeature(doc, feature, null, [sketchId]),
@@ -780,6 +782,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "extrude":
       case "revolve":
         sources = feature.operation !== "new" && feature.targetBodyId ? [feature.sketchId, feature.targetBodyId] : [feature.sketchId];
+        if (feature.type === "extrude" && feature.end === "toPlane" && feature.limit) sources.push(...(feature.limit.kind === "datum" ? [feature.limit.featureId] : [feature.limit.bodyId, feature.limit.ref.source]));
         break;
       case "datum": {
         const d = feature.definition;

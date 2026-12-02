@@ -3,11 +3,14 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 35;
+export const CURRENT_SCHEMA_VERSION = 36;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
-export type ExtrudeEnd = "blind" | "throughAll";
+export type ExtrudeEnd = "blind" | "throughAll" | "toPlane";
+
+export interface BodyFaceTarget { bodyId: string; ref: TopoRef }
+export type ExtrudeLimit = { kind: "face" } & BodyFaceTarget | { kind: "datum"; featureId: string };
 
 /**
  * Where a sketch lives. World planes are intrinsic; a face support stores the
@@ -133,6 +136,7 @@ export interface ExtrudeFeature {
   symmetric: boolean;
   /** Blind uses `height`; throughAll cuts through the current body. */
   end: ExtrudeEnd;
+  limit?: ExtrudeLimit;
   suppressed?: boolean;
 }
 

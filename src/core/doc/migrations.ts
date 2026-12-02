@@ -70,7 +70,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v32 adds linear body patterns, leaving earlier histories unchanged.
   // v33 adds STEP sources, mirrored bodies and optional rotational moves.
   // v34 lets a STEP feature select one occurrence from its embedded source.
-  if (version === 34 || version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
+  if (version === 35 || version === 34 || version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -357,6 +357,10 @@ function validateFeature(raw: unknown): Feature | null {
     if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) {
       return null;
     }
+    const limit = raw.limit;
+    const face = isRecord(limit) && limit.kind === "face" ? validateBodyFace(limit) : null;
+    const datum = isRecord(limit) && limit.kind === "datum" && typeof limit.featureId === "string" ? limit.featureId : null;
+    if (limit !== undefined && !datum && !face) return null;
     return {
       id,
       type: "extrude",
@@ -375,6 +379,8 @@ function validateFeature(raw: unknown): Feature | null {
       ...(typeof raw.startOffset === "number" && { startOffset: raw.startOffset }),
       operation: isOperation(raw.operation) ? raw.operation : "new",
       symmetric: raw.symmetric === true,
+      ...(datum && { limit: { kind: "datum" as const, featureId: datum } }),
+      ...(face && { limit: { kind: "face" as const, ...face } }),
       end: isEnd(raw.end) ? raw.end : "blind",
       ...(raw.suppressed === true ? { suppressed: true } : {}),
     };
@@ -647,6 +653,12 @@ function validateFrame(raw: unknown): PlaneFrame | null {
   };
 }
 
+function validateBodyFace(raw: unknown) {
+  if (!isRecord(raw) || typeof raw.bodyId !== "string" || !raw.bodyId) return null;
+  const ref = validateTopoRef(raw.ref);
+  return ref ? { bodyId: raw.bodyId, ref } : null;
+}
+
 function validateTopoRef(raw: unknown): TopoRef | null {
   if (
     !isRecord(raw) ||
@@ -750,8 +762,8 @@ function isOperation(value: unknown): value is ExtrudeOperation {
   );
 }
 
-function isEnd(value: unknown): value is "blind" | "throughAll" {
-  return value === "blind" || value === "throughAll";
+function isEnd(value: unknown): value is "blind" | "throughAll" | "toPlane" {
+  return value === "blind" || value === "throughAll" || value === "toPlane";
 }
 
 function isSketch(raw: unknown): raw is Sketch {

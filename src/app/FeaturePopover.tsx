@@ -28,6 +28,7 @@ interface FeaturePopoverProps {
   onSketchChange?: (sketchId: string) => void;
   onToggleSymmetric: () => void;
   targetRow: ReactNode;
+  limitRow: ReactNode;
   onOperation: (operation: ExtrudeFeature["operation"]) => void;
   hasBase?: boolean;
   /** A new draft with no body cannot join; an editor keeps join to show loss. */
@@ -73,6 +74,7 @@ export function FeaturePopover({
   onSketchChange,
   onToggleSymmetric,
   targetRow,
+  limitRow,
   onOperation,
   hasBase = true,
   canJoin = true,
@@ -99,7 +101,7 @@ export function FeaturePopover({
   const profileWords = `${profileCount} profile${profileCount === 1 ? "" : "s"}`;
   const summary =
     summaryOverride ??
-    (feature.end === "throughAll"
+    (feature.end === "toPlane" ? `to plane · ${OPERATION_LABELS[feature.operation]} · ${profileWords}` : feature.end === "throughAll"
       ? `through all · ${OPERATION_LABELS[feature.operation]} · ${profileWords}`
       : `${formatLength(feature.height)} mm · ${OPERATION_LABELS[feature.operation]}${
           feature.symmetric ? " · symmetric" : ""
@@ -172,7 +174,7 @@ export function FeaturePopover({
         <ProfileAssistRow assist={profileAssist} testPrefix="extrude" />
       ) : null}
 
-      {feature.end === "blind" && <MeasureField
+      {feature.end !== "throughAll" && <MeasureField
         label="start offset"
         value={feature.startOffset ?? 0}
         min={Math.min(-50, feature.startOffset ?? 0)}
@@ -184,7 +186,7 @@ export function FeaturePopover({
         ariaLabel="Start offset in millimetres"
         sliderAriaLabel="Adjust start offset"
       />}
-      <MeasureField
+      {feature.end !== "toPlane" && <MeasureField
         label="distance"
         value={feature.height}
         min={0.1}
@@ -196,13 +198,14 @@ export function FeaturePopover({
         sliderTestId="height-slider"
         ariaLabel="Extrude height in millimetres"
         sliderAriaLabel="Extrude height"
-      />
+      />}
 
       <div className="feature-row">
         <span className="detail-key">direction</span>
         <button
           className={`text-action${feature.symmetric ? " is-primary" : ""}`}
           type="button"
+          disabled={feature.end === "toPlane"}
           onClick={onToggleSymmetric}
           aria-pressed={feature.symmetric}
           data-testid="extrude-symmetric"
@@ -235,11 +238,13 @@ export function FeaturePopover({
           data-testid="extrude-end"
         >
           <option value="blind">blind</option>
+          <option value="toPlane">up to face or datum</option>
           <option value="throughAll" disabled={feature.operation !== "cut"}>
             through all
           </option>
         </select>
       </label>
+      {feature.end === "toPlane" && limitRow}
     </StagePopover>
   );
 }

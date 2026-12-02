@@ -1,5 +1,5 @@
 import { readStepParts, stepColor } from "./stepParts";
-import type { BodyRotation } from "../core/doc/types";
+import type { BodyFaceTarget, BodyRotation } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
@@ -542,6 +542,31 @@ function bodyForSource(prefix: PrefixEntry, source: string): BodyState | undefin
   return [...prefix.bodies.values()].find(body => body.roles.has(source));
 }
 
+function currentFacePlane(bodies: ReadonlyMap<string, BodyState>, target: BodyFaceTarget) {
+  const body = bodies.get(target.bodyId);
+  const hashes = body?.roles.get(target.ref.source)?.get(target.ref.role);
+  if (body && hashes?.length) {
+    const faces = getFaces(body.solid).filter(face => hashes.includes(getHashCode(face)));
+    const match = faces.length === 1 ? { face: faces[0]! } : resolveFaceOnSolid(body.solid, body.roles, target.ref);
+    if ("face" in match && hashes.includes(getHashCode(match.face))) {
+      const hint = captureHint(match.face);
+      if (hint.surfaceType === "PLANE" && hint.centroid && hint.normal) return { origin: hint.centroid, normal: unit(hint.normal) };
+    }
+  }
+  throw new Error("The referenced planar face is missing or ambiguous. Pick its replacement.");
+}
+
+function resolveExtrudeLimit(feature: KernelExtrudeFeature, bodies: ReadonlyMap<string, BodyState>): KernelExtrudeFeature {
+  if (!feature.limit) return feature;
+  const plane = "frame" in feature.limit ? feature.limit.frame : currentFacePlane(bodies, feature.limit);
+  const normal = feature.params.frame?.normal ?? [0, 0, 1];
+  if (Math.abs(dot(normal, plane.normal)) < 1 - 1e-7) throw new Error("Choose an end plane parallel to the sketch.");
+  const start = feature.params.startOffset ?? 0;
+  const end = dot(plane.origin, normal) - dot(feature.params.frame?.origin ?? [0, 0, 0], normal);
+  if (Math.abs(end - start) < 1e-7) throw new Error("The end plane coincides with the start of the extrusion.");
+  return { ...feature, params: { ...feature.params, startOffset: Math.min(start, end), height: Math.abs(end - start), symmetric: false } };
+}
+
 function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlyMap<string, "combine" | "split">): string {
   if ("targetBodyId" in feature && feature.targetBodyId && consumedSources.has(feature.targetBodyId) &&
       !("operation" in feature && feature.operation === "new")) {
@@ -945,12 +970,13 @@ function buildFeatures(features: KernelFeature[]): {
   let preview = false;
   let previewDiff: { id: string; value: BodyDiff } | undefined;
   try {
-    for (const feature of features) {
+    for (let feature of features) {
       preview ||= !!feature.preview;
       const cached = preview || cacheInvalid ? undefined : solidCache.get(feature.cacheKey);
       try {
         let entry = cached;
         if (!entry) {
+          if (feature.kind === "extrude" && feature.limit) feature = resolveExtrudeLimit(feature, bodies);
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
           let body: BodyState;
@@ -998,7 +1024,7 @@ function buildFeatures(features: KernelFeature[]): {
           buildKey: feature.cacheKey,
           ...((feature.kind === "split" || (feature.kind === "combine" && !feature.keepTool)) && { consumedSources: [...consumedSources.keys()] }),
         });
-        if (feature.preview && feature === features.at(-1))
+        if (feature.preview && feature.featureId === features.at(-1)?.featureId)
           lastPreview = { key: feature.cacheKey, solid: entry.created && entry.created.length > 1
             ? compound(entry.created.map(output => output.solid)) : entry.changed.solid };
       } catch (error) {

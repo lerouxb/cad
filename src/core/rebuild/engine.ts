@@ -574,6 +574,18 @@ function evaluateExtrude(
     });
   }
 
+  let limit: ExtrudeRebuildOutput["limit"];
+  if (feature.end === "toPlane") {
+    const target = feature.limit;
+    if (target?.kind === "face") limit = target;
+    if (target?.kind === "datum") {
+      const datum = byId.get(target.featureId);
+      if (datum?.status === "ok" && datum.output?.kind === "datum") limit = { frame: datum.output.frame };
+    }
+    if (!limit) return { ...base, status: "error", output: null, diagnostics: [{
+      severity: "error", code: "missing-extrude-end", message: "Choose an earlier datum or pick a parallel planar face for the extrude end.",
+    }] };
+  }
   const output: ExtrudeRebuildOutput = {
     kind: "extrude",
     ...(feature.operation === "new" && feature.primaryRegion && {
@@ -582,10 +594,11 @@ function evaluateExtrude(
         regions,
       })),
     }),
+    ...(limit && { limit }),
     params: deps.extrudeParams(selection.regions, feature.height, {
       startOffset: feature.startOffset,
       symmetric: feature.symmetric,
-      end: feature.end,
+      end: feature.end === "toPlane" ? "blind" : feature.end,
       frame: source.output.frame,
     }),
     sketchId: feature.sketchId,
@@ -1166,6 +1179,7 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
       return [
         {
           kind: "extrude",
+          ...(feature.output.limit && { limit: feature.output.limit }),
           ...(feature.output.outputs && { outputs: feature.output.outputs }),
           featureId: feature.featureId,
           cacheKey: feature.cacheKey,

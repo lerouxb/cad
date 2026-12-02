@@ -1,3 +1,4 @@
+import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
 import { BodyPatternControls } from "./BodyPatternControls";
 import { offsetSources } from "../core/sketch/offset";
 import { SketchLayoutPopover } from "./SketchLayoutPopover";
@@ -397,6 +398,7 @@ interface ExtrudeDraft {
   operation: ExtrudeFeature["operation"];
   targetBodyId?: string;
   end: ExtrudeFeature["end"];
+  limit?: ExtrudeFeature["limit"];
 }
 
 interface RevolveDraft {
@@ -841,6 +843,7 @@ export function App({ saved }: { saved: Doc | null }) {
         activeFeature?.type === "revolve"));
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportEditId, setSupportEditId] = useState<string | null>(null);
+  const [planePick, setPlanePick] = useState<{ id: string; row: "end" | "source" | "destination" } | null>(null);
   const [supportPicking, setSupportPicking] = useState(false);
   const [supportPlane, setSupportPlane] = useState<WorldPlane>("XY");
   const [supportDatumId, setSupportDatumId] = useState<string | null>(null);
@@ -1005,8 +1008,14 @@ export function App({ saved }: { saved: Doc | null }) {
       (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
   }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
+  const pickingPlane = planePick?.id === (bodyOperation?.id ?? extrudeDraft?.id ?? (editorOpen ? activeFeatureId : null)) ? planePick : null;
   const previewDoc = useMemo(() => {
     if (importDraft) return { ...doc, features: [...doc.features, importDraft] };
+    if (pickingPlane) {
+      const index = doc.features.findIndex(f => f.id === pickingPlane.id);
+      if (index >= 0) return { ...doc, features: doc.features.slice(0, index) };
+      return bodyOperation ? buildDoc : doc;
+    }
     if (bodyOperation) {
       const part = placeBodyOperation(buildDoc, bodyOperation, activeFeatureId);
       const end = part.features.findIndex(feature => feature.id === bodyOperation.id) + 1;
@@ -1025,7 +1034,7 @@ export function App({ saved }: { saved: Doc | null }) {
       }
     }
     return buildDoc;
-  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft]);
+  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft, pickingPlane]);
   const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
   const previewFeatureId = bodyOperation?.id ?? transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
@@ -1488,7 +1497,7 @@ export function App({ saved }: { saved: Doc | null }) {
         ? extrudeParams(activeRegions, extrudeHeight, {
             startOffset: activeExtrude.startOffset,
             symmetric: activeExtrude.symmetric,
-            end: activeExtrude.end,
+            end: activeExtrude.end === "toPlane" ? "blind" : activeExtrude.end,
           })
         : null,
     [activeExtrude, activeRegions, extrudeHeight],
@@ -3128,6 +3137,10 @@ export function App({ saved }: { saved: Doc | null }) {
    * already collecting, and a plain pick replaces the other set. Mixed sets are
    * not supported yet, so an additive pick of the other kind is ignored.
    */
+  const changeExtrudeLimit = (limit: ExtrudeFeature["limit"]) => {
+    if (extrudeDraft) setExtrudeDraft(draft => draft && ({ ...draft, limit }));
+    else updateActiveExtrude(feature => ({ ...feature, limit }));
+  };
   const handleBodyPick = (
     pick: BodyPick | null,
     additive: boolean,
@@ -3135,6 +3148,15 @@ export function App({ saved }: { saved: Doc | null }) {
   ): void => {
     // A filtered-out hit is not a background click: keep the selection.
     if (info?.blocked) return;
+    if (pickingPlane && pick?.ref && pick.kind === "face") {
+      const ref = pick.ref;
+      const owner = renderedBodies.find(b => b.mesh.faceGroups.some(group => group.ref && faceRefKey(group.ref) === faceRefKey(ref)));
+      if (owner && ref.hint.surfaceType === "PLANE" && frameFromHint(ref.hint) && pickingPlane.row === "end") {
+        changeExtrudeLimit({ kind: "face", bodyId: owner.id, ref });
+        setPlanePick(null);
+      }
+      return;
+    }
     if (supportOpen) {
       if (supportPicking && pick?.kind === "face" && pick.ref && sourceKnown(pick.ref.source)) {
         setBodyPick(pick);
@@ -3649,6 +3671,7 @@ export function App({ saved }: { saved: Doc | null }) {
    * a step that the user had just unsuppressed from the same timeline detail.
    */
   const cancelFeatureEditor = (history = true): void => {
+    setPlanePick(null);
     const baseline = editorBaseline;
     setEditorOpen(false);
     setEditorBaseline(null);
@@ -3668,6 +3691,7 @@ export function App({ saved }: { saved: Doc | null }) {
         operation: original.operation,
         targetBodyId: original.targetBodyId,
         end: original.end,
+        limit: original.limit,
         symmetric: original.symmetric,
       }),
     );
@@ -3695,7 +3719,7 @@ export function App({ saved }: { saved: Doc | null }) {
       operation,
       targetBodyId: operation === "new" ? undefined : feature.targetBodyId ?? onlyTarget,
       // Through-all is only meaningful for a cut.
-      end: operation === "cut" ? feature.end : "blind",
+      end: operation !== "cut" && feature.end === "throughAll" ? "blind" : feature.end,
     }));
   };
 
@@ -3726,7 +3750,7 @@ export function App({ saved }: { saved: Doc | null }) {
       }));
       return;
     }
-    updateActiveExtrude((feature) => ({ ...feature, end }));
+    updateActiveExtrude((feature) => ({ ...feature, end, symmetric: end === "toPlane" ? false : feature.symmetric }));
   };
 
   const toggleSketchVisibility = (feature: SketchFeature): void => {
@@ -3934,7 +3958,8 @@ export function App({ saved }: { saved: Doc | null }) {
       return;
     }
     if (activeFeature?.type === "extrude" || activeFeature?.type === "revolve") {
-      if (targetRequired || joinUnavailable) return;
+      if (targetRequired || joinUnavailable || (activeFeature.type === "extrude" && activeFeature.end === "toPlane" && formStatus?.status !== "ok")) return;
+      setPlanePick(null);
       dismissEditor();
       setCancelToken((token) => token + 1);
       setTool("select");
@@ -3950,6 +3975,7 @@ export function App({ saved }: { saved: Doc | null }) {
    * is `pick`/`done`; it never switches to the sketch stage.
    */
   const toggleDraftProfilePick = (): void => {
+    setPlanePick(null);
     if (draftProfilePicking) {
       setDraftProfilePicking(false);
       setDraftProfileHover(null);
@@ -4596,7 +4622,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const draft = extrudeDraft;
     // A profile is the one thing a new extrude cannot infer. Do not create the
     // feature until the user has explicitly chosen at least one region.
-    if (!draft || draft.regions.length === 0 || targetRequired || joinUnavailable) return;
+    if (!draft || draft.regions.length === 0 || targetRequired || joinUnavailable || (draft.end === "toPlane" && formStatus?.status !== "ok")) return;
     const current = getState();
     const result = insertDraftExtrude(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
     if (!result) return;
@@ -4609,6 +4635,7 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const cancelExtrudeDraft = (): void => {
+    setPlanePick(null);
     const draft = extrudeDraft;
     setExtrudeDraft(null);
     setDraftProfilePicking(false);
@@ -5793,8 +5820,8 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [picksToMeasure, exactTargets, activeCacheKey, measurePrefixReady]);
 
   useEffect(() => {
-    viewportRef.current?.setPickFilter(supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
-  }, [modelFilter, modelTool, supportOpen]);
+    viewportRef.current?.setPickFilter(pickingPlane ? "faces" : supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
+  }, [modelFilter, modelTool, supportOpen, pickingPlane]);
 
   useEffect(() => {
     viewportRef.current?.setPickTool(modelTool);
@@ -7019,6 +7046,7 @@ export function App({ saved }: { saved: Doc | null }) {
         }
       }
       if (event.key === "Escape") {
+        if (pickingPlane) { setPlanePick(null); event.preventDefault(); return; }
         if (viewOptionsOpen && mode === "model") {
           setViewOptionsOpen(false);
           document.getElementById("view-options-trigger")?.focus();
@@ -7543,6 +7571,7 @@ export function App({ saved }: { saved: Doc | null }) {
         targetBodyId: extrudeDraft.targetBodyId,
         symmetric: extrudeDraft.symmetric,
         end: extrudeDraft.end,
+        limit: extrudeDraft.limit,
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
@@ -8780,8 +8809,20 @@ export function App({ saved }: { saved: Doc | null }) {
           {formExtrude && (
             <FeaturePopover
               feature={formExtrude}
+              limitRow={<><div className="feature-row">
+                <label className="detail-key" htmlFor="extrude-limit">End target</label>
+                <select id="extrude-limit" className="detail-select" aria-label="Extrude end target"
+                  value={formExtrude.limit?.kind === "datum" ? formExtrude.limit.featureId : ""}
+                  onChange={event => { if (event.target.value) changeExtrudeLimit({ kind: "datum", featureId: event.target.value }); setPlanePick(null); }}>
+                  <option value="">{formExtrude.limit?.kind === "face" ? planeLabel(formExtrude.limit) : "Choose datum or pick face"}</option>
+                  {doc.features.slice(0, extrudeDraft ? doc.features.length : activeFeatureIndex).filter(f => f.type === "datum" && !f.suppressed).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+                <button className="text-action" type="button" onClick={() => { setDraftProfilePicking(false); setPlanePick(pickingPlane ? null : { id: formExtrude.id, row: "end" }); }}>{pickingPlane ? "Done" : "Pick face"}</button>
+              </div>{pickingPlane?.row === "end" && <PlanarFaceChoices bodies={renderedBodies} label="End face"
+                name={id => bodyOwners.get(id)?.bodyName ?? bodyOwners.get(id)?.name ?? "Body"}
+                onPick={face => { changeExtrudeLimit({ kind: "face", ...face }); setPlanePick(null); }} />}</>}
               targetRow={targetRow}
-              primaryDisabled={targetRequired || joinUnavailable}
+              primaryDisabled={targetRequired || joinUnavailable || (formExtrude?.end === "toPlane" && formStatus?.status !== "ok")}
               sketches={sourceSketches}
               profiles={activeRegions}
               position={popoverPosition}
@@ -8801,12 +8842,12 @@ export function App({ saved }: { saved: Doc | null }) {
                 : handleToggleSymmetric}
               onOperation={extrudeDraft
                 ? operation => updateExtrudeDraft(draft => ({
-                    ...draft, operation, targetBodyId: operation === "new" ? undefined : draft.targetBodyId ?? onlyTarget, end: operation === "cut" ? draft.end : "blind",
+                    ...draft, operation, targetBodyId: operation === "new" ? undefined : draft.targetBodyId ?? onlyTarget, end: operation !== "cut" && draft.end === "throughAll" ? "blind" : draft.end,
                   }))
                 : handleExtrudeOperation}
               onEnd={extrudeDraft
                 ? end => updateExtrudeDraft(draft => ({
-                    ...draft, end, targetBodyId: draft.targetBodyId ?? onlyTarget, operation: end === "throughAll" ? "cut" : draft.operation,
+                    ...draft, end, symmetric: end === "toPlane" ? false : draft.symmetric, targetBodyId: draft.targetBodyId ?? onlyTarget, operation: end === "throughAll" ? "cut" : draft.operation,
                   }))
                 : handleExtrudeEnd}
               hasBase={targetBodies.length > 0}
@@ -9153,7 +9194,7 @@ export function App({ saved }: { saved: Doc | null }) {
                           : isRevolveFeature(feature)
                             ? `${feature.regions.length} profile${feature.regions.length === 1 ? "" : "s"} · ${feature.angle}° · ${feature.operation === "new" ? "new body" : feature.operation}`
                             : `${
-                                feature.end === "throughAll" ? "through all" : `${formatLength(feature.height)} mm`
+                                feature.end === "toPlane" ? "up to plane" : feature.end === "throughAll" ? "through all" : `${formatLength(feature.height)} mm`
                               } · ${feature.operation} · ${feature.symmetric ? "symmetric" : "one side"}`;
               // State (paused, suppressed, hidden, skipped) is conveyed by
               // dimming/underline only. Extra meta text would appear and

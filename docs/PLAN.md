@@ -20,7 +20,7 @@ not replayed its geometry, dimensions, selections or individual feature options.
 
 | What the Fusion audit found | What works today |
 | --- | --- |
-| 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. To-object, to-next and taper remain open. |
+| 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. Extrude can also stop at a parallel face or datum. General to-object, to-next and taper remain open. |
 | 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world- or datum-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
 | 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The eleven Disqo edits remain untested. |
 | 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat in one linear direction. Circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
@@ -552,7 +552,8 @@ with face sketches.
       support popover has a `flip side` action for a face before creating the sketch.
 - [x] Change an existing sketch’s support from its step menu. Preview the local
       geometry on the candidate plane and apply as one undoable edit.
-- [ ] Extrude to-object / to-next end condition, resolved through `TopoRef`
+- [x] Extrude to an earlier parallel planar face or datum. The current prefix determines the distance.
+- [ ] General to-object / to-next termination, resolved through `TopoRef`
 - [x] Project arbitrary body **faces and edges** into a sketch with the `project` tool
       (the support boundary above is automatic): picks drive a `ProjectPopover`, the
       result is one sketch edit (one undo entry) with fixed reference loops/open paths,
