@@ -190,10 +190,13 @@ function OrientationCube({
 export function ModelNavigation({
   viewport,
   optionsOpen,
-  setOptionsOpen, sectionOpen, onSection, children,
+  setOptionsOpen, sectionOpen, onSection, fitOpen, fitReady, onFit, children,
 }: {
   viewport: Viewport;
   sectionOpen: boolean;
+  fitOpen: boolean;
+  fitReady: boolean;
+  onFit: (() => void) | null;
   onSection: (() => void) | null;
   children?: React.ReactNode;
   optionsOpen: boolean;
@@ -324,6 +327,9 @@ export function ModelNavigation({
                   Body edges
                 </label>
               </fieldset>
+              {onFit && <fieldset><legend>Inspect</legend>
+                <button aria-pressed={fitOpen} disabled={!fitReady} title={fitReady ? undefined : "Finish editing and wait for the model to rebuild."} onClick={() => { onFit(); setOptionsOpen(false); }}>Fit check</button>
+              </fieldset>}
               <fieldset>
                 <legend>Guides</legend>
                 <label>

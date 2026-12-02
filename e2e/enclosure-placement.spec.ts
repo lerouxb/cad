@@ -332,3 +332,42 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
   expect(await historyIds()).toEqual(initialHistory);
 
 });
+
+testWithExample(null)("locates interference on the populated PCB and rechecks the relieved enclosure", async ({ app }) => {
+  await app.getByTestId("load-example").click();
+  await app.getByText("Geometry studies", { exact: true }).click();
+  await app.getByTestId("example-wristle-fit").click();
+  await expect(app.getByTestId("feature-lid-recess")).toHaveAttribute("data-status", "ok");
+  // Select the prefix where both enclosure bodies exist, before either relief.
+  await app.getByTestId("feature-lid").locator(".step-drawing").click();
+  await app.getByTestId("feature-popover-apply").click();
+  const open = async () => {
+    await app.getByRole("button", { name: "View options" }).click();
+    await app.getByRole("button", { name: "Fit check", exact: true }).click();
+  };
+  await open();
+  const panel = app.getByRole("region", { name: "Enclosure fit check" });
+  const check = async (target: string, expected: string) => {
+    await panel.getByLabel("Target body").selectOption({ label: target });
+    await panel.getByRole("button", { name: "Check fit", exact: true }).click();
+    await expect(panel.getByRole("status")).toHaveText(expected);
+  };
+  await check("Case", "152 solids · 149 clear · 1 overlapping · 2 touching");
+  const hit = panel.locator(".fit-hit").filter({ hasText: "SW1 · solid 5" });
+  expect(Number((await hit.innerText()).match(/([\d.]+) mm³/)?.[1])).toBeCloseTo(0.774, 2);
+  await hit.getByRole("button", { name: "Locate" }).click();
+  await expect(app.locator(".viewport-canvas")).toHaveAttribute("data-selected-body", /SW1/);
+  await hit.getByRole("button", { name: "Show assembly" }).click();
+  await check("Lid", "152 solids · 151 clear · 1 overlapping · 0 touching");
+  const lidHit = panel.locator(".fit-hit").filter({ hasText: "U4 · solid 1" });
+  expect(Number((await lidHit.innerText()).match(/([\d.]+) mm³/)?.[1])).toBeCloseTo(18.52, 2);
+  await panel.getByRole("button", { name: "Close fit check" }).click();
+  await app.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+  await expect(app.getByTestId("feature-lid-recess")).toHaveAttribute("data-status", "ok");
+  await open();
+  await check("Lid", "152 solids · 152 clear · 0 overlapping · 0 touching");
+  await check("Case", "152 solids · 151 clear · 0 overlapping · 1 touching");
+  await expect(panel.locator(".fit-hit")).toContainText("Wristle PCB");
+  await app.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});

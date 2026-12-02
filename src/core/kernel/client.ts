@@ -3,6 +3,7 @@ import type {
   StepPart,
   ExportFormat,
   FeatureBuildStatus,
+  FitResult,
   MeasureResult,
   MeasureTarget,
   KernelFeature,
@@ -81,6 +82,17 @@ export class KernelClient {
   private inspectionId = 0;
   private inspections = new Map<number, { resolve(parts: StepPart[]): void; reject(error: Error): void }>();
 
+  private nextFitId = 0;
+  private fits = new Map<number, { resolve(result: FitResult): void; reject(error: Error): void }>();
+
+  checkFit(cacheKey: string, targetBodyId: string, importId: string): Promise<FitResult> {
+    const requestId = ++this.nextFitId;
+    return new Promise((resolve, reject) => {
+      this.fits.set(requestId, { resolve, reject });
+      this.post({ type: "checkFit", requestId, cacheKey, targetBodyId, importId });
+    });
+  }
+
   inspectStep(source: string, forRebuild = false): Promise<StepPart[]> {
     const requestId = ++this.inspectionId;
     return new Promise((resolve, reject) => {
@@ -93,9 +105,11 @@ export class KernelClient {
     this.post({ type: "releaseStepInspection", requestId: this.inspectionId });
   }
 
-  private rejectInspections(message: string) {
+  private rejectQueries(message: string) {
     for (const pending of this.inspections.values()) pending.reject(new Error(message));
     this.inspections.clear();
+    for (const pending of this.fits.values()) pending.reject(new Error(message));
+    this.fits.clear();
   }
 
   constructor(handlers: KernelClientHandlers = {}) {
@@ -108,7 +122,7 @@ export class KernelClient {
     };
     this.worker.onerror = (event) => {
       this.handlers.onProgress?.(null);
-      this.rejectInspections(event.message || "The STEP reader stopped.");
+      this.rejectQueries(event.message || "The geometry worker stopped.");
       this.handlers.onError?.(event.message || "The geometry worker crashed.");
     };
     this.post({ type: "init" });
@@ -203,7 +217,7 @@ export class KernelClient {
   }
 
   dispose(): void {
-    this.rejectInspections("The STEP reader was closed.");
+    this.rejectQueries("The geometry worker was closed.");
     for (const pending of this.edgeBoundaryRequests.values()) {
       pending.reject(new Error("The geometry worker was disposed."));
     }
@@ -233,6 +247,13 @@ export class KernelClient {
       case "stepDrawing":
         this.handlers.onStepDrawing?.(message.key, message.path);
         break;
+      case "fitChecked": {
+        const pending = this.fits.get(message.requestId);
+        this.fits.delete(message.requestId);
+        if ("result" in message) pending?.resolve(message.result);
+        else pending?.reject(new Error(message.error));
+        break;
+      }
       case "stepInspection": {
         const pending = this.inspections.get(message.requestId);
         this.inspections.delete(message.requestId);

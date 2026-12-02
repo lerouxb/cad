@@ -471,3 +471,13 @@ Section is a model-view setting under View options. A world plane, named datum o
 | Activate the focused control | Close the focused section controls. On the canvas, dismiss the active editor or selection first, then close Section. | Normal model selection | Inspect the chosen prefix | Normal selection rules |
 
 Closing restores full geometry at the current camera and visibility. Section never creates a modelling step or affects the exported B-rep.
+
+## Enclosure fit check
+
+In model view, **View options → Inspect → Fit check** compares one target body with every surviving output of the chosen STEP import at the current history step, including hidden bodies. Check fit reports a positive shared volume above 0.000001 mm³ as an overlap. A remaining pair within 0.000001 mm is touching. A failed calculation is listed separately and makes the check incomplete.
+
+Locate temporarily shows the named component alone. Show assembly or Close fit check restores the previous visibility and isolation. Changing inputs clears the results. Moving to a different solid prefix requires a fresh check. Inspection creates no history step.
+
+| Enter | Escape | Background click | Timeline click | Delete |
+| --- | --- | --- | --- | --- |
+| Activate the focused control | Close the fit panel | Normal model selection | Inspect the chosen prefix | Normal selection rules |

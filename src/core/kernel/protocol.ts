@@ -378,7 +378,18 @@ export interface MeasureResult {
   centerOfMass?: Vec3;
 }
 
+export type FitFinding =
+  | { bodyId: string; kind: "overlap"; volume: number }
+  | { bodyId: string; kind: "contact" }
+  | { bodyId: string; kind: "failed"; message: string };
+
+export interface FitResult {
+  clear: number;
+  findings: FitFinding[];
+}
+
 export type KernelRequest =
+  | { type: "checkFit"; requestId: number; cacheKey: string; targetBodyId: string; importId: string }
   | { type: "inspectStep"; forRebuild?: boolean; requestId: number; source: string }
   | { type: "releaseStepInspection"; requestId: number }
   | { type: "init" }
@@ -413,6 +424,8 @@ export type KernelRequest =
     };
 
 export type KernelResponse =
+  | { type: "fitChecked"; requestId: number; result: FitResult }
+  | { type: "fitChecked"; requestId: number; error: string }
   | { type: "progress"; gen: number; message: string }
   | { type: "stepInspection"; requestId: number; parts?: StepPart[]; error?: string }
   | { type: "ready"; kernel: string }

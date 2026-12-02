@@ -4042,6 +4042,11 @@ html[data-theme="night"] .document-menu { color-scheme: dark; }
 .navigation-panel label + label {
   margin-top: 4px;
 }
+.fit-check { width: min(315px, 85vw); }
+.fit-check select { max-width: 70%; }
+.fit-actions, .fit-hit { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fit-hit + .fit-hit { margin-top: 4px; }
+.fit-check [role="status"]:empty { display: none; }
 .section-controls { width: min(230px, 85vw); }
 .section-controls input[type="number"] { margin-left: auto; width: 7ch; }
 .section-controls input[type="range"] { width: 100%; }

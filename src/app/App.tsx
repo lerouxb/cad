@@ -264,6 +264,7 @@ import {
 import { SelectionPopover } from "./SelectionPopover";
 import { ProfilePopover } from "./ProfilePopover";
 import { BodySelectionPopover } from "./BodySelectionPopover";
+import { FitCheck } from "./FitCheck";
 import { SectionControls } from "./SectionControls";
 import { ExportPopover } from "./ExportPopover";
 import { MeasurePopover } from "./MeasurePopover";
@@ -926,6 +927,11 @@ export function App({ saved }: { saved: Doc | null }) {
   const clientRef = useRef<KernelClient | null>(null);
   const viewportRef = useRef<Viewport | null>(null);
   const [navigationViewport, setNavigationViewport] = useState<Viewport | null>(null);
+  const [fitOpen, setFitOpen] = useState(false);
+  const [fitLocation, setFitLocation] = useState<{ id: string; bodies: RenderedBody[] } | null>(null);
+  const locatedBody = fitOpen && mode === "model" && fitLocation?.bodies === renderedBodies ? fitLocation.id : null;
+  const clearFitLocation = useCallback(() => setFitLocation(null), []);
+  const closeFit = () => { setFitOpen(false); clearFitLocation(); };
   const [sectionOpen, setSectionOpen] = useState(false);
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const handleBodyPickRef = useRef<
@@ -1006,6 +1012,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
   const movePreviewId = moveDraft?.copy ? copyOutputId(moveDraft.id) : moveDraft?.targetBodyId;
   const visibleMesh = useMemo(() => {
+    if (locatedBody) return meshForBodies(renderedBodies.filter(b => b.id === locatedBody));
     const hiddenIds = new Set(doc.features.flatMap(f => [
       ...(createsBody(f) && f.bodyHidden ? [f.type === "move" ? copyOutputId(f.id) : f.id] : []),
       ...Object.entries("outputProperties" in f ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
@@ -1014,7 +1021,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const visible = renderedBodies.filter(body =>
       (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, locatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const pickingPlane = planePick?.id === (bodyOperation?.id ?? extrudeDraft?.id ?? (editorOpen ? activeFeatureId : null)) ? planePick : null;
   const previewDoc = useMemo(() => {
     if (importDraft) return { ...doc, features: [...doc.features, importDraft] };
@@ -5817,6 +5824,11 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [picksToMeasure]);
   const measureStatus = workerStatuses.find(status => status.buildKey === activeCacheKey);
   const measurePrefixReady = measureStatus?.status === "ok";
+  const fitImports = useMemo(() => {
+    const creators = new Set(renderedBodies.map(b => bodyCreatorId(b.id)));
+    return creators.size > 1 ? buildDoc.features.filter(f => f.type === "stepImport" && !f.suppressed && creators.has(f.id)) : [];
+  }, [buildDoc.features, renderedBodies]);
+  const canCheckFit = measurePrefixReady && !!activeCacheKey && !!fitImports.length && !transientId && !bodyOperation && !importDraft;
   const currentAnswer = measurePrefixReady && measureAnswer?.picks === picksToMeasure && measureAnswer?.key === activeCacheKey ? measureAnswer : null;
   const measurement = currentAnswer?.result ?? null;
   const measureError = currentAnswer?.error ?? (measureStatus?.status === "error" ? measureStatus.message : kernelError)
@@ -5885,8 +5897,8 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const appearanceOwner = timelineMenu?.kind === "appearance" ? menuBody?.id : undefined;
   useEffect(() => {
-    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner || combineTargetId || planeDraft ? null : featureHighlightId, selectedBodyId);
-  }, [featureHighlightId, selectedBodyId, appearanceOwner, combineTargetId, planeDraft]);
+    viewportRef.current?.setFeatureHighlight(locatedBody || selectedBodyId || appearanceOwner || combineTargetId || planeDraft ? null : featureHighlightId, locatedBody ?? selectedBodyId);
+  }, [featureHighlightId, locatedBody, selectedBodyId, appearanceOwner, combineTargetId, planeDraft]);
 
   const previewAppearance = timelineMenu?.appearance ?? menuBody?.inheritedAppearance;
   useEffect(() => {
@@ -6665,6 +6677,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const clearDocument = (): void => {
     closeLayout();
     setSectionOpen(false);
+    closeFit();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6735,6 +6748,7 @@ export function App({ saved }: { saved: Doc | null }) {
     if (!await flushDocument(previous) || request !== exampleRequest.current) return;
     closeLayout();
     setSectionOpen(false);
+    closeFit();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6834,6 +6848,7 @@ export function App({ saved }: { saved: Doc | null }) {
     if (result !== "saved" || getState().doc !== previous) return;
     closeLayout();
     setSectionOpen(false);
+    closeFit();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -7113,6 +7128,7 @@ export function App({ saved }: { saved: Doc | null }) {
           closeTimelineMenu();
           return;
         }
+        if (fitOpen && mode === "model") { event.preventDefault(); closeFit(); return; }
         if (sectionOpen && mode === "model" && target?.closest(".section-controls")) {
           event.preventDefault(); setSectionOpen(false); return;
         }
@@ -8017,7 +8033,20 @@ export function App({ saved }: { saved: Doc | null }) {
             />
             {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen}
               setOptionsOpen={setViewOptionsOpen} sectionOpen={sectionOpen}
-              onSection={mesh ? () => setSectionOpen(open => !open) : null}>
+              fitOpen={fitOpen} fitReady={canCheckFit} onFit={fitImports.length ? () => { setSectionOpen(false); setFitLocation(null); setFitOpen(open => !open); } : null}
+              onSection={mesh ? () => { closeFit(); setSectionOpen(open => !open); } : null}>
+              {mode === "model" && fitOpen && canCheckFit && <FitCheck key={doc.id + "/" + activeCacheKey}
+                imports={fitImports} located={locatedBody} clearLocation={clearFitLocation} onCheck={(target, source) => {
+                  const client = clientRef.current;
+                  if (!client || !activeCacheKey) throw new Error("The current model is unavailable.");
+                  return client.checkFit(activeCacheKey, target, source);
+                }}
+                bodies={renderedBodies.map(b => ({ id: b.id, name: bodyOwners.get(b.id)?.bodyName || bodyOwners.get(b.id)?.name || b.id }))}
+                onLocate={id => {
+                  setFitLocation(id ? { id, bodies: renderedBodies } : null);
+                  const body = renderedBodies.find(b => b.id === id);
+                  if (body) navigationViewport.revealBounds(body.mesh.stats.bounds);
+                }} onClose={closeFit} />}
               {mode === "model" && sectionOpen && mesh && <SectionControls viewport={navigationViewport} bounds={mesh.stats.bounds}
                 datums={datumPlaneFeatures(buildDoc).filter(d => !d.suppressed && featureStates.get(d.id)?.status === "ok").map(d => ({
                   id: d.id, label: d.name, frame: resolvedDatumFrame(d),

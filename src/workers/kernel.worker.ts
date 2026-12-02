@@ -92,6 +92,7 @@ import {
 import { OcctKernel, type ShapeHandle } from "occt-wasm";
 import type { PlaneFrame, Vec3 } from "../core/types";
 import type {
+  FitResult,
   BodyDiff,
   BodyMesh,
   RenderedBody,
@@ -259,6 +260,50 @@ async function handle(request: KernelRequest): Promise<void> {
       return;
     }
 
+    if (request.type === "checkFit") {
+      const prefix = solidCache.get(request.cacheKey);
+      const target = prefix?.bodies.get(request.targetBodyId);
+      if (!prefix || !target || bodyCreatorId(target.id) === request.importId)
+        throw new Error("Choose an available target body outside the STEP import.");
+      const parts = [...prefix.bodies.values()].filter(body => bodyCreatorId(body.id) === request.importId);
+      if (!parts.length) throw new Error("This import has no bodies at the current step.");
+      const handle = (body: typeof target) => kernelAdapter!.shapeId(body.solid.wrapped) as ShapeHandle;
+      const kernel = rawKernel!;
+      const targetShape = handle(target);
+      const bounds = kernel.getBoundingBox(targetShape);
+      const result: FitResult = { clear: 0, findings: [] };
+      for (const part of parts) {
+        try {
+          const shape = handle(part);
+          const box = kernel.getBoundingBox(shape);
+          const separation = Math.max(bounds.xmin - box.xmax, box.xmin - bounds.xmax,
+            bounds.ymin - box.ymax, box.ymin - bounds.ymax, bounds.zmin - box.zmax, box.zmin - bounds.zmax);
+          if (separation <= 1e-6) {
+            const common = kernel.common(targetShape, shape);
+            let volume: number;
+            try { volume = Math.abs(kernel.getVolume(common)); }
+            finally { kernel.release(common); }
+            if (!Number.isFinite(volume)) throw new Error("Could not measure the shared volume.");
+            if (volume > 1e-6) {
+              result.findings.push({ bodyId: part.id, kind: "overlap", volume });
+              continue;
+            }
+            const distance = kernel.distanceBetween(targetShape, shape);
+            if (!Number.isFinite(distance) || distance < 0) throw new Error("Could not measure the gap.");
+            if (distance <= 1e-6) {
+              result.findings.push({ bodyId: part.id, kind: "contact" });
+              continue;
+            }
+          }
+          result.clear++;
+        } catch (error) {
+          result.findings.push({ bodyId: part.id, kind: "failed", message: errorMessage(error) });
+        }
+      }
+      reply({ type: "fitChecked", requestId: request.requestId, result });
+      return;
+    }
+
     if (request.type === "measure") {
       const entry = solidCache.get(request.cacheKey);
       if (!entry) {
@@ -359,6 +404,10 @@ async function handle(request: KernelRequest): Promise<void> {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (request.type === "checkFit") {
+      reply({ type: "fitChecked", requestId: request.requestId, error: message });
+      return;
+    }
     if (request.type === "inspectStep") {
       reply({ type: "stepInspection", requestId: request.requestId, error: message });
       return;
