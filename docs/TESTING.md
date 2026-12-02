@@ -40,6 +40,13 @@ less CPU time. Remeasure when the workload or hardware changes.
 
 ## Layout
 
+For PCB import, part selection and fit-check controls, use
+`e2e/fixtures/wristle-fit-subset.step`. Its ten solids come from the KiCad
+assembly and include the board, two instances of a resistor, the side switch
+and part of the radio module. These preserve the case and lid collisions.
+The enclosure export journey uses the full `wristle.step` to check every one
+of the 152 placed solids against the finished case and lid.
+
 ```
 e2e/
   support/

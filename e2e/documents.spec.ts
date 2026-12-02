@@ -206,6 +206,9 @@ test("downloads, renames and opens a .cad document", async ({ app: page }) => {
 test("reloading the example reuses its local file entry", async ({ page }) => {
   // This assertion counts library entries and requires a fresh browser library.
   await page.goto("/");
+  await expect(page.getByTestId("solver-status")).toContainText("ready");
+  await expect(page.getByTestId("kernel-status")).toContainText("ready");
+  await expect(page.getByTestId("mesh-stats")).toBeVisible();
   await loadExample(page);
   // The built-in example has a stable id, so a reload updates its local file
   // instead of piling up identical Example.cad rows.

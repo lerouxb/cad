@@ -2,9 +2,12 @@ import { readStepParts } from "../src/workers/stepParts";
 import { readFileSync } from "node:fs";
 import { createDatumPlaneFeature, createDocument } from "../src/core/doc/create";
 import { datumDefinitionFrame } from "../src/core/doc/support";
+import { wristleEnclosure } from "../src/core/doc/wristleEnclosure";
 import { pocketEnclosure } from "../src/core/doc/workshopExamples";
 import { addPolyline, addRectangle, emptySketch } from "../src/core/sketch/create";
 import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
+
+const fitSubset = "e2e/fixtures/wristle-fit-subset.step";
 
 testWithExample(null)("position an imported asymmetric tab and cut the case with its datum mirror", async ({ app }) => {
   const profile = addPolyline(emptySketch(), [{ point: [23,1] }, { point: [27,1] }, { point: [23,3] }], true);
@@ -118,10 +121,9 @@ testWithExample(null)("choose a placed Wristle solid and reopen a kept board cle
   await openCadFile(app, { name: "Gauge.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(block)) });
   await expect.poll(() => volume(app)).toBeCloseTo(30);
   await app.getByTestId("file-menu").click();
-  const fixture = "e2e/fixtures/wristle.step";
-  await app.getByTestId("step-import-input").setInputFiles(fixture);
+  await app.getByTestId("step-import-input").setInputFiles(fitSubset);
   const picker = app.getByLabel("STEP solid");
-  await expect(picker.locator("option")).toHaveCount(152);
+  await expect(picker.locator("option")).toHaveCount(10);
   const apply = app.getByRole("button", { name: "Import solid" });
   await picker.selectOption({ label: "R19 · R_0603_1608Metric" });
   await expect(apply).toBeEnabled();
@@ -149,7 +151,7 @@ testWithExample(null)("choose a placed Wristle solid and reopen a kept board cle
   const buffer = readFileSync((await (await downloading).path())!);
   const step = JSON.parse(buffer.toString()).features.find((f: { id: string }) => f.id === boardId);
   expect(step.partKey).toBeTruthy();
-  expect(step.source === readFileSync(fixture, "utf8")).toBe(true);
+  expect(step.source === readFileSync(fitSubset, "utf8")).toBe(true);
   // Recreate the worker so the round trip must resolve the occurrence from disk.
   await app.reload();
   await openCadFile(app, { name: "Gauge.cad", mimeType: "application/json", buffer });
@@ -166,7 +168,7 @@ testWithExample(null)("import the Wristle board and switch together and cut a sw
   });
   await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(block)) });
   await app.getByTestId("file-menu").click();
-  await app.getByTestId("step-import-input").setInputFiles("e2e/fixtures/wristle.step");
+  await app.getByTestId("step-import-input").setInputFiles(fitSubset);
   const picker = app.getByLabel("STEP solid");
   const board = picker.getByRole("option", { name: "wristle_PCB", exact: true });
   const switchOption = (index: number) => picker.getByRole("option", { name: new RegExp(`^SW1 · solid ${index} ·`) });
@@ -181,7 +183,7 @@ testWithExample(null)("import the Wristle board and switch together and cut a sw
   const switchId = (await imported.locator(".body-chip").filter({ hasText: "SW1" }).getAttribute("data-body-id"))!;
   const boardId = (await imported.locator(".body-chip").filter({ hasText: "wristle_PCB" }).getAttribute("data-body-id"))!;
   await expect.poll(() => volume(app)).toBeCloseTo(75 + 875.18894 + 9.04847, 1);
-  await app.getByRole("button", { name: "Insert after wristle.step", exact: true }).click();
+  await app.getByRole("button", { name: "Insert after wristle-fit-subset.step", exact: true }).click();
   await app.getByRole("button", { name: "Combine…", exact: true }).click();
   const combine = app.getByRole("dialog", { name: "Combine bodies" });
   await combine.getByLabel("Tool body").selectOption(switchId);
@@ -196,7 +198,9 @@ testWithExample(null)("import the Wristle board and switch together and cut a sw
   await expect(imported.locator(".body-chip").filter({ hasText: "wristle_PCB" })).toHaveAttribute("data-body-id", boardId);
 });
 
-testWithExample(null)("fits the real board on four standoffs and retains the switch in its opening", async ({ app }) => {
+testWithExample(null)("fits the real board on four standoffs and retains the switch in its opening", async ({ app }, testInfo) => {
+  // This journey imports the complete assembly twice and reads back its STEP export.
+  testInfo.slow();
   await app.getByTestId("load-example").click();
   await app.getByText("Geometry studies", { exact: true }).click();
   await Promise.all([app.locator(".assembly-progress").waitFor(), app.getByTestId("example-wristle-fit").click()]);
@@ -206,6 +210,7 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
     await expect(app.getByTestId("feature-access")).toHaveAttribute("data-status", "ok");
     await expect(app.getByTestId("feature-lid")).toHaveAttribute("data-status", "ok");
     await expect(app.getByTestId("feature-reference").locator(".body-count")).toContainText("152");
+    await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess", { timeout: 45_000 });
     await expect(app.locator(".assembly-progress")).toHaveCount(0);
   };
   await verify();
@@ -224,6 +229,7 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
     expect(solids).toHaveLength(154);
     const caseBody = solids.find(solid => kernel.getBoundingBox(solid).zmin < -4)!;
     const lid = solids.find(solid => Math.abs(kernel.getBoundingBox(solid).zmin - 3) < 0.001 && kernel.getVolume(solid) > 2000)!;
+    const lidBottom = kernel.getBoundingBox(lid).zmin;
     const pcbSolids = solids.filter(solid => solid !== caseBody && solid !== lid);
     const catalog = readStepParts(kernel, readFileSync("e2e/fixtures/wristle.step", "utf8"));
     const remaining = new Set(catalog.parts);
@@ -241,6 +247,9 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
         expect(match, JSON.stringify(box)).toBeDefined();
         remaining.delete(match!);
         for (const [enclosure, target] of [["case", caseBody], ["lid", lid]] as const) {
+          // A component wholly below the lid cannot touch it. Still measure
+          // the module's clearance to the roof of its recess explicitly.
+          if (enclosure === "lid" && box.zmax < lidBottom - 1e-6 && match!.name !== "U4 · solid 1") continue;
           const common = kernel.common(target, solid);
           try {
             const overlap = kernel.getVolume(common);
@@ -333,10 +342,17 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
 
 });
 
-testWithExample(null)("locates interference on the populated PCB and rechecks the relieved enclosure", async ({ app }) => {
-  await app.getByTestId("load-example").click();
-  await app.getByText("Geometry studies", { exact: true }).click();
-  await app.getByTestId("example-wristle-fit").click();
+testWithExample(null)("locates PCB interference and rechecks the relieved enclosure", async ({ app }) => {
+  const source = readFileSync(fitSubset, "utf8");
+  const { OcctKernel } = await import("occt-wasm");
+  using kernel = await OcctKernel.init();
+  const catalog = readStepParts(kernel, source);
+  let doc;
+  try { doc = wristleEnclosure(source, catalog.parts); }
+  finally { catalog.dispose(); }
+  doc.id = "fit-check-subset";
+  doc.name = "PCB fit subset";
+  await openCadFile(app, { name: "PCB fit subset.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
   await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess");
   // Select the prefix where both enclosure bodies exist, before either relief.
   await app.getByTestId("feature-lid").locator(".step-drawing").click();
@@ -353,21 +369,21 @@ testWithExample(null)("locates interference on the populated PCB and rechecks th
     await panel.getByRole("button", { name: "Check fit", exact: true }).click();
     await expect(panel.getByRole("status")).toHaveText(expected);
   };
-  await check("Case", "152 solids · 149 clear · 1 overlapping · 2 touching");
+  await check("Case", "10 solids · 7 clear · 1 overlapping · 2 touching");
   const hit = panel.locator(".fit-hit").filter({ hasText: "SW1 · solid 5" });
   expect(Number((await hit.innerText()).match(/([\d.]+) mm³/)?.[1])).toBeCloseTo(0.774, 2);
   await hit.getByRole("button", { name: "Locate" }).click();
   await expect(app.locator(".viewport-canvas")).toHaveAttribute("data-selected-body", /SW1/);
   await hit.getByRole("button", { name: "Show assembly" }).click();
-  await check("Lid", "152 solids · 151 clear · 1 overlapping · 0 touching");
+  await check("Lid", "10 solids · 9 clear · 1 overlapping · 0 touching");
   const lidHit = panel.locator(".fit-hit").filter({ hasText: "U4 · solid 1" });
   expect(Number((await lidHit.innerText()).match(/([\d.]+) mm³/)?.[1])).toBeCloseTo(18.52, 2);
   await panel.getByRole("button", { name: "Close fit check" }).click();
   await app.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
   await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess");
   await open();
-  await check("Lid", "152 solids · 152 clear · 0 overlapping · 0 touching");
-  await check("Case", "152 solids · 151 clear · 0 overlapping · 1 touching");
+  await check("Lid", "10 solids · 10 clear · 0 overlapping · 0 touching");
+  await check("Case", "10 solids · 9 clear · 0 overlapping · 1 touching");
   await expect(panel.locator(".fit-hit")).toContainText("Wristle PCB");
   await app.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);

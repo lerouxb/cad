@@ -1,7 +1,7 @@
 import { availableParallelism, totalmem } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 
-const fullRun = Boolean(process.env.CAD_E2E_CHECKPOINT);
+const fullRun = Boolean(process.env.CAD_E2E_CHECKPOINT || process.env.CI);
 const port = fullRun ? 4174 : 4173;
 const baseURL = `http://127.0.0.1:${port}`;
 // A full pass sees one bundle, even if a focused fix triggers HMR on the dev server.

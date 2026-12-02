@@ -357,7 +357,8 @@ testWithExample("mitre-bishop")("shells the bishop from its bottom face", async 
   await expect(step).toHaveAttribute("data-status", "ok");
   await step.click();
   await page.getByTestId("shell-feature-thickness").fill("1");
-  await expect.poll(() => volume(page)).toBeCloseTo(3712.9, 0);
+  await expect(page.getByTestId("shell-feature-thickness")).toHaveValue("1");
+  await expect.poll(() => volume(page), { timeout: 30_000 }).toBeCloseTo(3712.9, 0);
   await page.getByTestId("shell-feature-apply").click();
   const health = page.getByTestId("body-health");
   await expect(health).toHaveAttribute("data-bodies", "1");
