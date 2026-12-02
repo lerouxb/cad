@@ -1,3 +1,4 @@
+import pcbStepSource from "#pocket-controller-step";
 import { splitOutputId } from "./bodies";
 import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
@@ -448,8 +449,7 @@ export function pocketEnclosure(): Doc {
     [-20, -7], { via: [-17 - corner, -7 - corner], to: [-17, -10] },
   ]);
   const [profile, stock] = pad(section, "YZ", "Rounded section", "Enclosure width", 56, { symmetric: true });
-  const [envelope, tool] = pad(outline([-24,-16], [[24,-16],[24,16],[-24,16]]),
-    "XY", "PCB envelope", "PCB clearance tool", 8);
+  const pcb = "pocket-controller";
   // The key enters the case by 3 mm and overlaps the lid by 1 mm.
   // Both key pockets are cut in the closed position before the lid moves aside.
   const [keyProfile, key] = pad(outline([25,8], [[25,6],[28,8]]),
@@ -464,11 +464,13 @@ export function pocketEnclosure(): Doc {
       { id: split, type: "split", name: "Part the lid", targetBodyId: stock.id, plane: { kind: "world", plane: "XY" },
         outputProperties: { [base]: { bodyName: "Case", appearance: { material: "plastic", color: "#667ea1", finish: "matte" } },
           [lid]: { bodyName: "Lid", appearance: { material: "plastic", color: "#d8d0b9", finish: "satin" } } } },
-      { ...envelope, hidden: true }, { ...tool, startOffset: -8, bodyHidden: true, appearance: { material: "plastic", color: "#689687", finish: "matte" } },
-      { id: "pcb-pocket", type: "combine", name: "Cut PCB pocket", targetBodyId: base, toolBodyId: tool.id, operation: "cut", keepTool: true },
+      { id: pcb, type: "stepImport", name: "Import controller PCB", bodyName: "Controller PCB",
+        filename: "pocket-controller.step", source: pcbStepSource },
+      { id: "pcb-pocket", type: "combine", name: "Cut PCB pocket", targetBodyId: base, toolBodyId: pcb, operation: "cut", keepTool: true },
       { id: "pocket-clearance", type: "offset", name: "Board end clearance", distance: -0.5,
-        faces: [{ kind: "face", source: "pcb-pocket", role: JSON.stringify([tool.id, "extrude:face_1"]),
-          hint: { entityType: "face", surfaceType: "PLANE", centroid: [24,0,-4], normal: [-1,0,0], area: 256 } }] },
+        faces: [{ kind: "face", source: "pcb-pocket", role: JSON.stringify([pcb, "stepImport:face_5"]),
+          hint: { entityType: "face", surfaceType: "PLANE", centroid: [24,0,-1], normal: [-1,0,0], area: 64 } }] },
+      { id: "pcb-lid", type: "combine", name: "Clear lid for components", targetBodyId: lid, toolBodyId: pcb, operation: "cut", keepTool: true },
       { ...keyProfile, hidden: true }, { ...key, startOffset: -3 },
       { id: "clock-key", type: "move", name: "Turn key into rim", targetBodyId: key.id, delta: [0,0,0],
         rotation: { axis: "Z", pivot: [25,8,0], angle: 90 } },

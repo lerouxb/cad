@@ -8,6 +8,12 @@
   "engines": {
     "node": ">=24"
   },
+  "imports": {
+    "#pocket-controller-step": {
+      "browser": "./src/core/doc/fixtures/pocket-controller.browser.ts",
+      "default": "./src/core/doc/fixtures/pocket-controller.node.ts"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && npm run bundle",

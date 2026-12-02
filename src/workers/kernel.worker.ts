@@ -502,6 +502,7 @@ interface PrismHistory {
 }
 
 interface BodyState {
+  importedColor?: string;
   prism?: PrismHistory;
   id: string;
   solid: Solid;
@@ -641,7 +642,21 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
 function importStepBody(id: string, source: string): BodyState {
   if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
   if (!source.trimStart().startsWith("ISO-10303-21;")) throw new Error("This file is not a STEP Part 21 document.");
-  const handle = rawKernel.importStep(source);
+  using document = rawKernel.importXCAFFromSTEP(source);
+  const roots = document.getRoots();
+  if (roots.length !== 1) {
+    let count = 0;
+    for (const root of roots) {
+      const { shapeHandle } = document.getLabelInfo(root);
+      if (shapeHandle === null) continue;
+      try { count += rawKernel.subShapeCount(shapeHandle, "solid"); }
+      finally { rawKernel.release(shapeHandle); }
+    }
+    throw new Error(`Import one solid per STEP file. This file contains ${count} solids across ${roots.length} roots.`);
+  }
+  const label = document.getLabelInfo(roots[0]!);
+  const handle = label.shapeHandle;
+  if (handle === null) throw new Error("The STEP part has no solid geometry.");
   using imported = castShape(kernelAdapter.adoptShape(handle));
   // Assemblies can wrap a single valid solid in a compound. Its cached
   // subshapes belong to imported and are released with their parent.
@@ -658,7 +673,10 @@ function importStepBody(id: string, source: string): BodyState {
   if (!isValid(part)) throw new Error("The imported STEP solid failed its B-rep validity check.");
   const solid = unwrap(clone(part));
   try {
-    return { id, solid, roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
+    const importedColor = label.hasColor
+      ? "#" + label.color.map(channel => Math.round(channel * 255).toString(16).padStart(2, "0")).join("")
+      : undefined;
+    return { id, solid, importedColor, roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
   } catch (error) {
     solid.delete();
     throw error;
@@ -927,6 +945,7 @@ function buildFeatures(features: KernelFeature[]): {
         statuses.push({
           featureId: feature.featureId,
           bodyId: entry.changed.id,
+          ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor }),
           status: "ok",
           cached: !!cached,
           drawingKey: feature.cacheKey,

@@ -102,7 +102,7 @@ selection/dimension inspector; there is no permanent sidebar.
   opens a cathedral radio, cantilever chair, spoked flywheel or chess bishop. Open a part
   and walk its timeline to see how it was made. In **Pocket enclosure**, edit **Enclosure width**
   to resize the case and lid together. **Board end clearance** sets the extra room at one end
-  of the PCB pocket. Expand **Lid registration** to inspect the two locating keys, or suppress
+  of the PCB pocket. The green controller board comes from a [single-solid STEP sample](src/core/doc/fixtures/pocket-controller.step). Its two raised components also cut recesses in the lid. Hide the board with its timeline eye to inspect the pocket. Expand **Lid registration** to inspect the two locating keys, or suppress
   **Set lid beside case** to see how the assembled halves meet. To try the sketch layouts, change the
   well spacing in **Watercolour palette**, the finger-hole sweep in **Rotary dial**, or
   drag a source point in the **Mirrored key wings** sketch in **Butterfly winding key**. **Geometry studies** holds the individual

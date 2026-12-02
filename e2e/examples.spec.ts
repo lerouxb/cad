@@ -32,7 +32,7 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
-  "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 8,
+  "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
     - 8 * Math.PI * 6.5 ** 2 * 5,
   // Stepped annulus with two tapered shoulders, ten through holes and the stop above the rim.
@@ -104,7 +104,7 @@ for (const example of EXAMPLES) {
       await page.getByTestId("extrude-height").fill("64");
       await page.getByTestId("feature-popover-apply").click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
-      const widenedVolume = (40 * 13 - (4 - Math.PI) * 9) * 64 - 0.5 * 32 * 8;
+      const widenedVolume = (40 * 13 - (4 - Math.PI) * 9) * 64 - 0.5 * 32 * 2;
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");
@@ -113,6 +113,21 @@ for (const example of EXAMPLES) {
       await openCadFile(page, { name: "Wider case.cad", mimeType: "application/json", buffer });
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
       await expect(page.getByTestId("body-health")).toContainText("3 bodies · 3 shells · valid B-rep");
+      const imported = page.getByTestId("feature-pocket-controller");
+      const editPcbAppearance = async () => {
+        await imported.locator(".body-trigger").click();
+        await page.getByRole("button", { name: "Appearance…", exact: true }).click();
+      };
+      await editPcbAppearance();
+      const colour = page.getByLabel("Custom colour");
+      await expect(colour).toHaveValue("#287453");
+      await page.getByRole("button", { name: "Ochre", exact: true }).click();
+      await page.getByRole("button", { name: "Apply", exact: true }).click();
+      await editPcbAppearance();
+      await expect(colour).toHaveValue("#c29c66");
+      await page.getByRole("button", { name: "Default", exact: true }).click();
+      await expect(colour).toHaveValue("#287453");
+      await page.getByRole("button", { name: "Apply", exact: true }).click();
       await page.getByTestId("file-menu").click();
       await page.getByTestId("open-export").click();
       const exporting = page.waitForEvent("download");
@@ -121,7 +136,7 @@ for (const example of EXAMPLES) {
       expect(assembly.toString().match(/MANIFOLD_SOLID_BREP\(/g)).toHaveLength(3);
       await page.getByTestId("file-menu").click();
       await page.getByTestId("step-import-input").setInputFiles({ name: "Assembly.step", mimeType: "model/step", buffer: assembly });
-      await expect(page.locator('[data-feature-type="stepImport"]')).toHaveAttribute("data-status", "error");
+      await expect(page.locator('[data-feature-type="stepImport"]').filter({ hasText: "Assembly.step" })).toHaveAttribute("data-status", "error");
       await expect(page.getByText(/This file contains 3 solids/).first()).toBeVisible();
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
     }

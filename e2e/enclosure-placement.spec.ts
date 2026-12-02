@@ -9,7 +9,7 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   const profile = addPolyline(emptySketch(), [{ point: [23,1] }, { point: [27,1] }, { point: [23,3] }], true);
   const vendor = createDocument(profile, { height: 2 });
   const extrude = vendor.features.find(f => f.type === "extrude")!;
-  extrude.startOffset = -5;
+  extrude.startOffset = -2;
   await openCadFile(app, { name: "Tab.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(vendor)) });
   await expect.poll(() => volume(app)).toBeCloseTo(8);
   await app.getByTestId("file-menu").click();
@@ -22,7 +22,7 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   const plane = { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 0 } as const;
   enclosure.features.push(createDatumPlaneFeature(plane, datumDefinitionFrame(plane)!, { id: "tab-plane", name: "Tab centre", hidden: true }));
   await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(enclosure)) });
-  const base = (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 8;
+  const base = (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2;
   await expect.poll(() => volume(app)).toBeCloseTo(base, 1);
   await app.getByTestId("file-menu").click();
   // Simulate the embedded file exceeding the browser quota. Restore the
@@ -30,7 +30,7 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   await app.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === "cad.doc" && value.includes('"type":"stepImport"')) {
+      if (key === "cad.doc" && value.includes('"filename":"Mounting tab.stp"')) {
         Storage.prototype.setItem = setItem;
         throw new DOMException("Quota exceeded", "QuotaExceededError");
       }
@@ -38,7 +38,7 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
     };
   });
   await app.getByTestId("step-import-input").setInputFiles({ name: "Mounting tab.stp", mimeType: "model/step", buffer: source });
-  const imported = app.locator('[data-feature-type="stepImport"]');
+  const imported = app.locator('[data-feature-type="stepImport"]').filter({ hasText: "Mounting tab.stp" });
   await expect(imported).toHaveAttribute("data-status", "ok");
   await expect.poll(() => volume(app)).toBeCloseTo(base + 8, 1);
   await expect(app.getByRole("alert")).toContainText("Download editable .cad");

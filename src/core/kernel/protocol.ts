@@ -311,6 +311,8 @@ export type KernelFeature =
   | KernelOffsetFaceFeature;
 
 export interface FeatureBuildStatus {
+  /** sRGB body colour read from the STEP part label. */
+  importedColor?: string;
   featureId: string;
   status: "ok" | "error" | "skipped";
   /** True when the worker reused a previously built prefix solid. */

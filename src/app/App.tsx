@@ -1909,6 +1909,12 @@ export function App() {
           inheritedAppearance: input?.appearance, appearance: step.appearance ?? input?.appearance }]);
         continue;
       }
+      if (step.type === "stepImport") {
+        const color = featureStates.get(step.id)?.worker?.importedColor;
+        const inheritedAppearance: BodyAppearance | undefined = color ? { color, material: "plastic", finish: "matte" } : undefined;
+        map.set(step.id, [{ ...step, type: "body", inheritedAppearance, appearance: step.appearance ?? inheritedAppearance }]);
+        continue;
+      }
       if (step.type !== "extrude" || !step.primaryRegion) { map.set(step.id, [{ ...step, type: "body" }]); continue; }
       const result = featureStates.get(step.id)?.result?.output;
       let ids = result?.kind === "extrude" ? result.outputs?.map(o => o.id) : undefined;

@@ -26,7 +26,7 @@ not replayed its geometry, dimensions, selections or individual feature options.
 | 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat in one linear direction. Circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
 | 6 component inserts, 1 rigid group, 2 position captures | A single-solid STEP part can be imported, positioned and used as a kept clearance tool. Assembly occurrences are still open. Rigid relationships and saved assembly poses need M8. |
 
-**Pocket enclosure** in the Example menu exercises the case-and-lid portion of the audit. It splits a rounded blank, cuts a pocket with a retained PCB envelope, offsets one end wall by 0.5 mm and registers the lid with two handed keys. Both parts share the Enclosure width step. The browser trial widened it from 56 to 64 mm, reopened the editable file and exported three valid solids, including the hidden PCB tool.
+**Pocket enclosure** in the Example menu exercises the case-and-lid portion of the audit. It splits a rounded blank, cuts the case pocket and two lid recesses with a retained single-solid STEP controller board, offsets one end wall by 0.5 mm and registers the lid with two handed keys. Both parts share the Enclosure width step. The browser trial widened it from 56 to 64 mm, reopened the editable file and exported three valid solids, including the visible controller board.
 
 A second trial imported an 8 mm³ asymmetric STEP mounting tab, rotated it about an off-centre pivot and cut the case with its datum-mirrored copy. Moving the datum by 1 mm changed the removed volume from 7.5 to 3.5 mm³ after reopening. Both trials completed with the installed dependencies. Importing the complete enclosure as a STEP assembly reaches the single-solid import limit. The original component placements, rigid group and clearance edits still need a trial against the actual Disqo geometry.
 
@@ -904,6 +904,16 @@ Plane-based Split Body is available. Circular body patterns, feature patterns, f
       source in the .cad document. Use it as a kept tool in Combine.
 - [x] **Rotate bodies.** Move and Copy take a signed angle and world X, Y or Z axis through a specified XYZ pivot.
 - [ ] **Align** — line up bodies/faces without hand-measuring
+
+### STEP import and appearances
+
+- [x] A STEP history step owns the source and produces a regular body. Read the part’s root colour when supplied. An explicit body appearance overrides it, and Default restores the source colour. The Pocket enclosure PCB exercises both lid and case cuts.
+- [ ] Let the user inspect a multi-solid file and choose one solid in its placed position. Keep the original file and selected identity through save/reopen. Use a vendor PCB with separate connector solids and repeated parts as the trial.
+- [ ] Offer several selected parts as independent body outputs of one import step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening. Measure import time, memory and browser storage on a representative board.
+- [ ] Preserve per-face colours and export body colours to STEP. Test paint overrides, transformed copies and newly cut faces using a two-colour part.
+- [ ] Evaluate material metadata and image textures separately. Check a real file for material identity, accessible image data and surface coordinates before adding mappings to the appearance renderer. The original source stays embedded in .cad.
+
+For nested assemblies and repeated occurrences, continue with [M8 assemblies](#assemblies-largest-structural-gap). Preserve placements, shared part definitions and occurrence-level appearance overrides.
 
 ### Parametric gears and gear trains
 
