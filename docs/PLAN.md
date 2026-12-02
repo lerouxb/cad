@@ -2,12 +2,37 @@
 
 The [next steps](NEXT_STEPS.md) list the next few tasks in working order. The
 [design audit](DESIGN_AUDIT.md) compares the studies with the app.
+The [Fusion feature inventory](showcase/BACKLOG.md#design-audit--what-the-real-part-uses-2026-11-02)
+records what the Disqo assembly used.
 
 Each milestone has one status under its heading. **Complete** means its scoped
 checklist and acceptance criteria are met. **In progress** means some scoped work
 has shipped. **Planned** means the scope is defined and implementation is ahead.
 **Deferred** means there is no delivery commitment. Checkboxes track individual
 deliverables. Later extensions belong under the milestone that will deliver them.
+
+## Can I build the Disqo enclosure here? (2026-12-02)
+
+Start with the case and lid as two editable bodies in one document. The original
+read-only audit counted 113 timeline steps, 14 sketches and 17 components in
+`Disqo / rounded-square`. It recorded feature families and counts. We have
+not replayed its geometry, dimensions, selections or individual feature options.
+
+| What the Fusion audit found | What works today |
+| --- | --- |
+| 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. To-object, to-next and taper remain open. |
+| 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world- or datum-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
+| 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The eleven Disqo edits remain untested. |
+| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Bodies can translate, copy and repeat in one linear direction. Body rotation, solid mirror, circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
+| 6 component inserts, 1 rigid group, 2 position captures | Vendor STEP import and assembly occurrences are missing. Named bodies, visibility, translation and Combine can stand in for simple hand-drawn clearance tools. Rigid relationships and saved assembly poses need M8. |
+
+The first practical test is whether a case, lid and clearance tool survive a
+dimension change, save/reopen and export. Single-solid STEP import would then
+let a real vendor shape replace the hand-drawn tool. A worker check with the
+installed occt-wasm 5.22.2 round-tripped a 240 mm³ solid through STEP, rotated
+and mirrored it, and cut a 960 mm³ blank to the expected 840 mm³. That checks
+the kernel operations. File storage, history identity and handling vendor files
+still need app work.
 
 ## Strategy
 
@@ -878,6 +903,8 @@ Plane-based Split Body is available. Circular patterns, feature patterns, mirror
 - [ ] Extend Split Body to planar model faces and body tools. Study keeping just one side and recovery when the tool face changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
 - [x] **Copy Body by translation.** Choose Copy in the Move editor. The original stays in place and the new chip owns the translated copy.
+- [ ] Import a single STEP solid as a body with a stable ID and a self-contained
+      source in the .cad document. Use it as a kept tool in Combine.
 - [ ] **Rotate bodies.** Define the rotation pivot and axis for Move and Copy.
 - [ ] **Align** — line up bodies/faces without hand-measuring
 
@@ -950,7 +977,7 @@ reorder, anchored insertion and group management.
 
 **Status** — Deferred
 
-Assemblies and joints, drawings, STEP import, curved-face sketches, sheet metal,
+Assemblies and joints, drawings, STEP assembly import, curved-face sketches, sheet metal,
 collaboration, plugin API.
 
 ### Assemblies (largest structural gap)
@@ -1086,7 +1113,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
 - Feature/body patterns and mirror, plus face and body tools for Split Body (M6).
-- Drawings, STEP import, sheet metal, curved-face sketches, collaboration and a plugin API
+- Drawings, STEP assembly import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
 - Full projection/import of arbitrary solid geometry; M4 projects the supporting face
   boundary, picked body faces and picked body edges (the `include 3D`/intersect/
