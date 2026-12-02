@@ -1,4 +1,4 @@
-import type { BodyFaceTarget, BodyRotation } from "../doc/types";
+import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -295,6 +295,7 @@ export interface KernelCombineFeature extends KernelFeatureBase {
 export interface KernelMoveBodyFeature extends KernelFeatureBase {
   kind: "move";
   rotation?: BodyRotation;
+  alignment?: FaceAlignment;
   copy?: boolean;
   targetBodyId: string;
   delta: Vec3;

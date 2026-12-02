@@ -1,3 +1,4 @@
+import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
 import { BodyPatternControls } from "./BodyPatternControls";
 import { offsetSources } from "../core/sketch/offset";
@@ -3141,6 +3142,11 @@ export function App({ saved }: { saved: Doc | null }) {
     if (extrudeDraft) setExtrudeDraft(draft => draft && ({ ...draft, limit }));
     else updateActiveExtrude(feature => ({ ...feature, limit }));
   };
+  const pickAlignmentFace = (row: "source" | "destination", face: BodyFaceTarget) => {
+    if (!moveDraft?.alignment || !timelineMenu || (face.bodyId === moveDraft.targetBodyId) !== (row === "source")) return;
+    setTimelineMenu({ ...timelineMenu, bodyOperation: { ...moveDraft, alignment: { ...moveDraft.alignment, [row]: face } } });
+    setPlanePick(null);
+  };
   const handleBodyPick = (
     pick: BodyPick | null,
     additive: boolean,
@@ -3154,6 +3160,8 @@ export function App({ saved }: { saved: Doc | null }) {
       if (owner && ref.hint.surfaceType === "PLANE" && frameFromHint(ref.hint) && pickingPlane.row === "end") {
         changeExtrudeLimit({ kind: "face", bodyId: owner.id, ref });
         setPlanePick(null);
+      } else if (owner && ref.hint.surfaceType === "PLANE" && pickingPlane.row !== "end") {
+        pickAlignmentFace(pickingPlane.row, { bodyId: owner.id, ref });
       }
       return;
     }
@@ -4192,6 +4200,7 @@ export function App({ saved }: { saved: Doc | null }) {
     return doc.features.filter((feature) => removedIds.includes(feature.id));
   }, [doc, timelineMenu]);
   const closeTimelineMenu = (): void => {
+    setPlanePick(null);
     setTimelineMenu(null);
     timelineMenu?.trigger.focus({ preventScroll: true });
   };
@@ -5959,12 +5968,12 @@ export function App({ saved }: { saved: Doc | null }) {
     if (!timelineMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Element | null;
-      if (target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
+      if ((pickingPlane && target?.closest(".viewport-canvas")) || target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
       setTimelineMenu(null);
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     return () => window.removeEventListener("pointerdown", onPointerDown, true);
-  }, [timelineMenu]);
+  }, [timelineMenu, pickingPlane]);
 
   useEffect(() => {
     viewportRef.current?.setDatumPlanes(datumPlaneOverlays);
@@ -9179,7 +9188,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
-              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9591,6 +9600,18 @@ export function App({ saved }: { saved: Doc | null }) {
                 <MoveBodyControls
                   key={moveDraft.id}
                   move={moveDraft}
+                  alignmentRows={moveDraft.alignment && (["source", "destination"] as const).map(row => {
+                    const chosen = moveDraft.alignment?.[row];
+                    const label = row === "source" ? "Moving face" : "Stationary face";
+                    return <div key={row}><div className="feature-row"><span className="detail-key">{label}</span>
+                      <span>{chosen ? planeLabel(chosen) : "Choose face"}</span>
+                      <button type="button" className="text-action" aria-label={`Pick ${label.toLowerCase()}`}
+                        onClick={() => setPlanePick(pickingPlane?.row === row ? null : { id: moveDraft.id, row })}>{pickingPlane?.row === row ? "Done" : "Pick"}</button>
+                    </div>{pickingPlane?.row === row && <PlanarFaceChoices label={label}
+                      bodies={renderedBodies.filter(b => (b.id === moveDraft.targetBodyId) === (row === "source"))}
+                      name={id => bodyOwners.get(id)?.bodyName ?? bodyOwners.get(id)?.name ?? "Body"}
+                      onPick={face => pickAlignmentFace(row, face)} />}</div>;
+                  })}
                   onCopyChange={copy => {
                     const source = bodyOwners.get(moveDraft.targetBodyId);
                     const name = source?.bodyName ?? source?.name ?? "body";

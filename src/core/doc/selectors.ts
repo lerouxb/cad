@@ -320,6 +320,9 @@ export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineF
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
   if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
+  if (feature.type === "move" && feature.alignment) {
+    for (const face of [feature.alignment.source, feature.alignment.destination]) if (face) inputs.push(face.bodyId, face.ref.source);
+  }
   return insertFeature(doc, feature, afterId, inputs.map(bodyCreatorId));
 }
 
@@ -778,6 +781,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "pattern":
       case "move":
         sources = [feature.targetBodyId];
+        if (feature.type === "move" && feature.alignment) {
+          for (const face of [feature.alignment.source, feature.alignment.destination]) if (face) sources.push(face.bodyId, face.ref.source);
+        }
         break;
       case "extrude":
       case "revolve":

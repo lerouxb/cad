@@ -114,7 +114,7 @@ export type FeatureOutput =
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
-  | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "delta" | "targetBodyId">
+  | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "alignment" | "delta" | "targetBodyId">
   | SketchRebuildOutput
   | ExtrudeRebuildOutput
   | RevolveRebuildOutput

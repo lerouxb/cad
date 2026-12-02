@@ -280,3 +280,5 @@ Still open:
   degenerate/meaningless area is still open (O2).
 The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and
 model tool options while preserving the list, ordinals, pruning and summary rules.
+
+Extrude’s **End target** accepts an earlier datum or a planar face parallel to the sketch. In Move’s **Align faces** mode, pick one planar face on the moving body and one on a different body. Both use the single-candidate pick pattern. The face list also supports keyboard selection.

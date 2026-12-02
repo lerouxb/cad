@@ -1,3 +1,5 @@
+import { CoordinatesField, WorldAxisField } from "./BodyTransformFields";
+import type { ReactNode } from "react";
 import { AngleField } from "./AngleField";
 import { objectNameInput } from "../ui/objectNameInput";
 import type {
@@ -181,6 +183,7 @@ export function AppearanceControls({
 }
 export function MoveBodyControls({
   move,
+  alignmentRows,
   onCopyChange,
   bodies,
   ready,
@@ -190,6 +193,7 @@ export function MoveBodyControls({
   onCancel,
 }: {
   move: MoveBodyFeature;
+  alignmentRows: ReactNode;
   onCopyChange: (copy: boolean) => void;
   bodies: BodyOwner[];
   ready: boolean;
@@ -199,7 +203,7 @@ export function MoveBodyControls({
   onCancel: () => void;
 }) {
   const rotation = move.rotation;
-  const valid = ready && (rotation ? rotation.angle % 360 !== 0 : move.delta.some(value => value !== 0));
+  const valid = ready && (move.alignment ? Boolean(move.alignment.source && move.alignment.destination) : rotation ? rotation.angle % 360 !== 0 : move.delta.some(value => value !== 0));
   return (
     <form
       className="body-controls"
@@ -225,44 +229,23 @@ export function MoveBodyControls({
         </label>
       )}
       <label className="feature-row"><span className="detail-key">Transform</span>
-        <select className="detail-select" aria-label="Transform" value={rotation ? "rotate" : "translate"}
-          onChange={event => onChange({ ...move, delta: [0,0,0], rotation: event.target.value === "rotate"
+        <select className="detail-select" aria-label="Transform" value={move.alignment ? "align" : rotation ? "rotate" : "translate"}
+          onChange={event => onChange({ ...move, delta: [0,0,0], alignment: event.target.value === "align" ? { clearance: 0 } : undefined, rotation: event.target.value === "rotate"
             ? { axis: "Z", pivot: [0,0,0], angle: 90 } : undefined })}>
-          <option value="translate">Translate</option><option value="rotate">Rotate</option>
+          <option value="translate">Translate</option><option value="rotate">Rotate</option><option value="align">Align faces</option>
         </select>
       </label>
+      {move.alignment && <>{alignmentRows}<label className="feature-row"><span className="detail-key">Clearance</span>
+        <input aria-label="Signed clearance" className="detail-input" type="number" step="any" value={move.alignment.clearance} onChange={event => {
+          if (Number.isFinite(event.target.valueAsNumber)) onChange({ ...move, alignment: { ...move.alignment!, clearance: event.target.valueAsNumber } });
+        }} /><span>mm</span></label></>}
       {rotation && <>
-        <label className="feature-row"><span className="detail-key">World axis</span>
-          <select className="detail-select" aria-label="World axis" value={rotation.axis}
-            onChange={event => onChange({ ...move, rotation: { ...rotation, axis: event.target.value as typeof rotation.axis } })}>
-            {["X", "Y", "Z"].map(axis => <option key={axis}>{axis}</option>)}
-          </select>
-        </label>
+        <WorldAxisField axis={rotation.axis} onChange={axis => onChange({ ...move, rotation: { ...rotation, axis } })} />
         <AngleField signed label="Angle" ariaLabel="Rotation angle" testId="body-rotation-angle" value={rotation.angle}
           onChange={angle => onChange({ ...move, rotation: { ...rotation, angle } })} />
       </>}
-      {(["X", "Y", "Z"] as const).map((axis, i) => (
-        <label className="feature-row" key={`${rotation ? "pivot" : "delta"}-${axis}`}>
-          <span className="detail-key">{rotation ? `Pivot ${axis}` : axis}</span>
-          <input
-            type="number"
-            step="any"
-            data-initial-focus={i === 0 || undefined}
-            aria-label={`${rotation ? "Pivot" : "Move"} ${axis}`}
-            required
-            className="detail-input"
-            defaultValue={(rotation?.pivot ?? move.delta)[i]}
-            onChange={(event) => {
-              const value = event.currentTarget.valueAsNumber;
-              if (!Number.isFinite(value)) return;
-              const delta: [number, number, number] = [...(rotation?.pivot ?? move.delta)];
-              delta[i] = value;
-              onChange(rotation ? { ...move, rotation: { ...rotation, pivot: delta } } : { ...move, delta });
-            }}
-          />
-          <span>mm</span>
-        </label>
-      ))}
+      {!move.alignment && <CoordinatesField key={rotation ? "pivot" : "delta"} pivot={Boolean(rotation)} value={rotation?.pivot ?? move.delta}
+        onChange={value => onChange(rotation ? { ...move, rotation: { ...rotation, pivot: value } } : { ...move, delta: value })} />}
       {error && <div role="status">{error}</div>}
       <div className="body-actions">
         <button type="button" className="grid-option" onClick={onCancel}>

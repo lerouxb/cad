@@ -1,5 +1,5 @@
 import { readStepParts, stepColor } from "./stepParts";
-import type { BodyFaceTarget, BodyRotation } from "../core/doc/types";
+import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
@@ -623,7 +623,7 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   return owner.id;
 }
 
-type BodyTransform = { delta: Vec3 } | { rotation: BodyRotation } | { frame: PlaneFrame };
+type BodyTransform = { delta: Vec3 } | { rotation: Omit<BodyRotation, "axis"> & { axis: BodyRotation["axis"] | Vec3 } } | { frame: PlaneFrame };
 
 function transformBody(before: BodyState, transform: BodyTransform, featureId: string, copyId?: string): BodyState {
   if (!kernelAdapter) throw new Error("The transformation kernel is unavailable.");
@@ -634,7 +634,7 @@ function transformBody(before: BodyState, transform: BodyTransform, featureId: s
     ? kernelAdapter.mirrorWithHistory(shape, transform.frame.origin, transform.frame.normal, hashes, HASH_CODE_MAX)
     : "rotation" in transform
       ? kernelAdapter.rotateWithHistory(shape, transform.rotation.angle * Math.PI / 180, hashes, HASH_CODE_MAX,
-          axes[transform.rotation.axis], transform.rotation.pivot)
+          typeof transform.rotation.axis === "string" ? axes[transform.rotation.axis] : transform.rotation.axis, transform.rotation.pivot)
       : kernelAdapter.translateWithHistory(shape, ...transform.delta, hashes, HASH_CODE_MAX);
   const solid = castShape(result.shape) as Solid;
   try {
@@ -660,6 +660,29 @@ function transformBody(before: BodyState, transform: BodyTransform, featureId: s
     solid.delete();
     throw error;
   }
+}
+
+function crossVector(a: Vec3, b: Vec3): Vec3 {
+  return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+}
+
+/** Mate outward normals and preserve the source centre's position along the target plane. */
+function alignBody(bodies: ReadonlyMap<string, BodyState>, before: BodyState, alignment: FaceAlignment, featureId: string, copyId?: string) {
+  const { source, destination, clearance } = alignment;
+  if (!source || !destination) throw new Error("Pick a planar face on the moving body and one on the stationary body.");
+  if (source.bodyId !== before.id || destination.bodyId === before.id) throw new Error("Choose faces on two different bodies.");
+  const a = currentFacePlane(bodies, source);
+  const b = currentFacePlane(bodies, destination);
+  const opposed = scale(b.normal, -1);
+  let axis = crossVector(a.normal, opposed);
+  const sine = Math.hypot(...axis);
+  const angle = Math.atan2(sine, dot(a.normal, opposed)) * 180 / Math.PI;
+  if (sine < 1e-10) axis = crossVector(a.normal, Math.abs(a.normal[0]) < 0.8 ? [1,0,0] : [0,1,0]);
+  const rotated = angle > 1e-8 ? transformBody(before, { rotation: { axis: unit(axis), pivot: a.origin, angle } }, featureId) : undefined;
+  try {
+    const gap = dot(b.origin, b.normal) + clearance - dot(a.origin, b.normal);
+    return transformBody(rotated ?? before, { delta: scale(b.normal, gap) }, featureId, copyId);
+  } finally { rotated?.solid.delete(); }
 }
 
 function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): BodyState[] {
@@ -764,6 +787,7 @@ function evaluateBody(
   }
   if (feature.kind === "move") {
     if (!before || !kernelAdapter) throw new Error("The body to move is unavailable.");
+    if (feature.alignment) return { body: alignBody(bodies, before, feature.alignment, feature.featureId, feature.copy ? copyOutputId(feature.featureId) : undefined) };
     return { body: transformBody(before, feature.rotation ? { rotation: feature.rotation } : { delta: feature.delta }, feature.featureId, feature.copy ? copyOutputId(feature.featureId) : undefined) };
   }
   if (!("operation" in feature)) {

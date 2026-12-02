@@ -458,4 +458,6 @@ Resolved since the audit:
 - **The Select Other chip.** It is a real button that cycles the overlapping
   candidates (F19).
 
-Mirror Body, rotational Move / Copy and Linear body pattern use the same body-operation editor as Split Body. Enter applies a ready preview, Escape and a background click cancel, a timeline click leaves the draft, and Delete in a numeric field edits the field. Sketch Move / Copy follows the sketch-layout editor.
+Mirror Body, face-aligned or rotational Move / Copy, and linear body patterns use the same body-operation editor as Split Body. Enter applies a ready preview, Escape and a background click cancel, a timeline click leaves the draft, and Delete in a numeric field edits the field. Sketch Move / Copy follows the sketch-layout editor.
+
+When picking an extrude end face or either face for Align, show the model before the edited step. A click on a candidate fills that row. Escape leaves the pick and keeps the editor open.

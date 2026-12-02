@@ -23,7 +23,7 @@ not replayed its geometry, dimensions, selections or individual feature options.
 | 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. Extrude can also stop at a parallel face or datum. General to-object, to-next and taper remain open. |
 | 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world- or datum-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
 | 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The eleven Disqo edits remain untested. |
-| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat in one linear direction. Circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
+| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot, or align two planar faces with a signed clearance. Bodies can mirror across a world or named datum plane and repeat in one linear direction. Circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
 | 6 component inserts, 1 rigid group, 2 position captures | A placed solid from a STEP assembly can be imported as a body, positioned and used as a kept clearance tool. Several chosen solids can share one import step and retain independent body controls. Rigid relationships and saved assembly poses need M8. |
 
 **Pocket enclosure** in the Example menu exercises the case-and-lid portion of the audit. It splits a rounded blank, cuts the case pocket and two lid recesses with a retained single-solid STEP controller board, offsets one end wall by 0.5 mm and registers the lid with two handed keys. Both parts share the Enclosure width step. The browser trial widened it from 56 to 64 mm, reopened the editable file and exported three valid solids, including the visible controller board.
@@ -904,7 +904,7 @@ Plane-based Split Body is available. Circular body patterns, feature patterns, f
 - [x] Import a single STEP solid as a body with a stable ID and a self-contained
       source in the .cad document. Use it as a kept tool in Combine.
 - [x] **Rotate bodies.** Move and Copy take a signed angle and world X, Y or Z axis through a specified XYZ pivot.
-- [ ] **Align** — line up bodies/faces without hand-measuring
+- [x] **Align planar faces.** Move or copy a body so its selected face opposes a stationary face at a signed clearance. Upstream changes rebuild the placement.
 
 ### STEP import and appearances
 
@@ -912,7 +912,8 @@ Plane-based Split Body is available. Circular body patterns, feature patterns, f
 
 - [x] A STEP history step owns the source and produces a regular body. Read the part’s root colour when supplied. An explicit body appearance overrides it, and Default restores the source colour. The Pocket enclosure PCB exercises both lid and case cuts.
 - [x] Inspect a multi-solid file and import one placed solid. The Wristle browser trial checks repeated part placement and the board’s identity and colour through a kept cut and editable-file round trip.
-- [x] Import several selected parts as independent body outputs of one step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening. Measure import time, memory and browser storage on a representative board.
+- [x] Import several selected parts as independent body outputs of one step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening.
+- [ ] Profile import time, peak memory and browser storage on a representative board.
 - [ ] Preserve per-face colours and export body colours to STEP. Test paint overrides, transformed copies and newly cut faces using a two-colour part.
 - [ ] Evaluate material metadata and image textures separately. Check a real file for material identity, accessible image data and surface coordinates before adding mappings to the appearance renderer. The original source stays embedded in .cad.
 

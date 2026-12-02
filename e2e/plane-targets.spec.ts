@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { createDatumPlaneFeature, createDocument, createExtrudeFeature, createSketchFeature } from "../src/core/doc/create";
 import { datumDefinitionFrame } from "../src/core/doc/support";
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
-import { expect, openCadFile, testWithExample, volume } from "./support/app";
+import { fitView, modelScreenPoint, scanVisibleEdges } from "./support/model";
+import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
 
 function standoffGauge() {
   const board = createDocument(addRectangle(emptySketch(), [-10,-10], [10,10]), { extrudeId: "board", height: 1, name: "Board gauge" });
@@ -46,4 +48,36 @@ testWithExample(null)("a standoff follows a datum or the moving board underside"
   await face.selectOption((await replacement.getAttribute("value"))!);
   await app.getByTestId("feature-popover-apply").click();
   await expect.poll(() => volume(app)).toBeCloseTo(444, 1);
+});
+
+testWithExample(null)("opposed faces align with a signed clearance that survives reopening", async ({ app }) => {
+  const ledge = createDocument(addRectangle(emptySketch(), [-32, -27], [32, 27]), { extrudeId: "ledge", height: 1 });
+  ledge.features.push({ id: "pcb", type: "stepImport", name: "Controller PCB", filename: "pocket-controller.step",
+    source: readFileSync("src/core/doc/fixtures/pocket-controller.step", "utf8") });
+  await openCadFile(app, { name: "PCB ledge.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(ledge)) });
+  await app.getByTestId("feature-pcb").locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  const dialog = app.getByRole("dialog", { name: "Move body", exact: true });
+  await dialog.getByLabel("Transform").selectOption("align");
+  for (const [label, coordinate] of [["Moving face", /Z = [−-]2 mm$/], ["Stationary face", /Z = 1 mm$/]] as const) {
+    await dialog.getByRole("button", { name: `Pick ${label.toLowerCase()}` }).click();
+    const choices = dialog.getByLabel(label, { exact: true });
+    const face = choices.getByRole("option", { name: coordinate }).first();
+    await choices.selectOption((await face.getAttribute("value"))!);
+  }
+  await dialog.getByLabel("Signed clearance").fill("1.5");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(() => meshBounds(app)).toBe("-32,-27,0,32,27,6.5");
+  await expect.poll(() => app.evaluate(async () => JSON.parse((await window.readSavedCad())!).features.at(-1)?.alignment?.clearance)).toBe(1.5);
+  await app.reload();
+  await expect.poll(() => meshBounds(app)).toBe("-32,-27,0,32,27,6.5");
+  await expect(app.locator('[data-feature-type="move"]').last().locator(".body-chip")).toHaveAttribute("data-body-id", "pcb");
+  await fitView(app);
+  await app.getByTestId("model-tool-measure").click();
+  const surface = await modelScreenPoint(app, [0, -23, 1]);
+  await app.mouse.click(surface.x, surface.y);
+  const lowerEdge = (await scanVisibleEdges(app)).find(edge => Math.abs((edge.ref.hint?.midpoint?.[2] ?? 0) - 2.5) < 0.001);
+  expect(lowerEdge).toBeDefined();
+  await app.mouse.click(lowerEdge!.x, lowerEdge!.y);
+  await expect(app.getByTestId("measure-distance")).toHaveText("1.5 mm");
 });

@@ -234,7 +234,7 @@ function evaluateFeature(
         output: { kind: "combine", targetBodyId, toolBodyId, operation, keepTool } };
     }
     if (feature.type === "move") {
-      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta, ...(feature.rotation && { rotation: feature.rotation }), ...(feature.copy && { copy: true })}};
+      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta, ...(feature.alignment && { alignment: feature.alignment }), ...(feature.rotation && { rotation: feature.rotation }), ...(feature.copy && { copy: true })}};
     }
     if (isExtrudeFeature(feature)) {
       return evaluateExtrude(feature, base, byId, deps);

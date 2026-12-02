@@ -70,7 +70,9 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v32 adds linear body patterns, leaving earlier histories unchanged.
   // v33 adds STEP sources, mirrored bodies and optional rotational moves.
   // v34 lets a STEP feature select one occurrence from its embedded source.
-  if (version === 35 || version === 34 || version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
+  // v35–37 add optional multi-solid STEP selections, planar extrude limits,
+  // planar alignment. Earlier features keep their defaults.
+  if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -457,8 +459,17 @@ function validateFeature(raw: unknown): Feature | null {
           typeof angle !== "number" || !Number.isFinite(angle)) return null;
       rotation = { axis, pivot, angle };
     }
+    let alignment;
+    if (raw.alignment !== undefined) {
+      const a = raw.alignment;
+      if (rotation || !isRecord(a) || typeof a.clearance !== "number" || !Number.isFinite(a.clearance)) return null;
+      const source = validateBodyFace(a.source);
+      const destination = validateBodyFace(a.destination);
+      if ((a.source && !source) || (a.destination && !destination)) return null;
+      alignment = { clearance: a.clearance, ...(source && { source }), ...(destination && { destination }) };
+    }
     return { id, type: "move", name, targetBodyId: raw.targetBodyId, delta: raw.delta,
-      ...(rotation && { rotation }), ...(raw.copy === true && { copy: true }), ...properties,
+      ...(alignment && { alignment }), ...(rotation && { rotation }), ...(raw.copy === true && { copy: true }), ...properties,
       ...(raw.suppressed === true ? {suppressed:true} : {})};
   }
 

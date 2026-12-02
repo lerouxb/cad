@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 36;
+export const CURRENT_SCHEMA_VERSION = 37;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -231,6 +231,12 @@ export interface MirrorBodyFeature extends BodyProperties {
   suppressed?: boolean;
 }
 
+export interface FaceAlignment {
+  source?: BodyFaceTarget;
+  destination?: BodyFaceTarget;
+  clearance: number;
+}
+
 export interface MoveBodyFeature extends BodyProperties {
   /** Keep the source and create an independent body with a stable output ID derived from this step. */
   copy?: boolean;
@@ -241,6 +247,7 @@ export interface MoveBodyFeature extends BodyProperties {
   /** Translation along the world X, Y and Z axes, in millimetres. */
   delta: Vec3;
   rotation?: BodyRotation;
+  alignment?: FaceAlignment;
   suppressed?: boolean;
 }
 
