@@ -379,7 +379,7 @@ export interface MeasureResult {
 }
 
 export type KernelRequest =
-  | { type: "inspectStep"; requestId: number; source: string }
+  | { type: "inspectStep"; forRebuild?: boolean; requestId: number; source: string }
   | { type: "releaseStepInspection"; requestId: number }
   | { type: "init" }
   | { type: "rebuild"; gen: number; features: KernelFeature[] }
@@ -413,6 +413,7 @@ export type KernelRequest =
     };
 
 export type KernelResponse =
+  | { type: "progress"; gen: number; message: string }
   | { type: "stepInspection"; requestId: number; parts?: StepPart[]; error?: string }
   | { type: "ready"; kernel: string }
   | { type: "stepDrawing"; key: string; path: string | null }

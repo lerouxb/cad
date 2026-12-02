@@ -14,6 +14,7 @@ import type { Vec3 } from "../types";
 
 export interface KernelClientHandlers {
   onReady?: () => void;
+  onProgress?: (message: string | null) => void;
   onStepDrawing?: (key: string, path: string | null) => void;
   onMesh?: (
     bodies: RenderedBody[],
@@ -80,11 +81,11 @@ export class KernelClient {
   private inspectionId = 0;
   private inspections = new Map<number, { resolve(parts: StepPart[]): void; reject(error: Error): void }>();
 
-  inspectStep(source: string): Promise<StepPart[]> {
+  inspectStep(source: string, forRebuild = false): Promise<StepPart[]> {
     const requestId = ++this.inspectionId;
     return new Promise((resolve, reject) => {
       this.inspections.set(requestId, { resolve, reject });
-      this.post({ type: "inspectStep", requestId, source });
+      this.post({ type: "inspectStep", requestId, source, forRebuild });
     });
   }
 
@@ -106,6 +107,7 @@ export class KernelClient {
       this.receive(event.data);
     };
     this.worker.onerror = (event) => {
+      this.handlers.onProgress?.(null);
       this.rejectInspections(event.message || "The STEP reader stopped.");
       this.handlers.onError?.(event.message || "The geometry worker crashed.");
     };
@@ -115,6 +117,8 @@ export class KernelClient {
   /** Rebuild the ordered solid feature list. Latest request wins. */
   rebuild(features: readonly KernelFeature[], previewStream: string | null = null): void {
     this.latestGen += 1;
+    this.handlers.onProgress?.(features.some(f => f.kind === "stepImport" && (f.partKeys?.length ?? 0) > 2)
+      ? "Building assembly…" : null);
     if (previewStream !== this.previewStream) this.streamStart = this.latestGen;
     this.previewStream = previewStream;
     this.pending = features.length ? [...features] : null;
@@ -241,12 +245,16 @@ export class KernelClient {
         this.handlers.onReady?.();
         this.pump();
         break;
+      case "progress":
+        if (message.gen === this.latestGen) this.handlers.onProgress?.(message.message);
+        break;
       case "result": {
         this.inFlight = false;
         // A continuous drag can outpace OCCT. Present completed frames from
         // this preview while the newest value builds, even before pointer-up.
         if (message.gen === this.latestGen ||
             (this.previewStream !== null && message.gen >= this.streamStart)) {
+          if (message.gen === this.latestGen) this.handlers.onProgress?.(null);
           this.handlers.onMesh?.(
             message.bodies,
             performance.now() - this.sentAt,
@@ -259,6 +267,7 @@ export class KernelClient {
       case "error":
         this.inFlight = false;
         if (message.gen === this.latestGen || message.gen === 0) {
+          this.handlers.onProgress?.(null);
           this.handlers.onError?.(message.message, message.features);
         }
         this.pump();

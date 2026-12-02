@@ -1,3 +1,4 @@
+import type { StepPart } from "../kernel/protocol";
 import { importedBodyId } from "./bodies";
 import { offsetFrame, worldPlaneFrame } from "./support";
 import { createDatumPlaneFeature, createExtrudeFeature, createSketchFeature } from "./create";
@@ -10,7 +11,7 @@ const boardKey = "/wristle%201:1/wristle_PCB:1/1";
 const switchKey = "/wristle%201:1/SW1:1/4";
 
 /** Keep the supplied STEP placement. Dimensions around it are trial dimensions in mm. */
-export function wristleEnclosure(source: string): Doc {
+export function wristleEnclosure(source: string, parts: readonly StepPart[]): Doc {
   const doc: Doc = { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-wristle-fit", name: "Wristle enclosure fit", features: [] };
   const rect = (x0: number, y0: number, x1: number, y1: number) => addRectangle(emptySketch(), [x0, y0], [x1, y1]);
   function pad(id: string, name: string, outline: Sketch, z: number, height: number, options: Partial<ExtrudeFeature>) {
@@ -25,8 +26,11 @@ export function wristleEnclosure(source: string): Doc {
   pad("case", "Case floor", blank(), -4.5, 1.5, { bodyName: "Case" });
   pad("rim", "Board pocket walls", addRectangle(blank(), [23.98, -63.39], [61.49, -25.88]), -3, 6, join);
   const pcb = importedBodyId("reference", boardKey);
-  doc.features.push({ id: "reference", type: "stepImport", name: "Wristle board and switch", filename: "wristle.step", source,
-    parts: [{ key: boardKey, name: "Wristle PCB" }, { key: switchKey, name: "SW1 housing" }] });
+  if (!parts.some(p => p.key === boardKey) || !parts.some(p => p.key === switchKey)) {
+    throw new Error("The Wristle STEP is missing its board or SW1 housing.");
+  }
+  doc.features.push({ id: "reference", type: "stepImport", name: "Populated Wristle PCB", filename: "wristle.step", source,
+    parts: parts.map(({ key, name }) => ({ key, name: key === boardKey ? "Wristle PCB" : key === switchKey ? "SW1 housing" : name })) });
 
   // Four Ø2 mm bores from the board. The supports have matching open bores.
   let posts = emptySketch();

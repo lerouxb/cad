@@ -165,7 +165,7 @@ async function handle(request: KernelRequest): Promise<void> {
       inspection = undefined;
       if (request.type === "inspectStep") {
         const catalog = readStepParts(rawKernel!, request.source);
-        inspection = { id: request.requestId, source: request.source, catalog };
+        inspection = { forRebuild: request.forRebuild, id: request.requestId, source: request.source, catalog };
         reply({ type: "stepInspection", requestId: request.requestId, parts: catalog.parts });
       }
       return;
@@ -333,7 +333,8 @@ async function handle(request: KernelRequest): Promise<void> {
     }
 
     const started = performance.now();
-    const built = buildFeatures(request.features);
+    const assembly = request.features.some(f => f.kind === "stepImport" && (f.partKeys?.length ?? 0) > 2);
+    const built = buildFeatures(request.features, assembly ? message => reply({ type: "progress", gen: request.gen, message }) : undefined);
     if (!built.bodies.length) {
       reply({
         type: "error",
@@ -714,29 +715,54 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
   }
 }
 
-let inspection: { id: number; source: string; catalog: ReturnType<typeof readStepParts> } | undefined;
+let inspection: { forRebuild?: boolean; id: number; source: string; catalog: ReturnType<typeof readStepParts> } | undefined;
 
-function importPlacedBodies(id: string, source: string, keys: string[], multi: boolean): BodyState[] {
+/** Same-domain unification can remove a redundant seam in a vendor solid.
+ * Accept a repair only when it preserves the solid's volume and envelope. */
+function copyPlacedSolid(kernel: OcctKernel, handle: ShapeHandle, name: string) {
+  if (kernel.isValid(handle)) return kernel.copy(handle);
+  const repaired = kernel.unifySameDomain(handle);
+  try {
+    const volume = kernel.getVolume(handle);
+    const before = kernel.getBoundingBox(handle), after = kernel.getBoundingBox(repaired);
+    const axes = ["xmin", "ymin", "zmin", "xmax", "ymax", "zmax"] as const;
+    if (kernel.getShapeType(repaired) === "solid" && kernel.isValid(repaired) &&
+        Math.abs(kernel.getVolume(repaired) - volume) <= Math.max(1e-8, Math.abs(volume) * 1e-6) &&
+        axes.every(axis => Math.abs(before[axis] - after[axis]) <= 1e-5)) return repaired;
+    throw new Error(`${name} failed its B-rep validity check.`);
+  } catch (error) {
+    kernel.release(repaired);
+    throw error;
+  }
+}
+
+function importPlacedBodies(id: string, source: string, keys: string[], multi: boolean, progress?: (message: string) => void): BodyState[] {
   if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
   const cached = inspection?.source === source ? inspection.catalog : undefined;
+  if (keys.length > 2) progress?.("Reading STEP solids…");
   const catalog = cached ?? readStepParts(rawKernel, source);
   const bodies: BodyState[] = [];
   try {
-    for (const key of keys) {
+    const parts = new Map(catalog.parts.map(part => [part.key, part]));
+    for (const [index, key] of keys.entries()) {
+      if (keys.length > 2 && index % 8 === 0) progress?.(`Preparing STEP solid ${index + 1} of ${keys.length}…`);
       const handle = catalog.shapes.get(key);
       if (handle === undefined) throw new Error("The selected solid is missing from the embedded STEP file.");
-      const solid = castShape(kernelAdapter.adoptShape(rawKernel.copy(handle))) as Solid;
+      const part = parts.get(key)!;
+      const solid = castShape(kernelAdapter.adoptShape(copyPlacedSolid(rawKernel, handle, part.name))) as Solid;
       const bodyId = multi ? importedBodyId(id, key) : id;
       const roles = new Map<string, ReadonlyMap<string, readonly number[]>>();
-      bodies.push({ id: bodyId, solid, roles, importedColor: catalog.parts.find(p => p.key === key)?.color });
-      if (!isValid(solid)) throw new Error(`${catalog.parts.find(p => p.key === key)?.name ?? "Selected solid"} failed its B-rep validity check.`);
+      bodies.push({ id: bodyId, solid, roles, importedColor: part.color });
       roles.set(bodyId, assignRoles(solid, "stepImport"));
     }
     return bodies;
   } catch (error) {
     for (const body of bodies) body.solid.delete();
     throw error;
-  } finally { if (!cached) catalog.dispose(); }
+  } finally {
+    if (!cached) catalog.dispose();
+    else if (inspection?.forRebuild) { catalog.dispose(); inspection = undefined; }
+  }
 }
 
 function importStepBody(id: string, source: string, partKey?: string): BodyState {
@@ -990,7 +1016,7 @@ function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: Ro
   }
 }
 
-function buildFeatures(features: KernelFeature[]): {
+function buildFeatures(features: KernelFeature[], progress?: (message: string) => void): {
   bodies: RenderedBody[];
   features: FeatureBuildStatus[];
 } {
@@ -1017,7 +1043,7 @@ function buildFeatures(features: KernelFeature[]): {
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
           if (feature.kind === "stepImport" && feature.partKeys) {
-            created = importPlacedBodies(id, feature.source, feature.partKeys, true);
+            created = importPlacedBodies(id, feature.source, feature.partKeys, true, progress);
             body = created[0]!;
           } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);
@@ -1074,7 +1100,8 @@ function buildFeatures(features: KernelFeature[]): {
         });
       }
     }
-    const rendered = [...bodies.values()].map((body) => {
+    const rendered = [...bodies.values()].map((body, index) => {
+      if (index % 8 === 0) progress?.(`Drawing solid ${index + 1} of ${bodies.size}…`);
       const mesh = meshSolid(body.solid, body.roles);
       if (previewDiff?.id === body.id) mesh.diff = previewDiff.value;
       return { id: body.id, mesh };

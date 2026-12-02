@@ -95,7 +95,7 @@ export function DocumentHeader({
                 {GEOMETRY_STUDIES.map(exampleMenuItem)}
                 <button className="example-item" role="menuitem" type="button" data-testid="example-wristle-fit" onClick={() => examples.load("wristle-fit")}>
                   <span className="example-name">Wristle enclosure fit</span>
-                  <span className="example-note">Case, lid and mounting posts around the real PCB and switch</span>
+                  <span className="example-note">Case, lid and mounting posts around the populated Wristle PCB</span>
                 </button>
               </details>
             </div>

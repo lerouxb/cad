@@ -799,6 +799,9 @@ export function App({ saved }: { saved: Doc | null }) {
   const mesh = useMemo(() => meshForBodies(renderedBodies), [renderedBodies]);
   const [isolatedBody, setIsolatedBody] = useState<string | null>(null);
   const [roundTripMs, setRoundTripMs] = useState<number | null>(null);
+  const [assemblyProgress, setAssemblyProgress] = useState<string | null>(null);
+  const [readingExample, setReadingExample] = useState(false);
+  const exampleRequest = useRef(0);
   const [kernelState, setKernelState] = useState<LoadState>("loading");
   const [kernelError, setKernelError] = useState<string | null>(null);
   const [consumedAt, setConsumedAt] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
@@ -5205,6 +5208,7 @@ export function App({ saved }: { saved: Doc | null }) {
 
     const client = new KernelClient({
       onReady: () => setKernelState("ready"),
+      onProgress: setAssemblyProgress,
       onStepDrawing: (key, path) => acceptStepDrawing(key, path),
       onMesh: (bodies, elapsed, features) => {
         setRenderedBodies(bodies);
@@ -6717,8 +6721,18 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const loadExample = async (id: string = DEFAULT_EXAMPLE_ID) => {
+    const request = ++exampleRequest.current;
+    setReadingExample(id === "wristle-fit");
+    try {
+      await openExample(id, request);
+    } finally {
+      if (request === exampleRequest.current) setReadingExample(false);
+    }
+  };
+
+  const openExample = async (id: string, request: number) => {
     const previous = getState().doc;
-    if (!await flushDocument(previous)) return;
+    if (!await flushDocument(previous) || request !== exampleRequest.current) return;
     closeLayout();
     setSectionOpen(false);
     setIsolatedBody(null);
@@ -6730,16 +6744,25 @@ export function App({ saved }: { saved: Doc | null }) {
     // created features and document names must not survive it.
     let fresh: Doc;
     try {
-      fresh = id === "wristle-fit"
-        ? (await import("../core/doc/wristleEnclosure")).wristleEnclosure((await import("../../e2e/fixtures/wristle.step?raw")).default)
-        : createExampleDocumentById(id);
-    } catch {
+      if (id === "wristle-fit") {
+        const [{ wristleEnclosure }, { default: source }] = await Promise.all([
+          import("../core/doc/wristleEnclosure"), import("../../e2e/fixtures/wristle.step?raw"),
+        ]);
+        if (request !== exampleRequest.current) return;
+        const client = clientRef.current;
+        if (!client) throw new Error("The geometry reader is starting. Try opening the example again.");
+        const parts = await client.inspectStep(source, true);
+        fresh = wristleEnclosure(source, parts);
+      } else fresh = createExampleDocumentById(id);
+    } catch (error) {
+      if (request !== exampleRequest.current || getState().doc !== previous) return;
       setExampleMenuOpen(false);
-      setFileError("Could not load the enclosure example. Try opening it again.");
+      setFileError(error instanceof Error ? error.message : "Could not load the example.");
       setFileMenuOpen(true);
       return;
     }
 
+    if (request !== exampleRequest.current || getState().doc !== previous) return;
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
     faceBoundaryPending.current.clear();
@@ -6766,7 +6789,7 @@ export function App({ saved }: { saved: Doc | null }) {
       result = await saveDoc(nextDoc);
     }
     setSaveResult(result);
-    if (result !== "saved") return;
+    if (result !== "saved" || request !== exampleRequest.current || getState().doc !== previous) return;
     setExampleMenuOpen(false);
     commit({
       doc: nextDoc,
@@ -6801,6 +6824,8 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const openDocument = async (next: Doc, replaceRevision?: string, recoveryCopy = false) => {
+    ++exampleRequest.current;
+    setReadingExample(false);
     // Switching documents cancels the pending debounced save.
     const previous = getState().doc;
     if (previous.id !== next.id && !recoveryCopy && !await flushDocument(previous)) return;
@@ -7976,6 +8001,10 @@ export function App({ saved }: { saved: Doc | null }) {
             }
           }}
         >
+          {(readingExample || assemblyProgress) && <div className="assembly-progress" role="status">
+            <span className="spinner" aria-hidden="true" />
+            {readingExample ? "Opening populated Wristle PCB…" : assemblyProgress}
+          </div>}
           <div className={`model-layer${mode === "model" ? "" : " is-hidden"}`}>
             <canvas ref={canvasRef} className="viewport-canvas" tabIndex={0}
               aria-label="Model viewport. Arrow keys orbit, Home shows isometric, and Q or E rolls in Free orbit."
