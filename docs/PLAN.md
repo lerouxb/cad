@@ -30,6 +30,8 @@ not replayed its geometry, dimensions, selections or individual feature options.
 
 A second trial imported an 8 mm³ asymmetric STEP mounting tab, rotated it about an off-centre pivot and cut the case with its datum-mirrored copy. Moving the datum by 1 mm changed the removed volume from 7.5 to 3.5 mm³ after reopening. The Wristle PCB trial distinguished two instances of the same resistor at their supplied positions among 152 solids. Selecting the board produced a 37 × 37 × 0.71 mm solid. A kept cut in a 3 × 5 mm gauge removed 10.65 mm³. Reopening preserved the cut, board identity and source colour. These trials used the installed dependencies. The original component placements, rigid group and clearance edits still need a trial against the actual Disqo geometry.
 
+The board and SW1 housing have since been imported together and reopened after a kept cut in a test block. Separate tests cover a standoff following a moving end face and a PCB aligned to a ledge with 1.5 mm measured clearance. The next trial brings those operations together in a case and lid around the Wristle board. Glass, gasket and battery allowances will use representative dimensions until the original Disqo dimensions are available.
+
 ## Strategy
 
 Ship a **vertical slice** early: one sketch → one extrude → orbit the solid. That proves
@@ -793,6 +795,7 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
 - [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
+- [ ] Export one chosen body from the current prefix as STL or STEP. Report its own dimensions and validity so the case and lid can be manufactured separately.
 - [x] **Body appearance.** Open the appearance editor from the creating step’s body
       chip. Pick a material type (for example metal, plastic or wood), a colour and
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
