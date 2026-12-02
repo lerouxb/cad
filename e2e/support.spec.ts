@@ -238,8 +238,8 @@ test("creates a midplane between two offset planes", async ({ app: page }) => {
   await expect(planes).toHaveCount(4);
   await planes.filter({ hasText: "Plane 4" }).click();
   await expect(activeStepMeta(page)).toContainText("midplane");
-  const midplaneOrigin = await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+  const midplaneOrigin = await page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const plane = doc.features.find(
       (feature: { type: string; name: string }) =>
         feature.type === "datum" && feature.name === "Plane 4",
@@ -300,8 +300,8 @@ test("datum planes based on a face follow source body edits", async ({
 
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+      page.evaluate(async () => {
+        const doc = JSON.parse((await window.readSavedCad())!);
         // The datum this test created is appended at the insert gap; the
         // example ships a hidden Midplane datum earlier in the history.
         const datum = [...doc.features]
@@ -332,8 +332,8 @@ test("flips a face sketch support and keeps that side stable", async ({
   await page.getByTestId("new-sketch").click();
 
   const support = () =>
-    page.evaluate(() => {
-      const raw = localStorage.getItem("cad.doc");
+    page.evaluate(async () => {
+      const raw = (await window.readSavedCad());
       if (!raw) return null;
       const doc = JSON.parse(raw);
       const sketch = [...doc.features]
@@ -586,8 +586,8 @@ test("snaps a drawn line to a projected face boundary", async ({
 
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const raw = localStorage.getItem("cad.doc");
+      page.evaluate(async () => {
+        const raw = (await window.readSavedCad());
         if (!raw) return null;
         const doc = JSON.parse(raw);
         const sketch = [...doc.features]
@@ -611,8 +611,8 @@ test("snaps a drawn line to a projected face boundary", async ({
     )
     .not.toBeNull();
 
-  const snapped = await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+  const snapped = await page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const sketch = [...doc.features]
       .reverse()
       .find(
@@ -644,8 +644,8 @@ test("projects a side face as a closed rectangle", async ({ app: page }) => {
   await expect(page.locator("[data-projection-id]")).toHaveCount(4);
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const raw = localStorage.getItem("cad.doc");
+      page.evaluate(async () => {
+        const raw = (await window.readSavedCad());
         if (!raw) return null;
         const doc = JSON.parse(raw);
         const sketch = [...doc.features]
@@ -661,8 +661,8 @@ test("projects a side face as a closed rectangle", async ({ app: page }) => {
     )
     .toBe(4);
 
-  const corners = await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+  const corners = await page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const sketch = [...doc.features]
       .reverse()
       .find(
@@ -696,8 +696,8 @@ test("dragging a projected edge point leaves the other endpoint fixed", async ({
   await page.getByTestId("tool-select").click();
 
   const points = () =>
-    page.evaluate(() => {
-      const raw = localStorage.getItem("cad.doc");
+    page.evaluate(async () => {
+      const raw = (await window.readSavedCad());
       if (!raw) return null;
       const doc = JSON.parse(raw);
       const sketch = [...doc.features]
@@ -873,8 +873,8 @@ test("selects visible sketch profiles in model context and starts a feature from
   await form.getByRole("button",{name:"Apply"}).click();
   await expect(page.locator('[data-layout-preview="false"] circle').last()).toHaveAttribute("cy", "14");
   const source = await sketch.getAttribute("data-feature-id");
-  const dimension = await page.evaluate(id=>{
-    const f = JSON.parse(localStorage.getItem("cad.doc")!).features.find((s:{id:string})=>s.id===id);
+  const dimension = await page.evaluate(async id => {
+    const f = JSON.parse((await window.readSavedCad())!).features.find((s:{id:string})=>s.id===id);
     return f.sketch.constraints.find((c:{circle:string})=>c.circle===f.sketch.layouts[0].source[0]).id as string;
   },source);
   await page.getByRole("button",{name:"dimensions",exact:true}).click();

@@ -59,11 +59,11 @@ import {
 } from "../core/sketch/projection";
 import {
   deleteLocalFile,
-  loadDoc,
+  type SaveResult,
   loadFileIndex,
   loadLocalFile,
   saveDoc,
-  saveLocalFile,
+
   serializeDoc,
   type LocalFileEntry,
 } from "../core/doc/persistence";
@@ -660,9 +660,8 @@ interface ProjectDraft {
 
 const PENDING_CONFLICT_ID = "pending-conflict";
 
-export function App() {
+export function App({ saved }: { saved: Doc | null }) {
   const [initialEditor] = useState<EditorState>(() => {
-    const saved = loadDoc();
     if (saved) return { doc: saved, solved: null, solvedFor: null };
     return {
       doc: createExampleDocumentById(DEFAULT_EXAMPLE_ID),
@@ -674,6 +673,8 @@ export function App() {
   const { state: editor, getState, commit, replace, reset, undo, redo, endMerge } =
     history;
   const doc = editor.doc;
+  const [openedSavedDocument, setOpenedSavedDocument] = useState(Boolean(saved));
+  const needsSave = !openedSavedDocument || history.canUndo || history.canRedo;
   // Opening a document leaves the history cursor empty; selecting a step is
   // explicit (TIMELINE.md).
   const [activeFeatureId, setActiveFeatureId] = useState<string | null>(null);
@@ -865,8 +866,10 @@ export function App() {
     y: 138,
   });
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
-  const [autosaveFailed, setAutosaveFailed] = useState(false);
-  const storageMessage = autosaveFailed ? "Browser storage could not save this document. Download editable .cad to keep your changes." : null;
+  const [lastDurableDocument, setLastDurableDocument] = useState<Doc | null>(saved);
+  const [saveResult, setSaveResult] = useState<SaveResult>("saved");
+  const autosaveFailed = saveResult !== "saved";
+  const storageMessage = saveResult === "conflict" ? "Another tab changed or removed this file. Make a copy to save your edits, or download editable .cad." : autosaveFailed ? "Browser storage could not save this document. Download editable .cad to keep your changes." : null;
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [stepImportPreview, setStepImportPreview] = useState<StepImportFeature | null>(null);
   const modeBeforeImport = useRef<typeof mode | null>(null);
@@ -891,9 +894,7 @@ export function App() {
   });
   /** A sketch draft/marquee/dimension target owns the canvas (MODES R1). */
   const [sketchGesture, setSketchGesture] = useState(false);
-  const [fileIndex, setFileIndex] = useState<LocalFileEntry[]>(() =>
-    loadFileIndex(),
-  );
+  const [fileIndex, setFileIndex] = useState<LocalFileEntry[]>([]);
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(
     null,
   );
@@ -5997,16 +5998,49 @@ export function App() {
   // The document is the source of truth; keep a local copy for reopening.
   // Debounce because a drag commits a new document on every pointer move.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const saved = saveDoc(doc);
-      const indexed = saveLocalFile(doc);
-      setAutosaveFailed(!saved || !indexed);
-      if (fileMenuOpen) setFileIndex(loadFileIndex());
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [doc, fileMenuOpen]);
+    if (!needsSave) return;
+    let current = true;
+    let started = false;
+    let durable = false;
+    const save = async () => {
+      if (started) return;
+      started = true;
+      const result = await saveDoc(doc);
+      durable = result === "saved";
+      if (current) {
+        setSaveResult(result);
+        if (durable) setLastDurableDocument(doc);
+      }
+    };
+    const timer = window.setTimeout(save, 200);
+    const onVisibility = () => { if (document.visibilityState === "hidden") void save(); };
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (!durable) { void save(); event.preventDefault(); }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [doc, needsSave]);
 
+  useEffect(() => {
+    if (!fileMenuOpen) return;
+    let current = true;
+    void loadFileIndex().then(entries => { if (current) setFileIndex(entries); })
+      .catch(() => setFileError("The browser library is unavailable."));
+    return () => { current = false; };
+  }, [fileMenuOpen, doc]);
 
+  async function flushDocument(previous: Doc) {
+    if (!needsSave) return true;
+    const result = await saveDoc(previous);
+    setSaveResult(result);
+    return result === "saved" && getState().doc === previous;
+  }
 
   const handleSetPointPosition = (pointId: string, x: number, y: number): void => {
     if (!isSolverReady()) return;
@@ -6592,6 +6626,7 @@ export function App() {
     edgeBoundaryPending.current.clear();
     setLostFaceRefs(new Set());
     setDatumDraft(null);
+    setOpenedSavedDocument(true);
     reset({ doc: next, solved: null, solvedFor: null });
     resetSelectionFilters();
     setActiveFeatureId(null);
@@ -6632,18 +6667,19 @@ export function App() {
     setExportOpen(true);
   };
 
-  const loadExample = (id: string = DEFAULT_EXAMPLE_ID): void => {
+  const loadExample = async (id: string = DEFAULT_EXAMPLE_ID) => {
+    const previous = getState().doc;
+    if (!await flushDocument(previous)) return;
     closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
     endMeasure();
-    setExampleMenuOpen(false);
     setFileMenuOpen(false);
     // Loading an example is a full reset, not an edit of the current sketch:
     // created features and document names must not survive it.
     const fresh = createExampleDocumentById(id);
-    if (getState().doc.id !== fresh.id) saveLocalFile(getState().doc);
+
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
     faceBoundaryPending.current.clear();
@@ -6655,7 +6691,7 @@ export function App() {
     const firstSketch = primarySketchFeature(fresh);
     const outcome =
       firstSketch && isSolverReady() ? solveSketch(firstSketch.sketch) : null;
-    const nextDoc =
+    let nextDoc =
       firstSketch && outcome?.ok
         ? updateSketchFeature(
             fresh,
@@ -6663,6 +6699,15 @@ export function App() {
             applySolution(firstSketch.sketch, outcome),
           )
         : fresh;
+    if (getState().doc !== previous) return;
+    let result = await saveDoc(nextDoc);
+    if (result === "conflict") {
+      nextDoc = copyDocument(nextDoc, nextDoc.name);
+      result = await saveDoc(nextDoc);
+    }
+    setSaveResult(result);
+    if (result !== "saved") return;
+    setExampleMenuOpen(false);
     commit({
       doc: nextDoc,
       solved: outcome,
@@ -6695,10 +6740,13 @@ export function App() {
     scrollTimelineToEnd();
   };
 
-  const openDocument = (next: Doc): void => {
+  const openDocument = async (next: Doc, replaceRevision?: string, recoveryCopy = false) => {
     // Switching documents cancels the pending debounced save.
     const previous = getState().doc;
-    if (previous.id !== next.id) saveLocalFile(previous);
+    if (previous.id !== next.id && !recoveryCopy && !await flushDocument(previous)) return;
+    const result = await saveDoc(next, replaceRevision);
+    setSaveResult(result);
+    if (result !== "saved" || getState().doc !== previous) return;
     closeLayout();
     setIsolatedBody(null);
     setTimelineMenu(null);
@@ -6711,6 +6759,7 @@ export function App() {
     edgeBoundaryPending.current.clear();
     setLostFaceRefs(new Set());
     setDatumDraft(null);
+    setOpenedSavedDocument(true);
     reset({ doc: next, solved: null, solvedFor: null });
     resetSelectionFilters();
     setActiveFeatureId(null);
@@ -6738,9 +6787,7 @@ export function App() {
     viewportRef.current?.clearPick();
     viewportRef.current?.clearMesh();
     viewportRef.current?.setFaceSelection([]);
-    saveDoc(next);
-    saveLocalFile(next);
-    setFileIndex(loadFileIndex());
+
   };
 
   const toggleFileMenu = (): void => {
@@ -6751,7 +6798,7 @@ export function App() {
       setCancelToken((token) => token + 1);
       endMeasure();
       setExportOpen(false);
-      setFileIndex(loadFileIndex());
+
       setExampleMenuOpen(false);
     }
     setFileError(null);
@@ -6771,12 +6818,12 @@ export function App() {
     setExampleMenuOpen((open) => !open);
   };
 
-  const openLocalDocument = (entry: LocalFileEntry): void => {
+  const openLocalDocument = async (entry: LocalFileEntry) => {
     if (entry.id === getState().doc.id) {
       setFileMenuOpen(false);
       return;
     }
-    const next = loadLocalFile(entry.id);
+    const next = await loadLocalFile(entry.id);
     if (!next) {
       setFileError(`Could not open "${entry.name}".`);
       return;
@@ -6784,17 +6831,19 @@ export function App() {
     openDocument(next);
   };
 
-  const removeLocalFile = (entry: LocalFileEntry): void => {
+  const removeLocalFile = async (entry: LocalFileEntry) => {
     if (entry.id === getState().doc.id) return;
-    deleteLocalFile(entry.id);
-    setFileIndex(loadFileIndex());
-    setFileError(null);
+    try {
+      const removed = await deleteLocalFile(entry);
+      setFileIndex(await loadFileIndex());
+      setFileError(removed ? null : "The saved file changed. Review it before removing it.");
+    } catch { setFileError("The browser could not remove this file."); }
   };
 
   const makeDocumentCopy = (): void => {
     const current = getState();
     const copy = copyDocument(current.doc);
-    openDocument(copy);
+    void openDocument(copy, undefined, autosaveFailed);
   };
 
   const downloadDocument = (): void => {
@@ -6832,9 +6881,10 @@ export function App() {
     }
   };
 
-  const newDocument = (): void => {
+  const newDocument = async () => {
     const next = createBlankDocument();
-    openDocument(next);
+    await openDocument(next);
+    if (getState().doc.id !== next.id) return;
     setActiveFeatureId(primarySketchFeature(next)!.id);
     setReferenceDimensions(false);
     setMode("sketch");
@@ -9674,7 +9724,7 @@ export function App() {
             >
               {firstRebuildError?.diagnostic.code === "kernel-error"
                 ? "Model rebuild failed"
-                : firstRebuildError?.diagnostic.message ?? (autosaveFailed ? "" : "Autosaved locally")}
+                : firstRebuildError?.diagnostic.message ?? (autosaveFailed ? "" : needsSave && lastDurableDocument !== doc ? "Saving locally…" : "Autosaved locally")}
             </span>
           </div>
         </footer>

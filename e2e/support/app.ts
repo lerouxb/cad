@@ -7,6 +7,27 @@ import {
 import type { ExampleId } from "../../src/core/doc/examples";
 import { examplePlateVolume } from "../../src/core/doc/exampleMetrics";
 
+declare global {
+  interface Window { readSavedCad(): Promise<string | null>; }
+}
+
+function installLibraryReader() {
+  window.readSavedCad = async () => {
+    const id = sessionStorage.getItem("cad.active");
+    if (!id) return null;
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("cad-library");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const req = db.transaction("documents").objectStore("documents").get(id);
+        req.onsuccess = () => { db.close(); resolve(req.result ? JSON.stringify(req.result) : null); };
+        req.onerror = () => { db.close(); reject(req.error); };
+      };
+    });
+  };
+}
+
 /** Restore the supplied file, explicitly replacing its earlier local version on a round trip. */
 export async function openCadFile(page: Page, file: Parameters<Locator["setInputFiles"]>[0]): Promise<void> {
   const trigger = page.getByTestId("file-menu");
@@ -34,7 +55,7 @@ export const test = base.extend<{ app: Page; emptySketch: Page; startingExample:
   emptySketch: async ({ warmPage }, runTest) => {
     await resetExample(warmPage, null);
     await warmPage.getByTestId("file-menu").click();
-    await startTestDocument(warmPage.getByTestId("new-file"));
+    await warmPage.getByTestId("new-file").click();
     await expect(warmPage.getByTestId("tool-select")).toBeVisible();
     await runTest(warmPage);
   },
@@ -44,6 +65,7 @@ export const test = base.extend<{ app: Page; emptySketch: Page; startingExample:
         baseURL: workerInfo.project.use.baseURL,
         viewport: { width: 1280, height: 720 },
       });
+      await context.addInitScript(installLibraryReader);
       const page = await context.newPage();
       await page.goto("/");
       await expect(page.getByTestId("solver-status")).toContainText("ready", {
@@ -69,7 +91,6 @@ export function testWithExample(startingExample: ExampleId | null) {
 /** Reset the shared page's preferences and wait for the requested example to build. */
 export async function resetExample(page: Page, id: ExampleId | null = "plate"): Promise<void> {
   await page.evaluate(() => {
-    localStorage.removeItem("cad.files");
     const click = (testId: string): void => {
       document
         .querySelector<HTMLElement>(`[data-testid="${testId}"]`)
@@ -90,23 +111,13 @@ export async function resetExample(page: Page, id: ExampleId | null = "plate"): 
     }
   });
   if (id === null) return;
-  await page.getByTestId("load-example").click();
-  await startTestDocument(page.getByTestId(`example-${id}`));
+  await loadExample(page, id);
   if (id === "plate") await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(), -1);
   else await expect(page.getByTestId("mesh-stats")).toBeVisible();
   await expect(page.getByTestId("timeline")).toHaveAttribute(
     "data-active-feature",
     "",
   );
-}
-
-/** Switching flushes the outgoing file. Clear the fixture index immediately
- * afterwards, before the starting document's debounced save. */
-async function startTestDocument(button: Locator): Promise<void> {
-  await button.evaluate((element: HTMLButtonElement) => {
-    element.click();
-    localStorage.removeItem("cad.files");
-  });
 }
 
 /** Open the header example menu and load one by id. */
@@ -118,6 +129,7 @@ export async function loadExample(
   const item = page.getByTestId(`example-${id}`);
   if (!(await item.isVisible())) await page.getByText("Geometry studies", { exact: true }).click();
   await item.click();
+  await expect(page.getByTestId("example-menu")).toBeHidden();
 }
 
 /** Stop on the diagnostic for this feature and input revision, even if Apply stays disabled. */

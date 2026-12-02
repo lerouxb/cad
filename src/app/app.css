@@ -2394,6 +2394,11 @@ body {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
+.doc-head:has([aria-expanded="true"]) {
+  position: relative;
+  z-index: 45;
+}
+
 .doc-head {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

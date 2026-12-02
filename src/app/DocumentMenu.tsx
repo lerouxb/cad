@@ -1,7 +1,7 @@
 import type { StepPart } from "../core/kernel/protocol";
 import { useEffect, useRef, useState } from "react";
 import { copyDocument } from "../core/doc/create";
-import { deserializeDoc, loadLocalFile, type LocalFileEntry } from "../core/doc/persistence";
+import { deserializeDoc, loadFileIndex, type LocalFileEntry } from "../core/doc/persistence";
 import type { Doc } from "../core/doc/types";
 import { objectNameInput } from "../ui/objectNameInput";
 
@@ -16,7 +16,7 @@ export interface DocumentMenuActions {
   stepPreviewReady: boolean;
   stepPreviewError?: string;
   importStep(filename: string, source: string, part?: StepPart): void;
-  openDocument(doc: Doc): void;
+  openDocument(doc: Doc, replaceRevision?: string): void;
   openExport(): void;
   openLocal(entry: LocalFileEntry): void;
   deleteLocal(entry: LocalFileEntry): void;
@@ -29,6 +29,7 @@ interface ImportConflict {
   incoming: Doc;
   filename: string;
   localName: string;
+  revision?: string;
 }
 
 export function DocumentMenu({ doc, actions }: {
@@ -73,8 +74,9 @@ export function DocumentMenu({ doc, actions }: {
         setReadError("That file is not a valid .cad document.");
         return;
       }
-      const local = incoming.id === doc.id ? doc : loadLocalFile(incoming.id);
-      if (local) setConflict({ incoming, filename: file.name, localName: local.name });
+      const local = (await loadFileIndex()).find(entry => entry.id === incoming.id);
+      if (sequence !== readSequence.current) return;
+      if (local || incoming.id === doc.id) setConflict({ incoming, filename: file.name, localName: local?.name ?? doc.name, revision: local?.revision });
       else actions.openDocument(incoming);
     } catch (error) {
       if (sequence === readSequence.current) {
@@ -152,7 +154,7 @@ export function DocumentMenu({ doc, actions }: {
           <h2>Already saved in this browser</h2>
           <p>Opening {conflict.filename}. A local version is saved as <strong>{conflict.localName}.cad</strong>.</p>
           <button type="button" autoFocus onClick={() => actions.openDocument(copyDocument(conflict.incoming))}>Open as a separate copy</button>
-          <button type="button" onClick={() => actions.openDocument(conflict.incoming)}>Replace local version</button>
+          <button type="button" onClick={() => actions.openDocument(conflict.incoming, conflict.revision)}>Replace local version</button>
           <button type="button" onClick={() => setConflict(null)}>Cancel</button>
         </section>
       ) : (

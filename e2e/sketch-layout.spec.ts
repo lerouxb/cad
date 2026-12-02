@@ -55,11 +55,11 @@ testWithExample(null)(
     await mark.press("Enter");
     await expect(form.getByLabel("Mirror axis")).toHaveValue("centreline");
     await form.getByRole("button", { name: "Cancel" }).click();
-    const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
+    const saved = await app.evaluate(() => window.readSavedCad());
     await openCadFile(app, {
       name: "Mirrored.cad",
       mimeType: "application/json",
-      buffer: Buffer.from(saved),
+      buffer: Buffer.from(saved!),
     });
     await expect.poll(() => volume(app)).toBeCloseTo(Math.PI * 16 * 5, 1);
     const originalBounds = await meshBounds(app);
@@ -174,8 +174,8 @@ testWithExample(null)("a closed-loop offset previews and drives an editable roun
   await form.getByRole("button", {name: "Apply"}).click();
   await app.getByTestId("finish-sketch").click();
   await expect.poll(() => volume(app)).toBeCloseTo(baseVolume - (16 * 12 - 12 * 8) * 3, 1);
-  const saved = await app.evaluate(() => localStorage.getItem("cad.doc")!);
-  await openCadFile(app, {name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(saved)});
+  const saved = await app.evaluate(() => window.readSavedCad());
+  await openCadFile(app, {name: "Groove.cad", mimeType: "application/json", buffer: Buffer.from(saved!)});
   await step.click();
   await app.getByRole("button", {name: "Edit Sketch offset 1"}).press("Enter");
   await form.getByLabel("Corners").selectOption("round");

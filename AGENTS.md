@@ -49,7 +49,7 @@ is an editable sketcher driving an exact solid:
   undo/redo, DOF/diagnostics, worker protocol, three.js viewport, exact volume/face counts,
   unit + e2e tests. The part is a plain-JSON `Doc` with
   sketch/extrude/datum/fillet/chamfer/shell features, schemaVersion + migrations, autosave to
-  `localStorage`, and undoable feature parameters (extrude height and regions, datum
+  IndexedDB, and undoable feature parameters (extrude height and regions, datum
   definition, fillet radius / chamfer distance and edges). The main-thread rebuild walks
   the feature list in order with a prefix cache and per-feature diagnostics. The worker
   receives the successful solid features, caches prefix solids by cache key, applies
@@ -431,7 +431,7 @@ docs/
 - **The document is the source of truth.** `Doc` holds only plain JSON: schemaVersion,
   id/name, and typed `SketchFeature` / `ExtrudeFeature` records. Solver output is derived
   UI state, never persisted. `core/doc/migrations.ts` migrates on load and rejects
-  malformed or newer documents; `core/doc/persistence.ts` autosaves under `cad.doc`.
+  malformed or newer documents; `core/doc/persistence.ts` saves each document in a revision-checked IndexedDB transaction. Legacy `cad.doc` and library entries migrate on open.
   `primarySketch` / `primaryExtrudeFeature` / `updatePrimarySketch` are the selectors
   App uses so component state does not become a second document.
 - **Rebuild is ordered, cached and explicit.** `core/rebuild` walks `doc.features` in

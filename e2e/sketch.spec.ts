@@ -661,8 +661,8 @@ test("snaps a line to existing sketch edges, not just the grid", async ({
   await page.keyboard.press("Enter");
 
   const read = () =>
-    page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+    page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const sketch = doc.features[0].sketch;
     const points = sketch.points.filter(
       (point: { y: number }) =>
@@ -711,8 +711,8 @@ test("dragging a snapped line leaves its support box alone", async ({
   await page.getByTestId("tool-select").click();
 
   const read = () =>
-    page.evaluate(() => {
-      const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+    page.evaluate(async () => {
+      const doc = JSON.parse((await window.readSavedCad())!);
       const sketch = doc.features[0].sketch;
       return sketch.points.map((point: { id: string; x: number; y: number }) => ({
         id: point.id,
@@ -805,8 +805,8 @@ test("snaps to a line crossing and constrains both lines", async ({
   await page.keyboard.press("Enter");
 
   const read = () =>
-    page.evaluate(() => {
-      const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+    page.evaluate(async () => {
+      const doc = JSON.parse((await window.readSavedCad())!);
       const sketch = doc.features[0].sketch;
       const start = sketch.points.find(
         (point: { x: number; y: number }) =>
@@ -862,8 +862,8 @@ test("makes two opposite edges symmetric about a centreline", async ({
 
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+      page.evaluate(async () => {
+        const doc = JSON.parse((await window.readSavedCad())!);
         const sketch = doc.features.find(
           (feature: { type: string }) => feature.type === "sketch",
         );
@@ -874,8 +874,8 @@ test("makes two opposite edges symmetric about a centreline", async ({
     )
     .toBe(2);
 
-  const midpoints = await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+  const midpoints = await page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const sketch = doc.features.find(
       (feature: { type: string }) => feature.type === "sketch",
     );
@@ -1518,8 +1518,8 @@ test("drawing a vertical diameter snaps both endpoints onto the circumference", 
   await clickSketch(page, 0.2, 8.1);
   await clickSketch(page, -0.2, -7.9);
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("cad.doc")!);
+  await expect.poll(() => page.evaluate(async () => {
+    const doc = JSON.parse((await window.readSavedCad())!);
     const sketch = doc.features[0].sketch;
     const line = sketch.curves.at(-1);
     return [line.a, line.b].map(id => sketch.constraints.some(
@@ -1540,8 +1540,8 @@ test("a line from an off-axis circle centre reuses the centre and constrains its
   await clickSketch(page, x + 0.1, y + 0.1);
   await clickSketch(page, x + 0.2, y + radius + 0.1);
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.evaluate(() => {
-    const sketch = JSON.parse(localStorage.getItem("cad.doc")!).features[0].sketch;
+  await expect.poll(() => page.evaluate(async () => {
+    const sketch = JSON.parse((await window.readSavedCad())!).features[0].sketch;
     const line = sketch.curves.at(-1), circle = sketch.curves.at(-2);
     return { endpoints: [line.type, line.a === circle?.center], onCircle: sketch.constraints.some(
       (c: { type: string; point?: string; circle?: string }) =>

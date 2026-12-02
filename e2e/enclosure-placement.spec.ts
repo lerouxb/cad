@@ -28,13 +28,14 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   // Simulate the embedded file exceeding the browser quota. Restore the
   // native setter on the first failure so subsequent edits can save again.
   await app.evaluate(() => {
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === "cad.doc" && value.includes('"filename":"Mounting tab.stp"')) {
-        Storage.prototype.setItem = setItem;
-        throw new DOMException("Quota exceeded", "QuotaExceededError");
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === "documents" && value.features?.some((f: { filename?: string }) => f.filename === "Mounting tab.stp")) {
+        IDBObjectStore.prototype.put = put;
+        this.transaction.abort();
+        return {} as IDBRequest<IDBValidKey>;
       }
-      setItem.call(this, key, value);
+      return put.call(this, value, key);
     };
   });
   await app.getByTestId("step-import-input").setInputFiles({ name: "Mounting tab.stp", mimeType: "model/step", buffer: source });

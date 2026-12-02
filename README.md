@@ -71,6 +71,7 @@ selection/dimension inspector; there is no permanent sidebar.
   edges (Z-up, mm). While an extrude is active, its source sketch is drawn on its plane in
   3D as a highlighter mark with an ink centerline (construction dashed), so the sketch
   plane and the one-sided vs symmetric direction are readable.
+- Browser saves use IndexedDB. Each tab remembers its open document. If another tab saves the same file first, the app keeps your edits on screen. Choose **Make a copy** or **Download editable .cad** to keep your version.
 - Choose **New body** in an extrude or revolve to create an independent solid. Join, Cut and Intersect let you choose a target when several bodies exist. Each body has its own timeline eye. STEP exports include every body at the current history position.
 - Choose **Import STEP body…** in the document menu. A single solid opens directly. For a multi-part file, choose a solid, check its position in the model and click **Import solid**. The editable .cad includes the source file and remembers which occurrence you picked. From a body chip, **Move… → Rotate** positions it about a world axis through a pivot. **Mirror body…** keeps an independent reflected copy across a world or named datum plane.
 - **Select and delete**: click a curve or point, Shift-click to multi-select, Delete to

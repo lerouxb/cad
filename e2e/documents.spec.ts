@@ -27,8 +27,8 @@ test("autosaves the document and reopens it", async ({ app: page }) => {
 
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const raw = localStorage.getItem("cad.doc");
+      page.evaluate(async () => {
+        const raw = (await window.readSavedCad());
         if (!raw) return null;
         const doc = JSON.parse(raw);
         return doc.features.find(
@@ -38,8 +38,8 @@ test("autosaves the document and reopens it", async ({ app: page }) => {
     )
     .toBe(20);
 
-  const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem("cad.doc");
+  const stored = await page.evaluate(async () => {
+    const raw = (await window.readSavedCad());
     return raw ? JSON.parse(raw) : null;
   });
   expect(stored?.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
@@ -57,11 +57,24 @@ test("autosaves the document and reopens it", async ({ app: page }) => {
   await second.getByTestId("timeline-extrude").click();
   await expect(activeStepMeta(second)).toContainText("20 mm");
   await expect.poll(() => volume(second)).toBeCloseTo(plate, -1);
-  await second.close();
-
+  // Both tabs opened the same revision. The first save wins and the stale
+  // tab can keep its own edit as a separate document.
   await page.getByTestId("timeline-extrude").click();
   await setSlider(page.getByTestId("height-slider"), 12);
   await page.getByTestId("feature-popover-apply").click();
+  await expect.poll(() => page.evaluate(async () => JSON.parse((await window.readSavedCad())!).features
+    .find((f: { type: string }) => f.type === "extrude").height)).toBe(12);
+  await setSlider(second.getByTestId("height-slider"), 18);
+  await second.getByTestId("feature-popover-apply").click();
+  await expect(second.getByRole("alert")).toContainText("Another tab");
+  await second.getByTestId("file-menu").click();
+  await second.getByTestId("copy-doc").click();
+  await expect(second.getByTestId("doc-name")).toHaveText("Example copy");
+  await page.reload();
+  await expect.poll(() => volume(page)).toBeCloseTo(examplePlateVolume(12), -1);
+  await second.reload();
+  await expect.poll(() => volume(second)).toBeCloseTo(examplePlateVolume(18), -1);
+  await second.close();
 });
 
 
@@ -200,7 +213,7 @@ test("reloading the example reuses its local file entry", async ({ app: page }) 
   await page.waitForTimeout(400);
   await page.getByTestId("file-menu").click();
   await page.getByRole("button", { name: "All local files…" }).click();
-  const rows = page.getByTestId("local-file-list").locator(".file-entry");
+  const rows = page.getByTestId("local-file-list").locator(".file-entry").filter({ has: page.getByText("Example.cad", { exact: true }) });
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Example.cad");
 });
@@ -221,7 +234,7 @@ test("lists, copies and reopens local files", async ({ app: page }) => {
   await expect(recent).not.toContainText("Bench copy.cad");
   const actionFont = await page.getByTestId("rename-doc").evaluate(el => getComputedStyle(el).font);
   await expect(recent.getByText("Bench.cad", { exact: true })).toHaveCSS("font", actionFont);
-  await expect(recent.locator(".file-row-meta")).toHaveText(/^\d+ steps?$/);
+  await expect(recent.locator(".file-row").filter({ hasText: "Bench.cad" }).locator(".file-row-meta")).toHaveText(/^\d+ steps?$/);
   await recent
     .getByText("Bench.cad", { exact: true })
     .click();
@@ -251,7 +264,10 @@ test("builds a cut and join from a saved multi-feature document", async ({ brows
   });
   const page = await context.newPage();
   await page.addInitScript((json) => {
+    const doc = JSON.parse(json);
     localStorage.setItem("cad.doc", json);
+    localStorage.setItem(`cad.file.${doc.id}`, JSON.stringify({ ...doc, name: "Older autosave" }));
+    localStorage.setItem("cad.files", JSON.stringify([{ id: doc.id, updatedAt: 123456 }]));
   }, JSON.stringify(multiFeatureDoc()));
   await page.goto("/");
   await expect(page.getByTestId("solver-status")).toContainText("ready", {
@@ -261,6 +277,8 @@ test("builds a cut and join from a saved multi-feature document", async ({ brows
     timeout: 60_000,
   });
 
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key === "cad.doc" || key.startsWith("cad.file")))).toEqual([]);
+  await expect(page.getByTestId("doc-name")).toHaveText(multiFeatureDoc().name);
   // Union of the 0..60 plate and 40..80 extension, minus the Ø16 hole.
   const expected = 80 * 40 * 12 - Math.PI * 8 * 8 * 12;
   await expect.poll(() => volume(page)).toBeCloseTo(expected, -1);

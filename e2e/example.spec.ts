@@ -562,8 +562,8 @@ test("the example reuses one sketch for independent extruded regions", async ({
   await expect.poll(() => meshBounds(page)).toBe(exampleBounds(20));
 
   const readExtrudes = () =>
-    page.evaluate(() => {
-      const doc = JSON.parse(localStorage.getItem("cad.doc") ?? "{}");
+    page.evaluate(async () => {
+      const doc = JSON.parse((await window.readSavedCad()) ?? "{}");
       return doc.features
         .filter((feature: { type: string }) => feature.type === "extrude")
         .map((feature: { name: string; regions: string[] }) => ({
@@ -1029,14 +1029,14 @@ test("body chip visibility follows the body across its history and survives open
   await expect(page.getByTestId("profile-popover")).toBeVisible();
   await expect(timeline).toHaveAttribute("data-active-feature", "");
   await page.keyboard.press("Escape");
-  const saved = () => page.evaluate(() => localStorage.getItem("cad.doc")!);
+  const saved = () => page.evaluate(() => window.readSavedCad());
   await expect.poll(saved).toContain('"bodyHidden":true');
   const json = await saved();
   await creator.click();
   await expect(reference).toHaveAccessibleName("Hide body");
   await expect(canvas).toHaveAttribute("data-body-visible", "true");
   await openCadFile(page, {
-    name: "Hidden.cad", mimeType: "application/json", buffer: Buffer.from(json),
+    name: "Hidden.cad", mimeType: "application/json", buffer: Buffer.from(json!),
   });
   await expect(canvas).toHaveAttribute("data-body-visible", "false");
   await reference.click();
