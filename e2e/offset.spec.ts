@@ -248,6 +248,8 @@ test("offsets a side wall and grows the plate", async ({ app: page }) => {
 });
 
 testWithExample("mitre-bishop")("extends the bishop foot taper and preserves its through-cut", async ({ app: page }) => {
+  const cutId = await page.locator('.timeline-item[data-feature-type="extrude"]').last().getAttribute("data-feature-id");
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", cutId!);
   const before = await volume(page);
   const faces = await page.getByTestId("mesh-stats").getAttribute("data-faces");
   const doc = bishop();

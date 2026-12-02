@@ -337,10 +337,11 @@ testWithExample(null)("locates interference on the populated PCB and rechecks th
   await app.getByTestId("load-example").click();
   await app.getByText("Geometry studies", { exact: true }).click();
   await app.getByTestId("example-wristle-fit").click();
-  await expect(app.getByTestId("feature-lid-recess")).toHaveAttribute("data-status", "ok");
+  await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess");
   // Select the prefix where both enclosure bodies exist, before either relief.
   await app.getByTestId("feature-lid").locator(".step-drawing").click();
   await app.getByTestId("feature-popover-apply").click();
+  await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid");
   const open = async () => {
     await app.getByRole("button", { name: "View options" }).click();
     await app.getByRole("button", { name: "Fit check", exact: true }).click();
@@ -363,7 +364,7 @@ testWithExample(null)("locates interference on the populated PCB and rechecks th
   expect(Number((await lidHit.innerText()).match(/([\d.]+) mm³/)?.[1])).toBeCloseTo(18.52, 2);
   await panel.getByRole("button", { name: "Close fit check" }).click();
   await app.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
-  await expect(app.getByTestId("feature-lid-recess")).toHaveAttribute("data-status", "ok");
+  await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess");
   await open();
   await check("Lid", "152 solids · 152 clear · 0 overlapping · 0 touching");
   await check("Case", "152 solids · 151 clear · 0 overlapping · 1 touching");

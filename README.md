@@ -2,6 +2,8 @@
 
 A browser-based parametric modeller. Sketch a part, turn it into a solid, and use the drawings in its timeline to change how it was made.
 
+**[Open cad in your browser](https://lerouxb.co/cad/)**
+
 I wanted a CAD app I could forget about for a few weeks. When I came back to Autodesk Fusion to make a part, I’d often spend the first stretch of the evening waiting for it to start or update. Sometimes a tool I wanted was disabled until I did. Having to think about the internet connection felt particularly odd when the thing I was designing was sitting on my desk.
 
 ![Cathedral radio in the model workspace. Eight drawings across the timeline show the arched cabinet, stepped plinth, five grille openings and twin tuning knobs.](docs/images/cathedral-radio.png)

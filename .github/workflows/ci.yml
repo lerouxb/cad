@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Typecheck, lint, unit tests
@@ -17,7 +24,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
-      - run: npm run bundle
+      - run: npm run bundle -- --base /cad/
+      - name: Upload Pages site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
 
   e2e:
     name: Browser smoke test
@@ -33,6 +45,18 @@ jobs:
       # CI wants the whole failure picture; fail-fast is for local iteration.
       - run: npm run e2e:all
 
-  # The two WASM payloads are the only things that can silently break the
-  # product; once the app grows, add a budget check here (slvs ~1.6 MB gzip,
-  # occt-wasm ~6.8 MB gzip).
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [verify, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified site
+        id: deployment
+        uses: actions/deploy-pages@v5

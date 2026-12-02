@@ -5828,7 +5828,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const creators = new Set(renderedBodies.map(b => bodyCreatorId(b.id)));
     return creators.size > 1 ? buildDoc.features.filter(f => f.type === "stepImport" && !f.suppressed && creators.has(f.id)) : [];
   }, [buildDoc.features, renderedBodies]);
-  const canCheckFit = measurePrefixReady && !!activeCacheKey && !!fitImports.length && !transientId && !bodyOperation && !importDraft;
+  const canCheckFit = measurePrefixReady && workerStatuses.at(-1)?.buildKey === activeCacheKey && !!activeCacheKey && !!fitImports.length && !transientId && !bodyOperation && !importDraft;
   const currentAnswer = measurePrefixReady && measureAnswer?.picks === picksToMeasure && measureAnswer?.key === activeCacheKey ? measureAnswer : null;
   const measurement = currentAnswer?.result ?? null;
   const measureError = currentAnswer?.error ?? (measureStatus?.status === "error" ? measureStatus.message : kernelError)
@@ -8685,6 +8685,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 <span
                   className="mono stage-stats"
                   data-testid="mesh-stats"
+                  data-built-through={workerStatuses.at(-1)?.featureId}
                   data-volume={shownMesh.stats.volume.toFixed(2)}
                   data-faces={shownMesh.stats.faces}
                   data-edges={shownMesh.stats.edges}
