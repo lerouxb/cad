@@ -338,6 +338,8 @@ test("an impossible shell thickness is a visible error and recovers", async ({
 });
 
 testWithExample("mitre-bishop")("shells the bishop from its bottom face", async ({ app: page }) => {
+  const cut = page.locator('.timeline-item[data-feature-type="extrude"]').last();
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", (await cut.getAttribute("data-feature-id"))!);
   await fitView(page);
   await page.getByTitle("Look at XZ · Front").click();
   await waitForCameraSettled(page);
@@ -345,7 +347,10 @@ testWithExample("mitre-bishop")("shells the bishop from its bottom face", async 
   await page.getByRole("button", { name: "Bottom · XY" }).press("Enter");
   await waitForCameraSettled(page);
   const point = await modelScreenPoint(page, [5, 0, 0]);
+  await page.mouse.move(point.x, point.y);
+  await expect(page.locator("canvas.viewport-canvas")).toHaveAttribute("data-hover-kind", "face");
   await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId("face-selection-popover")).toBeVisible();
   const [cap] = await selectedFaceRefs(page);
   expect(cap?.hint?.centroid?.[2]).toBeCloseTo(0, 4);
   await page.getByTestId("start-shell").click();
@@ -355,6 +360,7 @@ testWithExample("mitre-bishop")("shells the bishop from its bottom face", async 
   await page.getByTestId("shell-feature-apply").click();
   const step = page.locator('[data-feature-type="shell"]');
   await expect(step).toHaveAttribute("data-status", "ok");
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", (await step.getAttribute("data-feature-id"))!);
   await step.click();
   await page.getByTestId("shell-feature-thickness").fill("1");
   await expect(page.getByTestId("shell-feature-thickness")).toHaveValue("1");
