@@ -78,13 +78,13 @@ is an editable sketcher driving an exact solid:
   face-backed datums follow source body edits, lost face support is visible with
   reselect/revert, face sketches can flip sides while keeping that side stable, and the
   support picker previews the chosen plane on a dimmed body, and datum-plane drafts
-  preview their candidate frame live. M4's core flow is in. Through-3-point planes depend on M6 datum points. The default part is hand-authored
+  preview their candidate frame live. M4's core flow is in. Through-3-point planes depend on M6 datum points. A fresh browser opens the Mitre bishop with both sketches hidden. The plate fixture is hand-authored
   (`core/sketch/demo.ts` + `core/doc/example.ts`, including a suppressed center-pin
   extrude from the same sketch, a suppressed mounting-holes cut, a suppressed four-edge
   "Rounded plate" fillet and an alternative suppressed "Beveled plate" chamfer so the
   base body, picking coordinates and volume goldens stay stable). `core/doc/examples.ts`
   is the example registry behind the header `example` menu. Four editable workshop
-  parts (radio, chair, flywheel and bishop) lead the menu alongside the default plate.
+  parts (radio, chair, flywheel and bishop) lead the menu alongside the dimensioned plate.
   Geometry studies include revolve
   tube/half/cone, a multi-shoulder stepped shaft with an arc groove, D-shaped partial
   boss, blind-hole plate, chamfered plate, top-edge fillet plate, shelled tray and the

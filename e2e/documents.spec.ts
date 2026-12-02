@@ -209,6 +209,8 @@ test("reloading the example reuses its local file entry", async ({ page }) => {
   await expect(page.getByTestId("solver-status")).toContainText("ready");
   await expect(page.getByTestId("kernel-status")).toContainText("ready");
   await expect(page.getByTestId("mesh-stats")).toBeVisible();
+  await expect(page.getByTestId("file-menu")).toContainText("Mitre bishop");
+  await expect(page.getByRole("button", { name: "Show sketch", exact: true })).toHaveCount(2);
   await loadExample(page);
   // The built-in example has a stable id, so a reload updates its local file
   // instead of piling up identical Example.cad rows.

@@ -57,7 +57,7 @@ export interface ExampleDefinition {
   create: () => Doc;
 }
 
-export const DEFAULT_EXAMPLE_ID: ExampleId = "plate";
+export const DEFAULT_EXAMPLE_ID: ExampleId = "mitre-bishop";
 
 function boxSketch() {
   return addPolyline(
@@ -312,7 +312,7 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
   {
     id: "plate",
     label: "Plate",
-    description: "The default dimensioned plate with a central through hole",
+    description: "A dimensioned plate with a central through hole",
     create: createExampleDocument,
   },
 ];
@@ -465,7 +465,7 @@ export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
   {
     id: "rounded-plate",
     label: "Rounded plate",
-    description: "Default plate with the four vertical fillets unsuppressed",
+    description: "Dimensioned plate with the four vertical fillets unsuppressed",
     create: () =>
       withToggledDefault(
         "Rounded plate",
@@ -476,7 +476,7 @@ export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
   {
     id: "beveled-plate",
     label: "Beveled plate",
-    description: "Default plate with the four vertical chamfers unsuppressed",
+    description: "Dimensioned plate with the four vertical chamfers unsuppressed",
     create: () =>
       withToggledDefault(
         "Beveled plate",

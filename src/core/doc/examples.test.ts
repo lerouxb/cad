@@ -10,7 +10,7 @@ describe("built-in examples", () => {
     const ids = EXAMPLES.map((example) => example.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain(DEFAULT_EXAMPLE_ID);
-    expect(createExampleDocumentById("missing").id).toBe("doc-example");
+    expect(createExampleDocumentById("missing").id).toBe("doc-mitre-bishop");
   });
 
   it("returns plain JSON documents with a sketch and a body feature", () => {

@@ -998,8 +998,8 @@ testWithExample("mitre-bishop")("sizes the bishop timeline to its labels and kee
   await first.locator(".step-drawing").click();
   expect(await measure(first)).toEqual(longer);
   expect(longer.eyeReachable).toBe(true);
-  await first.getByRole("button", { name: "Hide sketch" }).click();
-  await expect(first.getByRole("button", { name: "Show sketch" })).toBeVisible();
+  await first.getByRole("button", { name: "Show sketch" }).click();
+  await expect(first.getByRole("button", { name: "Hide sketch" })).toBeVisible();
   await first.locator(".step-name").dblclick();
   await page.getByTestId("feature-rename").fill("A deliberately long sketch name that overflows the timeline");
   await page.getByTestId("feature-rename").press("Enter");
@@ -1007,8 +1007,8 @@ testWithExample("mitre-bishop")("sizes the bishop timeline to its labels and kee
   expect(longest.truncated).toBe(true);
   expect(longest.width).toBeLessThanOrEqual(216);
   expect(longest.eyeReachable).toBe(true);
-  await first.getByRole("button", { name: "Show sketch" }).click();
-  await expect(first.getByRole("button", { name: "Hide sketch" })).toBeVisible();
+  await first.getByRole("button", { name: "Hide sketch" }).click();
+  await expect(first.getByRole("button", { name: "Show sketch" })).toBeVisible();
 });
 
 test("body chip visibility follows the body across its history and survives opening the file", async ({ app: page }) => {

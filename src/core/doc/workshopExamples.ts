@@ -249,7 +249,7 @@ export function bishop(): Doc {
       [9.8, 60],
     ],
   );
-  return {
+  const doc: Doc = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id: "doc-mitre-bishop",
     name: "Mitre bishop",
@@ -261,6 +261,10 @@ export function bishop(): Doc {
       }),
     ],
   };
+  for (const feature of doc.features) {
+    if (feature.type === "sketch") feature.hidden = true;
+  }
+  return doc;
 }
 
 /** A miniature open-front room. The rear wall is pierced after the lamp and
