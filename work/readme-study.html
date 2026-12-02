@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three openings for the cad README</title>
+<style>
+  * { box-sizing: border-box }
+  html { color: #202429; background: white; font: 16px/1.55 system-ui, sans-serif }
+  body { margin: 0 }
+  main, nav { max-width: 990px; margin: auto; padding: 18px clamp(16px, 4vw, 52px) }
+  header { background: #f6f8fa; border-bottom: 1px solid #d1d9e0 }
+  nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em 1.2em; font-size: .9rem }
+  nav strong { margin-right: auto }
+  nav a { padding-block: .2em; text-decoration: none }
+  nav a[aria-current] { color: #17191c; text-decoration: underline; text-underline-offset: .3em }
+  a { color: #24577d }
+  h1, h2 { line-height: 1.2; padding-bottom: .3em; border-bottom: 1px solid #d1d9e0 }
+  h1 { font-size: 2rem; margin: .55em 0 }
+  h2 { font-size: 1.35rem; margin-top: 1.65em }
+  p { max-width: 76ch }
+  figure { margin: 1.1em 0 1.6em; min-width: 0 }
+  figure a { display: block; cursor: zoom-in }
+  img { display: block; width: 100%; height: auto; border: 1px solid #c9cdd0 }
+  figcaption { margin-top: .5em; color: #46505a; font-size: .94rem }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
+  .pair figure { margin-top: .4em; margin-bottom: .6em }
+  pre { background: #f6f8fa; padding: 1em; overflow: auto }
+  footer { margin: 3em 0 }
+  @media (max-width: 620px) { .pair { grid-template-columns: 1fr } nav strong { flex-basis: 100% } }
+</style>
+</head>
+<body>
+<header><nav aria-label="Compare README openings">
+  <strong>README study</strong>
+  <a href="#coming-back">Coming back to CAD</a>
+  <a href="#timeline">Four steps to a bishop</a>
+  <a href="#enclosure">Will the lid close?</a>
+</nav></header>
+<main>
+<h1>cad</h1>
+<p>A browser-based parametric modeller. Sketch a part, turn it into a solid, and use the drawings in its timeline to change how it was made.</p>
+<div id="story"></div>
+<footer>
+  <h2>Run it locally</h2>
+  <pre><code>nvm use
+npm install
+npm run dev</code></pre>
+  <p>Open the local address printed in the terminal and pick a part from <strong>Example</strong>. Your work saves in this browser. Download an editable <code>.cad</code> file to keep a separate copy, or export the solid as STEP or STL.</p>
+  <p>GPLv3 · <a href="../docs/ARCHITECTURE.md">How it works</a> · <a href="../docs/PLAN.md">Project plan</a> · <a href="../docs/TESTING.md">Testing</a></p>
+</footer>
+</main>
+
+<template id="coming-back">
+  <p>I wanted a CAD app I could forget about for a few weeks. When I came back to Fusion to make a part, I’d often spend the first stretch of the evening waiting for it to start or update. Sometimes a tool I wanted was disabled until I did. Having to think about the internet connection felt particularly odd when the thing I was designing was sitting on my desk.</p>
+  <div data-photo="radio"></div>
+  <p>The bit of Fusion I really missed whenever I tried something else was the timeline. I could open an old part, walk back through the decisions I’d made and find the one I wanted to change. I use a fairly small slice of CAD. What would it be like to build a browser modeller around that one good idea?</p>
+  <div data-section="bishop"></div>
+  <p>I kept giving FreeCAD another go and never quite settled into it. SolveSpace came much closer to how I wanted CAD to <em>look</em>. I love how little there is on screen. I still found it harder to learn than Fusion, and I kept running into things I wanted to make that were a stretch for it.</p>
+  <div data-section="key"></div>
+  <p>Finding SolveSpace’s constraint solver and the Open CASCADE solid kernel made building my own seem plausible. LLMs helped me get far enough to try it. Since then, the bit I’ve enjoyed most has been playing designer. I’ve spent a surprising amount of time on the little pencil arrow between steps. It’s where you click to insert the thing you forgot.</p>
+  <div data-section="pcb"></div>
+</template>
+
+<template id="timeline">
+  <p>Open the Mitre bishop and click <strong>Turn the bishop</strong>. The little cut in its crown disappears. Two drawings farther along the timeline you can see how it got there. That’s the part of Fusion I fell in love with. A part can tell you how it was made.</p>
+  <div data-photo="bishop"></div>
+  <p>I wanted to see how much of a CAD interface could fit in that strip. Click a drawing to go back to that step. Lift it to move it. The little arrow between steps is also where you insert something you forgot. The sketch, the tool that shaped it and the resulting body are all there on the page.</p>
+  <div data-section="key"></div>
+  <h2>Why build my own?</h2>
+  <p>I use CAD in bursts. Coming back to Fusion often meant a slow start, an update, or sorting out a connection before I could use the tools I needed. FreeCAD never quite clicked for me. I loved SolveSpace’s spare little workspace, even when I struggled to find my way around it.</p>
+  <p>Once I found I could use SolveSpace’s solver and Open CASCADE in a browser, I started experimenting with LLMs to build the handful of operations I actually use. The project took on a life of its own when I started drawing the interface.</p>
+  <div data-section="pcb"></div>
+</template>
+
+<template id="enclosure">
+  <p>I have a populated circuit board and a fairly ordinary question. Will the lid close? The board comes out of KiCad. I want to put a case around it, leave room for the switches, and still be able to change my mind about the lid.</p>
+  <div data-photo="pcb"></div>
+  <p>Projects like this are why I open CAD. In Fusion it felt natural to sketch the case, cut the openings, then go back in the timeline when something didn’t fit. What wore me down was coming back after a break and spending my time on startup, updates and connectivity. I only used a fraction of what I’d waited for.</p>
+  <div data-section="bishop"></div>
+  <p>I tried the open-source options more than once. I never found my feet in FreeCAD. I loved the minimalism of SolveSpace, though I found it harder to learn and wanted more room to grow. Discovering that I could build with its solver and an open-source solid kernel gave me a place to start. LLMs helped me put the pieces together.</p>
+  <div data-section="radio"></div>
+  <p>Somewhere between the first working extrusion and drawing little pictures for the timeline, designing the tool became as much fun as designing parts with it. These days the question I keep coming back to is how much that one strip can do.</p>
+</template>
+
+<template id="radio">
+  <figure><a href="../docs/images/cathedral-radio.png"><img src="../docs/images/cathedral-radio.png" alt="Cathedral radio with the cabinet, grille cut and tuning knobs visible above the eight drawings in its timeline."></a>
+    <figcaption><strong>Cathedral radio.</strong> Follow the drawings along the bottom from the arched cabinet to the five grille openings and the pair of tuning knobs.</figcaption></figure>
+</template>
+<template id="bishop">
+  <div class="pair">
+    <figure><a href="../docs/images/mitre-bishop-turned.png"><img src="../docs/images/mitre-bishop-turned.png" alt="The bishop after the revolve. Its crown is whole, the second drawing is selected and the later steps are dimmed."></a>
+      <figcaption><strong>Turn the bishop.</strong> One profile makes the foot, collar and crown.</figcaption></figure>
+    <figure><a href="../docs/images/mitre-bishop.png"><img src="../docs/images/mitre-bishop.png" alt="The same bishop at the same angle after the final diagonal cut through its crown."></a>
+      <figcaption><strong>Slit the mitre.</strong> Click the empty timeline background to return to the finished part. A second sketch and a through-cut give the bishop its notch.</figcaption></figure>
+  </div>
+</template>
+<template id="key">
+  <figure><a href="../docs/images/butterfly-winding-key.png"><img src="../docs/images/butterfly-winding-key.png" alt="In the night-mode sketch editor, two pierced wings meet at the marked vertical mirror axis. The Mirrored key wings drawing is selected below."></a>
+    <figcaption><strong>Butterfly winding key.</strong> Open <strong>Mirrored key wings</strong> and drag a point on the source wing. Its partner follows across the centreline. The small mark on the axis lets you edit the mirror right there in the sketch.</figcaption></figure>
+</template>
+<template id="pcb">
+  <figure><a href="../docs/images/wristle-enclosure-fit.png"><img src="../docs/images/wristle-enclosure-fit.png" alt="A populated green Wristle PCB seated in its case. Fit check reports 152 solids, 151 clear, zero overlapping and one touching."></a>
+    <figcaption><strong>Wristle enclosure fit.</strong> The case clears the components. The one touching solid is the board itself, seated on four standoffs. Choose <strong>Lid</strong> and run the check again to see all 152 solids clear.</figcaption></figure>
+</template>
+<script>
+  const headings = {bishop: "Walk back two steps", key: "Draw one wing", pcb: "Fit a case around a real board", radio: "Build a cathedral radio"};
+  function showStory() {
+    const links = [...document.querySelectorAll("nav a")];
+    const current = links.find(link => link.hash === location.hash) || links[0];
+    for (const link of links) {
+      if (link === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    const story = document.querySelector(current.hash).content.cloneNode(true);
+    for (const slot of story.querySelectorAll("[data-photo], [data-section]")) {
+      const key = slot.dataset.photo || slot.dataset.section;
+      if (slot.dataset.section) {
+        const heading = document.createElement("h2");
+        heading.textContent = headings[key];
+        slot.append(heading);
+      }
+      slot.append(document.getElementById(key).content.cloneNode(true));
+    }
+    document.getElementById("story").replaceChildren(story);
+  }
+  window.addEventListener("hashchange", showStory);
+  showStory();
+</script>
+</body></html>
