@@ -193,3 +193,45 @@ testWithExample(null)("import the Wristle board and switch together and cut a sw
   await expect(imported.locator(".body-chip").filter({ hasText: "SW1" })).toHaveAttribute("data-body-id", switchId);
   await expect(imported.locator(".body-chip").filter({ hasText: "wristle_PCB" })).toHaveAttribute("data-body-id", boardId);
 });
+
+testWithExample(null)("fits the real board on four standoffs and retains the switch in its opening", async ({ app }) => {
+  await app.getByTestId("load-example").click();
+  await app.getByText("Geometry studies", { exact: true }).click();
+  await app.getByTestId("example-wristle-fit").click();
+  const verify = async () => {
+    await expect(app.getByTestId("feature-posts")).toHaveAttribute("data-status", "ok");
+    await expect(app.getByTestId("feature-switch-fit")).toHaveAttribute("data-status", "ok");
+    await expect(app.getByTestId("feature-access")).toHaveAttribute("data-status", "ok");
+    await expect(app.getByTestId("feature-lid")).toHaveAttribute("data-status", "ok");
+    await expect(app.getByTestId("feature-reference").locator(".body-chip")).toHaveCount(2);
+  };
+  await verify();
+  await expect.poll(() => app.evaluate(async () => JSON.parse((await window.readSavedCad())!).id)).toBe("doc-wristle-fit");
+  await app.reload();
+  await verify();
+  await app.getByTestId("file-menu").click();
+  await app.getByTestId("open-export").click();
+  const download = app.waitForEvent("download");
+  await app.getByTestId("export-page-step").click();
+  const { OcctKernel } = await import("occt-wasm");
+  using kernel = await OcctKernel.init();
+  const shape = kernel.importStep(readFileSync((await (await download).path())!, "utf8"));
+  const solids = kernel.getSubShapes(shape, "solid");
+  try {
+    expect(solids).toHaveLength(4);
+    const caseBody = solids.find(solid => kernel.getBoundingBox(solid).zmin < -4)!;
+    const board = solids.find(solid => Math.abs(kernel.getVolume(solid) - 875.18894) < 0.01)!;
+    const housing = solids.find(solid => Math.abs(kernel.getVolume(solid) - 9.04847) < 0.01)!;
+    const faces = kernel.getSubShapes(caseBody, "face");
+    try {
+      const tops = faces.filter(face => Math.abs(kernel.getBoundingBox(face).zmax) < 0.001 &&
+        Math.abs(kernel.getSurfaceArea(face) - Math.PI * (2.2 ** 2 - 1)) < 0.001);
+      expect(tops).toHaveLength(4);
+      for (const top of tops) expect(kernel.distanceBetween(top, board)).toBeCloseTo(0, 5);
+      expect(kernel.distanceBetween(caseBody, housing)).toBeCloseTo(0, 5);
+      const common = kernel.common(caseBody, housing);
+      try { expect(kernel.getVolume(common)).toBeCloseTo(0, 5); } finally { kernel.release(common); }
+    } finally { for (const face of faces) kernel.release(face); }
+  } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
+
+});

@@ -6722,7 +6722,17 @@ export function App({ saved }: { saved: Doc | null }) {
     setFileMenuOpen(false);
     // Loading an example is a full reset, not an edit of the current sketch:
     // created features and document names must not survive it.
-    const fresh = createExampleDocumentById(id);
+    let fresh: Doc;
+    try {
+      fresh = id === "wristle-fit"
+        ? (await import("../core/doc/wristleEnclosure")).wristleEnclosure((await import("../../e2e/fixtures/wristle.step?raw")).default)
+        : createExampleDocumentById(id);
+    } catch {
+      setExampleMenuOpen(false);
+      setFileError("Could not load the enclosure example. Try opening it again.");
+      setFileMenuOpen(true);
+      return;
+    }
 
     rebuildCache.clear();
     faceBoundaryCache.current.clear();
