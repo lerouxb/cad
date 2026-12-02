@@ -44,6 +44,20 @@ export function wristleEnclosure(source: string, parts: readonly StepPart[]): Do
     toolBodyId: importedBodyId("reference", switchKey), operation: "cut", keepTool: true });
   pad("access", "Switch access opening", rect(21, -38.715, 26.5, -35.265), 0.745, 1.6, cut);
   pad("lid", "Removable lid", blank(), 3, 1.5, { bodyName: "Lid", bodyHidden: true });
+  // Reliefs are ordinary editable sketch/extrude steps. Round the STEP
+  // bounds to micrometres before adding the trial allowance on each wall.
+  const gap = 0.2;
+  const mm = (value: number) => Math.round(value * 1000) / 1000;
+  function relief(id: string, name: string, key: string, targetBodyId: string, underside?: number) {
+    const part = parts.find(p => p.key === key);
+    if (!part) throw new Error(`The Wristle STEP is missing the component for ${name}.`);
+    const outline = rect(mm(part.min[0]) - gap, mm(part.min[1]) - gap,
+      mm(part.max[0]) + gap, mm(part.max[1]) + gap);
+    const start = underside ?? mm(part.min[2]) - gap;
+    pad(id, name, outline, start, mm(part.max[2]) + gap - start, { operation: "cut", targetBodyId });
+  }
+  relief("switch-relief", "SW1 surround relief", "/wristle%201:1/SW1:1/5", "case");
+  relief("lid-recess", "U4 lid recess", "/wristle%201:1/U4:1/1", "lid", 3);
   doc.features.push(createDatumPlaneFeature(
     { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 28.1 },
     offsetFrame(worldPlaneFrame("YZ"), 28.1),

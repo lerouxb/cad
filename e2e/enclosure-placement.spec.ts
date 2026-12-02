@@ -223,7 +223,7 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
   try {
     expect(solids).toHaveLength(154);
     const caseBody = solids.find(solid => kernel.getBoundingBox(solid).zmin < -4)!;
-    const lid = solids.find(solid => Math.abs(kernel.getVolume(solid) - 41.5 ** 2 * 1.5) < 0.001)!;
+    const lid = solids.find(solid => Math.abs(kernel.getBoundingBox(solid).zmin - 3) < 0.001 && kernel.getVolume(solid) > 2000)!;
     const pcbSolids = solids.filter(solid => solid !== caseBody && solid !== lid);
     const catalog = readStepParts(kernel, readFileSync("e2e/fixtures/wristle.step", "utf8"));
     const remaining = new Set(catalog.parts);
@@ -245,16 +245,18 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
           try {
             const overlap = kernel.getVolume(common);
             if (overlap > 1e-6) hits.push({ enclosure, part: match!.name, overlap: Number(overlap.toFixed(5)) });
-            else if (kernel.distanceBetween(target, solid) < 1e-6) contacts.push(enclosure + "/" + match!.name);
+            else {
+              const gap = kernel.distanceBetween(target, solid);
+              if (gap < 1e-6) contacts.push(enclosure + "/" + match!.name);
+              if ((enclosure === "case" && match!.name === "SW1 · solid 5") ||
+                  (enclosure === "lid" && match!.name === "U4 · solid 1")) expect(gap).toBeCloseTo(0.2, 3);
+            }
           } finally { kernel.release(common); }
         }
       }
       expect(remaining.size).toBe(0);
-      expect(hits.sort((a, b) => a.enclosure.localeCompare(b.enclosure))).toEqual([
-        { enclosure: "case", part: "SW1 · solid 5", overlap: 0.77416 },
-        { enclosure: "lid", part: "U4 · solid 1", overlap: 18.52013 },
-      ]);
-      expect(contacts.sort()).toEqual(["case/SW1 · solid 4", "case/wristle_PCB"]);
+      expect(hits).toEqual([]);
+      expect(contacts).toEqual(["case/wristle_PCB"]);
     } finally { catalog.dispose(); }
     const board = pcbSolids.find(solid => Math.abs(kernel.getVolume(solid) - 875.18894) < 0.01)!;
     const faces = kernel.getSubShapes(caseBody, "face");
@@ -305,7 +307,13 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
       const parts = kernel.getSubShapes(lid, "solid");
       try {
         expect(parts).toHaveLength(1);
-        expect(kernel.getVolume(lid)).toBeCloseTo(41.5 ** 2 * 1.5, 4);
+        expect(kernel.getVolume(lid)).toBeCloseTo(41.5 ** 2 * 1.5 - 12.35 * 10.35 * 0.545, 4);
+        const faces = kernel.getSubShapes(lid, "face");
+        try {
+          const roof = faces.find(f => Math.abs(kernel.getSurfaceArea(f) - 12.35 * 10.35) < 0.001)!;
+          const exterior = faces.find(f => Math.abs(kernel.getSurfaceArea(f) - 41.5 ** 2) < 0.001)!;
+          expect(kernel.distanceBetween(roof, exterior)).toBeCloseTo(0.955, 4);
+        } finally { for (const f of faces) kernel.release(f); }
       } finally { for (const part of parts) kernel.release(part); kernel.release(lid); }
     } else {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];

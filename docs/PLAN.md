@@ -30,14 +30,14 @@ not replayed its geometry, dimensions, selections or individual feature options.
 
 A second trial imported an 8 mm³ asymmetric STEP mounting tab, rotated it about an off-centre pivot and cut the case with its datum-mirrored copy. Moving the datum by 1 mm changed the removed volume from 7.5 to 3.5 mm³ after reopening. The Wristle PCB trial distinguished two instances of the same resistor at their supplied positions among 152 solids. Selecting the board produced a 37 × 37 × 0.71 mm solid. A kept cut in a 3 × 5 mm gauge removed 10.65 mm³. Reopening preserved the cut, board identity and source colour. These trials used the installed dependencies. The original component placements, rigid group and clearance edits still need a trial against the actual Disqo geometry.
 
-The board and SW1 housing have since been imported together and reopened after a kept cut in a test block. Separate tests cover a standoff following a moving end face and a PCB aligned to a ledge with 1.5 mm measured clearance. The **Wristle enclosure fit** geometry study brings those operations together with a removable lid. After reopening, the exported STEP has four annular posts touching the board underside and a side opening touching the switch housing with zero intersecting volume. The example imports all 152 placed solids from the populated PCB. The exact intersections below are for the unmodified trial case and lid after re-opening and STEP export. Volumes over 0.000001 mm³ count as interference. Zero-volume pairs within 0.000001 mm count as contact.
+The board and SW1 housing have since been imported together and reopened after a kept cut in a test block. Separate tests cover a standoff following a moving end face and a PCB aligned to a ledge with 1.5 mm measured clearance. The **Wristle enclosure fit** geometry study brings those operations together with a removable lid. Four annular posts seat the board underside. The example imports all 152 placed solids from the populated PCB. The exact intersections below are for the unmodified trial case and lid after re-opening and STEP export. Volumes over 0.000001 mm³ count as interference. Zero-volume pairs within 0.000001 mm count as contact.
 
 | Enclosure body | Interference | Volume | Touching without overlap | Clear pairs |
 | --- | --- | ---: | --- | ---: |
 | Case | SW1 · solid 5 | 0.77416 mm³ | Wristle PCB and SW1 · solid 4 (housing) | 149 |
 | Lid | U4 · solid 1 (ESP32 module) | 18.52013 mm³ | None | 151 |
 
-The module reaches Z = 3.345 mm and the lid underside is at Z = 3.000 mm. The nearest clear case pair has a 0.291 mm gap (SW1 solids 2 and 3). The assembly fit journey checks every placed solid against both enclosure bodies and distinguishes the board’s designed seating contact from the two collisions.
+The editable **SW1 surround relief** and **U4 lid recess** cuts give each former interference about 0.20 mm clearance. The lid recess leaves 0.955 mm of its original 1.5 mm thickness. After reopening and exporting, all 152 lid pairs are clear. The case has 151 clear pairs and one designed board contact, verified separately at each of the four standoffs. These dimensions are trial allowances.
 
 The separate **Enclosure clearance gauges** study uses representative PCB, glass, gasket and battery dimensions. Its measured gaps are recorded in the [offset audit](OFFSET_FACE_AUDIT.md).
 
