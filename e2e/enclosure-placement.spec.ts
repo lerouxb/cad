@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createDatumPlaneFeature, createDocument } from "../src/core/doc/create";
 import { datumDefinitionFrame } from "../src/core/doc/support";
 import { pocketEnclosure } from "../src/core/doc/workshopExamples";
-import { addPolyline, emptySketch } from "../src/core/sketch/create";
+import { addPolyline, addRectangle, emptySketch } from "../src/core/sketch/create";
 import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
 
 testWithExample(null)("position an imported asymmetric tab and cut the case with its datum mirror", async ({ app }) => {
@@ -107,4 +107,53 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   // At 90° the wedge no longer reaches x=26 before reflection, so the cut reports no overlap.
   await expect(combine.getByRole("status")).toContainText("The cutter does not intersect the body.");
   await expect(combine.getByRole("button", { name: "Apply" })).toBeDisabled();
+});
+
+testWithExample(null)("choose a placed Wristle solid and reopen a kept board clearance cut", async ({ app }) => {
+  const block = createDocument(addRectangle(emptySketch(), [45, -49], [48, -44]), {
+    name: "Clearance gauge", height: 2, extrudeId: "gauge",
+  });
+  await openCadFile(app, { name: "Gauge.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(block)) });
+  await expect.poll(() => volume(app)).toBeCloseTo(30);
+  await app.getByTestId("file-menu").click();
+  const fixture = "e2e/fixtures/wristle.step";
+  await app.getByTestId("step-import-input").setInputFiles(fixture);
+  const picker = app.getByLabel("STEP solid");
+  await expect(picker.locator("option")).toHaveCount(152);
+  const apply = app.getByRole("button", { name: "Import solid" });
+  await picker.selectOption({ label: "R19 · R_0603_1608Metric" });
+  await expect(apply).toBeEnabled();
+  await expect.poll(async () => (await meshBounds(app)).split(",")[0]).toBe("44.5");
+  await picker.selectOption({ label: "R18 · R_0603_1608Metric" });
+  await expect.poll(async () => (await meshBounds(app)).split(",")[0]).toBe("45");
+  await picker.selectOption({ label: "wristle_PCB" });
+  await expect.poll(() => volume(app)).toBeCloseTo(905.189, 1);
+  await apply.click();
+  const imported = app.locator('[data-feature-type="stepImport"]');
+  await expect(imported.locator(".body-trigger")).toContainText("wristle_PCB");
+  const boardId = (await imported.getAttribute("data-feature-id"))!;
+  await app.getByRole("button", { name: "Insert after wristle_PCB", exact: true }).click();
+  await app.getByRole("button", { name: "Combine…", exact: true }).click();
+  const combine = app.getByRole("dialog", { name: "Combine bodies" });
+  await combine.getByLabel("Tool body").selectOption(boardId);
+  await combine.getByLabel("Target body").selectOption("gauge");
+  await combine.getByRole("button", { name: "Keep tool" }).click();
+  await combine.getByRole("button", { name: "Apply" }).click();
+  const cutVolume = 905.18894 - 3 * 5 * 0.71;
+  await expect.poll(() => volume(app)).toBeCloseTo(cutVolume, 1);
+  await app.getByTestId("file-menu").click();
+  const downloading = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  const buffer = readFileSync((await (await downloading).path())!);
+  const step = JSON.parse(buffer.toString()).features.find((f: { id: string }) => f.id === boardId);
+  expect(step.partKey).toBeTruthy();
+  expect(step.source === readFileSync(fixture, "utf8")).toBe(true);
+  // Recreate the worker so the round trip must resolve the occurrence from disk.
+  await app.reload();
+  await openCadFile(app, { name: "Gauge.cad", mimeType: "application/json", buffer });
+  await expect.poll(() => volume(app)).toBeCloseTo(cutVolume, 1);
+  await expect(imported.locator(".body-chip")).toHaveAttribute("data-body-id", boardId);
+  await imported.locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Appearance…", exact: true }).click();
+  await expect(app.getByLabel("Custom colour")).toHaveValue("#507c69");
 });

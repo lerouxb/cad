@@ -14,7 +14,7 @@ export async function openCadFile(page: Page, file: Parameters<Locator["setInput
   await page.getByTestId("file-open-input").setInputFiles(file);
   const replace = page.getByRole("button", { name: "Replace local version", exact: true });
   const closed = trigger.and(page.locator('[aria-expanded="false"]'));
-  const error = page.getByTestId("file-menu-popover").getByRole("alert");
+  const error = page.getByTestId("file-read-error");
   await closed.or(replace).or(error).first().waitFor();
   if (await error.isVisible()) throw new Error(await error.innerText());
   if (await replace.isVisible()) await replace.click();

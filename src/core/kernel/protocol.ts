@@ -255,8 +255,18 @@ export type KernelEdgeBlendFeature =
   | KernelFilletFeature
   | KernelChamferFeature;
 
+export interface StepPart {
+  key: string;
+  name: string;
+  model?: string;
+  color?: string;
+  min: Vec3;
+  max: Vec3;
+}
+
 export interface KernelStepImportFeature extends KernelFeatureBase {
   kind: "stepImport";
+  partKey?: string;
   source: string;
 }
 
@@ -364,6 +374,8 @@ export interface MeasureResult {
 }
 
 export type KernelRequest =
+  | { type: "inspectStep"; requestId: number; source: string }
+  | { type: "releaseStepInspection"; requestId: number }
   | { type: "init" }
   | { type: "rebuild"; gen: number; features: KernelFeature[] }
   | { type: "stepDrawing"; key: string }
@@ -395,6 +407,7 @@ export type KernelRequest =
     };
 
 export type KernelResponse =
+  | { type: "stepInspection"; requestId: number; parts?: StepPart[]; error?: string }
   | { type: "ready"; kernel: string }
   | { type: "stepDrawing"; key: string; path: string | null }
   | {

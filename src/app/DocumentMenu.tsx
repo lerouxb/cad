@@ -1,3 +1,4 @@
+import type { StepPart } from "../core/kernel/protocol";
 import { useEffect, useRef, useState } from "react";
 import { copyDocument } from "../core/doc/create";
 import { deserializeDoc, loadLocalFile, type LocalFileEntry } from "../core/doc/persistence";
@@ -9,7 +10,12 @@ export interface DocumentMenuActions {
   error: string | null;
   canExport: boolean;
   download(): void;
-  importStep(filename: string, source: string): void;
+  inspectStep(source: string): Promise<StepPart[]>;
+  previewStep(filename: string, source: string, part: StepPart): void;
+  cancelStepPreview(): void;
+  stepPreviewReady: boolean;
+  stepPreviewError?: string;
+  importStep(filename: string, source: string, part?: StepPart): void;
   openDocument(doc: Doc): void;
   openExport(): void;
   openLocal(entry: LocalFileEntry): void;
@@ -34,6 +40,8 @@ export function DocumentMenu({ doc, actions }: {
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ImportConflict | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{ filename: string; source: string; parts: StepPart[]; selected: StepPart } | null>(null);
+  const [reading, setReading] = useState(false);
   const stepInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const readSequence = useRef(0);
@@ -42,12 +50,22 @@ export function DocumentMenu({ doc, actions }: {
   async function importFile(file: File, step = false) {
     const sequence = ++readSequence.current;
     setReadError(null);
+    setReading(false);
     try {
       const source = await file.text();
       if (sequence !== readSequence.current) return;
       if (step) {
-        if (!source.trim()) setReadError("The STEP file is empty.");
-        else actions.importStep(file.name, source);
+        if (!source.trim()) { setReadError("The STEP file is empty."); return; }
+        setReading(true);
+        const parts = await actions.inspectStep(source);
+        if (sequence !== readSequence.current) return;
+        setReading(false);
+        if (parts.length <= 1) actions.importStep(file.name, source);
+        else {
+          const selected = parts[0]!;
+          setPicker({ filename: file.name, source, parts, selected });
+          actions.previewStep(file.name, source, selected);
+        }
         return;
       }
       const incoming = deserializeDoc(source);
@@ -60,6 +78,7 @@ export function DocumentMenu({ doc, actions }: {
       else actions.openDocument(incoming);
     } catch (error) {
       if (sequence === readSequence.current) {
+        setReading(false);
         setReadError(error instanceof Error ? error.message : "Could not open the file.");
       }
     }
@@ -98,14 +117,37 @@ export function DocumentMenu({ doc, actions }: {
   return (
     <div className="file-menu document-menu" data-testid="file-menu-popover" onKeyDown={event => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-      if (conflict) setConflict(null);
+      if (picker) { setPicker(null); actions.cancelStepPreview(); }
+      else if (conflict) setConflict(null);
       else if (rename !== null) setRename(null);
       else if (removeId !== null) setRemoveId(null);
       else return;
       event.preventDefault();
       event.stopPropagation();
     }}>
-      {conflict ? (
+      {picker ? (
+        <section>
+          <h2>Choose a STEP solid</h2>
+          <p>{picker.filename} · {picker.parts.length} solids</p>
+          <select className="detail-select" aria-label="STEP solid" autoFocus value={picker.selected.key}
+            onChange={event => {
+              const selected = picker.parts.find(part => part.key === event.target.value)!;
+              setPicker({ ...picker, selected });
+              actions.previewStep(picker.filename, picker.source, selected);
+            }}>
+            {picker.parts.map(part => <option key={part.key} value={part.key}>
+              {part.name}{part.model ? ` · ${part.model}` : ""}
+            </option>)}
+          </select>
+          <p className="file-row-meta">Size {picker.selected.max.map((v, i) => Number((v - picker.selected.min[i]!).toFixed(2))).join(" × ")} mm</p>
+          <p role="status">{actions.stepPreviewError ?? (actions.stepPreviewReady ? "Preview at file placement" : "Building preview…")}</p>
+          <div className="document-actions">
+            <button type="button" onClick={() => { setPicker(null); actions.cancelStepPreview(); }}>Cancel</button>
+            <button type="button" className="file-primary" disabled={!actions.stepPreviewReady}
+              onClick={() => actions.importStep(picker.filename, picker.source, picker.selected)}>Import solid</button>
+          </div>
+        </section>
+      ) : conflict ? (
         <section>
           <h2>Already saved in this browser</h2>
           <p>Opening {conflict.filename}. A local version is saved as <strong>{conflict.localName}.cad</strong>.</p>
@@ -164,7 +206,8 @@ export function DocumentMenu({ doc, actions }: {
           </div>
         </>
       )}
-      {error && <span className="file-error" role="alert">{error}</span>}
+      {reading && <p role="status">Reading STEP parts…</p>}
+      {error && <span className="file-error" data-testid={readError ? "file-read-error" : undefined} role="alert">{error}</span>}
       <input ref={stepInput} type="file" accept=".stp,.step" hidden data-testid="step-import-input"
         onChange={event => {
           const file = event.target.files?.[0];

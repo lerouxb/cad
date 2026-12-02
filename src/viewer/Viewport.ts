@@ -1526,6 +1526,20 @@ export class Viewport {
         if (plane) box.expandByObject(plane);
       }
     }
+    this.fitBox(box);
+  }
+
+  /** Keep the existing view while browsing nearby occurrences. Bring off-screen parts into view. */
+  revealBounds(bounds: BodyMesh["stats"]["bounds"]): void {
+    const [x0, y0, z0, x1, y1, z1] = bounds;
+    const box = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+    this.camera.updateMatrixWorld();
+    const centre = box.getCenter(new THREE.Vector3()).project(this.camera);
+    if (Math.abs(centre.x) > 0.9 || Math.abs(centre.y) > 0.9 || Math.abs(centre.z) > 1) this.fitBox(box);
+  }
+
+  private fitBox(box: THREE.Box3): void {
+    const point = new THREE.Vector3();
     if (box.isEmpty()) return;
     const aspect = this.canvas.clientWidth / (this.canvas.clientHeight || 1);
     const halfAngle = THREE.MathUtils.degToRad(this.fieldOfView / 2);

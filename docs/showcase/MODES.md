@@ -39,6 +39,8 @@ trigger. A background or timeline click dismisses the panel and follows the
 usual action for that surface. Delete has no action inside a panel. Changing
 the camera, guides or widget visibility preserves the active feature preview.
 
+In the document menu’s STEP solid chooser, changing the selected item previews it at its file placement. Enter activates the focused control. Escape in the chooser or Cancel discards the preview and returns to the document menu. Clicking the stage or timeline dismisses the menu and discards the preview. Delete has no modeling action while the menu is open. **Import solid** commits the selected preview once its build succeeds.
+
 A stage is not a mode in the sense of owning Escape. A sketch stage can have
 *no* operation, a *draft* extrude, an *existing* extrude editor, a selected
 entity, or a line draft — all different answers to "what does Escape do?".

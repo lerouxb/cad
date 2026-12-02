@@ -209,7 +209,7 @@ function evaluateFeature(
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
     }
-    if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source } };
+    if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source, partKey: feature.partKey } };
     if (feature.type === "split" || feature.type === "mirror") {
       const plane = feature.plane;
       const datum = plane.kind === "datum" ? byId.get(plane.featureId) : undefined;

@@ -1,5 +1,6 @@
 import type {
   RenderedBody,
+  StepPart,
   ExportFormat,
   FeatureBuildStatus,
   MeasureResult,
@@ -76,6 +77,25 @@ export class KernelClient {
     }
   >();
   private nextMeasureId = 1;
+  private inspectionId = 0;
+  private inspections = new Map<number, { resolve(parts: StepPart[]): void; reject(error: Error): void }>();
+
+  inspectStep(source: string): Promise<StepPart[]> {
+    const requestId = ++this.inspectionId;
+    return new Promise((resolve, reject) => {
+      this.inspections.set(requestId, { resolve, reject });
+      this.post({ type: "inspectStep", requestId, source });
+    });
+  }
+
+  releaseStepInspection() {
+    this.post({ type: "releaseStepInspection", requestId: this.inspectionId });
+  }
+
+  private rejectInspections(message: string) {
+    for (const pending of this.inspections.values()) pending.reject(new Error(message));
+    this.inspections.clear();
+  }
 
   constructor(handlers: KernelClientHandlers = {}) {
     this.handlers = handlers;
@@ -86,6 +106,7 @@ export class KernelClient {
       this.receive(event.data);
     };
     this.worker.onerror = (event) => {
+      this.rejectInspections(event.message || "The STEP reader stopped.");
       this.handlers.onError?.(event.message || "The geometry worker crashed.");
     };
     this.post({ type: "init" });
@@ -177,6 +198,7 @@ export class KernelClient {
   }
 
   dispose(): void {
+    this.rejectInspections("The STEP reader was closed.");
     for (const pending of this.edgeBoundaryRequests.values()) {
       pending.reject(new Error("The geometry worker was disposed."));
     }
@@ -206,6 +228,13 @@ export class KernelClient {
       case "stepDrawing":
         this.handlers.onStepDrawing?.(message.key, message.path);
         break;
+      case "stepInspection": {
+        const pending = this.inspections.get(message.requestId);
+        this.inspections.delete(message.requestId);
+        if (message.parts) pending?.resolve(message.parts);
+        else pending?.reject(new Error(message.error ?? "Could not read the STEP file."));
+        break;
+      }
       case "ready":
         this.ready = true;
         this.handlers.onReady?.();

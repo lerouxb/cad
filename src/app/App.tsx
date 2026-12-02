@@ -124,6 +124,7 @@ import {
   type CombineFeature,
   type SplitBodyFeature,
   type MirrorBodyFeature,
+  type StepImportFeature,
   type BodyPatternFeature,
   type BodyAppearance,
   type PlaneRef,
@@ -867,6 +868,9 @@ export function App() {
   const [autosaveFailed, setAutosaveFailed] = useState(false);
   const storageMessage = autosaveFailed ? "Browser storage could not save this document. Download editable .cad to keep your changes." : null;
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const [stepImportPreview, setStepImportPreview] = useState<StepImportFeature | null>(null);
+  const modeBeforeImport = useRef<typeof mode | null>(null);
+  const importDraft = fileMenuOpen ? stepImportPreview : null;
   const [exampleMenuOpen, setExampleMenuOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -997,10 +1001,11 @@ export function App() {
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      body.id === importDraft?.id || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const previewDoc = useMemo(() => {
+    if (importDraft) return { ...doc, features: [...doc.features, importDraft] };
     if (bodyOperation) {
       const part = placeBodyOperation(buildDoc, bodyOperation, activeFeatureId);
       const end = part.features.findIndex(feature => feature.id === bodyOperation.id) + 1;
@@ -1019,7 +1024,7 @@ export function App() {
       }
     }
     return buildDoc;
-  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId]);
+  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft]);
   const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
   const previewFeatureId = bodyOperation?.id ?? transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
@@ -5840,6 +5845,10 @@ export function App() {
       const look = feature.id === appearanceOwner ? previewAppearance : feature.appearance;
       if (look) looks.set(feature.id, look);
     }
+    if (importDraft) {
+      const color = workerStatuses.find(s => s.featureId === importDraft.id)?.importedColor;
+      if (color) looks.set(importDraft.id, { color, material: "plastic", finish: "matte" });
+    }
     if (moveDraft?.copy) {
       const appearance = moveDraft.appearance ?? looks.get(moveDraft.targetBodyId);
       if (appearance) looks.set(copyOutputId(moveDraft.id), appearance);
@@ -5864,7 +5873,7 @@ export function App() {
       }
     }
     viewportRef.current?.setBodyAppearances(looks, previewToolId);
-  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, planeDraft, moveDraft, patternDraft]);
+  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, planeDraft, moveDraft, patternDraft, importDraft, workerStatuses]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -5956,6 +5965,15 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [historyNotice]);
 
+  useEffect(() => {
+    if (!fileMenuOpen) return;
+    return () => {
+      clientRef.current?.releaseStepInspection();
+      setStepImportPreview(null);
+      if (modeBeforeImport.current) setMode(modeBeforeImport.current);
+      modeBeforeImport.current = null;
+    };
+  }, [fileMenuOpen]);
   useEffect(() => {
     if (!fileMenuOpen) return;
     const close = (event: PointerEvent) => {
@@ -7555,6 +7573,13 @@ export function App() {
     }
     return options;
   }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame]);
+  const importPreviewKey = importDraft && solidFeatures.find(f => f.featureId === importDraft.id && f.kind === "stepImport" && f.partKey === importDraft.partKey)?.cacheKey;
+  const importStatus = importPreviewKey ? workerStatuses.find(s => s.buildKey === importPreviewKey) : undefined;
+  useEffect(() => {
+    if (importStatus?.status !== "ok") return;
+    const body = renderedBodies.find(b => b.id === importStatus.featureId);
+    if (body) viewportRef.current?.revealBounds(body.mesh.stats.bounds);
+  }, [importStatus, renderedBodies]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
     if (planeDraft) {
@@ -7678,12 +7703,30 @@ export function App() {
         fileMenu={{
           open: fileMenuOpen, toggle: toggleFileMenu, entries: fileIndex,
           error: fileError ?? storageMessage, canExport: Boolean(activeCacheKey),
-          importStep(filename, source) {
+          inspectStep(source) {
+            if (!clientRef.current) return Promise.reject(new Error("The STEP reader is starting. Try again in a moment."));
+            return clientRef.current.inspectStep(source);
+          },
+          previewStep(filename, source, part) {
+            modeBeforeImport.current ??= mode;
+            setMode("model");
+            setStepImportPreview(previous => ({ id: previous?.id ?? newId("feat"), type: "stepImport", name: part.name, filename, source, partKey: part.key }));
+          },
+          cancelStepPreview() {
+            setStepImportPreview(null);
+            if (modeBeforeImport.current) setMode(modeBeforeImport.current);
+            modeBeforeImport.current = null;
+            clientRef.current?.releaseStepInspection();
+          },
+          stepPreviewReady: importStatus?.status === "ok",
+          stepPreviewError: importStatus?.message,
+          importStep(filename, source, part) {
+            modeBeforeImport.current = null;
             const current = getState();
-            const id = newId("feat");
-            const name = filename.replace(/\.(?:step|stp)$/i, "") || "Imported solid";
+            const id = importDraft?.id ?? newId("feat");
+            const name = part?.name || filename.replace(/\.(?:step|stp)$/i, "") || "Imported solid";
             commit({ ...current, doc: { ...current.doc, features: [...current.doc.features,
-              { id, type: "stepImport", name, filename, source }] } });
+              { id, type: "stepImport", name, filename, source, ...(part && { partKey: part.key }) }] } });
             setFileMenuOpen(false);
             scrollTimelineToEnd();
             setMode("model");

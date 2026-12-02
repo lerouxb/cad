@@ -136,8 +136,10 @@ for (const example of EXAMPLES) {
       expect(assembly.toString().match(/MANIFOLD_SOLID_BREP\(/g)).toHaveLength(3);
       await page.getByTestId("file-menu").click();
       await page.getByTestId("step-import-input").setInputFiles({ name: "Assembly.step", mimeType: "model/step", buffer: assembly });
-      await expect(page.locator('[data-feature-type="stepImport"]').filter({ hasText: "Assembly.step" })).toHaveAttribute("data-status", "error");
-      await expect(page.getByText(/This file contains 3 solids/).first()).toBeVisible();
+      await expect(page.getByLabel("STEP solid").locator("option")).toHaveCount(3);
+      await expect(page.getByRole("button", { name: "Import solid" })).toBeEnabled();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(page.locator('[data-feature-type="stepImport"]')).toHaveCount(1);
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
     }
     if (

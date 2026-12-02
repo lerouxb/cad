@@ -69,7 +69,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v31 blind extrudes start on the sketch plane when startOffset is absent.
   // v32 adds linear body patterns, leaving earlier histories unchanged.
   // v33 adds STEP sources, mirrored bodies and optional rotational moves.
-  if (version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
+  // v34 lets a STEP feature select one occurrence from its embedded source.
+  if (version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -328,7 +329,8 @@ function validateFeature(raw: unknown): Feature | null {
   }
   if (raw.type === "stepImport") {
     if (typeof raw.filename !== "string" || !raw.filename || typeof raw.source !== "string" || !raw.source.trim()) return null;
-    return { type: "stepImport", id, name, filename: raw.filename, source: raw.source, ...properties,
+    if (raw.partKey !== undefined && (typeof raw.partKey !== "string" || !raw.partKey)) return null;
+    return { type: "stepImport", id, name, ...(raw.partKey && { partKey: raw.partKey }), filename: raw.filename, source: raw.source, ...properties,
       ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "split" || raw.type === "mirror") {

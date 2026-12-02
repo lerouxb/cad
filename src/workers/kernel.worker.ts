@@ -1,3 +1,4 @@
+import { readStepParts, stepColor } from "./stepParts";
 import type { BodyRotation } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
@@ -158,6 +159,17 @@ async function handle(request: KernelRequest): Promise<void> {
       return;
     }
 
+    if (request.type === "releaseStepInspection" || request.type === "inspectStep") {
+      if (request.type === "releaseStepInspection" && inspection?.id !== request.requestId) return;
+      inspection?.catalog.dispose();
+      inspection = undefined;
+      if (request.type === "inspectStep") {
+        const catalog = readStepParts(rawKernel!, request.source);
+        inspection = { id: request.requestId, source: request.source, catalog };
+        reply({ type: "stepInspection", requestId: request.requestId, parts: catalog.parts });
+      }
+      return;
+    }
     if (request.type === "stepDrawing") {
       const entry = solidCache.get(request.key);
       const drawing = entry?.created && entry.created.length > 1
@@ -343,6 +355,10 @@ async function handle(request: KernelRequest): Promise<void> {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (request.type === "inspectStep") {
+      reply({ type: "stepInspection", requestId: request.requestId, error: message });
+      return;
+    }
     const gen = request.type === "rebuild" ? request.gen : 0;
     reply({ type: "error", gen, message });
   }
@@ -639,9 +655,28 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
   }
 }
 
-function importStepBody(id: string, source: string): BodyState {
+let inspection: { id: number; source: string; catalog: ReturnType<typeof readStepParts> } | undefined;
+
+function importStepBody(id: string, source: string, partKey?: string): BodyState {
   if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
   if (!source.trimStart().startsWith("ISO-10303-21;")) throw new Error("This file is not a STEP Part 21 document.");
+  if (partKey) {
+    const cached = inspection?.source === source ? inspection.catalog : undefined;
+    const catalog = cached ?? readStepParts(rawKernel, source);
+    try {
+      const handle = catalog.shapes.get(partKey);
+      if (handle === undefined) throw new Error("The selected solid is missing from the embedded STEP file.");
+      const solid = castShape(kernelAdapter.adoptShape(rawKernel.copy(handle))) as Solid;
+      try {
+        if (!isValid(solid)) throw new Error("The selected STEP solid failed its B-rep validity check.");
+        return { id, solid, importedColor: catalog.parts.find(p => p.key === partKey)?.color,
+          roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
+      } catch (error) {
+        solid.delete();
+        throw error;
+      }
+    } finally { if (!cached) catalog.dispose(); }
+  }
   using document = rawKernel.importXCAFFromSTEP(source);
   const roots = document.getRoots();
   if (roots.length !== 1) {
@@ -674,7 +709,7 @@ function importStepBody(id: string, source: string): BodyState {
   const solid = unwrap(clone(part));
   try {
     const importedColor = label.hasColor
-      ? "#" + label.color.map(channel => Math.round(channel * 255).toString(16).padStart(2, "0")).join("")
+      ? stepColor(label.color)
       : undefined;
     return { id, solid, importedColor, roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
   } catch (error) {
@@ -690,7 +725,7 @@ function evaluateBody(
   statuses: FeatureBuildStatus[],
 ): { body: BodyState; diff?: BodyDiff | null } {
   const before = bodies.get(id);
-  if (feature.kind === "stepImport") return { body: importStepBody(id, feature.source) };
+  if (feature.kind === "stepImport") return { body: importStepBody(id, feature.source, feature.partKey) };
   if (feature.kind === "mirror") {
     if (!before) throw new Error("The body to mirror is unavailable.");
     return { body: transformBody(before, { frame: feature.frame }, feature.featureId, feature.featureId) };
