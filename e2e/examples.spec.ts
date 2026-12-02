@@ -99,6 +99,40 @@ for (const example of EXAMPLES) {
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "enclosure-clearances") {
+      await page.getByTestId("file-menu").click();
+      await page.getByTestId("open-export").click();
+      const downloading = page.waitForEvent("download");
+      await page.getByTestId("export-page-step").click();
+      const { OcctKernel } = await import("occt-wasm");
+      using kernel = await OcctKernel.init();
+      const shape = kernel.importStep(readFileSync((await (await downloading).path())!, "utf8"));
+      const solids = kernel.getSubShapes(shape, "solid");
+      try {
+        expect(solids).toHaveLength(5);
+        const [plate, ...inserts] = solids.toSorted((a, b) => kernel.getBoundingBox(a).xmin - kernel.getBoundingBox(b).xmin);
+        const faces = kernel.getSubShapes(plate!, "face");
+        try {
+          const wallAt = (xmin: number, xmax: number, ymin: number) => {
+            const found = faces.filter(face => {
+              const b = kernel.getBoundingBox(face);
+              return Math.abs(b.xmin - xmin) < 0.001 && Math.abs(b.xmax - xmax) < 0.001 &&
+                Math.abs(b.ymin - ymin) < 0.001 && Math.abs(b.zmax - 5) < 0.001 && Math.abs(b.zmin - 2) < 0.001;
+            });
+            expect(found).toHaveLength(1);
+            return found[0]!;
+          };
+          for (const wall of [wallAt(-36.25, -36.25, -4.25), wallAt(-23.75, -23.75, -4.25),
+            wallAt(-36.25, -23.75, -4.25), wallAt(-36.25, -23.75, 4.25)]) {
+            expect(kernel.distanceBetween(wall, inserts[0]!)).toBeCloseTo(0.25, 4);
+          }
+          expect(kernel.distanceBetween(wallAt(-16.2, -3.8, -6.2), inserts[1]!)).toBeCloseTo(0.2, 4);
+          expect(kernel.distanceBetween(wallAt(4.85, 15.15, -5.15), inserts[2]!)).toBeCloseTo(0.15, 4);
+          expect(kernel.distanceBetween(wallAt(6, 14, -4), inserts[2]!)).toBeCloseTo(0, 4);
+          expect(kernel.distanceBetween(wallAt(36.5, 36.5, -4), inserts[3]!)).toBeCloseTo(0.5, 4);
+        } finally { for (const face of faces) kernel.release(face); }
+      } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
+    }
     if (example.id === "pocket-enclosure") {
       await page.getByTestId("timeline-extrude").locator(".step-drawing").click();
       await page.getByTestId("extrude-height").fill("64");

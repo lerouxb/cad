@@ -1,3 +1,4 @@
+import { clearanceGauges } from "./clearanceGauges";
 import { bindSingleBodyTargets } from "./bodies";
 import {
   addArc,
@@ -23,6 +24,7 @@ import { CURRENT_SCHEMA_VERSION } from "./types";
 import { pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
+  | "enclosure-clearances"
   | "pocket-enclosure"
   | "watercolour-palette"
   | "rotary-dial"
@@ -316,6 +318,7 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
 ];
 
 export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
+  { id: "enclosure-clearances", label: "Enclosure clearance gauges", description: "PCB, glass, gasket and battery pocket allowances", create: clearanceGauges },
   {
     id: "revolve-tube",
     label: "Revolve tube",

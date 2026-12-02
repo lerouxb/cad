@@ -189,3 +189,14 @@ The table lists every face that failed in at least one direction. Centroids are 
 | Rounded plate | `extrude:face_2` (0, 20, 6) | The neighbouring round is tangent to this face | Same |
 
 </details>
+
+## Disqo enclosure clearance trials
+
+Open **Geometry studies → Enclosure clearance gauges**. Each retained insert cuts its nominal pocket before Offset Faces relieves the wall. The inserts start hidden. Measurements use the B-rep faces and retained inserts after a STEP round trip. These are trial allowances in millimetres.
+
+| Fit | Offset Faces input | Measured wall-to-insert gap |
+| --- | --- | --- |
+| PCB pocket | Four adjacent flat walls, 0.25 inward | 0.25 on each wall |
+| Glass seat | Cylindrical seat, 0.20 inward | 0.20 radial |
+| Gasket recess | Outer cylindrical wall, 0.15 inward | 0.15 radial outside, 0 at the inner locating wall |
+| Battery pocket | One flat end wall, 0.50 inward | 0.50 at the relieved end |
