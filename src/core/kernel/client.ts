@@ -167,12 +167,13 @@ export class KernelClient {
    * feature's cacheKey from the rendered rebuild, so the file always matches
    * the body on screen (not a stale or in-flight mesh).
    */
-  exportSolid(format: ExportFormat, cacheKey: string): Promise<ArrayBuffer> {
+  exportSolid(format: ExportFormat, cacheKey: string, bodyId?: string): Promise<ArrayBuffer> {
     const requestId = this.nextExportId++;
     return new Promise((resolve, reject) => {
       this.exportRequests.set(requestId, { resolve, reject });
       this.post({
         type: "export",
+        bodyId,
         requestId,
         format,
         cacheKey,

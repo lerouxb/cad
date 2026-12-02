@@ -794,8 +794,8 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       units/scale/triangles/file size, fixed build-volume fit, and STL/STEP actions.
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
-- [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
-- [ ] Export one chosen body from the current prefix as STL or STEP. Report its own dimensions and validity so the case and lid can be manufactured separately.
+- [x] Export offers all bodies or an individual named body from the displayed history prefix, including hidden bodies. The checks, bounds and download refer to the chosen solids. Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
+- [x] Export one chosen body from the current prefix as STL or STEP. Report its own dimensions and validity so the case and lid can be manufactured separately.
 - [x] **Body appearance.** Open the appearance editor from the creating step’s body
       chip. Pick a material type (for example metal, plastic or wood), a colour and
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore

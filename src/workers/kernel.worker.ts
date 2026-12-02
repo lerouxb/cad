@@ -304,11 +304,14 @@ async function handle(request: KernelRequest): Promise<void> {
         // The export meshes the solid itself; drop cached tessellations whose
         // buffers may have been transferred to the main thread.
         if (request.format === "stl") clearMeshCache();
-        const blob = withPrefixShape(entry, solid => unwrap(
+        const encode = (solid: Shape3D) => unwrap(
           request.format === "stl"
             ? exportSTL(solid, { binary: true, tolerance: 0.05 })
             : exportSTEP(solid),
-        ));
+        );
+        const body = request.bodyId === undefined ? undefined : entry.bodies.get(request.bodyId);
+        if (request.bodyId !== undefined && !body) throw new Error("The selected body is unavailable at this step.");
+        const blob = body ? encode(body.solid) : withPrefixShape(entry, encode);
         const data = await blob.arrayBuffer();
         reply(
           {

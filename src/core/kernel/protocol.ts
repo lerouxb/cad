@@ -398,6 +398,7 @@ export type KernelRequest =
     }
   | {
       type: "export";
+      bodyId?: string;
       requestId: number;
       format: ExportFormat;
       /** The final prefix solid of the rendered rebuild. */

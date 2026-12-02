@@ -880,6 +880,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const importDraft = fileMenuOpen ? stepImportPreview : null;
   const [exampleMenuOpen, setExampleMenuOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [exportBodyId, setExportBodyId] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"stl" | "step" | null>(null);
@@ -6708,6 +6709,7 @@ export function App({ saved }: { saved: Doc | null }) {
     setFileMenuOpen(false);
     setExampleMenuOpen(false);
     setExportError(null);
+    setExportBodyId("");
     setExportOpen(true);
   };
 
@@ -6909,6 +6911,11 @@ export function App({ saved }: { saved: Doc | null }) {
     setFileMenuOpen(false);
   };
 
+  const exportBody = renderedBodies.find(body => body.id === exportBodyId);
+  const exportName = exportBodyId
+    ? bodyOwners.get(exportBodyId)?.bodyName || bodyOwners.get(exportBodyId)?.name || "Body"
+    : doc.name || "part";
+
   /** Export the rendered prefix solid, derived from the worker's cache. */
   const exportModel = async (format: "stl" | "step"): Promise<void> => {
     const cacheKey = activeCacheKey;
@@ -6917,13 +6924,12 @@ export function App({ saved }: { saved: Doc | null }) {
     setExporting(format);
     setExportError(null);
     try {
-      const data = await client.exportSolid(format, cacheKey);
-      const current = getState();
+      const data = await client.exportSolid(format, cacheKey, exportBodyId || undefined);
       downloadBlob(
         new Blob([data], {
           type: format === "stl" ? "model/stl" : "application/step",
         }),
-        `${current.doc.name || "part"}.${format}`,
+        `${exportName}.${format}`,
       );
       setExportOpen(false);
     } catch (error) {
@@ -9106,8 +9112,11 @@ export function App({ saved }: { saved: Doc | null }) {
 
           {exportOpen && shownMesh && activeCacheKey ? (
             <ExportPopover
-              stats={shownMesh.stats}
-              fileName={`${doc.name || "part"}.stl`}
+              stats={exportBodyId ? exportBody?.mesh.stats : shownMesh.stats}
+              bodies={renderedBodies.map(body => ({ id: body.id, name: bodyOwners.get(body.id)?.bodyName || bodyOwners.get(body.id)?.name || "Body" }))}
+              bodyId={exportBodyId}
+              onBodyChange={id => { setExportError(null); setExportBodyId(id); }}
+              fileName={`${exportName}.stl`}
               busy={exporting}
               error={exportError}
               position={exportPosition}

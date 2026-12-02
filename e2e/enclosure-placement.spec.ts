@@ -233,5 +233,35 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
       try { expect(kernel.getVolume(common)).toBeCloseTo(0, 5); } finally { kernel.release(common); }
     } finally { for (const face of faces) kernel.release(face); }
   } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
+  for (const format of ["step", "stl"] as const) {
+    await app.getByTestId("file-menu").click();
+    await app.getByTestId("open-export").click();
+    await app.getByLabel("Export bodies").selectOption({ label: "Lid" });
+    await expect(app.getByTestId("export-page-body")).toHaveText("1 body · 1 shell");
+    await expect(app.getByTestId("export-bounds")).toHaveText("41.5 × 41.5 × 1.5 mm");
+    const downloading = app.waitForEvent("download");
+    await app.getByTestId("export-page-" + format).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toBe("Lid." + format);
+    const data = readFileSync((await file.path())!);
+    if (format === "step") {
+      const lid = kernel.importStep(data.toString());
+      const parts = kernel.getSubShapes(lid, "solid");
+      try {
+        expect(parts).toHaveLength(1);
+        expect(kernel.getVolume(lid)).toBeCloseTo(41.5 ** 2 * 1.5, 4);
+      } finally { for (const part of parts) kernel.release(part); kernel.release(lid); }
+    } else {
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      const facets = data.readUInt32LE(80);
+      expect(data.length).toBe(84 + 50 * facets);
+      for (let i = 0; i < facets; i++) for (let v = 0; v < 3; v++) for (let axis = 0; axis < 3; axis++) {
+        const coordinate = data.readFloatLE(84 + i * 50 + 12 + v * 12 + axis * 4);
+        min[axis] = Math.min(min[axis]!, coordinate);
+        max[axis] = Math.max(max[axis]!, coordinate);
+      }
+      for (const [axis, expected] of [41.5, 41.5, 1.5].entries()) expect(max[axis]! - min[axis]!).toBeCloseTo(expected, 4);
+    }
+  }
 
 });

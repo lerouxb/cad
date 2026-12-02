@@ -8,7 +8,10 @@ import { StagePopover, type PopoverPosition } from "./StagePopover";
 export const BUILD_VOLUME_MM = [220, 220, 250] as const;
 
 interface ExportPopoverProps {
-  stats: BodyStats;
+  stats?: BodyStats;
+  bodies: { id: string; name: string }[];
+  bodyId: string;
+  onBodyChange: (id: string) => void;
   /** Suggested file name, e.g. `Example.stl`. */
   fileName: string;
   /** Which action is in flight, if any. */
@@ -37,7 +40,7 @@ function plural(count: number, word: string): string {
  * the B-rep at export time; nothing here is a frozen snapshot.
  */
 export function ExportPopover({
-  stats,
+  stats, bodies, bodyId, onBodyChange,
   fileName,
   busy,
   error,
@@ -46,23 +49,23 @@ export function ExportPopover({
   onExport,
   onClose,
 }: ExportPopoverProps) {
-  const dims = [
+  const dims = stats ? [
     stats.bounds[3] - stats.bounds[0],
     stats.bounds[4] - stats.bounds[1],
     stats.bounds[5] - stats.bounds[2],
-  ];
+  ] : [];
   const fits = dims.every(
     (size, index) => size <= BUILD_VOLUME_MM[index]! + 1e-6,
   );
-  const healthy = stats.valid;
-  const stlBytes = 84 + 50 * stats.triangles;
-  const bodyCount = plural(stats.bodies, "body");
-  const shellCount = plural(stats.shells, "shell");
+  const healthy = stats?.valid ?? false;
+  const stlBytes = 84 + 50 * (stats?.triangles ?? 0);
+  const bodyCount = stats?.bodies === 1 ? "1 body" : `${stats?.bodies} bodies`;
+  const shellCount = plural(stats?.shells ?? 0, "shell");
 
   return (
     <StagePopover
       kicker="export"
-      title="Export STL"
+      title="Export solid"
       testId="export-page"
       position={position}
       onMove={onMove}
@@ -90,6 +93,18 @@ export function ExportPopover({
         disabled: !healthy || busy !== null,
       }}
     >
+      <label className="feature-row">
+        <span className="detail-key">Export</span>
+        <select aria-label="Export bodies" value={bodyId} disabled={busy !== null} onChange={event => onBodyChange(event.target.value)}>
+          <option value="">All bodies</option>
+          {bodies.map(body => <option key={body.id} value={body.id}>{body.name}</option>)}
+        </select>
+      </label>
+      {stats ? <>
+      <div className="feature-row">
+        <span className="detail-key">bounds</span>
+        <span className="detail-value" data-testid="export-bounds">{dims.map(n => Number(n.toFixed(3))).join(" × ")} mm</span>
+      </div>
       <div className="feature-row">
         <span className="detail-key">body</span>
         <span className="detail-value" data-testid="export-page-body">
@@ -145,6 +160,7 @@ export function ExportPopover({
           </span>
         ) : null}
       </div>
+      </> : <p role="status">The selected body is unavailable at this step.</p>}
     </StagePopover>
   );
 }
