@@ -11,7 +11,7 @@ export interface DocumentMenuActions {
   canExport: boolean;
   download(): void;
   inspectStep(source: string): Promise<StepPart[]>;
-  previewStep(filename: string, source: string, part: StepPart): void;
+  previewStep(filename: string, source: string, parts: StepPart[]): void;
   cancelStepPreview(): void;
   stepPreviewReady: boolean;
   stepPreviewError?: string;
@@ -41,7 +41,7 @@ export function DocumentMenu({ doc, actions }: {
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ImportConflict | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
-  const [picker, setPicker] = useState<{ filename: string; source: string; parts: StepPart[]; selected: StepPart } | null>(null);
+  const [picker, setPicker] = useState<{ filename: string; source: string; parts: StepPart[]; selected: StepPart[] } | null>(null);
   const [reading, setReading] = useState(false);
   const stepInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +63,7 @@ export function DocumentMenu({ doc, actions }: {
         setReading(false);
         if (parts.length <= 1) actions.importStep(file.name, source);
         else {
-          const selected = parts[0]!;
+          const selected = parts.slice(0, 1);
           setPicker({ filename: file.name, source, parts, selected });
           actions.previewStep(file.name, source, selected);
         }
@@ -129,11 +129,12 @@ export function DocumentMenu({ doc, actions }: {
     }}>
       {picker ? (
         <section>
-          <h2>Choose a STEP solid</h2>
+          <h2>Choose STEP solids</h2>
           <p>{picker.filename} · {picker.parts.length} solids</p>
-          <select className="detail-select" aria-label="STEP solid" autoFocus value={picker.selected.key}
+          <select className="detail-select" aria-label="STEP solid" autoFocus multiple size={6} value={picker.selected.map(part => part.key)}
             onChange={event => {
-              const selected = picker.parts.find(part => part.key === event.target.value)!;
+              const keys = new Set(Array.from(event.currentTarget.selectedOptions, option => option.value));
+              const selected = picker.parts.filter(part => keys.has(part.key));
               setPicker({ ...picker, selected });
               actions.previewStep(picker.filename, picker.source, selected);
             }}>
@@ -141,12 +142,13 @@ export function DocumentMenu({ doc, actions }: {
               {part.name}{part.model ? ` · ${part.model}` : ""}
             </option>)}
           </select>
-          <p className="file-row-meta">Size {picker.selected.max.map((v, i) => Number((v - picker.selected.min[i]!).toFixed(2))).join(" × ")} mm</p>
+          <p className="file-row-meta">{picker.selected.length === 1 ? `Size ${picker.selected[0]!.max.map((v, i) => Number((v - picker.selected[0]!.min[i]!).toFixed(2))).join(" × ")} mm` : `${picker.selected.length} solids selected`}</p>
+          <p className="file-row-meta">Shift selects a range. Command or Ctrl selects individual solids.</p>
           <p role="status">{actions.stepPreviewError ?? (actions.stepPreviewReady ? "Preview at file placement" : "Building preview…")}</p>
           <div className="document-actions">
             <button type="button" onClick={() => { setPicker(null); actions.cancelStepPreview(); }}>Cancel</button>
-            <button type="button" className="file-primary" disabled={!actions.stepPreviewReady}
-              onClick={() => actions.importStep(picker.filename, picker.source, picker.selected)}>Import solid</button>
+            <button type="button" className="file-primary" disabled={!picker.selected.length || !actions.stepPreviewReady}
+              onClick={() => actions.importStep(picker.filename, picker.source, picker.selected[0])}>{picker.selected.length > 1 ? "Import solids" : "Import solid"}</button>
           </div>
         </section>
       ) : conflict ? (

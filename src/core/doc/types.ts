@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 34;
+export const CURRENT_SCHEMA_VERSION = 35;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -212,6 +212,8 @@ export interface StepImportFeature extends BodyProperties {
   name: string;
   filename: string;
   partKey?: string;
+  parts?: { key: string; name: string }[];
+  outputProperties?: Record<string, BodyProperties>;
   source: string;
   suppressed?: boolean;
 }

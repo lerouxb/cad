@@ -70,7 +70,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v32 adds linear body patterns, leaving earlier histories unchanged.
   // v33 adds STEP sources, mirrored bodies and optional rotational moves.
   // v34 lets a STEP feature select one occurrence from its embedded source.
-  if (version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
+  if (version === 34 || version === 33 || version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -330,7 +330,11 @@ function validateFeature(raw: unknown): Feature | null {
   if (raw.type === "stepImport") {
     if (typeof raw.filename !== "string" || !raw.filename || typeof raw.source !== "string" || !raw.source.trim()) return null;
     if (raw.partKey !== undefined && (typeof raw.partKey !== "string" || !raw.partKey)) return null;
-    return { type: "stepImport", id, name, ...(raw.partKey && { partKey: raw.partKey }), filename: raw.filename, source: raw.source, ...properties,
+    const parts = raw.parts;
+    if (parts !== undefined && (!Array.isArray(parts) || parts.length < 2 || raw.partKey !== undefined ||
+      parts.some(p => !isRecord(p) || typeof p.key !== "string" || !p.key || typeof p.name !== "string" || !p.name) ||
+      new Set(parts.map(p => p.key)).size !== parts.length)) return null;
+    return { type: "stepImport", id, name, ...(parts && { parts }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }), ...(raw.partKey && { partKey: raw.partKey }), filename: raw.filename, source: raw.source, ...properties,
       ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "split" || raw.type === "mirror") {

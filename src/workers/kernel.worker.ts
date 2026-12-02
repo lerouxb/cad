@@ -4,7 +4,7 @@ import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
 import type { KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
-import { bodyCreatorId, copyOutputId, patternOutputIds, patternParameterError, splitOutputId } from "../core/doc/bodies";
+import { importedBodyId, bodyCreatorId, copyOutputId, patternOutputIds, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -657,26 +657,33 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
 
 let inspection: { id: number; source: string; catalog: ReturnType<typeof readStepParts> } | undefined;
 
+function importPlacedBodies(id: string, source: string, keys: string[], multi: boolean): BodyState[] {
+  if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
+  const cached = inspection?.source === source ? inspection.catalog : undefined;
+  const catalog = cached ?? readStepParts(rawKernel, source);
+  const bodies: BodyState[] = [];
+  try {
+    for (const key of keys) {
+      const handle = catalog.shapes.get(key);
+      if (handle === undefined) throw new Error("The selected solid is missing from the embedded STEP file.");
+      const solid = castShape(kernelAdapter.adoptShape(rawKernel.copy(handle))) as Solid;
+      const bodyId = multi ? importedBodyId(id, key) : id;
+      const roles = new Map<string, ReadonlyMap<string, readonly number[]>>();
+      bodies.push({ id: bodyId, solid, roles, importedColor: catalog.parts.find(p => p.key === key)?.color });
+      if (!isValid(solid)) throw new Error(`${catalog.parts.find(p => p.key === key)?.name ?? "Selected solid"} failed its B-rep validity check.`);
+      roles.set(bodyId, assignRoles(solid, "stepImport"));
+    }
+    return bodies;
+  } catch (error) {
+    for (const body of bodies) body.solid.delete();
+    throw error;
+  } finally { if (!cached) catalog.dispose(); }
+}
+
 function importStepBody(id: string, source: string, partKey?: string): BodyState {
   if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
   if (!source.trimStart().startsWith("ISO-10303-21;")) throw new Error("This file is not a STEP Part 21 document.");
-  if (partKey) {
-    const cached = inspection?.source === source ? inspection.catalog : undefined;
-    const catalog = cached ?? readStepParts(rawKernel, source);
-    try {
-      const handle = catalog.shapes.get(partKey);
-      if (handle === undefined) throw new Error("The selected solid is missing from the embedded STEP file.");
-      const solid = castShape(kernelAdapter.adoptShape(rawKernel.copy(handle))) as Solid;
-      try {
-        if (!isValid(solid)) throw new Error("The selected STEP solid failed its B-rep validity check.");
-        return { id, solid, importedColor: catalog.parts.find(p => p.key === partKey)?.color,
-          roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
-      } catch (error) {
-        solid.delete();
-        throw error;
-      }
-    } finally { if (!cached) catalog.dispose(); }
-  }
+  if (partKey) return importPlacedBodies(id, source, [partKey], false)[0]!;
   using document = rawKernel.importXCAFFromSTEP(source);
   const roots = document.getRoots();
   if (roots.length !== 1) {
@@ -948,7 +955,10 @@ function buildFeatures(features: KernelFeature[]): {
           let created: BodyState[] | undefined;
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
-          if (feature.kind === "pattern") {
+          if (feature.kind === "stepImport" && feature.partKeys) {
+            created = importPlacedBodies(id, feature.source, feature.partKeys, true);
+            body = created[0]!;
+          } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);
             body = created[0]!;
           } else if (feature.kind === "split") {
@@ -980,7 +990,8 @@ function buildFeatures(features: KernelFeature[]): {
         statuses.push({
           featureId: feature.featureId,
           bodyId: entry.changed.id,
-          ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor }),
+          ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor,
+            importedColors: Object.fromEntries((entry.created ?? []).flatMap(b => b.importedColor ? [[b.id, b.importedColor]] : [])) }),
           status: "ok",
           cached: !!cached,
           drawingKey: feature.cacheKey,

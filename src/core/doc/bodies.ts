@@ -69,7 +69,7 @@ export function updateBodyProperties(doc: Doc, id: string, changes: BodyProperti
   return { ...doc, features: doc.features.map(feature => {
     if (feature.id !== creatorId || (!createsBody(feature) && feature.type !== "split" && feature.type !== "pattern")) return feature;
     if (id === creatorId || (feature.type === "move" && id === copyOutputId(creatorId))) return { ...feature, ...changes };
-    if (feature.type !== "extrude" && feature.type !== "split" && feature.type !== "pattern") return feature;
+    if (feature.type !== "extrude" && feature.type !== "stepImport" && feature.type !== "split" && feature.type !== "pattern") return feature;
     return { ...feature, outputProperties: { ...feature.outputProperties,
       [id]: { ...feature.outputProperties?.[id], ...changes } } };
   }) };
@@ -94,4 +94,9 @@ export function patternParameterError({ count, pitch }: Pick<BodyPatternFeature,
 
 export function splitOutputId(step: string, side: "positive" | "negative"): string {
   return `output:${encodeURIComponent(step)}/${side}`;
+}
+
+
+export function importedBodyId(step: string, key: string): string {
+  return `output:${encodeURIComponent(step)}/step/${encodeURIComponent(key)}`;
 }

@@ -267,6 +267,7 @@ export interface StepPart {
 export interface KernelStepImportFeature extends KernelFeatureBase {
   kind: "stepImport";
   partKey?: string;
+  partKeys?: string[];
   source: string;
 }
 
@@ -323,6 +324,7 @@ export type KernelFeature =
 export interface FeatureBuildStatus {
   /** sRGB body colour read from the STEP part label. */
   importedColor?: string;
+  importedColors?: Record<string, string>;
   featureId: string;
   status: "ok" | "error" | "skipped";
   /** True when the worker reused a previously built prefix solid. */

@@ -158,3 +158,38 @@ testWithExample(null)("choose a placed Wristle solid and reopen a kept board cle
   await app.getByRole("button", { name: "Appearance…", exact: true }).click();
   await expect(app.getByLabel("Custom colour")).toHaveValue("#507c69");
 });
+
+testWithExample(null)("import the Wristle board and switch together and cut a switch clearance", async ({ app }) => {
+  const block = createDocument(addRectangle(emptySketch(), [24, -39], [29, -34]), {
+    name: "Switch surround", height: 3, extrudeId: "case-wall",
+  });
+  await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(block)) });
+  await app.getByTestId("file-menu").click();
+  await app.getByTestId("step-import-input").setInputFiles("e2e/fixtures/wristle.step");
+  const picker = app.getByLabel("STEP solid");
+  const board = picker.getByRole("option", { name: "wristle_PCB", exact: true });
+  const switchOption = (index: number) => picker.getByRole("option", { name: new RegExp(`^SW1 · solid ${index} ·`) });
+  await picker.selectOption([(await board.getAttribute("value"))!, (await switchOption(1).getAttribute("value"))!]);
+  await expect(app.getByTestId("file-menu-popover").getByRole("status")).toContainText("SW1 · solid 1 failed");
+  const button = switchOption(4);
+  await picker.selectOption([(await board.getAttribute("value"))!, (await button.getAttribute("value"))!]);
+  await app.getByRole("button", { name: "Import solids", exact: true }).click();
+  const imported = app.locator('[data-feature-type="stepImport"]');
+  await expect(imported.locator(".body-chip")).toHaveCount(2);
+  const switchId = (await imported.locator(".body-chip").filter({ hasText: "SW1" }).getAttribute("data-body-id"))!;
+  const boardId = (await imported.locator(".body-chip").filter({ hasText: "wristle_PCB" }).getAttribute("data-body-id"))!;
+  await expect.poll(() => volume(app)).toBeCloseTo(75 + 875.18894 + 9.04847, 1);
+  await app.getByRole("button", { name: "Insert after wristle.step", exact: true }).click();
+  await app.getByRole("button", { name: "Combine…", exact: true }).click();
+  const combine = app.getByRole("dialog", { name: "Combine bodies" });
+  await combine.getByLabel("Tool body").selectOption(switchId);
+  await combine.getByLabel("Target body").selectOption("case-wall");
+  await combine.getByRole("button", { name: "Keep tool" }).click();
+  await combine.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(() => volume(app)).toBeCloseTo(75 + 875.18894, 1);
+  await expect.poll(() => app.evaluate(async () => JSON.parse((await window.readSavedCad())!).features.at(-1).type)).toBe("combine");
+  await app.reload();
+  await expect.poll(() => volume(app)).toBeCloseTo(75 + 875.18894, 1);
+  await expect(imported.locator(".body-chip").filter({ hasText: "SW1" })).toHaveAttribute("data-body-id", switchId);
+  await expect(imported.locator(".body-chip").filter({ hasText: "wristle_PCB" })).toHaveAttribute("data-body-id", boardId);
+});

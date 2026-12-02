@@ -7,7 +7,7 @@ import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePrev
 import { PlaneBodyControls } from "./PlaneBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
-import { type BodyOwner, patternOutputIds, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { importedBodyId, type BodyOwner, patternOutputIds, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -998,11 +998,11 @@ export function App({ saved }: { saved: Doc | null }) {
   const visibleMesh = useMemo(() => {
     const hiddenIds = new Set(doc.features.flatMap(f => [
       ...(createsBody(f) && f.bodyHidden ? [f.type === "move" ? copyOutputId(f.id) : f.id] : []),
-      ...Object.entries(f.type === "extrude" || f.type === "split" || f.type === "pattern" ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
+      ...Object.entries("outputProperties" in f ? f.outputProperties ?? {} : {}).filter(([, p]) => p.bodyHidden).map(([id]) => id),
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      body.id === importDraft?.id || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
   }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const previewDoc = useMemo(() => {
@@ -1916,9 +1916,14 @@ export function App({ saved }: { saved: Doc | null }) {
         continue;
       }
       if (step.type === "stepImport") {
-        const color = featureStates.get(step.id)?.worker?.importedColor;
-        const inheritedAppearance: BodyAppearance | undefined = color ? { color, material: "plastic", finish: "matte" } : undefined;
-        map.set(step.id, [{ ...step, type: "body", inheritedAppearance, appearance: step.appearance ?? inheritedAppearance }]);
+        const status = featureStates.get(step.id)?.worker;
+        const outputs = step.parts?.map(p => ({ id: importedBodyId(step.id, p.key), name: p.name })) ?? [{ id: step.id, name: step.name }];
+        map.set(step.id, outputs.map(({ id, name }) => {
+          const color = step.parts ? status?.importedColors?.[id] : status?.importedColor;
+          const inheritedAppearance: BodyAppearance | undefined = color ? { color, material: "plastic", finish: "matte" } : undefined;
+          const properties = step.parts ? step.outputProperties?.[id] : step;
+          return { ...properties, type: "body", id, name, suppressed: step.suppressed, inheritedAppearance, appearance: properties?.appearance ?? inheritedAppearance };
+        }));
         continue;
       }
       if (step.type !== "extrude" || !step.primaryRegion) { map.set(step.id, [{ ...step, type: "body" }]); continue; }
@@ -5847,7 +5852,9 @@ export function App({ saved }: { saved: Doc | null }) {
       if (look) looks.set(feature.id, look);
     }
     if (importDraft) {
-      const color = workerStatuses.find(s => s.featureId === importDraft.id)?.importedColor;
+      const status = workerStatuses.find(s => s.featureId === importDraft.id);
+      for (const [id, color] of Object.entries(status?.importedColors ?? {})) looks.set(id, { color, material: "plastic", finish: "matte" });
+      const color = status?.importedColor;
       if (color) looks.set(importDraft.id, { color, material: "plastic", finish: "matte" });
     }
     if (moveDraft?.copy) {
@@ -7623,11 +7630,11 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     return options;
   }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame]);
-  const importPreviewKey = importDraft && solidFeatures.find(f => f.featureId === importDraft.id && f.kind === "stepImport" && f.partKey === importDraft.partKey)?.cacheKey;
+  const importPreviewKey = importDraft && solidFeatures.find(f => f.featureId === importDraft.id && f.kind === "stepImport" && f.partKey === importDraft.partKey && JSON.stringify(f.partKeys) === JSON.stringify(importDraft.parts?.map(p => p.key)))?.cacheKey;
   const importStatus = importPreviewKey ? workerStatuses.find(s => s.buildKey === importPreviewKey) : undefined;
   useEffect(() => {
     if (importStatus?.status !== "ok") return;
-    const body = renderedBodies.find(b => b.id === importStatus.featureId);
+    const body = renderedBodies.find(b => bodyCreatorId(b.id) === importStatus.featureId);
     if (body) viewportRef.current?.revealBounds(body.mesh.stats.bounds);
   }, [importStatus, renderedBodies]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
@@ -7757,10 +7764,14 @@ export function App({ saved }: { saved: Doc | null }) {
             if (!clientRef.current) return Promise.reject(new Error("The STEP reader is starting. Try again in a moment."));
             return clientRef.current.inspectStep(source);
           },
-          previewStep(filename, source, part) {
+          previewStep(filename, source, parts) {
             modeBeforeImport.current ??= mode;
             setMode("model");
-            setStepImportPreview(previous => ({ id: previous?.id ?? newId("feat"), type: "stepImport", name: part.name, filename, source, partKey: part.key }));
+            if (!parts.length) { setStepImportPreview(null); return; }
+            const first = parts[0]!;
+            setStepImportPreview(previous => ({ id: previous?.id ?? newId("feat"), type: "stepImport",
+              name: parts.length === 1 ? first.name : filename, filename, source,
+              ...(parts.length === 1 ? { partKey: first.key } : { parts: parts.map(({ key, name }) => ({ key, name })) }) }));
           },
           cancelStepPreview() {
             setStepImportPreview(null);
@@ -7776,7 +7787,7 @@ export function App({ saved }: { saved: Doc | null }) {
             const id = importDraft?.id ?? newId("feat");
             const name = part?.name || filename.replace(/\.(?:step|stp)$/i, "") || "Imported solid";
             commit({ ...current, doc: { ...current.doc, features: [...current.doc.features,
-              { id, type: "stepImport", name, filename, source, ...(part && { partKey: part.key }) }] } });
+              importDraft ?? { id, type: "stepImport", name, filename, source, ...(part && { partKey: part.key }) }] } });
             setFileMenuOpen(false);
             scrollTimelineToEnd();
             setMode("model");
