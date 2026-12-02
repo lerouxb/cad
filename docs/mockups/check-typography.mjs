@@ -31,6 +31,7 @@ const EXPECTED_TYPES = [
   "--type-row",
   "--type-prose",
   "--type-control",
+  "--type-menu",
   "--type-value",
   "--type-label",
   "--type-micro",
@@ -213,7 +214,7 @@ for (const name of readdirSync(here)) {
   if (name.endsWith(".html")) auditHtml(join(here, name));
 }
 // The React app shares the same token contract. It does not use the editorial
-// layer, so only the eight app roles are required there.
+// layer, so only the app roles are required there.
 cssLines += auditCss(join(here, "..", "..", "src", "app", "app.css"), {
   requireEditorial: false,
 });

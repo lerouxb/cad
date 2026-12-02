@@ -981,7 +981,7 @@ testWithExample("mitre-bishop")("sizes the bishop timeline to its labels and kee
     await step.scrollIntoViewIfNeeded();
     return step.evaluate(el => {
       const rect = el.getBoundingClientRect();
-      const label = el.querySelector(".chip-label")!;
+      const label = el.querySelector(".chip-label .body-name")!;
       const eye = el.querySelector(".chip-eye")!;
       const box = eye.getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);

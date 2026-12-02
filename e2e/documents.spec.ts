@@ -219,7 +219,9 @@ test("lists, copies and reopens local files", async ({ app: page }) => {
   await page.getByTestId("file-menu").click();
   const recent = page.getByTestId("recent-file-list");
   await expect(recent).not.toContainText("Bench copy.cad");
-  await expect(recent).toContainText("Bench.cad");
+  const actionFont = await page.getByTestId("rename-doc").evaluate(el => getComputedStyle(el).font);
+  await expect(recent.getByText("Bench.cad", { exact: true })).toHaveCSS("font", actionFont);
+  await expect(recent.locator(".file-row-meta")).toHaveText(/^\d+ steps?$/);
   await recent
     .getByText("Bench.cad", { exact: true })
     .click();

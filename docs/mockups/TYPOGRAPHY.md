@@ -4,7 +4,7 @@ The app uses **Instrument Lettering** in day and night modes. Condensed names le
 
 Carbon print uses white paper and black ink by day, charcoal paper and chalk ink by night. Controls and labels are semibold. A 2 px rule separates the major workspace sections, and a 3 px ink rule caps the feature dialog. Timeline drawings use a heavier stroke and a 62% highlighter wash on the focused step. [Colour study](../../work/workspace-ink.html)
 
-See the [specimen page](typography.html) for the eight roles at actual size.
+See the [specimen page](typography.html) for the nine roles at actual size.
 
 ## Families
 
@@ -22,9 +22,10 @@ The app uses an installed DIN Condensed or Arial Narrow face when available. It 
 | --- | --- | --- | --- | --- | --- | --- |
 | `--type-display` | Condensed | 27 | 700 | `--leading-display` | `--tracking-display` | Panel, body, export and error titles |
 | `--type-name` | Condensed | 21 | 700 | `--leading-name` | `--tracking-name` | File name, timeline step, body name |
-| `--type-row` | Condensed | 17 | 700 | `--leading-row` | `--tracking-row` | Support rows, file rows, material names |
+| `--type-row` | Condensed | 17 | 700 | `--leading-row` | `--tracking-row` | Support rows and material names |
 | `--type-prose` | Sans | 12 | 400 | `--leading-prose` | `--tracking-prose` | Notes, descriptions, error copy |
 | `--type-control` | Sans | 11 | 600 | `--leading-control` | `--tracking-control` | Actions, tools, view controls |
+| `--type-menu` | Sans | 14 | 500 | `--leading-menu` | normal | Document menu actions and file entries |
 | `--type-value` | Mono | 11 | 400 | `--leading-value` | `--tracking-value` | Measurements and state values |
 | `--type-label` | Sans | 11 | 600 | `--leading-label` | `--tracking-label` | Uppercase labels and section heads |
 | `--type-micro` | Mono | 10 | 400 | `--leading-micro` | `--tracking-micro` | Step meta, timestamps, tiny notes |
@@ -43,7 +44,7 @@ exceptions:
 | `--type-editorial-title` | Study titles, 28px |
 | `--type-editorial-lede` | Index introduction, 15px |
 
-These do not leak into the app. App screens use the eight roles above.
+These do not leak into the app. App screens use the nine roles above.
 
 ## Rules
 

@@ -39,6 +39,7 @@ html[data-theme="day"] {
   --type-row: 17px;
   --type-prose: 12px;
   --type-control: 11px;
+  --type-menu: 14px;
   --type-value: 11px;
   --type-label: 11px;
   --type-micro: 10px;
@@ -56,6 +57,7 @@ html[data-theme="day"] {
   --leading-row: 1.25;
   --leading-prose: 1.6;
   --leading-control: 1.4;
+  --leading-menu: 1.35;
   --leading-label: 1.3;
   --leading-value: 1.4;
   --leading-micro: 1.45;
@@ -68,6 +70,7 @@ html[data-theme="day"] {
   --tracking-row: 0;
   --tracking-prose: 0;
   --tracking-control: 0.06em;
+  --tracking-menu-label: 0.11em;
   --tracking-value: 0.02em;
   --tracking-label: 0.06em;
   --tracking-micro: 0.02em;
@@ -3341,3 +3344,5 @@ body.index-page {
   background: var(--bg);
 }
 .doc-actions button:disabled { color: var(--ink-3); cursor: default; }
+
+.specimen-menu { font: var(--weight-medium) var(--type-menu)/var(--leading-menu) var(--font-sans); }

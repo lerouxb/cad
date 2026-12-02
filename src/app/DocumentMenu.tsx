@@ -65,18 +65,18 @@ export function DocumentMenu({ doc, actions }: {
         <div className="file-entry" key={entry.id}>
           <button type="button" className="file-row" data-testid={`local-file-${entry.id}`}
             onClick={() => actions.openLocal(entry)} aria-current={entry.id === doc.id ? "true" : undefined}>
-            <span className="file-row-name">{entry.name}.cad</span>
-            <span className="file-row-meta">
-              {entry.id === doc.id && "Current · "}{entry.featureCount} {entry.featureCount === 1 ? "step" : "steps"} · {formatFileWhen(entry.updatedAt)}
+            <span>{entry.name}.cad</span>
+            <span className="file-row-meta" title={new Date(entry.updatedAt).toLocaleString()}>
+              {entry.id === doc.id ? "Open here" : `${entry.featureCount} ${entry.featureCount === 1 ? "step" : "steps"}`}
             </span>
           </button>
           {library && entry.id !== doc.id && (removeId === entry.id ? (
             <div className="document-actions">
-              <button type="button" onClick={() => setRemoveId(null)}>Cancel</button>
-              <button type="button" aria-label={`Confirm delete ${entry.name}`} onClick={() => {
+              <button type="button" className="file-primary" aria-label={`Confirm delete ${entry.name}`} onClick={() => {
                 actions.deleteLocal(entry);
                 setRemoveId(null);
               }}>Delete</button>
+              <button type="button" onClick={() => setRemoveId(null)}>Cancel</button>
             </div>
           ) : (
             <button type="button" data-testid={`delete-file-${entry.id}`} aria-label={`Remove ${entry.name}`}
@@ -99,7 +99,7 @@ export function DocumentMenu({ doc, actions }: {
     }}>
       {conflict ? (
         <section>
-          <h2 className="file-list-head">Already saved in this browser</h2>
+          <h2>Already saved in this browser</h2>
           <p>Opening {conflict.filename}. A local version is saved as <strong>{conflict.localName}.cad</strong>.</p>
           <button type="button" autoFocus onClick={() => actions.openDocument(copyDocument(conflict.incoming))}>Open as a separate copy</button>
           <button type="button" onClick={() => actions.openDocument(conflict.incoming)}>Replace local version</button>
@@ -111,14 +111,14 @@ export function DocumentMenu({ doc, actions }: {
             <>
               <button type="button" onClick={() => { setRemoveId(null); setLibrary(false); }}>‹ Document menu</button>
               <section>
-                <h2 className="file-list-head">Saved in this browser</h2>
+                <h2>Saved in this browser</h2>
                 {fileList}
               </section>
             </>
           ) : (
             <>
               <section>
-                <h2 className="file-list-head">Current document</h2>
+                <h2>Current document</h2>
                 {rename === null ? (
                   <button type="button" data-testid="rename-doc" onClick={() => setRename(doc.name)}>Rename…</button>
                 ) : (
@@ -129,21 +129,21 @@ export function DocumentMenu({ doc, actions }: {
                     setRename(null);
                   }}>
                     <input {...objectNameInput} className="file-rename" aria-label="Document name" autoFocus
-                      value={rename} data-testid="doc-rename-input" onChange={event => setRename(event.target.value)} />
-                    <button type="submit" disabled={!rename.trim()}>Apply</button>
+                      onFocus={event => event.currentTarget.select()} value={rename} data-testid="doc-rename-input" onChange={event => setRename(event.target.value)} />
+                    <button type="submit" className="file-primary" disabled={!rename.trim()}>Apply</button>
                     <button type="button" onClick={() => setRename(null)}>Cancel</button>
                   </form>
                 )}
                 <button type="button" data-testid="copy-doc" onClick={actions.copy}>Make a copy</button>
               </section>
               <section>
-                <h2 className="file-list-head">On disk</h2>
+                <h2>On disk</h2>
                 <button type="button" data-testid="download-doc" onClick={actions.download}>Download editable .cad</button>
                 <button type="button" data-testid="open-export" disabled={!actions.canExport} onClick={actions.openExport}
                   title={actions.canExport ? "Inspect and export the current body" : "There is no body at this step to export"}>Export solid…</button>
               </section>
               <section>
-                <h2 className="file-list-head">In this browser</h2>
+                <h2>In this browser</h2>
                 {fileList}
                 <button type="button" onClick={() => { setLibrary(true); setRename(null); }}>All local files…</button>
               </section>
@@ -164,19 +164,4 @@ export function DocumentMenu({ doc, actions }: {
         }} />
     </div>
   );
-}
-
-function formatFileWhen(updatedAt: number): string {
-  const elapsed = Math.max(0, Date.now() - updatedAt);
-  if (elapsed < 60_000) return "just now";
-  if (elapsed < 3_600_000) {
-    return `${Math.max(1, Math.floor(elapsed / 60_000))} min ago`;
-  }
-  if (elapsed < 86_400_000) {
-    return `${Math.floor(elapsed / 3_600_000)} h ago`;
-  }
-  return new Date(updatedAt).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
 }

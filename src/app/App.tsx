@@ -324,6 +324,12 @@ type TimelineOutput = {
   name: string;
 };
 
+const outputMarks = {
+  "+": { label: "Creates", path: "M2 4h6 M5 1v6" },
+  "→": { label: "References", path: "M0.5 4h9 M6.5 1l3 3-3 3" },
+  "−": { label: "Consumes", path: "M2 4h6" },
+};
+
 function featureTimelineOutput(feature: Feature): TimelineOutput {
   if (isSketchFeature(feature)) {
     return { op: "+", kind: "sketch", name: feature.name };
@@ -9060,7 +9066,12 @@ export function App() {
                 const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
                   ? eyeOwner.hidden : bodyOwner?.bodyHidden;
                 const bodyLabel = bodyOwner?.bodyName ?? (bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name);
-                const chipContents = <><span className="body-op">{consumed ? "−" : output.op}</span>
+                const op = consumed ? "−" : output.op;
+                const mark = outputMarks[op];
+                const chipContents = <><svg className="body-op" width="10" height="8" viewBox="0 0 10 8"
+                  role="img" aria-label={mark.label}>
+                  <path d={mark.path} />
+                </svg>
                   <span className={`body-dot is-${output.kind}`} aria-hidden="true" />
                   <span className="body-name">{consumed ? <s>{bodyLabel}</s> : bodyLabel}</span></>;
                 const eyeLabel = `${outputHidden ? "Show" : "Hide"} ${output.kind}`;
@@ -9069,7 +9080,7 @@ export function App() {
                     key={bodyOwner?.id ?? feature.id}
                     className={`body-chip is-${output.kind}`}
                     data-body-id={bodyOwner?.id}
-                    data-output-op={consumed ? "−" : output.op}
+                    data-output-op={op}
                     data-output-kind={output.kind}
                     title={consumed ? `${bodyLabel} consumed by ${feature.name}` : bodyOwner ? bodyLabel : "Double-click to rename"}
                     onDoubleClick={
