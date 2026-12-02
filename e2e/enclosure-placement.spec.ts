@@ -233,6 +233,30 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
       try { expect(kernel.getVolume(common)).toBeCloseTo(0, 5); } finally { kernel.release(common); }
     } finally { for (const face of faces) kernel.release(face); }
   } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
+  const canvas = app.locator(".viewport-canvas");
+  const historyIds = () => app.locator(".timeline-item[data-feature-id]").evaluateAll(steps => steps.map(step => step.getAttribute("data-feature-id")));
+  const initialHistory = await historyIds();
+  const lidChip = app.getByTestId("feature-lid").locator(".chip-eye");
+  await lidChip.click();
+  await app.getByRole("button", { name: "View options" }).click();
+  await app.getByRole("button", { name: "Section view", exact: true }).click();
+  await app.getByLabel("Section plane", { exact: true }).selectOption("YZ");
+  // A cut through one screw line crosses the lid, PCB and case standoffs.
+  await app.getByLabel("Section offset in millimetres").fill("28.1");
+  await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
+  await expect(canvas).toHaveAttribute("data-section-bodies", /lid/);
+  await expect(canvas).toHaveAttribute("data-section-bodies", /case/);
+  await app.getByLabel("Section plane", { exact: true }).selectOption({ label: "Mounting hole centres" });
+  await expect(app.getByLabel("Section offset in millimetres")).toHaveValue("0");
+  await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
+  await lidChip.click();
+  await expect(canvas).not.toHaveAttribute("data-section-bodies", /lid/);
+  await app.getByRole("button", { name: "Flip side" }).click();
+  await app.locator('[data-feature-id="case"] .body-trigger').click();
+  await app.getByRole("button", { name: "Isolate", exact: true }).click();
+  await expect(canvas).toHaveAttribute("data-section-bodies", '["case"]');
+  await app.getByRole("button", { name: "End isolation" }).click();
+  await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
   for (const format of ["step", "stl"] as const) {
     await app.getByTestId("file-menu").click();
     await app.getByTestId("open-export").click();
@@ -263,5 +287,8 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
       for (const [axis, expected] of [41.5, 41.5, 1.5].entries()) expect(max[axis]! - min[axis]!).toBeCloseTo(expected, 4);
     }
   }
+  await app.getByRole("button", { name: "Close section" }).click();
+  await expect(canvas).toHaveAttribute("data-section-bodies", "[]");
+  expect(await historyIds()).toEqual(initialHistory);
 
 });

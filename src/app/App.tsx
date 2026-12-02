@@ -264,6 +264,7 @@ import {
 import { SelectionPopover } from "./SelectionPopover";
 import { ProfilePopover } from "./ProfilePopover";
 import { BodySelectionPopover } from "./BodySelectionPopover";
+import { SectionControls } from "./SectionControls";
 import { ExportPopover } from "./ExportPopover";
 import { MeasurePopover } from "./MeasurePopover";
 import { FaceSelectionPopover } from "./FaceSelectionPopover";
@@ -922,6 +923,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const clientRef = useRef<KernelClient | null>(null);
   const viewportRef = useRef<Viewport | null>(null);
   const [navigationViewport, setNavigationViewport] = useState<Viewport | null>(null);
+  const [sectionOpen, setSectionOpen] = useState(false);
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const handleBodyPickRef = useRef<
     (pick: BodyPick | null, additive: boolean, info?: PickInfo) => void
@@ -6658,6 +6660,7 @@ export function App({ saved }: { saved: Doc | null }) {
   /** Development reset: keep the file identity, remove every history step. */
   const clearDocument = (): void => {
     closeLayout();
+    setSectionOpen(false);
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6717,6 +6720,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const previous = getState().doc;
     if (!await flushDocument(previous)) return;
     closeLayout();
+    setSectionOpen(false);
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -6804,6 +6808,7 @@ export function App({ saved }: { saved: Doc | null }) {
     setSaveResult(result);
     if (result !== "saved" || getState().doc !== previous) return;
     closeLayout();
+    setSectionOpen(false);
     setIsolatedBody(null);
     setTimelineMenu(null);
     setCollapsedGroups(new Set());
@@ -7083,6 +7088,9 @@ export function App({ saved }: { saved: Doc | null }) {
           closeTimelineMenu();
           return;
         }
+        if (sectionOpen && mode === "model" && target?.closest(".section-controls")) {
+          event.preventDefault(); setSectionOpen(false); return;
+        }
         if (textField || event.defaultPrevented) return;
         // R1: one press pops one layer: menu, operation, gesture, tool, selection.
         if (cancelTimelineDrag.current()) return;
@@ -7221,6 +7229,7 @@ export function App({ saved }: { saved: Doc | null }) {
         viewportRef.current?.clearPick();
         viewportRef.current?.setFaceSelection([]);
         if (hadSelection) return;
+        if (sectionOpen && mode === "model") { setSectionOpen(false); return; }
         // R1 step 7: at rest, Escape shows the finished model. No active step is a no-op.
         if (activeFeatureId) clearActiveFeature();
         return;
@@ -7977,7 +7986,15 @@ export function App({ saved }: { saved: Doc | null }) {
                 }
               }}
             />
-            {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen} setOptionsOpen={setViewOptionsOpen} />}
+            {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen}
+              setOptionsOpen={setViewOptionsOpen} sectionOpen={sectionOpen}
+              onSection={mesh ? () => setSectionOpen(open => !open) : null}>
+              {mode === "model" && sectionOpen && mesh && <SectionControls viewport={navigationViewport} bounds={mesh.stats.bounds}
+                datums={datumPlaneFeatures(buildDoc).filter(d => !d.suppressed && featureStates.get(d.id)?.status === "ok").map(d => ({
+                  id: d.id, label: d.name, frame: resolvedDatumFrame(d),
+                }))}
+                selectedFace={faceSelection.at(-1)?.ref ?? bodyPick?.ref} onClose={() => setSectionOpen(false)} />}
+            </ModelNavigation>}
 
             <div className="model-tools">
               {isolatedBody && <button className="grid-option" onClick={() => setIsolatedBody(null)}>End isolation</button>}

@@ -190,9 +190,12 @@ function OrientationCube({
 export function ModelNavigation({
   viewport,
   optionsOpen,
-  setOptionsOpen,
+  setOptionsOpen, sectionOpen, onSection, children,
 }: {
   viewport: Viewport;
+  sectionOpen: boolean;
+  onSection: (() => void) | null;
+  children?: React.ReactNode;
   optionsOpen: boolean;
   setOptionsOpen: (open: boolean) => void;
 }) {
@@ -312,6 +315,9 @@ export function ModelNavigation({
               </fieldset>
               <fieldset>
                 <legend>Display</legend>
+                <button aria-pressed={sectionOpen} disabled={!onSection} onClick={() => { onSection?.(); setOptionsOpen(false); }}>
+                  Section view
+                </button>
                 <label>
                   <input type="checkbox" checked={prefs.showEdges}
                     onChange={(event) => setPrefs({ ...prefs, showEdges: event.target.checked })} />
@@ -363,6 +369,7 @@ export function ModelNavigation({
           )}
         </>
       )}
+      <div hidden={optionsOpen}>{children}</div>
     </aside>
   );
 }

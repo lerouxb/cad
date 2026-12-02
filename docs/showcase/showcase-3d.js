@@ -688,14 +688,24 @@
   /* section analysis                                                    */
   /* ------------------------------------------------------------------ */
 
-  var STEP = [
-    { x0: 0, y0: 0, z0: 0, x1: 38, y1: 70, z1: 32 },
-    { x0: 38, y0: 0, z0: 0, x1: 76, y1: 70, z1: 16 },
-    { x0: 76, y0: 0, z0: 0, x1: 104, y1: 70, z1: 46 }
+  // Simplified case, board and removable lid. The initial YZ slice goes
+  // through two standoffs so the air gaps are visible at workshop scale.
+  var SECTION_PARTS = [
+    { x0: 0, y0: 0, z0: 0, x1: 104, y1: 70, z1: 4 },
+    { x0: 0, y0: 0, z0: 4, x1: 104, y1: 3, z1: 28 },
+    { x0: 0, y0: 67, z0: 4, x1: 104, y1: 70, z1: 28 },
+    { x0: 0, y0: 3, z0: 4, x1: 3, y1: 67, z1: 28 },
+    { x0: 101, y0: 3, z0: 4, x1: 104, y1: 67, z1: 28 },
+    { x0: 17, y0: 9, z0: 4, x1: 23, y1: 15, z1: 17 },
+    { x0: 17, y0: 55, z0: 4, x1: 23, y1: 61, z1: 17 },
+    { x0: 81, y0: 9, z0: 4, x1: 87, y1: 15, z1: 17 },
+    { x0: 81, y0: 55, z0: 4, x1: 87, y1: 61, z1: 17 },
+    { x0: 9, y0: 7, z0: 17, x1: 95, y1: 63, z1: 19, board: true },
+    { x0: 0, y0: 0, z0: 28, x1: 104, y1: 70, z1: 32, lid: true }
   ];
-  var SEC_ENV = { x0: 0, y0: 0, z0: 0, x1: 104, y1: 70, z1: 46 };
+  var SEC_ENV = { x0: 0, y0: 0, z0: 0, x1: 104, y1: 70, z1: 32 };
 
-  var sec = { pos: 56, flip: false, msg: "" };
+  var sec = { pos: 20, flip: false, lid: true, board: true, msg: "" };
   var SEC_DEFAULTS = JSON.parse(JSON.stringify(sec));
 
   function secRender(iso, layer, metaEl) {
@@ -704,11 +714,12 @@
     var html = "";
     // the cutting plane behind the body
     html += planeQuad(iso, SEC_ENV, "x", sec.pos);
-    STEP.forEach(function (b) {
+    var visibleParts = SECTION_PARTS.filter(function (b) { return (!b.lid || sec.lid) && (!b.board || sec.board); });
+    visibleParts.forEach(function (b) {
       html += drawBox(iso, b, clip, false);
     });
     // the cut cross-section
-    STEP.forEach(function (b) {
+    visibleParts.forEach(function (b) {
       if (b.x0 <= sec.pos && sec.pos <= b.x1) {
         html += poly(
           pts3(iso, [
@@ -1287,7 +1298,9 @@
       primary: "done",
       rows: [
         { type: "range", key: "pos", label: "plane X", min: 0, max: 104 },
-        { type: "toggle", key: "flip", label: "flip side" }
+        { type: "toggle", key: "flip", label: "flip side" },
+        { type: "toggle", key: "board", label: "show board" },
+        { type: "toggle", key: "lid", label: "show lid" }
       ],
       hint: "a view-only cut through the body",
       summary: function () {
@@ -1307,6 +1320,8 @@
         if (act.getAttribute("data-action") === "cancel") {
           sec.pos = SEC_DEFAULTS.pos;
           sec.flip = SEC_DEFAULTS.flip;
+          sec.board = SEC_DEFAULTS.board;
+          sec.lid = SEC_DEFAULTS.lid;
           sec.msg = "";
         } else {
           sec.msg = "done";
@@ -1315,8 +1330,9 @@
         return;
       }
       var tog = e.target.closest(".toggle");
-      if (tog && tog.getAttribute("data-key") === "flip") {
-        sec.flip = !sec.flip;
+      if (tog) {
+        var key = tog.getAttribute("data-key");
+        sec[key] = !sec[key];
         render();
       }
     });

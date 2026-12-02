@@ -174,9 +174,7 @@ already ahead in several places, which is worth not regressing:
   row + `pick`, while the new-sketch support picker still lists world planes, the
   picked face and datum planes. Decide whether that picker is exempt or moves to
   the row + `pick` shape (also tracked in `PLAN.md`).
-- **Section Analysis:** is it a view-only overlay (never in history), and how does
-  it relate to the visibility toggles? The visibility direction is now "per body,
-  folded into the output chip, no second list" — see
-  [`TIMELINE.md`](TIMELINE.md).
+
+Section analysis now lives in View options. Its hatch follows the per-body visibility and isolation controls in the timeline.
 The [design audit](../DESIGN_AUDIT.md) records current coverage and remaining
 work for the shipped model-stage drafts.

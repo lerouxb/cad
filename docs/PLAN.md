@@ -598,7 +598,7 @@ follows; deleting a base face produces a visible, recoverable error.
 **Status** — In progress
 
 Blends, shell, supported face offsets, measurement and export have shipped.
-Sketch annotations, additional offset cases, section analysis and body appearance remain open.
+Sketch annotations, additional offset cases and richer body appearances remain open.
 
 ### Sketch refinements (from gap backlog)
 
@@ -754,7 +754,7 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
 - [x] The model viewport has a camera-synchronised cube, explicit plane and isometric views, continuous Upright and Free orbit, and optional origin, world planes, grid and checkerboard. View options groups Orbit, Projection, Display and Guides. The widget hides and restores in the top-right.
 - [x] Orthographic and Perspective share framing at the orbit target. Projection changes preserve selection and the active feature preview. Navigation preferences persist across documents. [Camera decision](decisions/0008-model-navigation.md)
 - [x] Look at a selected planar face, visible sketch profile or datum on the model stage. Frame selection beside Fit centers the selected faces, edges, profiles or datum and sets the orbit pivot. Display → Body edges toggles the ink outlines.
-- [ ] Section Analysis: once visibility and isolate interactions are defined, start a section from a selected planar face or datum, offset or flip the cut plane and show the interior as a view-only overlay.
+- [x] Section view in View options starts from a world plane, named datum or selected planar face. Offset and flip expose a hatched cut through the visible bodies. Hidden and isolated parts follow the same rules as ordinary model picking. Exports retain the complete chosen solids.
 - Deferred view ideas:
   - [ ] **Previous view** beside Home. Restore angle, pivot and magnification after Look at, Frame selection, Fit or a plane jump. Treat each orbit, pan or wheel-zoom gesture as one move. Check both projections.
   - [ ] **Compare with previous step.** Study pressing and holding on a focused chamfer or cut, with keyboard and touch equivalents. Keep the camera fixed and preserve the selected step and open editor. Before implementing, resolve how to request and restore both history prefixes across suppressed or failed steps.
@@ -794,8 +794,8 @@ Sketch annotations, additional offset cases, section analysis and body appearanc
       units/scale/triangles/file size, fixed build-volume fit, and STL/STEP actions.
       Binary STL size is exact (`84 + 50 × triangles`). Opening export dismisses live
       editors/drafts and stage selection, and a successful export closes it.
-- [x] Export offers all bodies or an individual named body from the displayed history prefix, including hidden bodies. The checks, bounds and download refer to the chosen solids. Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
-- [x] Export one chosen body from the current prefix as STL or STEP. Report its own dimensions and validity so the case and lid can be manufactured separately.
+- [x] Stage and export report B-rep validity. Export shows shell count and build-volume fit separately.
+- [x] Export all bodies or one named body from the current prefix as STL or STEP, including a hidden body. The checks, bounds and download refer to the chosen solids.
 - [x] **Body appearance.** Open the appearance editor from the creating step’s body
       chip. Pick a material type (for example metal, plastic or wood), a colour and
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
@@ -1143,8 +1143,6 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 
 ### Open design questions
 
-- **Section Analysis:** view-only overlay (never in history), and how it relates to the
-  visibility/isolate surface.
 - **Visibility toggles:** show/hide sketches, bodies, constraints, construction,
   dimensions; isolate/opacity as one coherent surface.
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.

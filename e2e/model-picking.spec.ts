@@ -444,6 +444,18 @@ test("navigates an open preview, preserves projected scale and picks in orthogra
   await expect.poll(height).toBeLessThan(scaleBefore);
   await expect(page.getByTestId("face-selection-popover")).toBeVisible();
   await options.click();
+  await toggle("Section view").click();
+  await expect(nav.getByLabel("Section plane", { exact: true }).locator("option:checked")).toHaveText("Selected planar face");
+  await nav.getByLabel("Section offset in millimetres").fill("-6");
+  // Viewed from above, the top face is gone and the hatch is view-only.
+  const exposed = await modelScreenPoint(page, [18, 0, 6]);
+  await page.mouse.move(exposed.x, exposed.y);
+  await expect(canvas).toHaveAttribute("data-hover-kind", "");
+  await toggle("Flip side").click();
+  await page.mouse.move(exposed.x + 1, exposed.y);
+  await expect(canvas).toHaveAttribute("data-hover-kind", "face");
+  await toggle("Close section").click();
+  await options.click();
   await nav.getByLabel("Body edges").check();
   await expect(canvas).toHaveAttribute("data-body-edges", "true");
   await toggle("Perspective").click();

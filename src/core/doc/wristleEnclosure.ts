@@ -1,5 +1,6 @@
 import { importedBodyId } from "./bodies";
-import { createExtrudeFeature, createSketchFeature } from "./create";
+import { offsetFrame, worldPlaneFrame } from "./support";
+import { createDatumPlaneFeature, createExtrudeFeature, createSketchFeature } from "./create";
 import { CURRENT_SCHEMA_VERSION, type Doc, type ExtrudeFeature } from "./types";
 import { addCircle, addRectangle, emptySketch } from "../sketch/create";
 import { regionsFromSketch } from "../sketch/loops";
@@ -39,5 +40,10 @@ export function wristleEnclosure(source: string): Doc {
     toolBodyId: importedBodyId("reference", switchKey), operation: "cut", keepTool: true });
   pad("access", "Switch access opening", rect(21, -38.715, 26.5, -35.265), 0.745, 1.6, cut);
   pad("lid", "Removable lid", blank(), 3, 1.5, { bodyName: "Lid", bodyHidden: true });
+  doc.features.push(createDatumPlaneFeature(
+    { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 28.1 },
+    offsetFrame(worldPlaneFrame("YZ"), 28.1),
+    { id: "mount-plane", name: "Mounting hole centres", hidden: true },
+  ));
   return doc;
 }

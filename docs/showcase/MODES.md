@@ -461,3 +461,13 @@ Resolved since the audit:
 Mirror Body, face-aligned or rotational Move / Copy, and linear and circular body patterns use the same body-operation editor as Split Body. Enter applies a ready preview, Escape and a background click cancel, a timeline click leaves the draft, and Delete in a numeric field edits the field. Sketch Move / Copy follows the sketch-layout editor.
 
 When picking an extrude end face or either face for Align, show the model before the edited step. A click on a candidate fills that row. Escape leaves the pick and keeps the editor open.
+
+## Section view
+
+Section is a model-view setting under View options. A world plane, named datum or selected planar face sets the reference. Its signed offset and Flip side determine the retained half. The hatch follows visible bodies, including isolation. A cap is display geometry and has no selectable face or edge.
+
+| Enter | Escape | Background click | Timeline click | Delete |
+| --- | --- | --- | --- | --- |
+| Activate the focused control | Close the focused section controls. On the canvas, dismiss the active editor or selection first, then close Section. | Normal model selection | Inspect the chosen prefix | Normal selection rules |
+
+Closing restores full geometry at the current camera and visibility. Section never creates a modelling step or affects the exported B-rep.

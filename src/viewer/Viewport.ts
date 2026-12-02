@@ -1,3 +1,4 @@
+import { clipPolygon, sectionGeometry } from "./section";
 import { bodyCreatorId } from "../core/doc/bodies";
 import type { BodyAppearance } from "../core/doc/types";
 import * as THREE from "three";
@@ -196,6 +197,8 @@ export class Viewport {
   private publishedOrientation = new THREE.Quaternion();
   private controls: OrbitControls;
   private body = new THREE.Group();
+  private sectionPlane: THREE.Plane | null = null;
+  private sectionCaps = new THREE.Group();
   private sketch = new THREE.Group();
   private datums = new THREE.Group();
   private datumPlanes: ReadonlyArray<DatumPlaneOverlay> = [];
@@ -350,7 +353,7 @@ export class Viewport {
     this.controls.target.set(30, 20, 0);
     this.controls.update();
 
-    this.scene.add(this.body);
+    this.scene.add(this.body, this.sectionCaps);
     this.scene.add(this.sketch);
     this.scene.add(this.datums);
     this.scene.add(this.supportPreviewGroup);
@@ -384,6 +387,7 @@ export class Viewport {
     if (this.theme === theme || this.disposed) return;
     this.theme = theme;
     this.scene.background = new THREE.Color(this.background());
+    this.rebuildSection();
     this.addEnvironment();
     this.setGuides(this.guides);
     this.applyBodyTheme();
@@ -424,7 +428,7 @@ export class Viewport {
   setBodyVisible(visible: boolean): void {
     this.canvas.dataset.bodyVisible = String(visible);
     if (!visible) this.canvas.dataset.visibleBodies = "[]";
-    for (const layer of [this.body, this.featureGroup, this.edgeSelectionGroup, this.faceSelectionGroup,
+    for (const layer of [this.body, this.sectionCaps, this.featureGroup, this.edgeSelectionGroup, this.faceSelectionGroup,
       this.ghostGroup, this.offsetHintGroup, this.diffGroup]) layer.visible = visible;
     if (!visible) {
       this.setHover(null);
@@ -871,6 +875,38 @@ export class Viewport {
     }
   }
 
+  setSection(origin: Vec3 | null, normal?: Vec3, offset = 0, flip = false): void {
+    if (this.disposed) return;
+    this.sectionPlane = null;
+    if (origin && normal) {
+      const n = new THREE.Vector3(...normal).normalize();
+      const p = new THREE.Vector3(...origin).addScaledVector(n, offset);
+      this.sectionPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(flip ? n : n.negate(), p);
+    }
+    this.renderer.clippingPlanes = this.sectionPlane ? [this.sectionPlane] : [];
+    this.setHover(null);
+    this.rebuildSection();
+    this.dirty = true;
+  }
+
+  private rebuildSection(): void {
+    this.clearGroup(this.sectionCaps);
+    this.canvas.dataset.sectionBodies = "[]";
+    if (!this.mesh || !this.sectionPlane) return;
+    const sections = sectionGeometry(this.mesh, this.sectionPlane);
+    const geometry = (vertices: number[]) => new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    for (const { id, lines, fill } of sections) {
+      const cap = new THREE.Mesh(geometry(fill), new THREE.MeshBasicMaterial({
+        color: this.bodyAppearances.get(id)?.color ?? this.bodyColor(), side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+      }));
+      const hatch = new THREE.LineSegments(geometry(lines), new THREE.LineBasicMaterial({ color: this.edgeColor() }));
+      hatch.raycast = () => {};
+      this.sectionCaps.add(cap, hatch);
+    }
+    this.canvas.dataset.sectionBodies = JSON.stringify(sections.map(s => s.id));
+  }
+
   setMesh(mesh: BodyMesh): void {
     this.clearBody();
     this.mesh = mesh;
@@ -932,6 +968,7 @@ export class Viewport {
       this.onPick?.(null, false);
     }
     this.setDiff(mesh.diff ?? null);
+    this.rebuildSection();
     this.dirty = true;
   }
 
@@ -2075,14 +2112,18 @@ export class Viewport {
     const threshold = Math.max(0.35, pixelSize * 8);
     this.raycaster.params.Line.threshold = threshold;
 
-    const faceHit = this.body.visible && this.solid ? this.raycaster.intersectObject(this.solid, false)[0] : null;
+    const capDistance = this.sectionPlane && this.sectionCaps.visible ? this.raycaster.intersectObjects(this.sectionCaps.children, false)[0]?.distance : undefined;
+    const visibleHit = (hit: THREE.Intersection) => (!this.sectionPlane || this.sectionPlane.distanceToPoint(hit.point) >= -1e-6) &&
+      (capDistance === undefined || hit.distance <= capDistance + 0.001);
+    const faceHit = this.body.visible && this.solid ? this.raycaster.intersectObject(this.solid, false).find(visibleHit) : null;
     const datumHit =
-      this.raycaster.intersectObjects(this.datums.children, false)[0] ?? null;
+      this.raycaster.intersectObjects(this.datums.children, false).find(visibleHit) ?? null;
     // Several edges can be inside the ray's line threshold at a corner. Pick
     // the one visually nearest the cursor, with the stable ref key as the
     // tie-break, so the same pixel always resolves to the same edge instead of
     // depending on ray-distance ordering (hover and click must agree).
     const edgeHits = (this.body.visible && this.edges ? this.raycaster.intersectObject(this.edges, false) : [])
+      .filter(visibleHit)
       .filter((hit) => !faceHit || hit.distance <= faceHit.distance + threshold)
       .map((hit) => {
         const group = edgeGroupForVertex(
@@ -2141,7 +2182,7 @@ export class Viewport {
     if (this.pickFilter === "profiles") hits.length = 0;
     if (this.modelProfilesPickable && (this.pickFilter === "all" || this.pickFilter === "profiles")) {
       const profiles = this.raycaster.intersectObjects(this.profileMeshes, false);
-      const visible = profiles.filter(hit => !faceHit || hit.distance <= faceHit.distance + 0.005);
+      const visible = profiles.filter(visibleHit).filter(hit => !faceHit || hit.distance <= faceHit.distance + 0.005);
       const front: BodyPick[] = [];
       for (const hit of visible) {
         const pick: BodyPick = hit.object.userData.profile;
@@ -2272,14 +2313,17 @@ export class Viewport {
     } else {
       for (const group of this.mesh.edgeGroups) {
         if (!group.ref) continue;
-        const screen = this.projectPolyline(
-          edgePositionsForGroup(this.mesh, group, this.edgeUnit),
-          rect,
-        );
-        if (!screen) continue;
-        const hit = box
-          ? polylineInBox(screen, box)
-          : polylineTouchesPolygon(screen, points);
+        const segments = edgePositionsForGroup(this.mesh, group, this.edgeUnit);
+        const pieces: ScreenPoint[][] = [];
+        for (let i = 0; i + 5 < segments.length; i += 6) {
+          const points = [new THREE.Vector3().fromArray(segments, i), new THREE.Vector3().fromArray(segments, i + 3)];
+          const visible = this.sectionPlane ? clipPolygon(points, this.sectionPlane) : points;
+          if (visible.length < 2) continue;
+          const projected = visible.slice(0, 2).map(p => this.projectPoint(p, rect));
+          if (projected[0] && projected[1]) pieces.push([projected[0], projected[1]]);
+        }
+        const hit = pieces.length && (box ? pieces.every(piece => polylineInBox(piece, box))
+          : pieces.some(piece => polylineTouchesPolygon(piece, points)));
         if (!hit) continue;
         picks.set(edgeRefKey(group.ref), edgePick(group));
       }
@@ -2305,55 +2349,24 @@ export class Viewport {
     const positions = this.mesh.positions;
     const indices = this.mesh.indices;
     this.camera.updateMatrixWorld();
-    const point = new THREE.Vector3();
-    const project = (index: number): ScreenPoint | null => {
-      point.set(
-        positions[index * 3]!,
-        positions[index * 3 + 1]!,
-        positions[index * 3 + 2]!,
-      );
-      if (
-        point.clone().applyMatrix4(this.camera.matrixWorldInverse).z >
-        -this.camera.near
-      ) {
-        return null;
-      }
-      point.project(this.camera);
-      return {
-        x: (point.x * 0.5 + 0.5) * rect.width,
-        y: (-point.y * 0.5 + 0.5) * rect.height,
-      };
-    };
     const triangles: Array<[ScreenPoint, ScreenPoint, ScreenPoint]> = [];
     for (let i = group.start; i + 2 < group.start + group.count; i += 3) {
-      const a = project(indices[i]!);
-      const b = project(indices[i + 1]!);
-      const c = project(indices[i + 2]!);
-      if (!a || !b || !c) return null;
-      triangles.push([a, b, c]);
+      const corners = [0, 1, 2].map(j => new THREE.Vector3().fromArray(positions, indices[i + j]! * 3));
+      const polygon = this.sectionPlane ? clipPolygon(corners, this.sectionPlane) : corners;
+      const projected = polygon.map(p => this.projectPoint(p, rect));
+      for (let j = 1; j + 1 < projected.length; j++) {
+        const a = projected[0], b = projected[j], c = projected[j + 1];
+        if (!a || !b || !c) return null;
+        triangles.push([a, b, c]);
+      }
     }
-    return triangles.length > 0 ? triangles : null;
+    return triangles.length ? triangles : null;
   }
 
-  private projectPolyline(
-    positions: Float32Array,
-    rect: DOMRect,
-  ): ScreenPoint[] | null {
-    const screen: ScreenPoint[] = [];
-    const point = new THREE.Vector3();
-    for (let i = 0; i + 2 < positions.length; i += 3) {
-      point.set(positions[i]!, positions[i + 1]!, positions[i + 2]!);
-      // Points at or behind the camera have no meaningful screen position.
-      if (point.clone().applyMatrix4(this.camera.matrixWorldInverse).z > -this.camera.near) {
-        return null;
-      }
-      point.project(this.camera);
-      screen.push({
-        x: (point.x * 0.5 + 0.5) * rect.width,
-        y: (-point.y * 0.5 + 0.5) * rect.height,
-      });
-    }
-    return screen.length >= 2 ? screen : null;
+  private projectPoint(point: THREE.Vector3, rect: DOMRect): ScreenPoint | null {
+    if (point.clone().applyMatrix4(this.camera.matrixWorldInverse).z > -this.camera.near) return null;
+    point.project(this.camera);
+    return { x: (point.x * 0.5 + 0.5) * rect.width, y: (-point.y * 0.5 + 0.5) * rect.height };
   }
 
   /** Cursor distance in CSS pixels from a world point on the canvas. */
@@ -2635,6 +2648,7 @@ export class Viewport {
   setBodyAppearances(appearances: ReadonlyMap<string, BodyAppearance>, previewToolId?: string): void {
     this.previewToolId = previewToolId;
     this.bodyAppearances = appearances;
+    this.rebuildSection();
     this.applyBodyTheme();
     this.dirty = true;
   }
@@ -3029,6 +3043,7 @@ export class Viewport {
       }
     }
     this.mesh = null;
+    this.rebuildSection();
     this.solid = null;
     this.edges = null;
     this.diff = null;

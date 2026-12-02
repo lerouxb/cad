@@ -84,7 +84,7 @@
               viewBox="0 0 1200 700"
               preserveAspectRatio="xMidYMid meet"
               role="img"
-              aria-label="A stepped body cut by a plane, with the cut cross-section hatched."
+              aria-label="Section through an enclosure, two board supports, a PCB and its removable lid."
             >
               <defs>
                 <pattern
@@ -134,14 +134,14 @@
       <h3>What this study tests</h3>
       <ul>
         <li><b>The cut is hatched.</b> The classic drafting convention: solid material reads as a hatched cross-section, so the wall is unambiguous.</li>
-        <li><b>The plane is a handle, not a dialog.</b> Drag it (or use the range) to move the cut; flip keeps the other half.</li>
+        <li><b>Move the plane.</b> Drag the position slider to sweep through both rows of standoffs. Flip keeps the other half.</li>
         <li><b>It is view-only.</b> The header says so, and nothing here touches the timeline.</li>
       </ul>
-      <h3>Open questions</h3>
+      <h3>Enclosure fit decisions</h3>
       <ul>
-        <li>Is the plane a world plane, a selected face, or a free plane? This study uses a world X plane for clarity.</li>
-        <li>Does it belong with the visibility toggles (isolate, opacity) in one inspect surface? Likely yes.</li>
-        <li>Should the hatched section be exportable, or is it purely on-screen?</li>
+        <li>Open Section view in the cube’s View options. Start on a selected planar face, a named datum or a world plane. Slide the cut or enter its signed offset in millimetres. Flip keeps the other side.</li>
+        <li>Only visible bodies contribute hatching. Hide the board or isolate the case to inspect its standoffs. The exposed model faces and edges remain selectable. A hatch has no modelling identity.</li>
+        <li>Closing the section restores the whole view at the same camera angle. STEP and STL use the complete chosen solids. The view plane lives only in this tab.</li>
       </ul>
       <div class="mini-note">
         This is stylised geometry for a design decision. The interaction is the
