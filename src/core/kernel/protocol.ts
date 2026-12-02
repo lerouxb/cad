@@ -1,4 +1,4 @@
-import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
+import type { BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -306,6 +306,7 @@ export interface KernelPatternFeature extends KernelFeatureBase {
   targetBodyId: string;
   axis: "X" | "Y" | "Z";
   pitch: number;
+  circular?: BodyPatternFeature["circular"];
   count: number;
 }
 

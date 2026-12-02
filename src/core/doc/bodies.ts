@@ -85,9 +85,14 @@ export function patternOutputIds(step: { id: string; count: number }): string[] 
     `output:${encodeURIComponent(step.id)}/instance-${index + 2}`);
 }
 
-export function patternParameterError({ count, pitch }: Pick<BodyPatternFeature, "count" | "pitch">) {
+export function patternParameterError({ count, pitch, circular }: Pick<BodyPatternFeature, "count" | "pitch" | "circular">) {
   if (!Number.isInteger(count) || count < 2 || count > 256)
     return "Enter 2–256 instances, including the original body.";
+  if (circular) {
+    if (!Number.isFinite(circular.sweep) || circular.sweep === 0 || Math.abs(circular.sweep) > 360) return "Enter a nonzero sweep of up to 360°.";
+    if (!circular.pivot.every(Number.isFinite)) return "Enter a finite pivot in millimetres.";
+    return null;
+  }
   if (!Number.isFinite(pitch) || pitch === 0) return "Enter a nonzero pitch in millimetres.";
   return null;
 }

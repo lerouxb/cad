@@ -4164,11 +4164,12 @@ export function App({ saved }: { saved: Doc | null }) {
     } });
   };
   const splitDatums = bodyOperationPrefix.filter(isDatumPlaneFeature).filter(d => !d.suppressed);
-  const beginPattern = (targetBodyId: string) => {
+  const beginPattern = (targetBodyId: string, circular = false) => {
     if (!timelineMenu) return;
     setMode("model");
     setTimelineMenu({ ...timelineMenu, kind: "pattern", bodyOperation: {
-      type: "pattern", id: newId("feat"), name: "Linear pattern", targetBodyId, axis: "X", pitch: 20, count: 3,
+      type: "pattern", id: newId("feat"), name: circular ? "Circular pattern" : "Linear pattern", targetBodyId, axis: circular ? "Z" : "X", pitch: 20, count: circular ? 4 : 3,
+      ...(circular && { circular: { pivot: [0, 0, 0], sweep: 360 } }),
     } });
   };
   const beginPlaneOperation = (targetId: string, type: "split" | "mirror") => {
@@ -9188,7 +9189,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
-              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9482,12 +9483,12 @@ export function App({ saved }: { saved: Doc | null }) {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? "Linear body pattern" : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "pattern" ? "Linear body pattern" : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "pattern" ? (patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9538,7 +9539,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   isolated={isolatedBody === menuBody.id}
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
-                  onPattern={combineBodies.some(body => body.id === menuBody.id) ? () => beginPattern(menuBody.id) : undefined}
+                  onPattern={combineBodies.some(body => body.id === menuBody.id) ? circular => beginPattern(menuBody.id, circular) : undefined}
                   onMirror={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "mirror") : undefined}
                   onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "split") : undefined}
                   onCombine={combineBodies.length > 1 && combineBodies.some(body => body.id === menuBody.id) ? () => beginCombine(menuBody.id) : undefined}
@@ -9670,6 +9671,8 @@ export function App({ saved }: { saved: Doc | null }) {
                   </button>
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
                     <button type="button" className="grid-option" onClick={() => beginPattern(combineBodies[0]!.id)}>Linear pattern…</button>}
+                  {!timelineMenu.atStart && combineBodies.length > 0 &&
+                    <button type="button" className="grid-option" onClick={() => beginPattern(combineBodies[0]!.id, true)}>Circular pattern…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
                     <button type="button" className="grid-option" onClick={() => beginPlaneOperation(combineBodies[0]!.id, "split")}>Split body…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&

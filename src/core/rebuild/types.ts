@@ -109,7 +109,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
-  | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count">
+  | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">

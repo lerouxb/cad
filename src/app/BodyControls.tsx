@@ -34,7 +34,7 @@ export function BodyControls({
   onCombine?: () => void;
   onMirror?: () => void;
   onSplit?: () => void;
-  onPattern?: () => void;
+  onPattern?: (circular: boolean) => void;
 }) {
   const name = owner.bodyName ?? owner.name;
   return (
@@ -70,7 +70,8 @@ export function BodyControls({
           Appearance…
         </button>
       )}
-      {onPattern && <button type="button" className="grid-option" onClick={onPattern}>Linear pattern…</button>}
+      {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(false)}>Linear pattern…</button>}
+      {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(true)}>Circular pattern…</button>}
       {onMirror && <button type="button" className="grid-option" onClick={onMirror}>Mirror body…</button>}
       {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}

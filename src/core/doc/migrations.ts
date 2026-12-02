@@ -70,8 +70,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v32 adds linear body patterns, leaving earlier histories unchanged.
   // v33 adds STEP sources, mirrored bodies and optional rotational moves.
   // v34 lets a STEP feature select one occurrence from its embedded source.
-  // v35–37 add optional multi-solid STEP selections, planar extrude limits,
-  // planar alignment. Earlier features keep their defaults.
+  // v35–38 add optional multi-solid STEP selections, planar extrude limits,
+  // planar alignment and circular body patterns. Earlier features keep their defaults.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -322,10 +322,15 @@ function validateFeature(raw: unknown): Feature | null {
   }
   if (raw.type === "pattern") {
     const { axis, pitch, count, targetBodyId } = raw;
+    let circular;
+    if (raw.circular !== undefined) {
+      if (!isRecord(raw.circular) || !isVec3(raw.circular.pivot) || typeof raw.circular.sweep !== "number") return null;
+      circular = { pivot: raw.circular.pivot, sweep: raw.circular.sweep };
+    }
     if (typeof targetBodyId !== "string" || !targetBodyId ||
       (axis !== "X" && axis !== "Y" && axis !== "Z") ||
-      typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ pitch, count })) return null;
-    return { type: "pattern", id, name, targetBodyId, axis, pitch, count,
+      typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ pitch, count, circular })) return null;
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(circular && { circular }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }

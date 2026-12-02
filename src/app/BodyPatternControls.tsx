@@ -1,3 +1,5 @@
+import { CoordinatesField, WorldAxisField } from "./BodyTransformFields";
+import { AngleField } from "./AngleField";
 import type { BodyPatternFeature } from "../core/doc/types";
 import { patternParameterError, type BodyOwner } from "../core/doc/bodies";
 
@@ -10,6 +12,7 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
   onApply: () => void;
   onCancel: () => void;
 }) {
+  const circular = feature.circular;
   const message = patternParameterError(feature) ?? error;
   const valid = ready && !message;
   return <form className="body-controls combine-controls" onSubmit={event => {
@@ -23,20 +26,24 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
         {bodies.map(body => <option key={body.id} value={body.id}>{body.bodyName ?? body.name}</option>)}
       </select>
     </label>
-    <label className="feature-row"><span className="detail-key">Direction</span>
+    {circular ? <WorldAxisField axis={feature.axis} onChange={axis => onChange({ ...feature, axis })} /> : <label className="feature-row"><span className="detail-key">Direction</span>
       <select className="detail-select" aria-label="Pattern direction" value={feature.axis}
         onChange={event => onChange({ ...feature, axis: event.target.value as BodyPatternFeature["axis"] })}>
         {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis}>World {axis}</option>)}
       </select>
-    </label>
+    </label>}
     <label className="feature-row"><span className="detail-key">Count</span>
       <input className="detail-input" type="number" aria-label="Instance count including original" min="2" max="256"
         value={Number.isFinite(feature.count) ? feature.count : ""} onChange={event => onChange({ ...feature, count: event.currentTarget.valueAsNumber })} />
     </label>
-    <label className="feature-row"><span className="detail-key">Pitch (mm)</span>
+    {circular ? <>
+      <AngleField signed label="Sweep" ariaLabel="Pattern sweep" testId="body-pattern-sweep" value={circular.sweep}
+        onChange={sweep => onChange({ ...feature, circular: { ...circular, sweep } })} />
+      <CoordinatesField pivot value={circular.pivot} onChange={pivot => onChange({ ...feature, circular: { ...circular, pivot } })} />
+    </> : <label className="feature-row"><span className="detail-key">Pitch (mm)</span>
       <input className="detail-input" type="number" aria-label="Pattern pitch in millimetres" step="any"
         value={Number.isFinite(feature.pitch) ? feature.pitch : ""} onChange={event => onChange({ ...feature, pitch: event.currentTarget.valueAsNumber })} />
-    </label>
+    </label>}
     <div role="status" className="combine-feedback">{message ?? (ready ? `1 original + ${feature.count - 1} ${feature.count === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>

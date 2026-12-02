@@ -692,8 +692,16 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
   const axis = { X: 0, Y: 1, Z: 2 }[feature.axis];
   try {
     for (const id of patternOutputIds({ id: feature.featureId, count: feature.count })) {
+      const index = copies.length + 1;
+      if (feature.circular) {
+        const { pivot, sweep } = feature.circular;
+        const intervals = Math.abs(sweep) === 360 ? feature.count : feature.count - 1;
+        const rotation = { axis: feature.axis, pivot, angle: index * sweep / intervals };
+        copies.push(transformBody(source, { rotation }, feature.featureId, id));
+        continue;
+      }
       const delta: [number, number, number] = [0, 0, 0];
-      delta[axis] = (copies.length + 1) * feature.pitch;
+      delta[axis] = index * feature.pitch;
       copies.push(transformBody(source, { delta }, feature.featureId, id));
     }
     return copies;
