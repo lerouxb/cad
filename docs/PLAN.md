@@ -907,6 +907,8 @@ Plane-based Split Body is available. Circular body patterns, feature patterns, f
 
 ### STEP import and appearances
 
+- [ ] Store large editable documents once per local library entry and restore the active document by ID. Exercise migration, quota failure and switching between imported boards with the Wristle fixture.
+
 - [x] A STEP history step owns the source and produces a regular body. Read the part’s root colour when supplied. An explicit body appearance overrides it, and Default restores the source colour. The Pocket enclosure PCB exercises both lid and case cuts.
 - [x] Inspect a multi-solid file and import one placed solid. The Wristle browser trial checks repeated part placement and the board’s identity and colour through a kept cut and editable-file round trip.
 - [ ] Offer several selected parts as independent body outputs of one import step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening. Measure import time, memory and browser storage on a representative board.

@@ -159,6 +159,8 @@ and starts a new geometry worker.
 An unchanged file reuses its lint result. Keep feature-specific code in its
 own module when working on the app shell.
 
+Commit each verified feature, fix or fixture as it lands. Check `git status` before moving to the next queue item and stage the files that belong together.
+
 **Before committing**, run `npm run precommit`. It builds the production app
 and stops Chromium on the first failure. Reproduce the failure by file and
 line with the focused command, fix it, and rerun that case. Then run
