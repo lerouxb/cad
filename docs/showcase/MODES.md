@@ -456,4 +456,4 @@ Resolved since the audit:
 - **The Select Other chip.** It is a real button that cycles the overlapping
   candidates (F19).
 
-Linear body pattern uses the same body-operation editor as Split Body. Enter applies a ready preview, Escape and a background click cancel, a timeline click leaves the draft, and Delete in a numeric field edits the field. Sketch Move / Copy follows the sketch-layout editor.
+Mirror Body, rotational Move / Copy and Linear body pattern use the same body-operation editor as Split Body. Enter applies a ready preview, Escape and a background click cancel, a timeline click leaves the draft, and Delete in a numeric field edits the field. Sketch Move / Copy follows the sketch-layout editor.

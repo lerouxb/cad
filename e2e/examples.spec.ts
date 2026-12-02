@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { EXAMPLES } from "../src/core/doc/examples";
 import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
-import { testWithExample, collectErrors, loadExample, test, volume } from "./support/app";
+import { testWithExample, collectErrors, openCadFile, loadExample, test, volume } from "./support/app";
 
 /** Pappus: a full revolution of a profile is 2π · area · centroid distance. */
 function revolvedVolume(doc: Doc): number {
@@ -31,6 +32,7 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 8,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
     - 8 * Math.PI * 6.5 ** 2 * 5,
   // Stepped annulus with two tapered shoulders, ten through holes and the stop above the rim.
@@ -92,11 +94,37 @@ for (const example of EXAMPLES) {
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
-    const bodyCount = example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
+    const bodyCount = example.id === "pocket-enclosure" ? 3 : example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
       (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "pocket-enclosure") {
+      await page.getByTestId("timeline-extrude").locator(".step-drawing").click();
+      await page.getByTestId("extrude-height").fill("64");
+      await page.getByTestId("feature-popover-apply").click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      const widenedVolume = (40 * 13 - (4 - Math.PI) * 9) * 64 - 0.5 * 32 * 8;
+      await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+      await page.getByTestId("file-menu").click();
+      const downloading = page.waitForEvent("download");
+      await page.getByTestId("download-doc").click();
+      const buffer = readFileSync((await (await downloading).path())!);
+      await openCadFile(page, { name: "Wider case.cad", mimeType: "application/json", buffer });
+      await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+      await expect(page.getByTestId("body-health")).toContainText("3 bodies · 3 shells · valid B-rep");
+      await page.getByTestId("file-menu").click();
+      await page.getByTestId("open-export").click();
+      const exporting = page.waitForEvent("download");
+      await page.getByTestId("export-page-step").click();
+      const assembly = readFileSync((await (await exporting).path())!);
+      expect(assembly.toString().match(/MANIFOLD_SOLID_BREP\(/g)).toHaveLength(3);
+      await page.getByTestId("file-menu").click();
+      await page.getByTestId("step-import-input").setInputFiles({ name: "Assembly.step", mimeType: "model/step", buffer: assembly });
+      await expect(page.locator('[data-feature-type="stepImport"]')).toHaveAttribute("data-status", "error");
+      await expect(page.getByText(/This file contains 3 solids/).first()).toBeVisible();
+      await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+    }
     if (
       example.id === "watercolour-palette" ||
       example.id === "rotary-dial" ||

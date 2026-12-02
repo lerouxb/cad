@@ -1,3 +1,4 @@
+import type { BodyRotation } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
@@ -531,6 +532,11 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
     throw new UnresolvedInputs(split ? "Split Body consumed the original target. Choose a surviving half or restore the input."
       : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.", { missingBodyId: feature.targetBodyId });
   }
+  if (feature.kind === "stepImport") return feature.featureId;
+  if (feature.kind === "mirror") {
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The mirror source is missing. Restore or reselect its body.", { missingBodyId: feature.targetBodyId });
+    return feature.targetBodyId;
+  }
   if (feature.kind === "pattern") {
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The pattern source is missing. Restore or reselect its body.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
@@ -575,12 +581,19 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
   return owner.id;
 }
 
-function translateBody(before: BodyState, delta: Vec3, featureId: string, copyId?: string): BodyState {
-  if (!kernelAdapter) throw new Error("The translation kernel is unavailable.");
+type BodyTransform = { delta: Vec3 } | { rotation: BodyRotation } | { frame: PlaneFrame };
+
+function transformBody(before: BodyState, transform: BodyTransform, featureId: string, copyId?: string): BodyState {
+  if (!kernelAdapter) throw new Error("The transformation kernel is unavailable.");
+  const shape = before.solid.wrapped;
   const hashes = getFaces(before.solid).map(face => getHashCode(face));
-  const result = kernelAdapter.translateWithHistory(
-    before.solid.wrapped, ...delta, hashes, HASH_CODE_MAX,
-  );
+  const axes: Record<"X" | "Y" | "Z", Vec3> = { X: [1,0,0], Y: [0,1,0], Z: [0,0,1] };
+  const result = "frame" in transform
+    ? kernelAdapter.mirrorWithHistory(shape, transform.frame.origin, transform.frame.normal, hashes, HASH_CODE_MAX)
+    : "rotation" in transform
+      ? kernelAdapter.rotateWithHistory(shape, transform.rotation.angle * Math.PI / 180, hashes, HASH_CODE_MAX,
+          axes[transform.rotation.axis], transform.rotation.pivot)
+      : kernelAdapter.translateWithHistory(shape, ...transform.delta, hashes, HASH_CODE_MAX);
   const solid = castShape(result.shape) as Solid;
   try {
     let roles = before.roles;
@@ -616,11 +629,38 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
     for (const id of patternOutputIds({ id: feature.featureId, count: feature.count })) {
       const delta: [number, number, number] = [0, 0, 0];
       delta[axis] = (copies.length + 1) * feature.pitch;
-      copies.push(translateBody(source, delta, feature.featureId, id));
+      copies.push(transformBody(source, { delta }, feature.featureId, id));
     }
     return copies;
   } catch (error) {
     for (const copy of copies) copy.solid.delete();
+    throw error;
+  }
+}
+
+function importStepBody(id: string, source: string): BodyState {
+  if (!rawKernel || !kernelAdapter) throw new Error("The STEP reader is unavailable.");
+  if (!source.trimStart().startsWith("ISO-10303-21;")) throw new Error("This file is not a STEP Part 21 document.");
+  const handle = rawKernel.importStep(source);
+  using imported = castShape(kernelAdapter.adoptShape(handle));
+  // Assemblies can wrap a single valid solid in a compound. Its cached
+  // subshapes belong to imported and are released with their parent.
+  const solids = isSolid(imported) ? [imported] : getSolids(imported);
+  if (solids.length !== 1) throw new Error(`Import one solid per STEP file. This file contains ${solids.length} solids.`);
+  const part = solids[0]!;
+  if (part !== imported) {
+    const partHandle = kernelAdapter.shapeId(part.wrapped) as ShapeHandle;
+    for (const kind of ["face", "edge", "vertex"] as const) {
+      if (rawKernel.subShapeCount(handle, kind) !== rawKernel.subShapeCount(partHandle, kind))
+        throw new Error("This STEP file includes geometry outside its solid. Export the solid by itself.");
+    }
+  }
+  if (!isValid(part)) throw new Error("The imported STEP solid failed its B-rep validity check.");
+  const solid = unwrap(clone(part));
+  try {
+    return { id, solid, roles: new Map([[id, assignRoles(solid, "stepImport")]]) };
+  } catch (error) {
+    solid.delete();
     throw error;
   }
 }
@@ -632,9 +672,14 @@ function evaluateBody(
   statuses: FeatureBuildStatus[],
 ): { body: BodyState; diff?: BodyDiff | null } {
   const before = bodies.get(id);
+  if (feature.kind === "stepImport") return { body: importStepBody(id, feature.source) };
+  if (feature.kind === "mirror") {
+    if (!before) throw new Error("The body to mirror is unavailable.");
+    return { body: transformBody(before, { frame: feature.frame }, feature.featureId, feature.featureId) };
+  }
   if (feature.kind === "move") {
     if (!before || !kernelAdapter) throw new Error("The body to move is unavailable.");
-    return { body: translateBody(before, feature.delta, feature.featureId, feature.copy ? copyOutputId(feature.featureId) : undefined) };
+    return { body: transformBody(before, feature.rotation ? { rotation: feature.rotation } : { delta: feature.delta }, feature.featureId, feature.copy ? copyOutputId(feature.featureId) : undefined) };
   }
   if (!("operation" in feature)) {
     if (!before) throw new Error(`Nothing exists to ${feature.kind}.`);

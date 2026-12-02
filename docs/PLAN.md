@@ -23,16 +23,12 @@ not replayed its geometry, dimensions, selections or individual feature options.
 | 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. To-object, to-next and taper remain open. |
 | 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world- or datum-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
 | 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The eleven Disqo edits remain untested. |
-| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Bodies can translate, copy and repeat in one linear direction. Body rotation, solid mirror, circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
-| 6 component inserts, 1 rigid group, 2 position captures | Vendor STEP import and assembly occurrences are missing. Named bodies, visibility, translation and Combine can stand in for simple hand-drawn clearance tools. Rigid relationships and saved assembly poses need M8. |
+| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat in one linear direction. Circular body patterns and feature-level repetition remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
+| 6 component inserts, 1 rigid group, 2 position captures | A single-solid STEP part can be imported, positioned and used as a kept clearance tool. Assembly occurrences are still open. Rigid relationships and saved assembly poses need M8. |
 
-The first practical test is whether a case, lid and clearance tool survive a
-dimension change, save/reopen and export. Single-solid STEP import would then
-let a real vendor shape replace the hand-drawn tool. A worker check with the
-installed occt-wasm 5.22.2 round-tripped a 240 mm³ solid through STEP, rotated
-and mirrored it, and cut a 960 mm³ blank to the expected 840 mm³. That checks
-the kernel operations. File storage, history identity and handling vendor files
-still need app work.
+**Pocket enclosure** in the Example menu exercises the case-and-lid portion of the audit. It splits a rounded blank, cuts a pocket with a retained PCB envelope, offsets one end wall by 0.5 mm and registers the lid with two handed keys. Both parts share the Enclosure width step. The browser trial widened it from 56 to 64 mm, reopened the editable file and exported three valid solids, including the hidden PCB tool.
+
+A second trial imported an 8 mm³ asymmetric STEP mounting tab, rotated it about an off-centre pivot and cut the case with its datum-mirrored copy. Moving the datum by 1 mm changed the removed volume from 7.5 to 3.5 mm³ after reopening. Both trials completed with the installed dependencies. Importing the complete enclosure as a STEP assembly reaches the single-solid import limit. The original component placements, rigid group and clearance edits still need a trial against the actual Disqo geometry.
 
 ## Strategy
 
@@ -885,11 +881,12 @@ The design and stored-operation decision are recorded in the [showcase](showcase
 
 ### Feature/body patterns and shape
 
-Plane-based Split Body is available. Circular patterns, feature patterns, mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
+Plane-based Split Body is available. Circular body patterns, feature patterns, feature mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
 
 - [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
 - [ ] Feature patterns, two-direction body grids and circular body patterns.
-- [ ] Feature/body mirror (sketch mirror lives in M6.0; this one uses `TopoRef` evolution)
+- [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
+- [ ] Mirror selected features onto a target body.
 - [ ] Datum axes and points (through-point planes, sweep paths) as enabling infrastructure
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.
 - [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
@@ -903,9 +900,9 @@ Plane-based Split Body is available. Circular patterns, feature patterns, mirror
 - [ ] Extend Split Body to planar model faces and body tools. Study keeping just one side and recovery when the tool face changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
 - [x] **Copy Body by translation.** Choose Copy in the Move editor. The original stays in place and the new chip owns the translated copy.
-- [ ] Import a single STEP solid as a body with a stable ID and a self-contained
+- [x] Import a single STEP solid as a body with a stable ID and a self-contained
       source in the .cad document. Use it as a kept tool in Combine.
-- [ ] **Rotate bodies.** Define the rotation pivot and axis for Move and Copy.
+- [x] **Rotate bodies.** Move and Copy take a signed angle and world X, Y or Z axis through a specified XYZ pivot.
 - [ ] **Align** — line up bodies/faces without hand-measuring
 
 ### Parametric gears and gear trains
@@ -1112,7 +1109,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
-- Feature/body patterns and mirror, plus face and body tools for Split Body (M6).
+- Feature patterns and mirror, circular body patterns, and face and body tools for Split Body (M6).
 - Drawings, STEP assembly import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
 - Full projection/import of arbitrary solid geometry; M4 projects the supporting face

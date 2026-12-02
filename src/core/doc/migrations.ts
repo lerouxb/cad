@@ -13,6 +13,7 @@ import {
   type DatumPlaneDefinition,
   type BodyAppearance,
   type BodyProperties,
+  type BodyRotation,
   type Doc,
   type ExtrudeOperation,
   type FaceProjection,
@@ -67,7 +68,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v30 adds an optional Move / Copy layout. Existing sketches need no new fields.
   // v31 blind extrudes start on the sketch plane when startOffset is absent.
   // v32 adds linear body patterns, leaving earlier histories unchanged.
-  if (version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
+  // v33 adds STEP sources, mirrored bodies and optional rotational moves.
+  if (version === 32 || version === 31 || version === 30 || version === 29 || version === 28) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
   // v1 → v2 adds the optional `standalone` point flag;
@@ -169,8 +171,8 @@ export function validateDoc(raw: unknown): Doc | null {
     if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
-    if (feature.type === "split" && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
-    if ((feature.type === "move" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
+    if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
+    if ((feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -324,7 +326,12 @@ function validateFeature(raw: unknown): Feature | null {
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }
-  if (raw.type === "split") {
+  if (raw.type === "stepImport") {
+    if (typeof raw.filename !== "string" || !raw.filename || typeof raw.source !== "string" || !raw.source.trim()) return null;
+    return { type: "stepImport", id, name, filename: raw.filename, source: raw.source, ...properties,
+      ...(raw.suppressed === true && { suppressed: true }) };
+  }
+  if (raw.type === "split" || raw.type === "mirror") {
     const plane = raw.plane;
     if (typeof raw.targetBodyId !== "string" || !raw.targetBodyId || !isRecord(plane)) return null;
     const support = plane.kind === "world" && isWorldPlane(plane.plane)
@@ -332,6 +339,8 @@ function validateFeature(raw: unknown): Feature | null {
       : plane.kind === "datum" && typeof plane.featureId === "string" && plane.featureId
         ? { kind: "datum" as const, featureId: plane.featureId } : null;
     if (!support) return null;
+    if (raw.type === "mirror") return { type: "mirror", id, name, targetBodyId: raw.targetBodyId, plane: support, ...properties,
+      ...(raw.suppressed === true && { suppressed: true }) };
     return { type: "split", id, name, targetBodyId: raw.targetBodyId, plane: support,
       ...(raw.suppressed === true && { suppressed: true }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }) };
   }
@@ -428,8 +437,16 @@ function validateFeature(raw: unknown): Feature | null {
 
   if (raw.type === "move") {
     if (typeof raw.targetBodyId !== "string" || !isVec3(raw.delta) || (raw.copy !== undefined && typeof raw.copy !== "boolean")) return null;
-    return {id, type:"move", name, targetBodyId:raw.targetBodyId, delta:raw.delta,
-      ...(raw.copy === true && { copy: true }), ...properties,
+    let rotation: BodyRotation | undefined;
+    if (raw.rotation !== undefined) {
+      if (!isRecord(raw.rotation)) return null;
+      const { axis, pivot, angle } = raw.rotation;
+      if ((axis !== "X" && axis !== "Y" && axis !== "Z") || !isVec3(pivot) ||
+          typeof angle !== "number" || !Number.isFinite(angle)) return null;
+      rotation = { axis, pivot, angle };
+    }
+    return { id, type: "move", name, targetBodyId: raw.targetBodyId, delta: raw.delta,
+      ...(rotation && { rotation }), ...(raw.copy === true && { copy: true }), ...properties,
       ...(raw.suppressed === true ? {suppressed:true} : {})};
   }
 

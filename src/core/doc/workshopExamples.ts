@@ -1,3 +1,4 @@
+import { splitOutputId } from "./bodies";
 import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
@@ -434,6 +435,53 @@ export function locatingPlate(): Doc {
     features: [...plate, ...pin, ...seat].map((f) =>
       f.type === "sketch" ? { ...f, hidden: true } : f,
     ),
+  };
+}
+
+/** One stock width controls both pieces. The XY parting plane is the lid seam. */
+export function pocketEnclosure(): Doc {
+  const corner = 3 * Math.SQRT1_2;
+  const section = outline([-17, -10], [
+    [17, -10], { via: [17 + corner, -7 - corner], to: [20, -7] },
+    [20, 0], { via: [17 + corner, corner], to: [17, 3] },
+    [-17, 3], { via: [-17 - corner, corner], to: [-20, 0] },
+    [-20, -7], { via: [-17 - corner, -7 - corner], to: [-17, -10] },
+  ]);
+  const [profile, stock] = pad(section, "YZ", "Rounded section", "Enclosure width", 56, { symmetric: true });
+  const [envelope, tool] = pad(outline([-24,-16], [[24,-16],[24,16],[-24,16]]),
+    "XY", "PCB envelope", "PCB clearance tool", 8);
+  // The key enters the case by 3 mm and overlaps the lid by 1 mm.
+  // Both key pockets are cut in the closed position before the lid moves aside.
+  const [keyProfile, key] = pad(outline([25,8], [[25,6],[28,8]]),
+    "XY", "Locating key footprint", "First locating key", 4);
+  const mirrorId = "opposite-key";
+  const split = "case-parting";
+  const base = splitOutputId(split, "negative"), lid = splitOutputId(split, "positive");
+  return {
+    id: "doc-pocket-enclosure", name: "Pocket enclosure", schemaVersion: CURRENT_SCHEMA_VERSION,
+    features: [
+      { ...profile, hidden: true }, stock,
+      { id: split, type: "split", name: "Part the lid", targetBodyId: stock.id, plane: { kind: "world", plane: "XY" },
+        outputProperties: { [base]: { bodyName: "Case", appearance: { material: "plastic", color: "#667ea1", finish: "matte" } },
+          [lid]: { bodyName: "Lid", appearance: { material: "plastic", color: "#d8d0b9", finish: "satin" } } } },
+      { ...envelope, hidden: true }, { ...tool, startOffset: -8, bodyHidden: true, appearance: { material: "plastic", color: "#689687", finish: "matte" } },
+      { id: "pcb-pocket", type: "combine", name: "Cut PCB pocket", targetBodyId: base, toolBodyId: tool.id, operation: "cut", keepTool: true },
+      { id: "pocket-clearance", type: "offset", name: "Board end clearance", distance: -0.5,
+        faces: [{ kind: "face", source: "pcb-pocket", role: JSON.stringify([tool.id, "extrude:face_1"]),
+          hint: { entityType: "face", surfaceType: "PLANE", centroid: [24,0,-4], normal: [-1,0,0], area: 256 } }] },
+      { ...keyProfile, hidden: true }, { ...key, startOffset: -3 },
+      { id: "clock-key", type: "move", name: "Turn key into rim", targetBodyId: key.id, delta: [0,0,0],
+        rotation: { axis: "Z", pivot: [25,8,0], angle: 90 } },
+      { id: mirrorId, type: "mirror", name: "Opposite locating key", targetBodyId: key.id, plane: { kind: "world", plane: "YZ" } },
+      { id: "key-seat", type: "combine", name: "Seat right key", targetBodyId: base, toolBodyId: key.id, operation: "cut", keepTool: true },
+      { id: "opposite-seat", type: "combine", name: "Seat left key", targetBodyId: base, toolBodyId: mirrorId, operation: "cut", keepTool: true },
+      { id: "attach-key", type: "combine", name: "Join right key to lid", targetBodyId: lid, toolBodyId: key.id, operation: "join", keepTool: false },
+      { id: "attach-opposite", type: "combine", name: "Join left key to lid", targetBodyId: lid, toolBodyId: mirrorId, operation: "join", keepTool: false },
+      { id: "display-lid", type: "move", name: "Set lid beside case", targetBodyId: lid, delta: [0,48,0] },
+    ],
+    groups: [{ id: "lid-keys", name: "Lid registration", members: [
+      keyProfile.id, key.id, "clock-key", mirrorId, "key-seat", "opposite-seat", "attach-key", "attach-opposite",
+    ] }],
   };
 }
 

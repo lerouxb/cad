@@ -9,6 +9,7 @@ export interface DocumentMenuActions {
   error: string | null;
   canExport: boolean;
   download(): void;
+  importStep(filename: string, source: string): void;
   openDocument(doc: Doc): void;
   openExport(): void;
   openLocal(entry: LocalFileEntry): void;
@@ -33,16 +34,23 @@ export function DocumentMenu({ doc, actions }: {
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ImportConflict | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const stepInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const readSequence = useRef(0);
   useEffect(() => () => { readSequence.current++; }, []);
 
-  async function importFile(file: File) {
+  async function importFile(file: File, step = false) {
     const sequence = ++readSequence.current;
     setReadError(null);
     try {
-      const incoming = deserializeDoc(await file.text());
+      const source = await file.text();
       if (sequence !== readSequence.current) return;
+      if (step) {
+        if (!source.trim()) setReadError("The STEP file is empty.");
+        else actions.importStep(file.name, source);
+        return;
+      }
+      const incoming = deserializeDoc(source);
       if (!incoming) {
         setReadError("That file is not a valid .cad document.");
         return;
@@ -138,6 +146,7 @@ export function DocumentMenu({ doc, actions }: {
               </section>
               <section>
                 <h2>On disk</h2>
+                <button type="button" onClick={() => stepInput.current?.click()}>Import STEP body…</button>
                 <button type="button" data-testid="download-doc" onClick={actions.download}>Download editable .cad</button>
                 <button type="button" data-testid="open-export" disabled={!actions.canExport} onClick={actions.openExport}
                   title={actions.canExport ? "Inspect and export the current body" : "There is no body at this step to export"}>Export solid…</button>
@@ -156,6 +165,12 @@ export function DocumentMenu({ doc, actions }: {
         </>
       )}
       {error && <span className="file-error" role="alert">{error}</span>}
+      <input ref={stepInput} type="file" accept=".stp,.step" hidden data-testid="step-import-input"
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void importFile(file, true);
+        }} />
       <input ref={input} type="file" accept=".cad,.json,application/json" hidden data-testid="file-open-input"
         onChange={event => {
           const file = event.target.files?.[0];

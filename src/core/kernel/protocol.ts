@@ -1,3 +1,4 @@
+import type { BodyRotation } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -254,6 +255,17 @@ export type KernelEdgeBlendFeature =
   | KernelFilletFeature
   | KernelChamferFeature;
 
+export interface KernelStepImportFeature extends KernelFeatureBase {
+  kind: "stepImport";
+  source: string;
+}
+
+export interface KernelMirrorFeature extends KernelFeatureBase {
+  kind: "mirror";
+  targetBodyId: string;
+  frame: PlaneFrame;
+}
+
 export interface KernelSplitFeature extends KernelFeatureBase {
   kind: "split";
   targetBodyId: string;
@@ -270,6 +282,7 @@ export interface KernelCombineFeature extends KernelFeatureBase {
 
 export interface KernelMoveBodyFeature extends KernelFeatureBase {
   kind: "move";
+  rotation?: BodyRotation;
   copy?: boolean;
   targetBodyId: string;
   delta: Vec3;
@@ -285,6 +298,8 @@ export interface KernelPatternFeature extends KernelFeatureBase {
 
 export type KernelFeature =
   | KernelPatternFeature
+  | KernelMirrorFeature
+  | KernelStepImportFeature
   | KernelSplitFeature
   | KernelCombineFeature
   | KernelMoveBodyFeature

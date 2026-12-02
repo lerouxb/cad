@@ -1,4 +1,4 @@
-import type { BodyPatternFeature, BodyProperties, Doc, ExtrudeFeature, Feature, MoveBodyFeature, RevolveFeature } from "./types";
+import type { BodyPatternFeature, BodyProperties, Doc, ExtrudeFeature, Feature, MirrorBodyFeature, StepImportFeature, MoveBodyFeature, RevolveFeature } from "./types";
 
 /** Presentation resolved for one live or historical output in the timeline. */
 export interface BodyOwner extends BodyProperties {
@@ -11,7 +11,8 @@ export interface BodyOwner extends BodyProperties {
 
 export function createsBody(
   feature: Feature,
-): feature is ((ExtrudeFeature | RevolveFeature) & { operation: "new" }) | (MoveBodyFeature & { copy: true }) {
+): feature is MirrorBodyFeature | StepImportFeature | ((ExtrudeFeature | RevolveFeature) & { operation: "new" }) | (MoveBodyFeature & { copy: true }) {
+  if (feature.type === "stepImport" || feature.type === "mirror") return true;
   if (feature.type === "move") return feature.copy === true;
   return (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new";
 }

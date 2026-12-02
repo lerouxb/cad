@@ -12,3 +12,5 @@ Match by document ID. On a match, show the incoming filename and local name
 before writing anything. Opening a separate copy gives the imported document a
 fresh ID and preserves its feature references. Replacing uses the incoming ID
 and contents. Cancel leaves both versions intact. Documents can share a name.
+
+**Single-solid STEP import (v33).** Import STEP body… under On disk appends a body to the current document. The step owns the source text and its body ID. Undo removes the import, and reopening the .cad rebuilds it without access to the original file. A failed import stays visible in history and preserves the earlier bodies. A storage failure leaves the editable download available.

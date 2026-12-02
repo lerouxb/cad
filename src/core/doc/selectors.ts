@@ -1,4 +1,4 @@
-import type { BodyPatternFeature, SplitBodyFeature } from "./types";
+import type { BodyPatternFeature, MirrorBodyFeature, SplitBodyFeature } from "./types";
 import { bodyCreatorId } from "./bodies";
 import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
@@ -316,10 +316,10 @@ export function featureInsertionIndex(
   return index;
 }
 
-export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
+export function placeBodyOperation(doc: Doc, feature: MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
-  if (feature.type === "split" && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
+  if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
   return insertFeature(doc, feature, afterId, inputs.map(bodyCreatorId));
 }
 
@@ -744,7 +744,7 @@ export function datumBaseFeatureIds(
 function orderError(features: readonly Feature[], original: readonly Feature[]): string | null {
   const byId = new Map(features.map((feature) => [feature.id, feature]));
   const firstBody = original.find(
-    (f) => (isExtrudeFeature(f) || isRevolveFeature(f)) && f.operation === "new" && !f.suppressed,
+    (f) => (f.type === "stepImport" || ((isExtrudeFeature(f) || isRevolveFeature(f)) && f.operation === "new")) && !f.suppressed,
   );
   const originallyAfterBase = new Set(
     firstBody ? original.slice(original.indexOf(firstBody) + 1).map((f) => f.id) : [],
@@ -763,6 +763,10 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
           ]),
         ];
         break;
+      case "stepImport":
+        sources = [];
+        break;
+      case "mirror":
       case "split":
         sources = [feature.targetBodyId, ...(feature.plane.kind === "datum" ? [feature.plane.featureId] : [])];
         break;
@@ -809,7 +813,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       if (source && !seen.has(source.id)) return `${feature.name} needs ${source.name} first.`;
     }
     const solid = isExtrudeFeature(feature) || isRevolveFeature(feature);
-    if (solid && feature.operation === "new" && !feature.suppressed) hasBase = true;
+    if ((feature.type === "stepImport" || (solid && feature.operation === "new")) && !feature.suppressed) hasBase = true;
     else if (
       firstBody &&
       originallyAfterBase.has(feature.id) &&

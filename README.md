@@ -72,6 +72,7 @@ selection/dimension inspector; there is no permanent sidebar.
   3D as a highlighter mark with an ink centerline (construction dashed), so the sketch
   plane and the one-sided vs symmetric direction are readable.
 - Choose **New body** in an extrude or revolve to create an independent solid. Join, Cut and Intersect let you choose a target when several bodies exist. Each body has its own timeline eye. STEP exports include every body at the current history position.
+- Use **Import STEP body…** in the document menu to add a single solid. Its source travels with the editable .cad. From a body chip, **Move… → Rotate** positions it about a world axis through a pivot. **Mirror body…** keeps an independent reflected copy across a world or named datum plane.
 - **Select and delete**: click a curve or point, Shift-click to multi-select, Delete to
   remove. In sketch mode, **B** and **G** marquee-select geometry using the active filter.
   In a model-stage profile pick, box selects fully enclosed regions and lasso selects
@@ -99,7 +100,10 @@ selection/dimension inspector; there is no permanent sidebar.
   support popover; **extrude** on the selected sketch starts a draft with no profile
   selected and only creates the history feature when applied. The header’s **example** menu
   opens a cathedral radio, cantilever chair, spoked flywheel or chess bishop. Open a part
-  and walk its timeline to see how it was made. To try the sketch layouts, change the
+  and walk its timeline to see how it was made. In **Pocket enclosure**, edit **Enclosure width**
+  to resize the case and lid together. **Board end clearance** sets the extra room at one end
+  of the PCB pocket. Expand **Lid registration** to inspect the two locating keys, or suppress
+  **Set lid beside case** to see how the assembled halves meet. To try the sketch layouts, change the
   well spacing in **Watercolour palette**, the finger-hole sweep in **Rotary dial**, or
   drag a source point in the **Mirrored key wings** sketch in **Butterfly winding key**. **Geometry studies** holds the individual
   operation examples. The default plate

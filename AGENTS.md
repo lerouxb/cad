@@ -438,6 +438,11 @@ docs/
   `status` + diagnostics; App extracts the successful solid features and sends them to the
   worker. The cache is bounded and in-memory. `selectExtrudeRegions` is shared by App and
   the engine so the auto/largest material fallback cannot drift.
+- **Imported and transformed bodies (v33).** A single-solid STEP import embeds its source in the
+  document. Its feature ID identifies the body. Rotational Move / Copy uses a signed angle in
+  degrees and a world axis through an XYZ pivot in mm. Mirror Body resolves a world or named
+  datum plane and keeps the original. The mirror feature ID identifies the reflected copy.
+  Transform face roles with the worker's history so downstream picks follow edits.
 - **Independent outputs (v24–25).** Use `bodyCreatorId` to resolve an output’s creating step.
   A multi-profile extrude groups connected regions. A plane split creates two signed
   output IDs and consumes its input only when both sides succeed. Later features reference

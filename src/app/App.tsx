@@ -4,7 +4,7 @@ import { SketchLayoutPopover } from "./SketchLayoutPopover";
 import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
 import { DocumentHeader } from "./DocumentHeader";
 import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePreview";
-import { SplitBodyControls } from "./SplitBodyControls";
+import { PlaneBodyControls } from "./PlaneBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
 import { type BodyOwner, patternOutputIds, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
@@ -123,6 +123,7 @@ import {
   type MoveBodyFeature,
   type CombineFeature,
   type SplitBodyFeature,
+  type MirrorBodyFeature,
   type BodyPatternFeature,
   type BodyAppearance,
   type PlaneRef,
@@ -346,7 +347,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   ) {
     return { op: "→", kind: "body", name: "body" };
   }
-  if (feature.type === "pattern" || feature.type === "split") return { op: "+", kind: "body", name: "body" };
+  if (feature.type === "stepImport" || feature.type === "mirror" || feature.type === "pattern" || feature.type === "split") return { op: "+", kind: "body", name: "body" };
   if (isRevolveFeature(feature)) {
     return {
       op: feature.operation === "new" ? "+" : "→",
@@ -848,11 +849,11 @@ export function App() {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "pattern" | "appearance";
+    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "mirror" | "pattern" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
-    bodyOperation?: MoveBodyFeature | CombineFeature | SplitBodyFeature | BodyPatternFeature;
+    bodyOperation?: MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature;
     trigger: HTMLElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -863,6 +864,8 @@ export function App() {
     y: 138,
   });
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  const [autosaveFailed, setAutosaveFailed] = useState(false);
+  const storageMessage = autosaveFailed ? "Browser storage could not save this document. Download editable .cad to keep your changes." : null;
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [exampleMenuOpen, setExampleMenuOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -983,7 +986,7 @@ export function App() {
   const moveDraft = bodyOperation?.type === "move" ? bodyOperation : undefined;
   const combineDraft = bodyOperation?.type === "combine" ? bodyOperation : undefined;
   const patternDraft = bodyOperation?.type === "pattern" ? bodyOperation : undefined;
-  const splitDraft = bodyOperation?.type === "split" ? bodyOperation : undefined;
+  const planeDraft = bodyOperation?.type === "mirror" || bodyOperation?.type === "split" ? bodyOperation : undefined;
   const combineTargetId = combineDraft?.targetBodyId;
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
   const movePreviewId = moveDraft?.copy ? copyOutputId(moveDraft.id) : moveDraft?.targetBodyId;
@@ -994,9 +997,9 @@ export function App() {
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft]);
   const previewDoc = useMemo(() => {
     if (bodyOperation) {
       const part = placeBodyOperation(buildDoc, bodyOperation, activeFeatureId);
@@ -1689,7 +1692,7 @@ export function App() {
         feature.output.kind === "fillet" ||
         feature.output.kind === "chamfer" ||
         feature.output.kind === "shell" ||
-        feature.output.kind === "pattern" || feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
+        feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
       ) {
         return feature.cacheKey;
       }
@@ -1900,9 +1903,9 @@ export function App() {
         continue;
       }
       if (!createsBody(step)) continue;
-      if (step.type === "move") {
+      if (step.type === "move" || step.type === "mirror") {
         const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
-        map.set(step.id, [{ ...step, type: "body", id: copyOutputId(step.id), name: `${input?.bodyName ?? input?.name ?? "Body"} copy`,
+        map.set(step.id, [{ ...step, type: "body", id: step.type === "mirror" ? step.id : copyOutputId(step.id), name: `${input?.bodyName ?? input?.name ?? "Body"} copy`,
           inheritedAppearance: input?.appearance, appearance: step.appearance ?? input?.appearance }]);
         continue;
       }
@@ -3854,7 +3857,7 @@ export function App() {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
-    if (feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
+    if (feature.type === "mirror" || feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
       const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
         `[data-feature-id="${CSS.escape(feature.id)}"]`);
       if (trigger) {
@@ -3871,7 +3874,7 @@ export function App() {
       openOffsetEditor(feature);
     } else if (isRevolveFeature(feature)) {
       openRevolveEditor(feature);
-    } else {
+    } else if (feature.type === "datum") {
       openDatumEditor(feature);
     }
   };
@@ -4117,18 +4120,18 @@ export function App() {
       type: "pattern", id: newId("feat"), name: "Linear pattern", targetBodyId, axis: "X", pitch: 20, count: 3,
     } });
   };
-  const beginSplit = (targetId: string) => {
+  const beginPlaneOperation = (targetId: string, type: "split" | "mirror") => {
     if (!timelineMenu) return;
     setMode("model");
     const datum = splitDatums.at(-1);
-    setTimelineMenu({ ...timelineMenu, kind: "split", bodyOperation: {
-      type: "split", id: newId("feat"), name: "Split body", targetBodyId: targetId,
+    setTimelineMenu({ ...timelineMenu, kind: type, bodyOperation: {
+      type, id: newId("feat"), name: type === "split" ? "Split body" : "Mirror body", targetBodyId: targetId,
       plane: datum ? { kind: "datum", featureId: datum.id } : { kind: "world", plane: "XZ" },
     } });
   };
   const affectedByCombine = combineDraft ? doc.features.slice(bodyPreviewIndex + (doc.features[bodyPreviewIndex]?.id === combineDraft.id ? 1 : 0))
     .filter(step => !step.suppressed && (step.type === "combine" && step.toolBodyId === combineDraft.toolBodyId ||
-      (step.type === "pattern" || step.type === "split" || step.type === "move") && step.targetBodyId === combineDraft.toolBodyId ||
+      (step.type === "mirror" || step.type === "pattern" || step.type === "split" || step.type === "move") && step.targetBodyId === combineDraft.toolBodyId ||
       !createsBody(step) && bodyOwners.get(step.id)?.id === combineDraft.toolBodyId ||
       supportBodySources(step).some(source => bodyOwners.get(source)?.id === combineDraft.toolBodyId)))
     .map(step => step.name) : [];
@@ -5821,8 +5824,8 @@ export function App() {
 
   const appearanceOwner = timelineMenu?.kind === "appearance" ? menuBody?.id : undefined;
   useEffect(() => {
-    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner || combineTargetId || splitDraft ? null : featureHighlightId, selectedBodyId);
-  }, [featureHighlightId, selectedBodyId, appearanceOwner, combineTargetId, splitDraft]);
+    viewportRef.current?.setFeatureHighlight(selectedBodyId || appearanceOwner || combineTargetId || planeDraft ? null : featureHighlightId, selectedBodyId);
+  }, [featureHighlightId, selectedBodyId, appearanceOwner, combineTargetId, planeDraft]);
 
   const previewAppearance = timelineMenu?.appearance ?? menuBody?.inheritedAppearance;
   useEffect(() => {
@@ -5843,16 +5846,19 @@ export function App() {
         else looks.delete(id);
       }
     }
-    if (splitDraft) {
+    if (planeDraft?.type === "mirror") {
+      const appearance = planeDraft.appearance ?? looks.get(planeDraft.targetBodyId);
+      if (appearance) looks.set(planeDraft.id, appearance);
+    } else if (planeDraft) {
       for (const side of ["positive", "negative"] as const) {
-        const id = splitOutputId(splitDraft.id, side);
-        const appearance = splitDraft.outputProperties?.[id]?.appearance ?? looks.get(splitDraft.targetBodyId);
+        const id = splitOutputId(planeDraft.id, side);
+        const appearance = planeDraft.outputProperties?.[id]?.appearance ?? looks.get(planeDraft.targetBodyId);
         if (appearance) looks.set(id, appearance);
         else looks.delete(id);
       }
     }
     viewportRef.current?.setBodyAppearances(looks, previewToolId);
-  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, splitDraft, moveDraft, patternDraft]);
+  }, [createdBodies, appearanceOwner, previewAppearance, navigationViewport, previewToolId, planeDraft, moveDraft, patternDraft]);
 
   useEffect(() => {
     viewportRef.current?.setGhostMesh(offsetGhostMesh);
@@ -5968,8 +5974,9 @@ export function App() {
   // Debounce because a drag commits a new document on every pointer move.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      saveDoc(doc);
-      saveLocalFile(doc);
+      const saved = saveDoc(doc);
+      const indexed = saveLocalFile(doc);
+      setAutosaveFailed(!saved || !indexed);
       if (fileMenuOpen) setFileIndex(loadFileIndex());
     }, 200);
     return () => window.clearTimeout(timer);
@@ -6936,7 +6943,7 @@ export function App() {
           document.getElementById("view-options-trigger")?.focus();
           return;
         }
-        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "pattern" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
+        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "pattern" || timelineMenu?.kind === "mirror" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
           event.preventDefault();
           closeTimelineMenu();
           return;
@@ -7544,9 +7551,9 @@ export function App() {
   }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
-    if (splitDraft) {
-      const result = rebuild?.features.find(step => step.featureId === splitDraft.id)?.output;
-      return result?.kind === "split" ? result.frame : null;
+    if (planeDraft) {
+      const result = rebuild?.features.find(step => step.featureId === planeDraft.id)?.output;
+      return result?.kind === "split" || result?.kind === "mirror" ? result.frame : null;
     }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
@@ -7576,7 +7583,7 @@ export function App() {
     }
     return worldPlaneFrame(supportPlane);
   }, [
-    splitDraft,
+    planeDraft,
     rebuild,
     supportPreviewActive,
     supportOpen,
@@ -7664,7 +7671,19 @@ export function App() {
         doc={doc}
         fileMenu={{
           open: fileMenuOpen, toggle: toggleFileMenu, entries: fileIndex,
-          error: fileError, canExport: Boolean(activeCacheKey),
+          error: fileError ?? storageMessage, canExport: Boolean(activeCacheKey),
+          importStep(filename, source) {
+            const current = getState();
+            const id = newId("feat");
+            const name = filename.replace(/\.(?:step|stp)$/i, "") || "Imported solid";
+            commit({ ...current, doc: { ...current.doc, features: [...current.doc.features,
+              { id, type: "stepImport", name, filename, source }] } });
+            setFileMenuOpen(false);
+            scrollTimelineToEnd();
+            setMode("model");
+            setActiveFeatureId(null);
+            setFitToken(token => token + 1);
+          },
           openExport, openDocument, openLocal: openLocalDocument,
           deleteLocal: removeLocalFile, rename: commitDocumentRename,
           download: downloadDocument, copy: makeDocumentCopy, create: newDocument,
@@ -9006,10 +9025,10 @@ export function App() {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
-              const kind = feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
-              const plane = feature.type === "split" ? feature.plane : undefined;
+              const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
+              const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
-              const meta = feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${formatLength(feature.pitch)} mm · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9303,12 +9322,12 @@ export function App() {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? "Linear body pattern" : splitDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? "Linear body pattern" : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "pattern" ? "Linear body pattern" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "pattern" ? "Linear body pattern" : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9360,7 +9379,8 @@ export function App() {
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
                   onPattern={combineBodies.some(body => body.id === menuBody.id) ? () => beginPattern(menuBody.id) : undefined}
-                  onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginSplit(menuBody.id) : undefined}
+                  onMirror={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "mirror") : undefined}
+                  onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "split") : undefined}
                   onCombine={combineBodies.length > 1 && combineBodies.some(body => body.id === menuBody.id) ? () => beginCombine(menuBody.id) : undefined}
                   onAppearance={() => setTimelineMenu({
                     ...timelineMenu, kind: "appearance", appearance: menuBody.appearance,
@@ -9400,11 +9420,11 @@ export function App() {
                   error={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
                   onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
                   onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
-              ) : splitDraft ? (
-                <SplitBodyControls feature={splitDraft} datums={splitDatums}
+              ) : planeDraft ? (
+                <PlaneBodyControls feature={planeDraft} datums={splitDatums}
                   bodies={combineBodies.map(body => ({ id: body.id, name: body.bodyName ?? body.name }))}
                   ready={bodyPreviewReady}
-                  error={rebuild?.features.find(f => f.featureId === splitDraft.id)?.diagnostics.find(d => d.severity === "error")?.message ??
+                  error={rebuild?.features.find(f => f.featureId === planeDraft.id)?.diagnostics.find(d => d.severity === "error")?.message ??
                     workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
                   onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
                   onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
@@ -9479,7 +9499,9 @@ export function App() {
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
                     <button type="button" className="grid-option" onClick={() => beginPattern(combineBodies[0]!.id)}>Linear pattern…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
-                    <button type="button" className="grid-option" onClick={() => beginSplit(combineBodies[0]!.id)}>Split body…</button>}
+                    <button type="button" className="grid-option" onClick={() => beginPlaneOperation(combineBodies[0]!.id, "split")}>Split body…</button>}
+                  {!timelineMenu.atStart && combineBodies.length > 0 &&
+                    <button type="button" className="grid-option" onClick={() => beginPlaneOperation(combineBodies[0]!.id, "mirror")}>Mirror body…</button>}
                   {!timelineMenu.atStart && combineBodies.length >= 2 &&
                     <button type="button" className="grid-option" onClick={() => beginCombine()}>
                       Combine…
@@ -9587,6 +9609,7 @@ export function App() {
             {otherStepMessages?.length ? (
               <span className="timeline-note is-error">{otherStepMessages.join(" · ")}</span>
             ) : null}
+            {storageMessage && <span className="timeline-note is-error" title={storageMessage} role="alert">{storageMessage}</span>}
             {historyNotice ? <span className="timeline-note is-error">{historyNotice}</span> : null}
             <span
               className={`timeline-note${firstRebuildError ? " is-error" : ""}`}
@@ -9602,7 +9625,7 @@ export function App() {
             >
               {firstRebuildError?.diagnostic.code === "kernel-error"
                 ? "Model rebuild failed"
-                : firstRebuildError?.diagnostic.message ?? "Autosaved locally"}
+                : firstRebuildError?.diagnostic.message ?? (autosaveFailed ? "" : "Autosaved locally")}
             </span>
           </div>
         </footer>

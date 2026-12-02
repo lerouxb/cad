@@ -9,6 +9,8 @@ import type {
   ExtrudeParams,
   KernelMoveBodyFeature,
   KernelCombineFeature,
+  KernelMirrorFeature,
+  KernelStepImportFeature,
   KernelSplitFeature,
   KernelPatternFeature,
   RevolveParams,
@@ -106,9 +108,11 @@ export interface OffsetFaceRebuildOutput {
 
 export type FeatureOutput =
   | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count">
+  | Pick<KernelStepImportFeature, "kind" | "source">
+  | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
-  | Pick<KernelMoveBodyFeature, "kind" | "copy" | "delta" | "targetBodyId">
+  | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "delta" | "targetBodyId">
   | SketchRebuildOutput
   | ExtrudeRebuildOutput
   | RevolveRebuildOutput

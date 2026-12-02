@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 32;
+export const CURRENT_SCHEMA_VERSION = 33;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -200,6 +200,30 @@ export interface CombineFeature {
   suppressed?: boolean;
 }
 
+export interface BodyRotation {
+  axis: "X" | "Y" | "Z";
+  pivot: Vec3;
+  angle: number;
+}
+
+export interface StepImportFeature extends BodyProperties {
+  id: string;
+  type: "stepImport";
+  name: string;
+  filename: string;
+  source: string;
+  suppressed?: boolean;
+}
+
+export interface MirrorBodyFeature extends BodyProperties {
+  id: string;
+  type: "mirror";
+  name: string;
+  targetBodyId: string;
+  plane: SplitPlane;
+  suppressed?: boolean;
+}
+
 export interface MoveBodyFeature extends BodyProperties {
   /** Keep the source and create an independent body with a stable output ID derived from this step. */
   copy?: boolean;
@@ -209,6 +233,7 @@ export interface MoveBodyFeature extends BodyProperties {
   targetBodyId: string;
   /** Translation along the world X, Y and Z axes, in millimetres. */
   delta: Vec3;
+  rotation?: BodyRotation;
   suppressed?: boolean;
 }
 
@@ -238,6 +263,8 @@ export interface BodyPatternFeature {
 }
 
 export type Feature =
+  | StepImportFeature
+  | MirrorBodyFeature
   | BodyPatternFeature
   | SplitBodyFeature
   | CombineFeature

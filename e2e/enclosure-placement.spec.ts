@@ -1,0 +1,110 @@
+import { readFileSync } from "node:fs";
+import { createDatumPlaneFeature, createDocument } from "../src/core/doc/create";
+import { datumDefinitionFrame } from "../src/core/doc/support";
+import { pocketEnclosure } from "../src/core/doc/workshopExamples";
+import { addPolyline, emptySketch } from "../src/core/sketch/create";
+import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
+
+testWithExample(null)("position an imported asymmetric tab and cut the case with its datum mirror", async ({ app }) => {
+  const profile = addPolyline(emptySketch(), [{ point: [23,1] }, { point: [27,1] }, { point: [23,3] }], true);
+  const vendor = createDocument(profile, { height: 2 });
+  const extrude = vendor.features.find(f => f.type === "extrude")!;
+  extrude.startOffset = -5;
+  await openCadFile(app, { name: "Tab.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(vendor)) });
+  await expect.poll(() => volume(app)).toBeCloseTo(8);
+  await app.getByTestId("file-menu").click();
+  await app.getByTestId("open-export").click();
+  const exporting = app.waitForEvent("download");
+  await app.getByTestId("export-page-step").click();
+  const source = readFileSync((await (await exporting).path())!);
+
+  const enclosure = pocketEnclosure();
+  const plane = { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 0 } as const;
+  enclosure.features.push(createDatumPlaneFeature(plane, datumDefinitionFrame(plane)!, { id: "tab-plane", name: "Tab centre", hidden: true }));
+  await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(enclosure)) });
+  const base = (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 8;
+  await expect.poll(() => volume(app)).toBeCloseTo(base, 1);
+  await app.getByTestId("file-menu").click();
+  // Simulate the embedded file exceeding the browser quota. Restore the
+  // native setter on the first failure so subsequent edits can save again.
+  await app.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "cad.doc" && value.includes('"type":"stepImport"')) {
+        Storage.prototype.setItem = setItem;
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      }
+      setItem.call(this, key, value);
+    };
+  });
+  await app.getByTestId("step-import-input").setInputFiles({ name: "Mounting tab.stp", mimeType: "model/step", buffer: source });
+  const imported = app.locator('[data-feature-type="stepImport"]');
+  await expect(imported).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 8, 1);
+  await expect(app.getByRole("alert")).toContainText("Download editable .cad");
+  const tabId = (await imported.getAttribute("data-feature-id"))!;
+
+  await imported.locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = app.getByRole("dialog", { name: "Move body" });
+  await move.getByLabel("Transform").selectOption("rotate");
+  await move.getByRole("button", { name: "Copy", exact: true }).click();
+  const copy = app.getByRole("dialog", { name: "Copy body" });
+  await copy.getByLabel("World axis").selectOption("X");
+  await copy.getByLabel("Pivot Y").fill("31");
+  await copy.getByLabel("Rotation angle", { exact: true }).fill("-90");
+  await expect.poll(async () => (await meshBounds(app)).split(",")[5]).toBe("30");
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 16, 1);
+  await copy.getByLabel("World axis").selectOption("Y");
+  await copy.getByLabel("Pivot X").fill("60");
+  await copy.getByLabel("Rotation angle", { exact: true }).fill("90");
+  await expect.poll(async () => (await meshBounds(app)).split(",")[5]).toBe("37");
+  await copy.getByRole("button", { name: "Move", exact: true }).click();
+  await move.getByLabel("World axis").selectOption("Z");
+  await move.getByLabel("Pivot X").fill("25");
+  await move.getByLabel("Pivot Y").fill("1");
+  await move.getByRole("button", { name: "180°", exact: true }).click();
+  await move.getByRole("button", { name: "Apply" }).click();
+  await expect(app.getByRole("alert")).toHaveCount(0);
+  const rotation = app.locator('[data-feature-type="move"]').last();
+  await rotation.locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Mirror body…", exact: true }).click();
+  const mirror = app.getByRole("dialog", { name: "Mirror body" });
+  await mirror.getByLabel("Mirror plane").selectOption("datum/tab-plane");
+  await mirror.getByRole("button", { name: "Apply" }).click();
+  const reflected = app.locator('[data-feature-type="mirror"]').last();
+  const mirrorId = (await reflected.getAttribute("data-feature-id"))!;
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 16, 1);
+
+  await app.getByRole("button", { name: "Insert after Mirror body", exact: true }).click();
+  await app.getByRole("button", { name: "Combine…", exact: true }).click();
+  const combine = app.getByRole("dialog", { name: "Combine bodies" });
+  await combine.getByLabel("Tool body").selectOption(mirrorId);
+  await combine.getByLabel("Target body").selectOption({ label: "Case" });
+  await combine.getByRole("button", { name: "Keep tool" }).click();
+  await combine.getByRole("button", { name: "Apply" }).click();
+  // Reflection across x=0 places 7.5 mm³ of the rotated wedge past the left pocket wall at x=-24.
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 16 - 7.5, 1);
+  await app.getByTestId("file-menu").click();
+  const downloading = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  const buffer = readFileSync((await (await downloading).path())!);
+  expect(JSON.parse(buffer.toString()).features).toContainEqual(expect.objectContaining({ id: tabId, source: source.toString() }));
+  await openCadFile(app, { name: "Case with tabs.cad", mimeType: "application/json", buffer });
+  await expect(reflected.locator(".body-chip")).toHaveAttribute("data-body-id", mirrorId);
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 16 - 7.5, 1);
+  const end = app.locator('[data-feature-type="combine"]').last();
+  await app.getByTestId("feature-tab-plane").locator(".step-drawing").click();
+  await app.getByTestId("datum-distance").fill("1");
+  await app.getByTestId("datum-popover-apply").click();
+  await end.locator(".step-drawing").click();
+  await expect.poll(() => volume(app)).toBeCloseTo(base + 16 - 3.5, 1);
+  await app.keyboard.press("Escape");
+  await rotation.locator(".step-drawing").click();
+  await move.getByRole("button", { name: "90°", exact: true }).click();
+  await move.getByRole("button", { name: "Apply" }).click();
+  await end.locator(".step-drawing").click();
+  // At 90° the wedge no longer reaches x=26 before reflection, so the cut reports no overlap.
+  await expect(combine.getByRole("status")).toContainText("The cutter does not intersect the body.");
+  await expect(combine.getByRole("button", { name: "Apply" })).toBeDisabled();
+});

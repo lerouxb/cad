@@ -174,7 +174,7 @@ function cacheContent(feature: Feature): unknown {
     const { outputProperties: _properties, ...geometry } = feature;
     return geometry;
   }
-  if (feature.type === "extrude" || feature.type === "revolve" || feature.type === "move") {
+  if (feature.type === "extrude" || feature.type === "revolve" || feature.type === "mirror" || feature.type === "stepImport" || feature.type === "move") {
     const { bodyHidden: _hidden, bodyName: _name, appearance: _appearance, ...geometry } = feature;
     if ("outputProperties" in geometry) {
       const { outputProperties: _outputs, ...shape } = geometry;
@@ -209,15 +209,16 @@ function evaluateFeature(
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
     }
-    if (feature.type === "split") {
+    if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source } };
+    if (feature.type === "split" || feature.type === "mirror") {
       const plane = feature.plane;
       const datum = plane.kind === "datum" ? byId.get(plane.featureId) : undefined;
       const frame = plane.kind === "world" ? supportFrame(plane)
         : datum?.status === "ok" && datum.output?.kind === "datum" ? datum.output.frame : undefined;
       if (!frame) return { ...base, status: "error", output: null, diagnostics: [{
-        severity: "error", code: "lost-split-plane", message: "The splitting plane is unavailable. Restore it or choose another plane.",
+        severity: "error", code: `lost-${feature.type}-plane`, message: `The ${feature.type === "split" ? "splitting" : "mirror"} plane is unavailable. Restore it or choose another plane.`,
       }] };
-      return { ...base, status: "ok", diagnostics: [], output: { kind: "split", frame, targetBodyId: feature.targetBodyId } };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: feature.type, frame, targetBodyId: feature.targetBodyId } };
     }
     if (feature.type === "pattern") {
       const { targetBodyId, axis, pitch, count } = feature;
@@ -233,7 +234,7 @@ function evaluateFeature(
         output: { kind: "combine", targetBodyId, toolBodyId, operation, keepTool } };
     }
     if (feature.type === "move") {
-      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta, ...(feature.copy && { copy: true })}};
+      return {...base, status:"ok", diagnostics:[], output:{kind:"move", targetBodyId:feature.targetBodyId, delta:feature.delta, ...(feature.rotation && { rotation: feature.rotation }), ...(feature.copy && { copy: true })}};
     }
     if (isExtrudeFeature(feature)) {
       return evaluateExtrude(feature, base, byId, deps);
@@ -823,7 +824,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split"]);
+const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split", "pattern", "mirror", "stepImport"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1158,7 +1159,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
+    if (feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

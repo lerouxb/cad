@@ -1,3 +1,4 @@
+import { AngleField } from "./AngleField";
 import { objectNameInput } from "../ui/objectNameInput";
 import type {
   BodyAppearance,
@@ -17,6 +18,7 @@ export function BodyControls({
   onMove,
   onCombine,
   onSplit,
+  onMirror,
   onPattern,
 }: {
   owner: BodyOwner;
@@ -28,6 +30,7 @@ export function BodyControls({
   onIsolate: () => void;
   onMove: () => void;
   onCombine?: () => void;
+  onMirror?: () => void;
   onSplit?: () => void;
   onPattern?: () => void;
 }) {
@@ -66,6 +69,7 @@ export function BodyControls({
         </button>
       )}
       {onPattern && <button type="button" className="grid-option" onClick={onPattern}>Linear pattern…</button>}
+      {onMirror && <button type="button" className="grid-option" onClick={onMirror}>Mirror body…</button>}
       {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
       <button className="grid-option" disabled={!canMove} onClick={onIsolate}>
@@ -194,7 +198,8 @@ export function MoveBodyControls({
   onApply: () => void;
   onCancel: () => void;
 }) {
-  const valid = ready && move.delta.some((value) => value !== 0);
+  const rotation = move.rotation;
+  const valid = ready && (rotation ? rotation.angle % 360 !== 0 : move.delta.some(value => value !== 0));
   return (
     <form
       className="body-controls"
@@ -203,7 +208,7 @@ export function MoveBodyControls({
         if (valid) onApply();
       }}
     >
-      <div className="seg" role="group" aria-label="Translation operation">
+      <div className="seg" role="group" aria-label={rotation ? "Rotation operation" : "Translation operation"}>
         {(["Move", "Copy"] as const).map(label => (
           <button type="button" className={Boolean(move.copy) === (label === "Copy") ? "seg-option is-active" : "seg-option"}
             key={label} aria-pressed={Boolean(move.copy) === (label === "Copy")}
@@ -219,23 +224,40 @@ export function MoveBodyControls({
           </select>
         </label>
       )}
+      <label className="feature-row"><span className="detail-key">Transform</span>
+        <select className="detail-select" aria-label="Transform" value={rotation ? "rotate" : "translate"}
+          onChange={event => onChange({ ...move, delta: [0,0,0], rotation: event.target.value === "rotate"
+            ? { axis: "Z", pivot: [0,0,0], angle: 90 } : undefined })}>
+          <option value="translate">Translate</option><option value="rotate">Rotate</option>
+        </select>
+      </label>
+      {rotation && <>
+        <label className="feature-row"><span className="detail-key">World axis</span>
+          <select className="detail-select" aria-label="World axis" value={rotation.axis}
+            onChange={event => onChange({ ...move, rotation: { ...rotation, axis: event.target.value as typeof rotation.axis } })}>
+            {["X", "Y", "Z"].map(axis => <option key={axis}>{axis}</option>)}
+          </select>
+        </label>
+        <AngleField signed label="Angle" ariaLabel="Rotation angle" testId="body-rotation-angle" value={rotation.angle}
+          onChange={angle => onChange({ ...move, rotation: { ...rotation, angle } })} />
+      </>}
       {(["X", "Y", "Z"] as const).map((axis, i) => (
-        <label className="feature-row" key={axis}>
-          <span className="detail-key">{axis}</span>
+        <label className="feature-row" key={`${rotation ? "pivot" : "delta"}-${axis}`}>
+          <span className="detail-key">{rotation ? `Pivot ${axis}` : axis}</span>
           <input
             type="number"
             step="any"
             data-initial-focus={i === 0 || undefined}
-            aria-label={`Move ${axis}`}
+            aria-label={`${rotation ? "Pivot" : "Move"} ${axis}`}
             required
             className="detail-input"
-            defaultValue={move.delta[i]}
+            defaultValue={(rotation?.pivot ?? move.delta)[i]}
             onChange={(event) => {
               const value = event.currentTarget.valueAsNumber;
               if (!Number.isFinite(value)) return;
-              const delta: [number, number, number] = [...move.delta];
+              const delta: [number, number, number] = [...(rotation?.pivot ?? move.delta)];
               delta[i] = value;
-              onChange({ ...move, delta });
+              onChange(rotation ? { ...move, rotation: { ...rotation, pivot: delta } } : { ...move, delta });
             }}
           />
           <span>mm</span>
