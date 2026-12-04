@@ -22,7 +22,7 @@ not replayed its geometry, dimensions, selections or individual feature options.
 | What the Fusion audit found | What works today |
 | --- | --- |
 | 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. Extrude can also stop at a parallel face or datum. General to-object, to-next and taper remain open. |
-| 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world- or datum-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
+| 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world-, datum- and face-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
 | 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The clearance gauges reproduce four fit types with measured gaps of 0.15–0.50 mm. The original eleven edits still need the Disqo dimensions. |
 | 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat along a line or around an axis. Move can align two planar faces with a signed clearance. Feature-level repetition remains open. The inventory does not identify the inputs to those seven mirrors and patterns. |
 | 6 component inserts, 1 rigid group, 2 position captures | A placed solid from a STEP assembly can be imported as a body, positioned and used as a kept clearance tool. Several chosen solids can share one import step and retain independent body controls. Rigid relationships and saved assembly poses need M8. |
@@ -929,7 +929,8 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 - [ ] Build a stiffening rib from an open sketch line up to the surrounding walls. Evaluate wrapping a closed profile onto a cylinder, then a cone, for raised or recessed lettering.
 - [x] **Combine.** Select an existing target and tool in the feature popover. Join, Cut and Intersect preserve the target ID. Keep tool preserves the tool ID and appearance. Consume ends the tool at this step. Later steps that need it report the missing input. The same editor previews new and existing steps.
 - [x] **Plane-based Split Body.** A world plane or earlier named datum divides one body into two independently addressable solids. The datum owns its offset. Each half retains its identity when the plane moves. A failed split leaves the original body available and reports the error.
-- [ ] Extend Split Body to planar model faces first. Then try body tools and a cutting surface swept from a sketch edge. Offer retaining either side or both, and recovery when the tool changes.
+- [x] Split an enclosure blank at a planar model face. The split follows the seating face as it moves. Reselect repairs a lost reference and both halves keep their IDs.
+- [ ] Try body tools and a cutting surface swept from a sketch edge for Split Body. Offer retaining either side or both, and recovery when the tool changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
 - [x] **Copy Body by translation.** Choose Copy in the Move editor. The original stays in place and the new chip owns the translated copy.
 - [x] Import a single STEP solid as a body with a stable ID and a self-contained
@@ -1183,7 +1184,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
-- Feature patterns and mirror, two-direction body grids, and face and body tools for Split Body (M6).
+- Feature patterns and mirror, two-direction body grids, and body and swept-surface tools for Split Body (M6).
 - Drawings, STEP assembly import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
 - Full projection/import of arbitrary solid geometry; M4 projects the supporting face

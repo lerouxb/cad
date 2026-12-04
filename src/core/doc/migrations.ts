@@ -72,6 +72,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v34 lets a STEP feature select one occurrence from its embedded source.
   // v35–38 add optional multi-solid STEP selections, planar extrude limits,
   // planar alignment and circular body patterns. Earlier features keep their defaults.
+  // v39 adds planar face references to Split Body. World and datum splits carry over.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -172,6 +173,9 @@ export function validateDoc(raw: unknown): Doc | null {
   };
   for (const feature of features) {
     if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
+      id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
+    )) return null;
+    if (feature.type === "split" && feature.plane.kind === "face" && [feature.plane.bodyId, feature.plane.ref.source].some(
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
     if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
@@ -351,10 +355,12 @@ function validateFeature(raw: unknown): Feature | null {
       ? { kind: "world" as const, plane: plane.plane }
       : plane.kind === "datum" && typeof plane.featureId === "string" && plane.featureId
         ? { kind: "datum" as const, featureId: plane.featureId } : null;
-    if (!support) return null;
-    if (raw.type === "mirror") return { type: "mirror", id, name, targetBodyId: raw.targetBodyId, plane: support, ...properties,
+    if (raw.type === "mirror" && support) return { type: "mirror", id, name, targetBodyId: raw.targetBodyId, plane: support, ...properties,
       ...(raw.suppressed === true && { suppressed: true }) };
-    return { type: "split", id, name, targetBodyId: raw.targetBodyId, plane: support,
+    const face = plane.kind === "face" ? validateBodyFace(plane) : null;
+    const splitPlane = support ?? (face && { kind: "face" as const, ...face });
+    if (raw.type !== "split" || !splitPlane) return null;
+    return { type: "split", id, name, targetBodyId: raw.targetBodyId, plane: splitPlane,
       ...(raw.suppressed === true && { suppressed: true }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }) };
   }
   if (raw.type === "extrude") {

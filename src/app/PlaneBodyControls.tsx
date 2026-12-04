@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import type { DatumPlaneFeature, MirrorBodyFeature, SplitBodyFeature, WorldPlane } from "../core/doc/types";
 
-export function PlaneBodyControls({ feature, bodies, datums, error, ready, onChange, onApply, onCancel }: {
+export function PlaneBodyControls({ feature, bodies, datums, facePicker, error, ready, onChange, onApply, onCancel }: {
   feature: SplitBodyFeature | MirrorBodyFeature;
   bodies: { id: string; name: string }[];
   datums: DatumPlaneFeature[];
+  facePicker?: ReactNode;
   error?: string;
   ready: boolean;
   onChange: (feature: SplitBodyFeature | MirrorBodyFeature) => void;
@@ -11,7 +13,7 @@ export function PlaneBodyControls({ feature, bodies, datums, error, ready, onCha
   onCancel: () => void;
 }) {
   const support = feature.plane;
-  const planeValue = support.kind === "world" ? support.plane : `datum/${support.featureId}`;
+  const planeValue = support.kind === "world" ? support.plane : support.kind === "face" ? "face" : `datum/${support.featureId}`;
   const result = feature.type === "mirror"
     ? "The original and its reflected copy are separate bodies."
     : "Two bodies, one on each side of the plane.";
@@ -33,10 +35,12 @@ export function PlaneBodyControls({ feature, bodies, datums, error, ready, onCha
           : { kind: "world", plane: value as WorldPlane } });
       }}>
         {(["XY", "XZ", "YZ"] as const).map(plane => <option key={plane}>{plane}</option>)}
+        {support.kind === "face" && <option value="face">{bodies.find(body => body.id === support.bodyId)?.name ?? "Missing body"} · planar face</option>}
         {support.kind === "datum" && !datums.some(d => d.id === support.featureId) && <option value={planeValue}>Missing plane</option>}
         {datums.map(d => <option key={d.id} value={`datum/${d.id}`}>{d.name}</option>)}
       </select>
     </label>
+    {facePicker}
     <div role="status" className="combine-feedback">{error ?? (ready ? result : `Checking ${feature.type}…`)}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>

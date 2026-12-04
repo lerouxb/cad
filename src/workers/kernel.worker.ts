@@ -1,3 +1,4 @@
+import { frameFromNormalAndOrigin } from "../core/doc/support";
 import { readStepParts, stepColor } from "./stepParts";
 import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
@@ -581,6 +582,7 @@ interface BodyState {
 }
 
 interface PrefixEntry {
+  splitFrame?: PlaneFrame;
   created?: BodyState[];
   consumedSources: ReadonlyMap<string, "combine" | "split">;
   changed: BodyState;
@@ -1013,9 +1015,8 @@ function buildProfileBodies(feature: KernelExtrudeFeature): BodyState[] {
 
 /** Intersect with complementary infinite half-spaces. The plane normal names
  * the halves independently of OCCT enumeration or their relative volumes. */
-function splitBody(feature: KernelSplitFeature, target: BodyState): BodyState[] {
+function splitBody(feature: KernelSplitFeature, target: BodyState, { origin, normal }: PlaneFrame): BodyState[] {
   if (!rawKernel || !kernelAdapter) throw new Error("The kernel is not ready.");
-  const { origin, normal } = feature.frame;
   const faces = getFaces(target.solid).map(face => getHashCode(face));
   const outputs: BodyState[] = [];
   try {
@@ -1089,6 +1090,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (feature.kind === "extrude" && feature.limit) feature = resolveExtrudeLimit(feature, bodies);
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
+          let splitFrame: PlaneFrame | undefined;
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
           if (feature.kind === "stepImport" && feature.partKeys) {
@@ -1098,7 +1100,13 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             created = buildBodyPattern(feature, bodies.get(id)!);
             body = created[0]!;
           } else if (feature.kind === "split") {
-            created = splitBody(feature, bodies.get(id)!);
+            if ("frame" in feature.plane) splitFrame = feature.plane.frame;
+            else {
+              const { origin, normal } = currentFacePlane(bodies, feature.plane);
+              splitFrame = frameFromNormalAndOrigin(normal, origin) ?? undefined;
+            }
+            if (!splitFrame) throw new Error("Choose a planar splitting face.");
+            created = splitBody(feature, bodies.get(id)!, splitFrame);
             body = created[0]!;
           } else if (feature.kind === "extrude" && feature.operation === "new" && feature.outputs?.length) {
             created = buildProfileBodies(feature);
@@ -1116,7 +1124,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             consumedSources = consumed;
             next.delete(tool.id);
           }
-          entry = { changed: body, bodies: next, consumedSources, created };
+          entry = { changed: body, bodies: next, consumedSources, created, splitFrame };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
@@ -1126,6 +1134,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
         statuses.push({
           featureId: feature.featureId,
           bodyId: entry.changed.id,
+          ...(entry.splitFrame && { splitFrame: entry.splitFrame }),
           ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor,
             importedColors: Object.fromEntries((entry.created ?? []).flatMap(b => b.importedColor ? [[b.id, b.importedColor]] : [])) }),
           status: "ok",

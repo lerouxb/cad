@@ -112,7 +112,7 @@ export type FeatureOutput =
   | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">
-  | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "frame">
+  | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "plane">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "alignment" | "delta" | "targetBodyId">
   | SketchRebuildOutput

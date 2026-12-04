@@ -212,13 +212,17 @@ function evaluateFeature(
     if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source, partKey: feature.partKey, partKeys: feature.parts?.map(p => p.key) } };
     if (feature.type === "split" || feature.type === "mirror") {
       const plane = feature.plane;
+      if (plane.kind === "face") return { ...base, status: "ok", diagnostics: [],
+        output: { kind: "split", plane: { bodyId: plane.bodyId, ref: plane.ref }, targetBodyId: feature.targetBodyId } };
       const datum = plane.kind === "datum" ? byId.get(plane.featureId) : undefined;
       const frame = plane.kind === "world" ? supportFrame(plane)
         : datum?.status === "ok" && datum.output?.kind === "datum" ? datum.output.frame : undefined;
       if (!frame) return { ...base, status: "error", output: null, diagnostics: [{
         severity: "error", code: `lost-${feature.type}-plane`, message: `The ${feature.type === "split" ? "splitting" : "mirror"} plane is unavailable. Restore it or choose another plane.`,
       }] };
-      return { ...base, status: "ok", diagnostics: [], output: { kind: feature.type, frame, targetBodyId: feature.targetBodyId } };
+      return { ...base, status: "ok", diagnostics: [], output: feature.type === "split"
+        ? { kind: "split", plane: { frame }, targetBodyId: feature.targetBodyId }
+        : { kind: "mirror", frame, targetBodyId: feature.targetBodyId } };
     }
     if (feature.type === "pattern") {
       const { targetBodyId, axis, pitch, count } = feature;

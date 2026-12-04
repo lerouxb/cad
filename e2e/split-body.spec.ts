@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { createDocument, createDatumPlaneFeature } from "../src/core/doc/create";
+import { createDocument, createDatumPlaneFeature, createSketchFeature, createExtrudeFeature } from "../src/core/doc/create";
 import { splitOutputId } from "../src/core/doc/bodies";
 import { datumDefinitionFrame } from "../src/core/doc/support";
 import type { DatumPlaneDefinition, Doc } from "../src/core/doc/types";
 import { addRectangle, emptySketch } from "../src/core/sketch/create";
-import { openCadFile, testWithExample, expect, volume } from "./support/app";
+import { openCadFile, testWithExample, expect, volume, meshBounds, setSlider, toggleStepSuppression } from "./support/app";
+import { dragScreen } from "./support/sketch";
 import { fitView, modelScreenPoint } from "./support/model";
 
 function blockWithPartingPlane() {
@@ -176,4 +177,58 @@ testWithExample("gauge-pins")("splitting a gauge pin from its chip keeps the oth
   await appearance.getByRole("button", { name: "Default" }).click();
   await expect(appearance.getByLabel("Custom colour")).toHaveValue("#a27643");
   await appearance.getByRole("button", { name: "Apply" }).click();
+});
+
+testWithExample(null)("a seating face drives the parting plane and a lost reference can be reselected", async ({ app }) => {
+  const doc = blockWithPartingPlane();
+  const seating = createSketchFeature(addRectangle(emptySketch(), [28, -5], [38, 5]));
+  doc.features.push(seating, { ...createExtrudeFeature(seating.id, { id: "seat", height: 5 }), bodyName: "PCB seat" },
+    { type: "split", id: "part", name: "Separate lid", targetBodyId: "block", plane: { kind: "world", plane: "XZ" } },
+    { type: "move", id: "lift", name: "Lift lower half", targetBodyId: splitOutputId("part", "negative"), delta: [0, 0, 30] });
+  await openCadFile(app, { name: "Seat.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+  const split = app.getByTestId("feature-part");
+  const lift = app.getByTestId("feature-lift");
+  const seat = app.getByTestId("feature-seat");
+  await fitView(app);
+  const dialog = app.getByRole("dialog", { name: "Split body" });
+  await split.locator(".step-drawing").click();
+  await dialog.getByRole("button", { name: "Pick model face" }).click();
+  await dialog.getByLabel("Splitting face").selectOption({ label: "PCB seat · Z = 5 mm" });
+  await expect(dialog.getByRole("button", { name: "Apply" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Reselect face" }).click();
+  await expect(app.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "seat");
+  const top = await modelScreenPoint(app, [33, 0, 5]);
+  const handle = (await dialog.locator(".body-editor-handle").boundingBox())!;
+  await dragScreen(app, handle.x + 8, handle.y + 5, 28, 152);
+  await app.mouse.click(top.x, top.y);
+  await expect(dialog.getByLabel("Splitting face")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await lift.locator(".step-drawing").click();
+  await expect.poll(() => meshBounds(app)).toBe("-20,-12,0,38,12,35");
+  await app.keyboard.press("Escape");
+  await seat.locator(".step-drawing").click();
+  await setSlider(app.getByTestId("height-slider"), 8);
+  await app.getByTestId("feature-popover-apply").click();
+  await lift.locator(".step-drawing").click();
+  await expect.poll(() => meshBounds(app)).toBe("-20,-12,0,38,12,38");
+  await app.keyboard.press("Escape");
+  await app.getByTestId("file-menu").click();
+  const download = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  await openCadFile(app, (await (await download).path())!);
+  await expect(lift).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => meshBounds(app)).toBe("-20,-12,0,38,12,38");
+  await seat.locator(".step-drawing").click();
+  await toggleStepSuppression(app);
+  await split.locator(".step-drawing").click();
+  await expect(dialog.getByRole("status")).toContainText("referenced planar face is missing");
+  await expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await expect.poll(() => volume(app)).toBeCloseTo(40 * 24 * 12);
+  await dialog.getByRole("button", { name: "Reselect face" }).click();
+  await app.keyboard.press("Escape");
+  await dialog.getByLabel("Splitting plane").selectOption("datum/parting");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await lift.locator(".step-drawing").click();
+  await expect(lift).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => meshBounds(app)).toBe("-20,-12,0,20,12,42");
 });

@@ -281,7 +281,7 @@ export interface KernelMirrorFeature extends KernelFeatureBase {
 export interface KernelSplitFeature extends KernelFeatureBase {
   kind: "split";
   targetBodyId: string;
-  frame: PlaneFrame;
+  plane: { frame: PlaneFrame } | BodyFaceTarget;
 }
 
 export interface KernelCombineFeature extends KernelFeatureBase {
@@ -343,6 +343,7 @@ export interface FeatureBuildStatus {
   drawingKey?: string;
   /** Input key actually evaluated, even when an earlier failure invalidated drawings. */
   buildKey?: string;
+  splitFrame?: PlaneFrame;
   /** At a successful Consume, the face origins unavailable at this prefix. */
   consumedSources?: string[];
   bodyId?: string;

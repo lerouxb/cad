@@ -849,7 +849,7 @@ export function App({ saved }: { saved: Doc | null }) {
         activeFeature?.type === "revolve"));
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportEditId, setSupportEditId] = useState<string | null>(null);
-  const [planePick, setPlanePick] = useState<{ id: string; row: "end" | "source" | "destination" } | null>(null);
+  const [planePick, setPlanePick] = useState<{ id: string; row: "end" | "source" | "destination" | "split" } | null>(null);
   const [supportPicking, setSupportPicking] = useState(false);
   const [supportPlane, setSupportPlane] = useState<WorldPlane>("XY");
   const [supportDatumId, setSupportDatumId] = useState<string | null>(null);
@@ -3155,6 +3155,11 @@ export function App({ saved }: { saved: Doc | null }) {
     if (extrudeDraft) setExtrudeDraft(draft => draft && ({ ...draft, limit }));
     else updateActiveExtrude(feature => ({ ...feature, limit }));
   };
+  const pickSplitFace = (face: BodyFaceTarget) => {
+    if (!timelineMenu || planeDraft?.type !== "split") return;
+    setTimelineMenu({ ...timelineMenu, bodyOperation: { ...planeDraft, plane: { kind: "face", ...face } } });
+    setPlanePick(null);
+  };
   const pickAlignmentFace = (row: "source" | "destination", face: BodyFaceTarget) => {
     if (!moveDraft?.alignment || !timelineMenu || (face.bodyId === moveDraft.targetBodyId) !== (row === "source")) return;
     setTimelineMenu({ ...timelineMenu, bodyOperation: { ...moveDraft, alignment: { ...moveDraft.alignment, [row]: face } } });
@@ -3174,7 +3179,8 @@ export function App({ saved }: { saved: Doc | null }) {
         changeExtrudeLimit({ kind: "face", bodyId: owner.id, ref });
         setPlanePick(null);
       } else if (owner && ref.hint.surfaceType === "PLANE" && pickingPlane.row !== "end") {
-        pickAlignmentFace(pickingPlane.row, { bodyId: owner.id, ref });
+        if (pickingPlane.row === "split") pickSplitFace({ bodyId: owner.id, ref });
+        else pickAlignmentFace(pickingPlane.row, { bodyId: owner.id, ref });
       }
       return;
     }
@@ -7746,7 +7752,9 @@ export function App({ saved }: { saved: Doc | null }) {
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
     if (planeDraft) {
       const result = rebuild?.features.find(step => step.featureId === planeDraft.id)?.output;
-      return result?.kind === "split" || result?.kind === "mirror" ? result.frame : null;
+      if (result?.kind === "split") return "frame" in result.plane ? result.plane.frame
+        : workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.splitFrame ?? null;
+      return result?.kind === "mirror" ? result.frame : null;
     }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
@@ -7778,6 +7786,8 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [
     planeDraft,
     rebuild,
+    workerStatuses,
+    bodyPreviewKey,
     supportPreviewActive,
     supportOpen,
     datumDraft,
@@ -9283,7 +9293,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const status = paused ? "paused" : (state?.status ?? "pending");
               const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
-              const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.plane;
+              const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
               const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
@@ -9678,6 +9688,15 @@ export function App({ saved }: { saved: Doc | null }) {
                   onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
               ) : planeDraft ? (
                 <PlaneBodyControls feature={planeDraft} datums={splitDatums}
+                  facePicker={planeDraft.type === "split" && <>
+                    <button className="text-action" type="button" onClick={() =>
+                      setPlanePick(pickingPlane?.row === "split" ? null : { id: planeDraft.id, row: "split" })}>
+                      {pickingPlane?.row === "split" ? "Done picking" : planeDraft.plane.kind === "face" ? "Reselect face" : "Pick model face"}
+                    </button>
+                    {pickingPlane?.row === "split" && <PlanarFaceChoices label="Splitting face" bodies={renderedBodies}
+                      name={id => bodyOwners.get(id)?.bodyName ?? bodyOwners.get(id)?.name ?? "Body"}
+                      onPick={pickSplitFace} />}
+                  </>}
                   bodies={combineBodies.map(body => ({ id: body.id, name: body.bodyName ?? body.name }))}
                   ready={bodyPreviewReady}
                   error={rebuild?.features.find(f => f.featureId === planeDraft.id)?.diagnostics.find(d => d.severity === "error")?.message ??

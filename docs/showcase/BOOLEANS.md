@@ -261,7 +261,7 @@ Implemented today:
 
 - Combine uses two existing body IDs and three operations. Its separate **Keep tool / Consume** control defaults to Consume. Apply updates one target and ends or preserves the original tool. A failed Combine preserves both bodies. Any resulting target must be one valid connected solid.
 
-Plane-based Split Body consumes the input only after both halves build successfully. The output count pill exposes independent controls for each side. Move an offset datum to change the split position.
+Plane-based Split Body consumes the input only after both halves build successfully. The output count pill exposes independent controls for each side. Choose a world plane, an earlier datum or a planar model face. Pick the face on the input model or choose it from the face list. The parting plane follows the face through rebuilds. A missing face leaves the blank intact and offers Reselect face.
 
 Remaining:
 
