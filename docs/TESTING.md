@@ -186,3 +186,20 @@ rg '60 \* 40|Math\.PI \* 8|"-30,-20|data-count", "7"' e2e src
 Every hit is either a shared constant that should move to `exampleMetrics.ts`
 or a coordinate that should be derived by a helper. Fix the leak, not the
 individual assertions.
+
+## Populated PCB import benchmark
+
+Run `npm run profile:wristle` outside the test suite. It builds the production app and opens the Wristle enclosure from the example menu, then reloads the same saved document. Each board size gets a fresh Chromium process. The smaller trial substitutes only the STEP source. Both trials build the enclosure through the lid recess and check the number of imported solids.
+
+One local Chromium run on 4 December 2026 gave these results. Times are milliseconds.
+
+| PCB solids | Open path | First complete view | STEP read | Build solids | Mesh and transfer | Present | Peak browser RSS | IndexedDB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | Example | 1,410 | 274 | 264 | 697 | 29 | 985 MiB | 268 KiB |
+| 10 | Reload | 2,023 | 309 | 330 | 700 | 165 | 1,039 MiB | 268 KiB |
+| 152 | Example | 4,978 | 908 | 723 | 3,127 | 35 | 1,145 MiB | 948 KiB |
+| 152 | Reload | 5,503 | 901 | 774 | 3,133 | 193 | 1,219 MiB | 948 KiB |
+
+The clock starts at the example click or navigation start. Worker messages delimit STEP inspection/reading, preparing the imported solids and subsequent enclosure operations, and meshing through receipt of the final result. Presentation ends at the next frame after the completed view reaches the DOM. Total time also includes app startup or example loading and time between phases. The benchmark samples aggregate resident memory of the Chromium process tree every 250 ms on systems with `ps`. Shared pages can count more than once. Storage is Chromium’s estimated IndexedDB usage for the test origin.
+
+On this board, meshing and transferring the scene took over three times as long as reading STEP. Compare reuse of the display meshes alongside any trial of caching imported B-reps.

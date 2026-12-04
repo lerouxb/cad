@@ -30,6 +30,7 @@
     "verify": "npm run typecheck && npm run lint && npm run check:typography && npm test",
     "e2e:full": "node scripts/full-suite.mjs",
     "e2e:resume": "node scripts/full-suite.mjs --resume",
+    "profile:wristle": "npm run bundle -- --outDir node_modules/.cache/cad/profile-dist && node scripts/profile-wristle.mjs",
     "precommit": "npm run verify && npm run e2e:full",
     "bundle": "vite build"
   },

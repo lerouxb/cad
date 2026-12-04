@@ -944,8 +944,8 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 - [x] A STEP history step owns the source and produces a regular body. Read the part’s root colour when supplied. An explicit body appearance overrides it, and Default restores the source colour. The Pocket enclosure PCB exercises both lid and case cuts.
 - [x] Inspect a multi-solid file and import one placed solid. The Wristle browser trial checks repeated part placement and the board’s identity and colour through a kept cut and editable-file round trip.
 - [x] Import several selected parts as independent body outputs of one step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening.
-- [ ] Profile import time, peak memory and browser storage on a representative board.
-- [ ] After profiling, trial a persistent imported B-rep cache keyed by source content, import options and kernel version. Measure cold and warm opens. Retain the embedded STEP as the portable fallback on a miss, eviction or incompatible version.
+- [x] [Profile the populated Wristle PCB and its 10-solid fixture](TESTING.md#populated-pcb-import-benchmark) on example open and saved-document reload.
+- [ ] After profiling, trial a persistent imported B-rep cache keyed by source content, import options and kernel version. Compare reusing the display meshes as well, since meshing dominates the Wristle profile. Measure cold and warm opens. Retain the embedded STEP as the portable fallback on a miss, eviction or incompatible version.
 
 ### Face painting and surface appearance
 
