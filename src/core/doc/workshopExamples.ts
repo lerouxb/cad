@@ -1,12 +1,12 @@
 import pcbStepSource from "#pocket-controller-step";
-import { splitOutputId } from "./bodies";
+import { patternInstances, splitOutputId } from "./bodies";
 import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Sketch } from "../sketch/types";
 import type { Vec2 } from "../types";
 import { createExtrudeFeature, createRevolveFeature, createSketchFeature } from "./create";
-import { CURRENT_SCHEMA_VERSION, type Doc, type ExtrudeFeature, type WorldPlane } from "./types";
+import { CURRENT_SCHEMA_VERSION, type BodyPatternFeature, type Doc, type ExtrudeFeature, type WorldPlane } from "./types";
 
 type Segment = Vec2 | { via: Vec2; to: Vec2 };
 
@@ -71,6 +71,35 @@ function turn(sketch: Sketch, profileName: string, stepName: string) {
       regions: materialRegions(sketch),
     },
   ] as const;
+}
+
+export function drumPadSampler(): Doc {
+  const panel = outline([-35, -28], [[35, -28], [38, -25], [38, 25], [35, 28],
+    [-35, 28], [-38, 25], [-38, -25]]);
+  const [panelSketch, deck] = pad(panel, "XY", "Clipped panel outline", "Anodised deck", 5);
+
+  // The first key sits at (-24, -16). Four tangent quarter-circles soften its corners.
+  const k = 2 * Math.SQRT1_2;
+  const key = outline([-29, -23], [[-19, -23], { via: [-19 + k, -21 - k], to: [-17, -21] },
+    [-17, -11], { via: [-19 + k, -11 + k], to: [-19, -9] },
+    [-29, -9], { via: [-29 - k, -11 + k], to: [-31, -11] },
+    [-31, -21], { via: [-29 - k, -21 - k], to: [-29, -23] }]);
+  const [keySketch, cap] = pad(key, "XY", "Soft-corner pad outline", "Mould one pad", 4);
+  const bank: BodyPatternFeature = { type: "pattern", id: "pad-bank", name: "Pattern the pad bank",
+    targetBodyId: cap.id, axis: "X", pitch: 16, count: 4, secondDirection: { axis: "Y", pitch: 16, count: 3 } };
+  const accent = patternInstances(bank).find(cell => cell.column === 3 && cell.row === 2)!.id;
+  return {
+    id: "doc-drum-pad-sampler", name: "Drum pad sampler", schemaVersion: CURRENT_SCHEMA_VERSION,
+    features: [
+      { ...panelSketch, hidden: true }, { ...deck, bodyName: "Deck",
+        appearance: { material: "metal", color: "#365e60", finish: "satin" } },
+      { ...keySketch, hidden: true }, { ...cap, startOffset: 5, bodyName: "Pad",
+        appearance: { material: "plastic", color: "#dedac5", finish: "matte" } },
+      { ...bank, outputProperties: { [accent]: { bodyName: "Accent pad",
+        appearance: { material: "plastic", color: "#d56c45", finish: "matte" } } } },
+      { type: "move", id: "lift-accent", name: "Lift the accent pad", targetBodyId: accent, delta: [0, 0, 4] },
+    ],
+  };
 }
 
 export function cathedralRadio(): Doc {
@@ -443,7 +472,7 @@ export function locatingPlate(): Doc {
   };
 }
 
-/** One stock width controls both pieces. The XY parting plane is the lid seam. */
+/** One stock width controls both pieces. The top of the PCB sets the lid seam. */
 export function pocketEnclosure(): Doc {
   const corner = 3 * Math.SQRT1_2;
   const section = outline([-17, -10], [
@@ -465,11 +494,13 @@ export function pocketEnclosure(): Doc {
     id: "doc-pocket-enclosure", name: "Pocket enclosure", schemaVersion: CURRENT_SCHEMA_VERSION,
     features: [
       { ...profile, hidden: true }, stock,
-      { id: split, type: "split", name: "Part the lid", targetBodyId: stock.id, plane: { kind: "world", plane: "XY" },
-        outputProperties: { [base]: { bodyName: "Case", appearance: { material: "plastic", color: "#667ea1", finish: "matte" } },
-          [lid]: { bodyName: "Lid", appearance: { material: "plastic", color: "#d8d0b9", finish: "satin" } } } },
       { id: pcb, type: "stepImport", name: "Import controller PCB", bodyName: "Controller PCB",
         filename: "pocket-controller.step", source: pcbStepSource },
+      { id: split, type: "split", name: "Part at PCB surface", targetBodyId: stock.id,
+        plane: { kind: "face", bodyId: pcb, ref: { kind: "face", source: pcb, role: "stepImport:face_2",
+          hint: { entityType: "face", surfaceType: "PLANE", centroid: [-0.901465, -0.030386, 0], normal: [0, 0, 1], area: 1332.830091 } } },
+        outputProperties: { [base]: { bodyName: "Case", appearance: { material: "plastic", color: "#667ea1", finish: "matte" } },
+          [lid]: { bodyName: "Lid", appearance: { material: "plastic", color: "#d8d0b9", finish: "satin" } } } },
       { id: "pcb-pocket", type: "combine", name: "Cut PCB pocket", targetBodyId: base, toolBodyId: pcb, operation: "cut", keepTool: true },
       { id: "pocket-clearance", type: "offset", name: "Board end clearance", distance: -0.5,
         faces: [{ kind: "face", source: "pcb-pocket", role: JSON.stringify([pcb, "stepImport:face_5"]),

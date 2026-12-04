@@ -33,6 +33,7 @@ function revolvedVolume(doc: Doc): number {
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
   "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2,
+  "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
     - 8 * Math.PI * 6.5 ** 2 * 5,
   // Stepped annulus with two tapered shoulders, ten through holes and the stop above the rim.
@@ -94,11 +95,22 @@ for (const example of EXAMPLES) {
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
-    const bodyCount = example.id === "pocket-enclosure" ? 3 : example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
+    const bodyCount = example.id === "drum-pad-sampler" ? 13 : example.id === "pocket-enclosure" ? 3 : example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
       (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "drum-pad-sampler") {
+      const bank = page.getByTestId("feature-pad-bank");
+      await bank.locator(".step-drawing").click();
+      const form = page.getByRole("dialog", { name: "Linear body pattern" });
+      await expect(form.getByLabel("Second world axis")).toHaveValue("Y");
+      await form.getByLabel("Instance count including original").fill("5");
+      await form.getByRole("button", { name: "Apply" }).click();
+      await page.getByTestId("feature-lift-accent").locator(".step-drawing").click();
+      await expect(page.getByTestId("body-health")).toContainText("16 bodies");
+      await expect(page.getByTestId("feature-lift-accent")).toHaveAttribute("data-status", "ok");
+    }
     if (example.id === "enclosure-clearances") {
       await page.getByTestId("file-menu").click();
       await page.getByTestId("open-export").click();

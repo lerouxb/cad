@@ -21,11 +21,12 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
+import { drumPadSampler, pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
   | "enclosure-clearances"
   | "pocket-enclosure"
+  | "drum-pad-sampler"
   | "watercolour-palette"
   | "rotary-dial"
   | "butterfly-winding-key"
@@ -297,7 +298,8 @@ function blindHoleDocument(): Doc {
 }
 
 export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
-  { id: "pocket-enclosure", label: "Pocket enclosure", description: "A rounded case and matching lid with an adjustable PCB pocket", create: pocketEnclosure },
+  { id: "pocket-enclosure", label: "Pocket enclosure", description: "Split the case at the imported PCB face and cut matching pockets", create: pocketEnclosure },
+  { id: "drum-pad-sampler", label: "Drum pad sampler", description: "A two-direction body pattern with twelve pads and one lifted accent key", create: drumPadSampler },
   { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
   { id: "spoked-flywheel", label: "Spoked flywheel", description: "Five swept spokes connect a keyed hub to a turned rim", create: flywheel },
