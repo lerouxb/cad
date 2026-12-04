@@ -32,6 +32,8 @@ function observeKernel() {
         }
         if (data.type === "result" && data.features.at(-1)?.featureId === "lid-recess") {
           stamp("result");
+          const { sentAt, ...timings } = data.profile;
+          window.meshTimings = { ...timings, deliveryMs: window.performance.timeOrigin + events.at(-1)[1] - sentAt };
           const awaitView = () => {
             if (document.querySelector('[data-testid="mesh-stats"][data-built-through="lid-recess"]')) {
               requestAnimationFrame(() => stamp("present"));
@@ -43,6 +45,7 @@ function observeKernel() {
     }
     postMessage(data, ...args) {
       if (data.type === "inspectStep") stamp("inspect");
+      if (data.type === "rebuild") data.profileMesh = true;
       super.postMessage(data, ...args);
     }
   };
@@ -72,6 +75,7 @@ async function measure(page, session, action) {
     }
     const storage = await page.evaluate(async () => (await navigator.storage.estimate()).usageDetails?.indexedDB);
     return {
+      ...await page.evaluate(() => window.meshTimings),
       totalMs: Math.round(events.present - (events.open ?? 0)),
       stepReadMs: Math.round((events.catalog ? events.catalog - events.inspect : 0) + events.prepare - events.read),
       buildSolidsMs: Math.round(events.mesh - events.prepare),
@@ -89,23 +93,33 @@ async function measure(page, session, action) {
 try {
   const subset = await readFile("e2e/fixtures/wristle-fit-subset.step", "utf8");
   for (const count of [10, 152]) {
-    const browser = await chromium.launch();
-    try {
-      const session = await browser.newBrowserCDPSession();
-      const page = await browser.newPage();
-      await page.addInitScript(observeKernel);
-      // Substitute just the STEP asset. Both trials use the production example builder.
-      if (count === 10) await page.route(/\/assets\/wristle-[^/]+\.js$/, route =>
-        route.fulfill({ contentType: "application/javascript", body: "export default " + JSON.stringify(subset) }));
-      await page.goto(url);
-      await expect(page.getByTestId("mesh-stats")).toBeVisible();
-      await page.getByTestId("load-example").click();
-      await page.getByText("Geometry studies", { exact: true }).click();
-      const open = await measure(page, session, () => page.getByTestId("example-wristle-fit").click());
-      await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
-      const reopen = await measure(page, session, () => page.reload());
-      await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
-      process.stdout.write(JSON.stringify({ solids: count, open, reopen }, null, 2) + "\n");
-    } finally { await browser.close(); }
+    const samples = [];
+    for (let trial = 0; trial < 3; trial++) {
+      const browser = await chromium.launch();
+      try {
+        const session = await browser.newBrowserCDPSession();
+        const page = await browser.newPage();
+        await page.addInitScript(observeKernel);
+        // Substitute just the STEP asset. Both trials use the production example builder.
+        if (count === 10) await page.route(/\/assets\/wristle-[^/]+\.js$/, route =>
+          route.fulfill({ contentType: "application/javascript", body: "export default " + JSON.stringify(subset) }));
+        await page.goto(url);
+        await expect(page.getByTestId("mesh-stats")).toBeVisible();
+        await page.getByTestId("load-example").click();
+        await page.getByText("Geometry studies", { exact: true }).click();
+        const open = await measure(page, session, () => page.getByTestId("example-wristle-fit").click());
+        await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
+        const reopen = await measure(page, session, () => page.reload());
+        await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
+        samples.push({ open, reopen });
+      } finally { await browser.close(); }
+    }
+    function medians(path) {
+      return Object.fromEntries(Object.keys(samples[0][path]).map(key => {
+        const values = samples.map(sample => sample[path][key]).sort((a, b) => a - b);
+        return [key, values[1] === null ? null : Math.round(values[1])];
+      }));
+    }
+    process.stdout.write(JSON.stringify({ solids: count, open: medians("open"), reopen: medians("reopen") }, null, 2) + "\n");
   }
 } finally { await server.close(); }

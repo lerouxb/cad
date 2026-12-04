@@ -191,15 +191,13 @@ individual assertions.
 
 Run `npm run profile:wristle` outside the test suite. It builds the production app and opens the Wristle enclosure from the example menu, then reloads the same saved document. Each board size gets a fresh Chromium process. The smaller trial substitutes only the STEP source. Both trials build the enclosure through the lid recess and check the number of imported solids.
 
-One local Chromium run on 4 December 2026 gave these results. Times are milliseconds.
+Three fresh-browser trials per fixture on 4 December 2026 gave these medians before display caching. Times are milliseconds. Buffer bytes count transferred geometry arrays. Pick groups and other structured-cloned metadata also travel in the message.
 
-| PCB solids | Open path | First complete view | STEP read | Build solids | Mesh and transfer | Present | Peak browser RSS | IndexedDB |
+| Solids | Path | Complete view | Faces | Edges | Pick data | Bounds and health | Delivery | Buffer bytes |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10 | Example | 1,410 | 274 | 264 | 697 | 29 | 985 MiB | 268 KiB |
-| 10 | Reload | 2,023 | 309 | 330 | 700 | 165 | 1,039 MiB | 268 KiB |
-| 152 | Example | 4,978 | 908 | 723 | 3,127 | 35 | 1,145 MiB | 948 KiB |
-| 152 | Reload | 5,503 | 901 | 774 | 3,133 | 193 | 1,219 MiB | 948 KiB |
+| 10 | Example | 1,517 | 258 | 2 | 318 | 91 | 2 | 1,450,536 |
+| 10 | Reload | 1,951 | 271 | 2 | 320 | 92 | 2 | 1,450,536 |
+| 152 | Example | 5,063 | 698 | 9 | 1,898 | 540 | 16 | 5,172,168 |
+| 152 | Reload | 5,686 | 724 | 9 | 1,918 | 555 | 17 | 5,172,168 |
 
-The clock starts at the example click or navigation start. Worker messages delimit STEP inspection/reading, preparing the imported solids and subsequent enclosure operations, and meshing through receipt of the final result. Presentation ends at the next frame after the completed view reaches the DOM. Total time also includes app startup or example loading and time between phases. The benchmark samples aggregate resident memory of the Chromium process tree every 250 ms on systems with `ps`. Shared pages can count more than once. Storage is Chromium’s estimated IndexedDB usage for the test origin.
-
-On this board, meshing and transferring the scene took over three times as long as reading STEP. Compare reuse of the display meshes alongside any trial of caching imported B-reps.
+The clock starts at the example click or navigation start. Worker timers separate face tessellation, wireframe generation and packing, topology references and pick groups, and exact health and bounds. Delivery runs from just before posting to the page’s message listener. Presentation ends one animation frame after the completed view reaches the DOM. Total time also includes STEP import, enclosure construction and app startup. Peak RSS sums Chromium processes every 250 ms on systems with `ps` and can double-count shared pages. Storage uses Chromium’s IndexedDB usage estimate for the origin.

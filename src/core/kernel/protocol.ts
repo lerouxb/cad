@@ -390,12 +390,19 @@ export interface FitResult {
   findings: FitFinding[];
 }
 
+export interface MeshTimings {
+  faceMs: number;
+  edgeMs: number;
+  pickMs: number;
+  healthMs: number;
+}
+
 export type KernelRequest =
   | { type: "checkFit"; requestId: number; cacheKey: string; targetBodyId: string; importId: string }
   | { type: "inspectStep"; forRebuild?: boolean; requestId: number; source: string }
   | { type: "releaseStepInspection"; requestId: number }
   | { type: "init" }
-  | { type: "rebuild"; gen: number; features: KernelFeature[] }
+  | { type: "rebuild"; gen: number; profileMesh?: boolean; features: KernelFeature[] }
   | { type: "stepDrawing"; key: string }
   | {
       type: "faceBoundary";
@@ -435,6 +442,7 @@ export type KernelResponse =
   | {
       type: "result";
       gen: number;
+      profile?: MeshTimings & { sentAt: number; transferBytes: number };
       bodies: RenderedBody[];
       features: FeatureBuildStatus[];
     }

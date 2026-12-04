@@ -94,6 +94,7 @@ import { OcctKernel, type ShapeHandle } from "occt-wasm";
 import type { PlaneFrame, Vec3 } from "../core/types";
 import type {
   FitResult,
+  MeshTimings,
   BodyDiff,
   BodyMesh,
   RenderedBody,
@@ -380,7 +381,8 @@ async function handle(request: KernelRequest): Promise<void> {
 
     const started = performance.now();
     const assembly = request.features.some(f => f.kind === "stepImport" && (f.partKeys?.length ?? 0) > 2);
-    const built = buildFeatures(request.features, assembly ? message => reply({ type: "progress", gen: request.gen, message }) : undefined);
+    const timings = request.profileMesh ? { faceMs: 0, edgeMs: 0, pickMs: 0, healthMs: 0 } : undefined;
+    const built = buildFeatures(request.features, assembly ? message => reply({ type: "progress", gen: request.gen, message }) : undefined, timings);
     if (!built.bodies.length) {
       reply({
         type: "error",
@@ -399,8 +401,10 @@ async function handle(request: KernelRequest): Promise<void> {
         if (part) transfer.push(part.positions.buffer as ArrayBuffer, part.normals.buffer as ArrayBuffer, part.indices.buffer as ArrayBuffer);
       }
     }
+    const profile = timings && { ...timings, transferBytes: transfer.reduce((n, buffer) => n + buffer.byteLength, 0),
+      sentAt: performance.timeOrigin + performance.now() };
     reply(
-      { type: "result", gen: request.gen, bodies: built.bodies, features: built.features },
+      { type: "result", profile, gen: request.gen, bodies: built.bodies, features: built.features },
       transfer,
     );
   } catch (error) {
@@ -1069,7 +1073,7 @@ function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: Ro
   }
 }
 
-function buildFeatures(features: KernelFeature[], progress?: (message: string) => void): {
+function buildFeatures(features: KernelFeature[], progress?: (message: string) => void, timings?: MeshTimings): {
   bodies: RenderedBody[];
   features: FeatureBuildStatus[];
 } {
@@ -1163,7 +1167,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
     }
     const rendered = [...bodies.values()].map((body, index) => {
       if (index % 8 === 0) progress?.(`Drawing solid ${index + 1} of ${bodies.size}…`);
-      const mesh = meshSolid(body.solid, body.roles);
+      const mesh = meshSolid(body.solid, body.roles, timings);
       if (previewDiff?.id === body.id) mesh.diff = previewDiff.value;
       return { id: body.id, mesh };
     });
@@ -3569,17 +3573,26 @@ function stepDrawingPath(kernel: OcctKernel, handle: ShapeHandle): string | null
   }
 }
 
-function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
+function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyMesh {
+  let startTime = timings ? performance.now() : 0;
+  function record(phase: keyof MeshTimings) {
+    if (!timings) return;
+    const now = performance.now();
+    timings[phase] += now - startTime;
+    startTime = now;
+  }
   // A cached solid may still own mesh arrays whose buffers were transferred to
   // the main thread on a previous request. Force a fresh tessellation.
   clearMeshCache();
   const mesh = shape(solid).mesh({ tolerance: 0.05 });
   const data = toBufferGeometryData(mesh);
+  record("faceMs");
   // Use the very same polygon as the shaded face. An independently sampled
   // chord can pass behind a convex face and disappear in the depth test.
   if (!rawKernel || !kernelAdapter) throw new Error("The kernel is not ready.");
   const handle = kernelAdapter.shapeId(solid.wrapped) as ShapeHandle;
   const wireframe = rawKernel.wireframe(handle, { source: "triangulation", deflection: 0.05 });
+  record("edgeMs");
   const volume = unwrap(measureVolume(solid));
   let minX = Infinity;
   let minY = Infinity;
@@ -3602,6 +3615,7 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
   const bodies = getSolids(solid).length;
   const shells = getShells(solid).length;
   const valid = isValid(solid);
+  record("healthMs");
   const refs = topoRefs(solid, roles);
   const edgeRefs = topoEdgeRefs(solid, refs);
   const faceGroups = mesh.faceGroups.map((group) => {
@@ -3620,6 +3634,7 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
     ),
   );
 
+  record("pickMs");
   const edgePositions: number[] = [];
   const edgeGroups: BodyMesh["edgeGroups"] = [];
   const { points, edgeGroups: groups } = wireframe;
@@ -3644,12 +3659,14 @@ function meshSolid(solid: Solid, roles: RoleTable): BodyMesh {
     const count = edgePositions.length / 6 - start;
     if (count > 0) edgeGroups.push({ start, count, edgeId, ref });
   }
+  const segments = new Float32Array(edgePositions);
+  record("edgeMs");
   return {
     positions: data.position,
     normals: data.normal,
     indices: data.index,
     faceGroups,
-    edgePositions: new Float32Array(edgePositions),
+    edgePositions: segments,
     edgeGroups,
     stats: {
       faces: faceKeys.size,
