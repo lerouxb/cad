@@ -1,3 +1,4 @@
+import { displayTolerance, openDisplayCache, type ImportDisplayCache } from "./importDisplayCache";
 import { frameFromNormalAndOrigin } from "../core/doc/support";
 import { readStepParts, stepColor } from "./stepParts";
 import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/types";
@@ -149,8 +150,10 @@ function ensureKernel(): Promise<void> {
   return kernelReady;
 }
 
+// Disk reads and writes yield. Preserve request order and prefix ownership across them.
+let queue = Promise.resolve();
 self.onmessage = (event: MessageEvent<KernelRequest>) => {
-  void handle(event.data);
+  queue = queue.then(() => handle(event.data));
 };
 
 async function handle(request: KernelRequest): Promise<void> {
@@ -380,9 +383,14 @@ async function handle(request: KernelRequest): Promise<void> {
     }
 
     const started = performance.now();
-    const assembly = request.features.some(f => f.kind === "stepImport" && (f.partKeys?.length ?? 0) > 2);
+    const assembly = request.features.find(f => f.kind === "stepImport" && (f.partKeys?.length ?? 0) > 2);
+    const cache = assembly?.kind === "stepImport" && !request.features.some(f => f.preview)
+      ? await openDisplayCache(assembly) : undefined;
     const timings = request.profileMesh ? { faceMs: 0, edgeMs: 0, pickMs: 0, healthMs: 0 } : undefined;
-    const built = buildFeatures(request.features, assembly ? message => reply({ type: "progress", gen: request.gen, message }) : undefined, timings);
+    let built: ReturnType<typeof buildFeatures>;
+    try {
+      built = buildFeatures(request.features, assembly ? message => reply({ type: "progress", gen: request.gen, message }) : undefined, timings, cache, assembly?.featureId);
+    } finally { await cache?.finish(); }
     if (!built.bodies.length) {
       reply({
         type: "error",
@@ -401,7 +409,7 @@ async function handle(request: KernelRequest): Promise<void> {
         if (part) transfer.push(part.positions.buffer as ArrayBuffer, part.normals.buffer as ArrayBuffer, part.indices.buffer as ArrayBuffer);
       }
     }
-    const profile = timings && { ...timings, transferBytes: transfer.reduce((n, buffer) => n + buffer.byteLength, 0),
+    const profile = timings && { ...timings, cachedMeshes: cache?.hits ?? 0, transferBytes: transfer.reduce((n, buffer) => n + buffer.byteLength, 0),
       sentAt: performance.timeOrigin + performance.now() };
     reply(
       { type: "result", profile, gen: request.gen, bodies: built.bodies, features: built.features },
@@ -576,6 +584,7 @@ interface PrismHistory {
 }
 
 interface BodyState {
+  unchangedImport?: string;
   importedColor?: string;
   prism?: PrismHistory;
   id: string;
@@ -810,7 +819,7 @@ function importPlacedBodies(id: string, source: string, keys: string[], multi: b
       const solid = castShape(kernelAdapter.adoptShape(copyPlacedSolid(rawKernel, handle, part.name))) as Solid;
       const bodyId = multi ? importedBodyId(id, key) : id;
       const roles = new Map<string, ReadonlyMap<string, readonly number[]>>();
-      bodies.push({ id: bodyId, solid, roles, importedColor: part.color });
+      bodies.push({ id: bodyId, unchangedImport: id, solid, roles, importedColor: part.color });
       roles.set(bodyId, assignRoles(solid, "stepImport"));
     }
     return bodies;
@@ -1073,7 +1082,7 @@ function withPrefixShape<T>(entry: PrefixEntry, read: (solid: Shape3D, roles: Ro
   }
 }
 
-function buildFeatures(features: KernelFeature[], progress?: (message: string) => void, timings?: MeshTimings): {
+function buildFeatures(features: KernelFeature[], progress?: (message: string) => void, timings?: MeshTimings, cache?: ImportDisplayCache, importId?: string): {
   bodies: RenderedBody[];
   features: FeatureBuildStatus[];
 } {
@@ -1167,7 +1176,10 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
     }
     const rendered = [...bodies.values()].map((body, index) => {
       if (index % 8 === 0) progress?.(`Drawing solid ${index + 1} of ${bodies.size}…`);
-      const mesh = meshSolid(body.solid, body.roles, timings);
+      const eligible = cache && body.unchangedImport === importId;
+      const stored = eligible ? cache.get(body.id) : undefined;
+      const mesh = stored ?? meshSolid(body.solid, body.roles, timings);
+      if (eligible && !stored) cache.put(body.id, mesh);
       if (previewDiff?.id === body.id) mesh.diff = previewDiff.value;
       return { id: body.id, mesh };
     });
@@ -3584,14 +3596,14 @@ function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyM
   // A cached solid may still own mesh arrays whose buffers were transferred to
   // the main thread on a previous request. Force a fresh tessellation.
   clearMeshCache();
-  const mesh = shape(solid).mesh({ tolerance: 0.05 });
+  const mesh = shape(solid).mesh({ tolerance: displayTolerance });
   const data = toBufferGeometryData(mesh);
   record("faceMs");
   // Use the very same polygon as the shaded face. An independently sampled
   // chord can pass behind a convex face and disappear in the depth test.
   if (!rawKernel || !kernelAdapter) throw new Error("The kernel is not ready.");
   const handle = kernelAdapter.shapeId(solid.wrapped) as ShapeHandle;
-  const wireframe = rawKernel.wireframe(handle, { source: "triangulation", deflection: 0.05 });
+  const wireframe = rawKernel.wireframe(handle, { source: "triangulation", deflection: displayTolerance });
   record("edgeMs");
   const volume = unwrap(measureVolume(solid));
   let minX = Infinity;

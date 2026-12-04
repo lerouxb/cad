@@ -6,7 +6,7 @@ import { setInterval, clearInterval } from "node:timers";
 import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
 
-/* global document, window, navigator, requestAnimationFrame */
+/* global document, window, navigator, requestAnimationFrame, indexedDB */
 const output = "node_modules/.cache/cad/profile-dist";
 const server = await preview({ build: { outDir: output }, preview: { host: "127.0.0.1", port: 0 } });
 const url = server.resolvedUrls.local[0];
@@ -34,6 +34,39 @@ function observeKernel() {
           stamp("result");
           const { sentAt, ...timings } = data.profile;
           window.meshTimings = { ...timings, deliveryMs: window.performance.timeOrigin + events.at(-1)[1] - sentAt };
+          const cacheKey = data.features.at(-1).buildKey;
+          const part = data.bodies.find(body => body.id.startsWith("output:reference/"));
+          const ref = part.mesh.faceGroups.find(group => group.ref?.hint.area > 0).ref;
+          const colors = data.features.find(feature => feature.featureId === "reference").importedColors;
+          const request = (message, matches) => new Promise(resolve => {
+            const receive = ({ data: result }) => {
+              if (!matches(result)) return;
+              this.removeEventListener("message", receive);
+              resolve(result);
+            };
+            this.addEventListener("message", receive);
+            this.postMessage(message);
+          });
+          window.checkDisplay = async () => {
+            const pick = await request({ type: "measure", cacheKey, targets: [{ kind: "face", ref }], requestId: -1 },
+              r => r.type === "measured" && r.requestId === -1);
+            if (!pick.ok || Math.abs(pick.result.area - ref.hint.area) > 0.001) throw new Error("Unresolved display pick");
+            const fits = [];
+            for (const targetBodyId of ["case", "lid"]) {
+              const fit = await request({ type: "checkFit", cacheKey, importId: "reference", targetBodyId, requestId: -2 },
+                r => r.type === "fitChecked" && r.requestId === -2);
+              if (!fit.result || fit.result.findings.some(f => f.kind !== "contact")) throw new Error("Unexpected enclosure interference");
+              fits.push(fit.result);
+            }
+            return { area: pick.result.area, colors, fits };
+          };
+          window.checkMovedPart = async () => {
+            const move = { kind: "move", targetBodyId: part.id, delta: [5, 0, 0], cacheKey: "profile-move", featureId: "profile-move" };
+            const moved = await request({ type: "rebuild", gen: -3, features: [...this.profileFeatures, move] },
+              r => (r.type === "result" || r.type === "error") && r.gen === -3);
+            const after = moved.bodies.find(b => b.id === part.id);
+            return { hits: moved.profile.cachedMeshes, dx: after.mesh.stats.bounds[0] - part.mesh.stats.bounds[0] };
+          };
           const awaitView = () => {
             if (document.querySelector('[data-testid="mesh-stats"][data-built-through="lid-recess"]')) {
               requestAnimationFrame(() => stamp("present"));
@@ -45,7 +78,10 @@ function observeKernel() {
     }
     postMessage(data, ...args) {
       if (data.type === "inspectStep") stamp("inspect");
-      if (data.type === "rebuild") data.profileMesh = true;
+      if (data.type === "rebuild") {
+        data.profileMesh = true;
+        this.profileFeatures = data.features;
+      }
       super.postMessage(data, ...args);
     }
   };
@@ -104,14 +140,31 @@ try {
         if (count === 10) await page.route(/\/assets\/wristle-[^/]+\.js$/, route =>
           route.fulfill({ contentType: "application/javascript", body: "export default " + JSON.stringify(subset) }));
         await page.goto(url);
-        await expect(page.getByTestId("mesh-stats")).toBeVisible();
+        await expect(page.getByTestId("mesh-stats")).toBeVisible({ timeout: 60_000 });
         await page.getByTestId("load-example").click();
         await page.getByText("Geometry studies", { exact: true }).click();
         const open = await measure(page, session, () => page.getByTestId("example-wristle-fit").click());
         await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
         const reopen = await measure(page, session, () => page.reload());
         await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
-        samples.push({ open, reopen });
+        expect(open.cachedMeshes).toBe(0);
+        expect(reopen.cachedMeshes).toBe(count);
+        const warmChecks = await page.evaluate(() => window.checkDisplay());
+        expect(Object.keys(warmChecks.colors).length).toBeGreaterThan(0);
+        await page.evaluate(() => new Promise((resolve, reject) => {
+          const deleting = indexedDB.deleteDatabase("cad-import-display");
+          deleting.onsuccess = () => resolve();
+          deleting.onerror = () => reject(deleting.error);
+        }));
+        const evicted = await measure(page, session, () => page.reload());
+        expect(evicted.cachedMeshes).toBe(0);
+        expect(await page.evaluate(() => window.checkDisplay())).toEqual(warmChecks);
+        if (trial === 0) {
+          const moved = await page.evaluate(() => window.checkMovedPart());
+          expect(moved.hits).toBe(count - 1);
+          expect(moved.dx).toBeCloseTo(5, 4);
+        }
+        samples.push({ open, reopen, evicted });
       } finally { await browser.close(); }
     }
     function medians(path) {
@@ -120,6 +173,6 @@ try {
         return [key, values[1] === null ? null : Math.round(values[1])];
       }));
     }
-    process.stdout.write(JSON.stringify({ solids: count, open: medians("open"), reopen: medians("reopen") }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ solids: count, open: medians("open"), reopen: medians("reopen"), evicted: medians("evicted") }, null, 2) + "\n");
   }
 } finally { await server.close(); }

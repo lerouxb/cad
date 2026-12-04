@@ -442,7 +442,7 @@ export type KernelResponse =
   | {
       type: "result";
       gen: number;
-      profile?: MeshTimings & { sentAt: number; transferBytes: number };
+      profile?: MeshTimings & { sentAt: number; transferBytes: number; cachedMeshes: number };
       bodies: RenderedBody[];
       features: FeatureBuildStatus[];
     }

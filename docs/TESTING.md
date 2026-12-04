@@ -201,3 +201,20 @@ Three fresh-browser trials per fixture on 4 December 2026 gave these medians bef
 | 152 | Reload | 5,686 | 724 | 9 | 1,918 | 555 | 17 | 5,172,168 |
 
 The clock starts at the example click or navigation start. Worker timers separate face tessellation, wireframe generation and packing, topology references and pick groups, and exact health and bounds. Delivery runs from just before posting to the page’s message listener. Presentation ends one animation frame after the completed view reaches the DOM. Total time also includes STEP import, enclosure construction and app startup. Peak RSS sums Chromium processes every 250 ms on systems with `ps` and can double-count shared pages. Storage uses Chromium’s IndexedDB usage estimate for the origin.
+
+### Saved assembly display cache
+
+The benchmark now compares an empty origin, a reload of the saved document and a reload after deleting only the display database. Each row is the median of three trials. Sizes are origin-wide after the build, including the saved document and repopulated cache.
+
+| PCB solids | Path | Complete view (ms) | Drawing to receipt (ms) | Reused solids | Peak browser RSS (MiB) | IndexedDB (KiB) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | Example | 1,487 | 675 | 0 | 993 | 784 |
+| 10 | Saved reload | 1,303 | 62 | 10 | 995 | 784 |
+| 10 | Evicted reload | 1,953 | 689 | 0 | 1,081 | 788 |
+| 152 | Example | 5,184 | 3,144 | 0 | 1,152 | 3,048 |
+| 152 | Saved reload | 2,414 | 76 | 152 | 1,240 | 3,048 |
+| 152 | Evicted reload | 5,426 | 3,108 | 0 | 1,259 | 3,048 |
+
+Measured on 4 December 2026. Before caching, IndexedDB used 268 KiB and 948 KiB for the two fixtures. The full assembly saved about three seconds per reload for 2,100 KiB of extra storage. The worker keeps one assembly’s display data and rebuilds exact solids from the embedded STEP on every fresh open. Its key includes the STEP digest, selected occurrences, feature identity, meshing tolerance, library versions and cache format. Edited or moved bodies are drawn from their new solids.
+
+After the timed opens, the benchmark resolves a face from the display pick groups through exact measurement, compares the source colours and runs Check Fit against the case and lid. A translated occurrence must move 5 mm while its unchanged neighbours still hit the cache.
