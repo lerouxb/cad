@@ -4,6 +4,7 @@ The [next steps](NEXT_STEPS.md) list the next few tasks in working order. The
 [design audit](DESIGN_AUDIT.md) compares the studies with the app.
 The [Fusion feature inventory](showcase/BACKLOG.md#design-audit--what-the-real-part-uses-2026-11-02)
 records what the Disqo assembly used.
+The [FluidCAD audit](FLUIDCAD_AUDIT.md) records the feature gaps and source links as of 4 December 2026.
 
 Each milestone has one status under its heading. **Complete** means its scoped
 checklist and acceptance criteria are met. **In progress** means some scoped work
@@ -47,6 +48,10 @@ Ship a **vertical slice** early: one sketch → one extrude → orbit the solid.
 the whole pipeline (solver → profiles → kernel → worker → renderer) and exposes the
 integration problems while the codebase is still small. Depth comes after that: history,
 then sketches on faces, then more features.
+
+Finish the core graphical editor first. Judge it on real work: designing an enclosure, exporting a part for 3D printing, mocking up a woodworking joint, and arranging furniture in a room. Bring component placement and simple motion into that work while the interaction design is still open. Use the installed solver and kernel first, and test uncertain bindings on a small part before scheduling an upgrade.
+
+File and code editing implementation starts after all core GUI features are in place. An earlier source-editor mockup is optional. A native iPad trial comes after the browser app has proved itself on real projects. CAM can wait for an actual CNC use case.
 
 ## Design contract (from the studies; the prose is final)
 
@@ -468,6 +473,13 @@ suppresses, deletes and rolls back, and lists/copies/reopens local files. Role t
 propagated through joins/cuts with `updateRoles`; face refs now live on sketch supports and
 on fillet, chamfer, shell and offset-face features.
 
+## M3 follow-up — Browser layout and rebuild inspection
+
+**Status** — Planned
+
+- [ ] Adapt the existing workspace CSS to narrow screens. At phone and tablet widths in both orientations, check that the document menu, sketch tools and open dialog actions are reachable. Keep horizontal scrolling inside the timeline and leave enough stage visible to pick geometry.
+- [ ] Record elapsed time and cache hits per history step, including worker builds. Expose timings in an optional timeline inspection view and use the same measurements for the Wristle benchmark.
+
 ## M4 — Sketch supports: datum planes and faces
 
 **Status** — In progress
@@ -564,7 +576,7 @@ with face sketches.
 - [x] Change an existing sketch’s support from its step menu. Preview the local
       geometry on the candidate plane and apply as one undoable edit.
 - [x] Extrude to an earlier parallel planar face or datum. The current prefix determines the distance.
-- [ ] General to-object / to-next termination, resolved through `TopoRef`
+- [ ] General to-object termination with a stored `TopoRef`, plus first/last face encountered along the extrusion. Resolve against the target body at this history prefix and report a missing intersection.
 - [x] Project arbitrary body **faces and edges** into a sketch with the `project` tool
       (the support boundary above is automatic): picks drive a `ProjectPopover`, the
       result is one sketch edit (one undo entry) with fixed reference loops/open paths,
@@ -611,6 +623,10 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 
 ### Sketch refinements (from gap backlog)
 
+- [ ] Build slot and regular-polygon tools from constrained lines and arcs. Add horizontal/vertical alignment for selected points and a concentric action for circles/arcs. Verify solve and drag behaviour together.
+- [ ] Split a sketch edge at a picked point. Reuse the split for circle trimming, retaining the chosen arc and reporting affected dimensions or downstream profiles.
+- [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
+
 - [x] Collinear constraint. The solver has no collinear primitive, so it maps to
       parallel + point-on-line (a shared endpoint needs only parallel); it is one
       document constraint/chip with solver and drag rows. Covered by unit tests
@@ -641,6 +657,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 ### Model refinement
 
 - [x] Extrude start offset — blind and symmetric extrudes accept a signed displacement along the sketch normal.
+- [ ] Give the two sides of an extrude independent distances. Keep each side editable in preview and history.
 - [ ] Extrude taper angle — drafted side walls without a separate Draft feature
 
 - [x] Fillet (constant radius) on selected edges, with failure handling
@@ -810,10 +827,9 @@ Sketch annotations, additional offset cases and richer body appearances remain o
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
       its look, or apply as one undoable edit. Later joins and cuts keep the appearance.
       [Body appearance study](mockups/08-body.html)
-- [ ] **Surface textures.** Try brushed aluminium and wood grain as directional
-      examples. Let the user set texture scale and orientation. Save the appearance
-      in the `.cad` file so reopening the part restores the same look. Appearance
-      edits reuse the existing solid geometry.
+- [ ] Save named section planes and offsets with the document. Use the exact fit-check intersection to highlight overlapping material on the active slice.
+- [ ] Let users choose material density and calculate mass from exact body volume. Add millimetre/inch entry and display at the UI boundary while keeping model geometry in millimetres.
+- [ ] Export the current viewport as PNG. Reuse the same camera and framing for before/after model reviews.
 
 **Acceptance criterion** — you can fillet the four vertical edges of a plate, then change the plate
 size and the fillets survive. The printer export page reports real checks and produces
@@ -898,20 +914,22 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 
 - [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
 - [x] Circular body patterns around a world axis through a pivot. A full turn spaces each instance once. A partial sweep includes its endpoint. Copies keep their IDs through count edits.
-- [ ] Feature patterns and two-direction body grids.
+- [ ] Extend the linear body pattern to a two-direction grid. Separately, repeat a selected feature on its target body, starting with a bolt circle made by one hole or cut. Reuse feature replay for linear patterns and mirrors before covering blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.
-- [ ] Datum axes and points (through-point planes, sweep paths) as enabling infrastructure
+- [ ] Datum axes and points, including an axis derived from a straight model edge. Resolve these before implementing dependent revolve, pattern and helix inputs.
+- [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.
 - [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.
-- [ ] Loft/sweep — deferred until a real part needs them; the revolve axes are already
-      in-plane sketch lines.
-- [ ] Helix (threads, springs) — optional
+- [ ] Fastener hole feature. Begin with point placement, standard clearance and tap-drill diameters, then counterbores and countersinks. Check the dimensions on an enclosure mounting post.
+- [ ] Once profile/path references are stable, sweep a section along a cable route and loft between two or more closed sections. Use the smallest representative part to verify exact output and downstream face references.
+- [ ] Add helical paths around an axis, then sweep a profile for a spring or modelled thread.
+- [ ] Build a stiffening rib from an open sketch line up to the surrounding walls. Evaluate wrapping a closed profile onto a cylinder, then a cone, for raised or recessed lettering.
 - [x] **Combine.** Select an existing target and tool in the feature popover. Join, Cut and Intersect preserve the target ID. Keep tool preserves the tool ID and appearance. Consume ends the tool at this step. Later steps that need it report the missing input. The same editor previews new and existing steps.
 - [x] **Plane-based Split Body.** A world plane or earlier named datum divides one body into two independently addressable solids. The datum owns its offset. Each half retains its identity when the plane moves. A failed split leaves the original body available and reports the error.
-- [ ] Extend Split Body to planar model faces and body tools. Study keeping just one side and recovery when the tool face changes.
+- [ ] Extend Split Body to planar model faces first. Then try body tools and a cutting surface swept from a sketch edge. Offer retaining either side or both, and recovery when the tool changes.
 - [x] **Move body.** Preview exact world X, Y and Z translations and edit them later in history. The step references the same body (`→`).
 - [x] **Copy Body by translation.** Choose Copy in the Move editor. The original stays in place and the new chip owns the translated copy.
 - [x] Import a single STEP solid as a body with a stable ID and a self-contained
@@ -927,10 +945,21 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 - [x] Inspect a multi-solid file and import one placed solid. The Wristle browser trial checks repeated part placement and the board’s identity and colour through a kept cut and editable-file round trip.
 - [x] Import several selected parts as independent body outputs of one step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening.
 - [ ] Profile import time, peak memory and browser storage on a representative board.
-- [ ] Preserve per-face colours and export body colours to STEP. Test paint overrides, transformed copies and newly cut faces using a two-colour part.
-- [ ] Evaluate material metadata and image textures separately. Check a real file for material identity, accessible image data and surface coordinates before adding mappings to the appearance renderer. The original source stays embedded in .cad.
+- [ ] After profiling, trial a persistent imported B-rep cache keyed by source content, import options and kernel version. Measure cold and warm opens. Retain the embedded STEP as the portable fallback on a miss, eviction or incompatible version.
 
-For nested assemblies and repeated occurrences, continue with [M8 assemblies](#assemblies-largest-structural-gap). Preserve placements, shared part definitions and occurrence-level appearance overrides.
+### Face painting and surface appearance
+
+- [ ] **Study the whole painting workflow first.** On a wooden cabinet with one painted face and a two-colour imported part, try painting one or several faces, previewing a finish, and clearing an override. Compare entering from a face selection and from the body appearance chip. Make it clear whether the colour comes from the source file, body or face.
+- [ ] Implement the chosen workflow as one feature. Save face overrides on stable references, support undo and reopening, and check which faces keep their finish after a fillet, cut or move. Include directional finishes such as wood grain and brushed aluminium in the study, with scale and orientation.
+- [ ] Check the exchange boundary with the same two-colour part. Verify STEP face/body colour round trips; assess material metadata, image data and surface coordinates on a real file before scheduling any reader/writer or texture dependency changes.
+
+### Components and motion in the graphical editor
+
+- [ ] **Compare contexts before choosing one.** Prototype the same task in the modelling workspace and in a separate assembly/motion context: ground an enclosure case, fasten its PCB, hinge its lid, then edit the lid and return to the same pose. Compare selection, timeline focus and the transition between editing a part and moving its instance. Repeat with two instances of one furniture part to see whether editing one definition and placing each copy feels clear.
+- [ ] **Ground and fasten.** Use the chosen interaction for a first component slice. Give each occurrence its own stable ID and placement while sharing its part geometry. Ground the case in world space and fasten the PCB to it.
+- [ ] **Drag and play one joint.** Give the lid hinge angular limits and a sliding button travel limits. Drag to either stop, then play, pause, scrub and loop a saved joint motion. Restore the design pose and selected history step on exit. Use occurrence transforms so dragging a lid does not regenerate the part on every frame.
+
+Nested assemblies, linked mechanisms and assembly STEP exchange follow in [M8](#assemblies-largest-structural-gap).
 
 ### Parametric gears and gear trains
 
@@ -996,6 +1025,7 @@ reorder, anchored insertion and group management.
 - [ ] Expression editing on every dimension field
 - [ ] Parameter table UI, rename with reference updates
 - [ ] Cycle detection with a clear error
+- [ ] Use a named parameter across several features, starting with enclosure width and lid clearance. Add named configurations that override parameter values on the same history. Check that editing a shared feature fixes both the compact and wide case. M8 can then supply parameter overrides per inserted occurrence.
 
 ## M8 — Assemblies and other later work
 
@@ -1006,12 +1036,9 @@ collaboration, plugin API.
 
 ### Assemblies (largest structural gap)
 
-Multi-component assemblies are the largest structural gap between the current multi-body document
-scope and the kind of part this app is for. This is a layer, not one feature, and needs
-its own design pass before scope is fixed.
+Extend the [M6 component and motion workflow](#components-and-motion-in-the-graphical-editor) once it has been exercised on an enclosure and on repeated parts.
 
-- [ ] Component / occurrence layer: insert parts, including STEP bodies, as components
-      with stable instance identity; assemblies can contain assemblies
+- [ ] Extend component insertion to nested assemblies and reusable STEP parts. Preserve the instance identity and placement conventions established in M6.
 - [ ] Preserve each part’s body appearances when inserting it into an assembly.
       Repeated instances initially share the source part’s materials and textures.
 - [ ] Once rotary joints exist, drive a gear-train assembly by turning one shaft.
@@ -1020,8 +1047,16 @@ its own design pass before scope is fixed.
 - [ ] Capture Position / Snapshot: record and restore component positions
 - [ ] Assembly `TopoRef` addressing across instances; stable references through snapshot
       and rigid-group edits
+- [ ] Expose named faces, axes and connector frames on a reusable part. Let an occurrence override the part's parameters and let another part reference its exposed geometry. Diagnose circular dependencies.
+- [ ] Export the occurrence tree and placements to assembly STEP once we have stable occurrence IDs. Check repeated instances, names and colours on reimport.
+
+### Linked assembly motion
+
+- [ ] **Solve linked mechanisms.** Add cylindrical, planar and tangent mates, gear ratios and copies that retarget their mates. Use two coupled gears and a cam follower to evaluate solver support for dragging, playback and conflicting constraints. Reuse fit inspection to locate interference at a chosen pose.
 
 ### Other M8 work
+
+- [ ] Produce orthographic SVG and DXF views, including optional hidden and tangent edges. Check projection and physical scale on a dimensioned part before adding batch drawing export.
 
 - [ ] Extend the shipped sketch, datum and individual body eyes to constraints, construction,
       dimensions and opacity. Individual bodies already support temporary isolation. Design the remaining controls
@@ -1042,6 +1077,12 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
 
 **Status** — Deferred
 
+Begin implementation after the core graphical editor is complete. An optional earlier design study may explore how to open a step's source and return to its dialog. Leave the file-format changes, command API, editor/compiler and agent integration for this milestone.
+
+- [ ] Write downloaded `.cad` files as strict JSON with two-space indentation. Check that changing one dimension produces a readable diff and that compact and formatted documents reopen identically.
+- [ ] Separately evaluate JSON5 input for comments and trailing commas, including what happens to comments on re-export. Keep strict JSON output interoperable.
+- [ ] Start the command API with one existing sketch or extrude. Preview an edit addressed by stable step ID, apply it as one undoable change and return rebuild diagnostics.
+
 - [ ] `core/commands`: serializable, versioned commands for every document mutation the
       UI performs (draw/constrain/dimension, extrude, edit, suppress, reorder, delete,
       undo transaction). The UI dispatches commands; headless/AI uses the same schema.
@@ -1051,6 +1092,7 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
       (mm) and angles (degrees) stay at the boundary, as in the UI.
 - [ ] Generate a capability manifest + command reference from the schema so AI is
       grounded in supported operations and limits.
+- [ ] Add semantic geometry queries over feature ownership, surface/curve type, plane and direction. Resolve a query such as “circular edges on this step's top face” against the current prefix and report ambiguous or lost matches.
 
 ### M8.5.1 — Code view and replace (first user-facing slice)
 
@@ -1069,6 +1111,9 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
 - [ ] Optional: store the last applied source as metadata (not executed) so it can be
       reopened; mark it stale when the feature is edited by hand. Schema bump + migration.
 - [ ] Round-trip tests: every fixture feature → code → same JSON and same solid.
+- [ ] Map a timeline step to its source range and back. Edit an existing step, reopen its regular dialog, change a value there and regenerate the source. Extend the sketch/extrude trial to the bishop's revolve and the lid recess.
+- [ ] Compare **TypeScript snippets** with JavaScript plus generated type declarations. Trial API completion, diagnostics and source mapping on the same edit. Measure browser download size, startup and compile cost before choosing the editor/compiler. This choice is independent of the JSON document format and JSON5 import.
+- [ ] Offer an external editor and coding agent a versioned file workflow over the same builder API. Specify how to preview/apply a saved edit, preserve feature IDs, and handle simultaneous file and dialog edits. Add source breakpoints mapped to the history cursor once source ranges are stable.
 
 ### M8.5.2 — Scripted features
 
@@ -1086,6 +1131,7 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
       extrude/booleans; later sketch layout operations and feature patterns.
 - [ ] Deterministic ids from source hash + call order; a script edit invalidates its cache
       and downstream features rebuild in order.
+- [ ] Let a reusable scripted feature declare its inputs, dialog and preview. Trial a PCB standoff and a vent grid. After the API and runtime are versioned, allow projects to pin and share packages of features, parts and assemblies, including gears.
 
 ### M8.5.3 — AI bridge and demo runner
 
@@ -1110,6 +1156,8 @@ The design decision is in **ADR-0005**; this is the delivery checklist.
       the client as structured data, not screenshots.
 - [ ] Scenario files: command list + camera keyframes + waits. A headless runner builds a
       `.cad`, captures screenshots, and drives Playwright video for demo parts.
+- [ ] Trial-build an edit to an existing model before writing it. Review a source diff and two images at the same camera pose with body count, bounds and volume changes. Accept or revert the edit as one transaction whether it came from the editor, an agent or MCP.
+- [ ] Offer headless rebuild and export over the same commands, starting with STEP, STL and PNG. Add SVG/DXF after projected drawings, and batch outputs by named configuration after M7.
 - [ ] Capability manifest + examples, so AI can discover features, limits and error
       recovery instead of hallucinating. Every command remains undoable and replayable.
 
@@ -1125,11 +1173,10 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Ellipses, parabolic/hyperbolic arcs, general conics and general B-splines/NURBS. The
   solver has no entity for these; approximate with lines/arcs until promoted.
-- Cubic Bézier (`E_CUBIC` exists in the solver, but the document, tool, profile extraction
-  and kernel path do not expose it).
+- Trial cubic Bézier first using the installed solver's `E_CUBIC` and an exact profile-to-kernel path. Follow with through-point splines and editable ellipses once their constraint and profile representations are supported. Verify round-to-round tangency with the installed solver and drag projection; defer unsupported combinations until the necessary binding is available.
 - Free 3D sketch entities and 3D constraints; the document and solver are 2D-plane.
-- Sketch text/images.
-- Split-at-point / divide-into-N: only intersection splits and trim exist today.
+- Sketch text needs font outlines that form valid profiles with holes. Start with straight labels for cuts and extrudes, then fit text along a path. M5 can ship tracing images independently.
+- Divide an edge into N segments after M5 split-at-point.
 - Full sketch offset is part of M6.0; offset faces is the separate M5 step.
 
 ### Features, bodies and assemblies
@@ -1146,8 +1193,8 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 ### Dropped
 
-Slot · sketch scale · sketch extend · sketch chamfer · arc-length/tangent-distance/
-ordinate dimensions · Rib · Web · Emboss · primitive bodies · silhouette split · replace /
+Sketch scale · sketch extend · sketch chamfer · arc-length/tangent-distance/
+ordinate dimensions · primitive bodies · silhouette split · replace /
 delete face · boundary fill · stitch/unstitch/simplify · direct modeling without history.
 
 ### Open design questions
@@ -1157,6 +1204,21 @@ delete face · boundary fill · stitch/unstitch/simplify · direct modeling with
 - **Assemblies:** component/occurrence model and `TopoRef` addressing across instances.
 - **Projection grammar:** projection feature, sketch import or view transform.
 
+
+### Native iPad app trial
+
+After the graphical browser app is proven in regular use, trial a native iPadOS app. Take one editable part through sketching with Apple Pencil, orbiting with touch, timeline edits, save/reopen in Files and STL export. Use that trial to decide which document, history, solver and kernel code can be shared and which interactions benefit from native controls.
+
+## M10 — CAM
+
+**Status** — Deferred
+
+Revisit when there is a CNC machine or a specific machining project to design for. The current priorities are printable parts, woodworking mockups, and room and furniture layouts.
+
+- [ ] **Manufacturing setup.** Select the finished body or assembly occurrence, define stock, work origin, tool axis and units, then choose a cutter and clearances. Reference the design by stable IDs and mark affected operations stale after an upstream edit.
+- [ ] **First 2.5D milling operation.** Use a flat enclosure blank with one closed pocket. Generate depth passes and cutter-centre paths for a flat end mill. Verify pocket depth, wall allowance, cutter reach and clear retracts against the stock. Add contours and drilling once the pocket works.
+- [ ] **Simulation before machine output.** Preview cutting and rapid moves, simulate remaining stock, and flag gouges or fixture collisions. Evaluate available offset/path libraries against the pocket fixture before choosing CAM dependencies.
+- [ ] **Postprocessing.** Start with one documented three-axis controller dialect. Export G-code with explicit units and work coordinates, and compare the posted motions to the simulated toolpath. Additional machines and operations follow a verified first post.
 
 ## Risks
 
