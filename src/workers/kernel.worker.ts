@@ -5,7 +5,7 @@ import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
 import type { KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
-import { importedBodyId, bodyCreatorId, copyOutputId, patternOutputIds, patternParameterError, splitOutputId } from "../core/doc/bodies";
+import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
   HASH_CODE_MAX,
@@ -746,17 +746,20 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
   const copies: BodyState[] = [];
   const axis = { X: 0, Y: 1, Z: 2 }[feature.axis];
   try {
-    for (const id of patternOutputIds({ id: feature.featureId, count: feature.count })) {
-      const index = copies.length + 1;
+    for (const { id, column, row } of patternInstances({ ...feature, id: feature.featureId })) {
       if (feature.circular) {
         const { pivot, sweep } = feature.circular;
         const intervals = Math.abs(sweep) === 360 ? feature.count : feature.count - 1;
-        const rotation = { axis: feature.axis, pivot, angle: index * sweep / intervals };
+        const rotation = { axis: feature.axis, pivot, angle: column * sweep / intervals };
         copies.push(transformBody(source, { rotation }, feature.featureId, id));
         continue;
       }
       const delta: [number, number, number] = [0, 0, 0];
-      delta[axis] = index * feature.pitch;
+      delta[axis] = column * feature.pitch;
+      if (feature.secondDirection) {
+        const secondAxis = { X: 0, Y: 1, Z: 2 }[feature.secondDirection.axis];
+        delta[secondAxis] = row * feature.secondDirection.pitch;
+      }
       copies.push(transformBody(source, { delta }, feature.featureId, id));
     }
     return copies;

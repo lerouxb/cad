@@ -307,6 +307,7 @@ export interface KernelPatternFeature extends KernelFeatureBase {
   axis: "X" | "Y" | "Z";
   pitch: number;
   circular?: BodyPatternFeature["circular"];
+  secondDirection?: BodyPatternFeature["secondDirection"];
   count: number;
 }
 

@@ -5,6 +5,7 @@ import type { PlaneFrame } from "../types";
 import type { EdgeRef, EdgeHint, TopoRef } from "../kernel/protocol";
 import { createDocument } from "./create";
 import {
+  type BodyPatternFeature,
   CURRENT_SCHEMA_VERSION,
   isDatumPlaneFeature,
   isExtrudeFeature,
@@ -73,6 +74,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v35–38 add optional multi-solid STEP selections, planar extrude limits,
   // planar alignment and circular body patterns. Earlier features keep their defaults.
   // v39 adds planar face references to Split Body. World and datum splits carry over.
+  // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -331,10 +333,17 @@ function validateFeature(raw: unknown): Feature | null {
       if (!isRecord(raw.circular) || !isVec3(raw.circular.pivot) || typeof raw.circular.sweep !== "number") return null;
       circular = { pivot: raw.circular.pivot, sweep: raw.circular.sweep };
     }
+    let secondDirection: BodyPatternFeature["secondDirection"];
+    if (raw.secondDirection !== undefined) {
+      const dir = raw.secondDirection;
+      if (!isRecord(dir) || (dir.axis !== "X" && dir.axis !== "Y" && dir.axis !== "Z") ||
+        typeof dir.pitch !== "number" || typeof dir.count !== "number") return null;
+      secondDirection = { axis: dir.axis, pitch: dir.pitch, count: dir.count };
+    }
     if (typeof targetBodyId !== "string" || !targetBodyId ||
       (axis !== "X" && axis !== "Y" && axis !== "Z") ||
-      typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ pitch, count, circular })) return null;
-    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(circular && { circular }),
+      typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ axis, pitch, count, circular, secondDirection })) return null;
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(circular && { circular }), ...(secondDirection && { secondDirection }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }

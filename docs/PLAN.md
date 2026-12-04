@@ -914,7 +914,8 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 
 - [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
 - [x] Circular body patterns around a world axis through a pivot. A full turn spaces each instance once. A partial sweep includes its endpoint. Copies keep their IDs through count edits.
-- [ ] Extend the linear body pattern to a two-direction grid. Separately, repeat a selected feature on its target body, starting with a bolt circle made by one hole or cut. Reuse feature replay for linear patterns and mirrors before covering blends and ribs.
+- [x] A second world direction turns a linear body pattern into a grid. Each direction has its own pitch and count, with a limit of 256 instances including the original. Row and column identify each copy through edits and reopening.
+- [ ] Repeat a selected feature on its target body, starting with a bolt circle made by one hole or cut. Reuse feature replay for linear patterns and mirrors before covering blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.
 - [ ] Datum axes and points, including an axis derived from a straight model edge. Resolve these before implementing dependent revolve, pattern and helix inputs.
@@ -1184,7 +1185,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Loft and sweep; a 3D sweep also needs the free-3D-curve work above.
 - Draft, multi-face Press/Pull/thicken, holes/threads, helix features.
-- Feature patterns and mirror, two-direction body grids, and body and swept-surface tools for Split Body (M6).
+- Feature patterns and mirror, and body and swept-surface tools for Split Body (M6).
 - Drawings, STEP assembly import, sheet metal, curved-face sketches, collaboration and a plugin API
   (M8).
 - Full projection/import of arbitrary solid geometry; M4 projects the supporting face

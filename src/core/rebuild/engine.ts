@@ -230,7 +230,7 @@ function evaluateFeature(
       if (message) return { ...base, status: "error", output: null, diagnostics: [{
         severity: "error", code: "invalid-body-pattern", message,
       }] };
-      return { ...base, status: "ok", diagnostics: [], output: { kind: "pattern", targetBodyId, axis, pitch, count, circular: feature.circular } };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "pattern", targetBodyId, axis, pitch, count, circular: feature.circular, secondDirection: feature.secondDirection } };
     }
     if (feature.type === "combine") {
       const { targetBodyId, toolBodyId, operation, keepTool } = feature;

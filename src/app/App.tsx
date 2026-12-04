@@ -9,7 +9,7 @@ import { loopSample, resolveRevolveAxis, revolveEndPreview } from "./revolvePrev
 import { PlaneBodyControls } from "./PlaneBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
-import { importedBodyId, type BodyOwner, patternOutputIds, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { importedBodyId, type BodyOwner, patternInstances, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -1913,9 +1913,9 @@ export function App({ saved }: { saved: Doc | null }) {
     for (const step of doc.features) {
       if (step.type === "pattern") {
         const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
-        map.set(step.id, patternOutputIds(step).map((id, i) => {
+        map.set(step.id, patternInstances(step).map(({ id, column, row }) => {
           const properties = step.outputProperties?.[id];
-          return { type: "body", id, name: `${input?.bodyName ?? input?.name ?? "Body"} · ${i + 2}`, suppressed: step.suppressed,
+          return { type: "body", id, name: `${input?.bodyName ?? input?.name ?? "Body"} · ${column + 1}${row ? ", " + (row + 1) : ""}`, suppressed: step.suppressed,
             ...properties, inheritedAppearance: input?.appearance, appearance: properties?.appearance ?? input?.appearance };
         }));
         continue;
@@ -5925,7 +5925,7 @@ export function App({ saved }: { saved: Doc | null }) {
       else looks.delete(copyOutputId(moveDraft.id));
     }
     if (patternDraft && !patternParameterError(patternDraft)) {
-      for (const id of patternOutputIds(patternDraft)) {
+      for (const { id } of patternInstances(patternDraft)) {
         const appearance = patternDraft.outputProperties?.[id]?.appearance ?? looks.get(patternDraft.targetBodyId);
         if (appearance) looks.set(id, appearance);
         else looks.delete(id);
@@ -9294,7 +9294,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
-              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)

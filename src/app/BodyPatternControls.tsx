@@ -13,6 +13,8 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
   onCancel: () => void;
 }) {
   const circular = feature.circular;
+  const second = feature.secondDirection;
+  const total = feature.count * (second?.count ?? 1);
   const message = patternParameterError(feature) ?? error;
   const valid = ready && !message;
   return <form className="body-controls combine-controls" onSubmit={event => {
@@ -29,7 +31,7 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
     {circular ? <WorldAxisField axis={feature.axis} onChange={axis => onChange({ ...feature, axis })} /> : <label className="feature-row"><span className="detail-key">Direction</span>
       <select className="detail-select" aria-label="Pattern direction" value={feature.axis}
         onChange={event => onChange({ ...feature, axis: event.target.value as BodyPatternFeature["axis"] })}>
-        {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis}>World {axis}</option>)}
+        {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis} disabled={axis === second?.axis}>World {axis}</option>)}
       </select>
     </label>}
     <label className="feature-row"><span className="detail-key">Count</span>
@@ -44,7 +46,28 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
       <input className="detail-input" type="number" aria-label="Pattern pitch in millimetres" step="any"
         value={Number.isFinite(feature.pitch) ? feature.pitch : ""} onChange={event => onChange({ ...feature, pitch: event.currentTarget.valueAsNumber })} />
     </label>}
-    <div role="status" className="combine-feedback">{message ?? (ready ? `1 original + ${feature.count - 1} ${feature.count === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
+    {!circular && <label className="feature-row"><span className="detail-key">Second direction</span>
+      <select className="detail-select" aria-label="Second world axis" value={second?.axis ?? ""} onChange={event => {
+        const axis = event.currentTarget.value as BodyPatternFeature["axis"] | "";
+        onChange({ ...feature, secondDirection: axis ? { count: second?.count ?? 2, pitch: second?.pitch ?? feature.pitch, axis } : undefined });
+      }}>
+        <option value="">None</option>
+        {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis} disabled={axis === feature.axis}>World {axis}</option>)}
+      </select>
+    </label>}
+    {second && <>
+      <label className="feature-row"><span className="detail-key">Rows</span>
+        <input type="number" className="detail-input" aria-label="Second direction count" min="2" max="256"
+          value={Number.isFinite(second.count) ? second.count : ""} onChange={event =>
+            onChange({ ...feature, secondDirection: { ...second, count: event.currentTarget.valueAsNumber } })} />
+      </label>
+      <label className="feature-row"><span className="detail-key">Row pitch (mm)</span>
+        <input type="number" className="detail-input" aria-label="Second direction pitch" step="any"
+          value={Number.isFinite(second.pitch) ? second.pitch : ""} onChange={event =>
+            onChange({ ...feature, secondDirection: { ...second, pitch: event.currentTarget.valueAsNumber } })} />
+      </label>
+    </>}
+    <div role="status" className="combine-feedback">{message ?? (ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>
       <button className="text-action is-primary" disabled={!valid}>Apply</button>

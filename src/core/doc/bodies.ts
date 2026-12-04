@@ -80,12 +80,29 @@ export function copyOutputId(step: string): string {
   return `output:${encodeURIComponent(step)}/copy`;
 }
 
-export function patternOutputIds(step: { id: string; count: number }): string[] {
-  return Array.from({ length: step.count - 1 }, (_, index) =>
-    `output:${encodeURIComponent(step.id)}/instance-${index + 2}`);
+/** Row zero preserves the original one-direction IDs. Other rows use both coordinates. */
+export function patternInstances(step: Pick<BodyPatternFeature, "id" | "count" | "secondDirection">) {
+  const rows = step.secondDirection?.count ?? 1;
+  const copies: { id: string; column: number; row: number }[] = [];
+  if (!Number.isInteger(step.count) || step.count < 2 || !Number.isInteger(rows) || rows < 1 || step.count * rows > 256) return copies;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < step.count; column++) {
+      if (row === 0 && column === 0) continue;
+      const slot = row === 0 ? `instance-${column + 1}` : `row-${row + 1}/instance-${column + 1}`;
+      copies.push({ id: `output:${encodeURIComponent(step.id)}/${slot}`, row, column });
+    }
+  }
+  return copies;
 }
 
-export function patternParameterError({ count, pitch, circular }: Pick<BodyPatternFeature, "count" | "pitch" | "circular">) {
+export function patternParameterError({ axis, count, pitch, circular, secondDirection }: Pick<BodyPatternFeature, "axis" | "count" | "pitch" | "circular" | "secondDirection">) {
+  if (secondDirection) {
+    if (circular) return "A circular pattern uses one rotation axis.";
+    if (secondDirection.axis === axis) return "Choose two different directions.";
+    if (!Number.isInteger(secondDirection.count) || secondDirection.count < 2) return "Enter at least two rows.";
+    if (!Number.isFinite(secondDirection.pitch) || secondDirection.pitch === 0) return "Enter a nonzero second pitch in millimetres.";
+    if (count * secondDirection.count > 256) return "Use at most 256 instances, including the original body.";
+  }
   if (!Number.isInteger(count) || count < 2 || count > 256)
     return "Enter 2–256 instances, including the original body.";
   if (circular) {

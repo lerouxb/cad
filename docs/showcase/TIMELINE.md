@@ -263,6 +263,7 @@ A missing explicit body input has a dotted chip on the dependent step. Open it t
 - Dragging the header parks the editor inside the stage. Scrolling history moves the leader with its owner. When the owner scrolls away, the line reaches the visible edge of history and the endpoint dot disappears.
 - Extrude and Revolve show a temporary drawing at the actual insertion point as soon as the form opens, including while inputs are empty. The leader starts at that drawing. Apply gives the step its draft ID and position in the document. Cancel removes the temporary drawing. Re-editing connects to the saved drawing.
 - **Combine** starts from an insert gap with two available bodies or from a body chip. Its target chip sits above its tool chip. The surviving target and kept tool use `→`. A consumed tool uses `−`, with only its name struck through. Selecting an earlier step restores the tool at that point in history.
+- A linear body pattern starts with a single row. Choosing a second world direction adds a row count and signed pitch. The source occupies the first cell. A copy keeps its row and column when either count changes, so its body controls and downstream features still refer to that copy.
 - **Body identity across a split** follows the backlog decision: a
   split mints **new body ids** carrying a role + geometry `TopoRef`, so downstream
   references can recover. See [`BACKLOG.md`](BACKLOG.md).

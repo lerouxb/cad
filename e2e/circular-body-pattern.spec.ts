@@ -1,5 +1,4 @@
 import { createDocument, createExtrudeFeature, createSketchFeature } from "../src/core/doc/create";
-import { patternOutputIds } from "../src/core/doc/bodies";
 import { addCircle, addRectangle, emptySketch } from "../src/core/sketch/create";
 import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
 
@@ -15,7 +14,7 @@ testWithExample(null)("a patterned gauge pin keeps its clearance cut after chang
   await patternForm.getByRole("button", { name: "Apply" }).click();
   const pattern = app.locator('[data-feature-type="pattern"]');
   const id = (await pattern.getAttribute("data-feature-id"))!;
-  const secondId = patternOutputIds({ id, count: 4 })[0]!;
+  const secondId = `output:${encodeURIComponent(id)}/instance-2`;
   await app.getByRole("button", { name: "Insert after Circular pattern", exact: true }).click();
   await app.getByRole("button", { name: "Combine…", exact: true }).click();
   const combine = app.getByRole("dialog", { name: "Combine bodies" });

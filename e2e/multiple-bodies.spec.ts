@@ -1,8 +1,11 @@
+import { createDocument } from "../src/core/doc/create";
+import { addCircle, emptySketch } from "../src/core/sketch/create";
 import { copyOutputId } from "../src/core/doc/bodies";
 import { readFileSync } from "node:fs";
 import { createExampleDocumentById } from "../src/core/doc/examples";
 import { openCadFile,
   applyFeaturePreview,
+  meshBounds,
   testWithExample,
   expect,
   loadExample,
@@ -458,4 +461,54 @@ testWithExample("listening-room")("a linear pattern retains the chosen lamp when
   await openCadFile(app, (await (await download).path())!);
   await expect(app.getByTestId("body-health")).toContainText("7 bodies");
   await expect(downstream).toHaveAttribute("data-status", "ok");
+});
+
+testWithExample(null)("a mounting post in the second row keeps its Move when the grid widens", async ({ app }) => {
+  const part = createDocument(addCircle(emptySketch(), { point: [0, 0] }, 2), { extrudeId: "post", height: 6 });
+  const post = part.features.find(step => step.type === "extrude")!;
+  post.bodyName = "Mounting post";
+  await openCadFile(app, { name: "Posts.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(part)) });
+  await app.getByRole("button", { name: "Body controls for Mounting post", exact: true }).click();
+  await app.getByRole("button", { name: "Linear pattern…", exact: true }).click();
+  const dialog = app.getByRole("dialog", { name: "Linear body pattern" });
+  const apply = dialog.getByRole("button", { name: "Apply" });
+  await dialog.getByLabel("Instance count including original").fill("2");
+  await dialog.getByLabel("Second world axis").selectOption("Y");
+  await dialog.getByLabel("Second direction count").fill("129");
+  await expect(apply).toBeDisabled();
+  await expect(dialog.getByRole("status")).toContainText("256");
+  await dialog.getByLabel("Second direction count").fill("2");
+  await dialog.getByLabel("Second direction pitch").fill("-15");
+  await expect.poll(() => meshBounds(app)).toBe("-2,-17,0,22,2,6");
+  await apply.click();
+  const pattern = app.locator('[data-feature-type="pattern"]');
+  await pattern.getByRole("button", { name: "Outputs of Linear pattern" }).click();
+  const list = app.getByRole("dialog", { name: "Output bodies" });
+  const corner = list.getByRole("button", { name: "Mounting post · 2, 2", exact: true });
+  const cornerId = await corner.locator("..").getAttribute("data-body-id");
+  await corner.click();
+  await app.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = app.getByRole("dialog", { name: "Move body", exact: true });
+  // Moving the corner clear in both directions makes the final bounds identify the exact cell.
+  await move.getByLabel("Move X").fill("100");
+  await move.getByLabel("Move Y").fill("-100");
+  await move.getByLabel("Move Z").fill("10");
+  await move.getByRole("button", { name: "Apply" }).click();
+  await pattern.locator(".step-drawing").click();
+  await dialog.getByLabel("Instance count including original").fill("3");
+  await apply.click();
+  await app.keyboard.press("Escape");
+  const checkPosts = async () => {
+    await expect(app.getByTestId("body-health")).toContainText("6 bodies");
+    const moved = app.locator('[data-feature-type="move"]');
+    await expect(moved).toHaveAttribute("data-status", "ok");
+    await expect(moved.locator(".body-chip")).toHaveAttribute("data-body-id", cornerId!);
+    await expect.poll(() => meshBounds(app)).toBe("-2,-117,0,122,2,16");
+  };
+  await checkPosts();
+  await app.getByTestId("file-menu").click();
+  const download = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  await openCadFile(app, (await (await download).path())!);
+  await checkPosts();
 });
