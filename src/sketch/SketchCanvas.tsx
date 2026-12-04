@@ -406,7 +406,7 @@ export function SketchCanvas({
         clientY: rect.top + rect.height / 2,
       }),
     );
-  }, [editDimensionRequest]);
+  }, [editDimensionRequest, svgRef]);
 
   useEffect(() => {
     if (!hoveredConstraintId || hoveredConstraintId === selectedConstraintId) {
