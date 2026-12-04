@@ -924,7 +924,8 @@ Plane-based Split Body is available. Feature patterns, feature mirror and additi
 - [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.
-- [ ] Fastener hole feature. Begin with point placement, standard clearance and tap-drill diameters, then counterbores and countersinks. Check the dimensions on an enclosure mounting post.
+- [x] [Fastener hole placement study](../work/fastener-holes.html) with point-first and body-first flows on a sectioned enclosure. The preview shows the drilling diameter and depth in the chosen body.
+- [ ] Fastener hole feature. Begin with sketch point placement, target body, clearance and tap-drill diameters, and depth or Through all. Follow with counterbores and countersinks.
 - [ ] Once profile/path references are stable, sweep a section along a cable route and loft between two or more closed sections. Use the smallest representative part to verify exact output and downstream face references.
 - [ ] Add helical paths around an axis, then sweep a profile for a spring or modelled thread.
 - [ ] Build a stiffening rib from an open sketch line up to the surrounding walls. Evaluate wrapping a closed profile onto a cylinder, then a cone, for raised or recessed lettering.
