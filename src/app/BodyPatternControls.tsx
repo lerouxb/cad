@@ -3,8 +3,9 @@ import { AngleField } from "./AngleField";
 import type { BodyPatternFeature } from "../core/doc/types";
 import { patternParameterError, type BodyOwner } from "../core/doc/bodies";
 
-export function BodyPatternControls({ feature, bodies, ready, error, onChange, onApply, onCancel }: {
+export function BodyPatternControls({ feature, sourceName, bodies, ready, error, onChange, onApply, onCancel }: {
   feature: BodyPatternFeature;
+  sourceName?: string;
   bodies: BodyOwner[];
   ready: boolean;
   error?: string;
@@ -21,8 +22,9 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
     event.preventDefault();
     if (valid) onApply();
   }}>
+    {feature.cutFeatureId && <div className="feature-row"><span className="detail-key">Source cut</span><span>{sourceName ?? "Missing cut"}</span></div>}
     <label className="feature-row"><span className="detail-key">Body</span>
-      <select className="detail-select" aria-label="Pattern body" data-initial-focus value={feature.targetBodyId}
+      <select className="detail-select" aria-label="Pattern body" disabled={!!feature.cutFeatureId} data-initial-focus value={feature.targetBodyId}
         onChange={event => onChange({ ...feature, targetBodyId: event.target.value })}>
         {!bodies.some(body => body.id === feature.targetBodyId) && <option value={feature.targetBodyId}>Missing body</option>}
         {bodies.map(body => <option key={body.id} value={body.id}>{body.bodyName ?? body.name}</option>)}
@@ -67,7 +69,7 @@ export function BodyPatternControls({ feature, bodies, ready, error, onChange, o
             onChange({ ...feature, secondDirection: { ...second, pitch: event.currentTarget.valueAsNumber } })} />
       </label>
     </>}
-    <div role="status" className="combine-feedback">{message ?? (ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
+    <div role="status" className="combine-feedback">{message ?? (ready && feature.cutFeatureId ? `${total} cuts on one body` : ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>
       <button className="text-action is-primary" disabled={!valid}>Apply</button>

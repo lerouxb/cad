@@ -75,6 +75,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // planar alignment and circular body patterns. Earlier features keep their defaults.
   // v39 adds planar face references to Split Body. World and datum splits carry over.
   // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
+  // v41 adds the optional source cut. Earlier patterns still produce independent bodies.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -181,6 +182,7 @@ export function validateDoc(raw: unknown): Doc | null {
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
     if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
+    if (feature.type === "pattern" && feature.cutFeatureId && ids.has(feature.cutFeatureId) && !before(feature.cutFeatureId, feature.id)) return null;
     if ((feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
@@ -343,7 +345,9 @@ function validateFeature(raw: unknown): Feature | null {
     if (typeof targetBodyId !== "string" || !targetBodyId ||
       (axis !== "X" && axis !== "Y" && axis !== "Z") ||
       typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ axis, pitch, count, circular, secondDirection })) return null;
-    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(circular && { circular }), ...(secondDirection && { secondDirection }),
+    const cutFeatureId = raw.cutFeatureId;
+    if (cutFeatureId !== undefined && (!circular || typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }

@@ -21,11 +21,12 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { drumPadSampler, pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
+import { boltCircleFlange, drumPadSampler, pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
   | "enclosure-clearances"
   | "pocket-enclosure"
+  | "bolt-circle-flange"
   | "drum-pad-sampler"
   | "watercolour-palette"
   | "rotary-dial"
@@ -320,6 +321,7 @@ export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
 ];
 
 export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
+  { id: "bolt-circle-flange", label: "Bolt-circle flange", description: "Six bolt holes driven by one through cut and a circular feature pattern", create: boltCircleFlange },
   { id: "enclosure-clearances", label: "Enclosure clearance gauges", description: "PCB, glass, gasket and battery pocket allowances", create: clearanceGauges },
   {
     id: "revolve-tube",

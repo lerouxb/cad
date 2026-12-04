@@ -302,6 +302,7 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
 }
 
 export interface KernelPatternFeature extends KernelFeatureBase {
+  cutFeatureId?: string;
   kind: "pattern";
   targetBodyId: string;
   axis: "X" | "Y" | "Z";

@@ -910,12 +910,13 @@ The design and stored-operation decision are recorded in the [showcase](showcase
 
 ### Feature/body patterns and shape
 
-Plane-based Split Body is available. Feature patterns, feature mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
+Plane-based Split Body and circular patterns of through-all extrude cuts are available. Other feature patterns, feature mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
 
 - [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
 - [x] Circular body patterns around a world axis through a pivot. A full turn spaces each instance once. A partial sweep includes its endpoint. Copies keep their IDs through count edits.
 - [x] A second world direction turns a linear body pattern into a grid. Each direction has its own pitch and count, with a limit of 256 instances including the original. Row and column identify each copy through edits and reopening. The Drum pad sampler example lifts one coloured pad from a 4 × 3 bank.
-- [ ] Repeat a selected feature on its target body, starting with a bolt circle made by one hole or cut. Reuse feature replay for linear patterns and mirrors before covering blends and ribs.
+- [x] Pattern a through-all extrude cut around a world axis on the same target body. The Bolt-circle flange example drives every instance from one editable hole diameter. The cut step’s menu starts the pattern.
+- [ ] Extend cut replay to linear patterns and mirrors, then evaluate other source features such as blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.
 - [ ] Datum axes and points, including an axis derived from a straight model edge. Resolve these before implementing dependent revolve, pattern and helix inputs.

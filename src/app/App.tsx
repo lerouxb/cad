@@ -345,7 +345,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   }
   if (feature.type === "move" && feature.copy) return { op: "+", kind: "body", name: "body" };
   if (
-    feature.type === "combine" || feature.type === "move" ||
+    feature.type === "combine" || feature.type === "move" || (feature.type === "pattern" && feature.cutFeatureId) ||
     isEdgeBlendFeature(feature) ||
     isShellFeature(feature) ||
     isOffsetFaceFeature(feature)
@@ -1019,7 +1019,7 @@ export function App({ saved }: { saved: Doc | null }) {
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft?.cutFeatureId && body.id === patternDraft.targetBodyId) || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
   }, [mesh, renderedBodies, doc.features, isolatedBody, locatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const pickingPlane = planePick?.id === (bodyOperation?.id ?? extrudeDraft?.id ?? (editorOpen ? activeFeatureId : null)) ? planePick : null;
@@ -1911,7 +1911,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const createdBodies = useMemo(() => {
     const map = new Map<string, BodyOwner[]>();
     for (const step of doc.features) {
-      if (step.type === "pattern") {
+      if (step.type === "pattern" && !step.cutFeatureId) {
         const input = map.get(bodyCreatorId(step.targetBodyId))?.find(body => body.id === step.targetBodyId);
         map.set(step.id, patternInstances(step).map(({ id, column, row }) => {
           const properties = step.outputProperties?.[id];
@@ -1978,12 +1978,12 @@ export function App({ saved }: { saved: Doc | null }) {
   const bodyOwners = useMemo(() => {
     const owners = new Map<string, BodyOwner>();
     for (const step of doc.features) {
-      if (createsBody(step) || step.type === "pattern" || step.type === "split") {
+      if (createsBody(step) || (step.type === "pattern" && !step.cutFeatureId) || step.type === "split") {
         for (const body of createdBodies.get(step.id) ?? []) owners.set(body.id, body);
         continue;
       }
       let source = featureStates.get(step.id)?.worker?.bodyId;
-      if (!source && (step.type === "combine" || step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
+      if (!source && (step.type === "pattern" || step.type === "combine" || step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
       // Paused and suppressed refinements have no current worker status. Their
       // face references still identify which earlier body owns the chip.
       if (!source && ("edges" in step || "faces" in step)) {
@@ -4183,11 +4183,11 @@ export function App({ saved }: { saved: Doc | null }) {
     } });
   };
   const splitDatums = bodyOperationPrefix.filter(isDatumPlaneFeature).filter(d => !d.suppressed);
-  const beginPattern = (targetBodyId: string, circular = false) => {
+  const beginPattern = (targetBodyId: string, circular = false, cutFeatureId?: string) => {
     if (!timelineMenu) return;
     setMode("model");
     setTimelineMenu({ ...timelineMenu, kind: "pattern", bodyOperation: {
-      type: "pattern", id: newId("feat"), name: circular ? "Circular pattern" : "Linear pattern", targetBodyId, axis: circular ? "Z" : "X", pitch: 20, count: circular ? 4 : 3,
+      type: "pattern", id: newId("feat"), name: cutFeatureId ? "Circular cut pattern" : circular ? "Circular pattern" : "Linear pattern", cutFeatureId, targetBodyId, axis: circular ? "Z" : "X", pitch: 20, count: circular ? 4 : 3,
       ...(circular && { circular: { pivot: [0, 0, 0], sweep: 360 } }),
     } });
   };
@@ -5924,7 +5924,7 @@ export function App({ saved }: { saved: Doc | null }) {
       if (appearance) looks.set(copyOutputId(moveDraft.id), appearance);
       else looks.delete(copyOutputId(moveDraft.id));
     }
-    if (patternDraft && !patternParameterError(patternDraft)) {
+    if (patternDraft && !patternDraft.cutFeatureId && !patternParameterError(patternDraft)) {
       for (const { id } of patternInstances(patternDraft)) {
         const appearance = patternDraft.outputProperties?.[id]?.appearance ?? looks.get(patternDraft.targetBodyId);
         if (appearance) looks.set(id, appearance);
@@ -9588,12 +9588,12 @@ export function App({ saved }: { saved: Doc | null }) {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "pattern" ? (patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "pattern" ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9682,7 +9682,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   }}
                 />
               ) : patternDraft ? (
-                <BodyPatternControls feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
+                <BodyPatternControls sourceName={doc.features.find(f => f.id === patternDraft.cutFeatureId)?.name} feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
                   onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
                   onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
@@ -9801,6 +9801,10 @@ export function App({ saved }: { saved: Doc | null }) {
                 (timelineMenu.kind === "actions" ? (
                   <>
                     <div className="insert-menu-head">{menuFeature.name}</div>
+                    {menuFeature.type === "extrude" && menuFeature.operation === "cut" && menuFeature.end === "throughAll" && !menuFeature.suppressed && bodyOwners.has(menuFeature.id) && (
+                      <button type="button" className="grid-option" onClick={() =>
+                        beginPattern(bodyOwners.get(menuFeature.id)!.id, true, menuFeature.id)}>Pattern this cut…</button>
+                    )}
                     {menuFeature.type === "sketch" && !menuFeature.suppressed && (
                       <button type="button" className="grid-option" data-testid="change-sketch-support"
                         onClick={() => editSketchSupport(menuFeature)}>change support…</button>

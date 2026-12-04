@@ -3,7 +3,7 @@ import { addCircle, addPoint, addRectangle, emptySketch } from "../sketch/create
 import { createDemoModel } from "../sketch/demo";
 import { createDocument } from "./create";
 import { createExampleDocument } from "./example";
-import { punchAndDie } from "./workshopExamples";
+import { boltCircleFlange, drumPadSampler, punchAndDie } from "./workshopExamples";
 import { migrateDoc, validateDoc } from "./migrations";
 import { datumDefinitionFrame } from "./support";
 import { deserializeDoc, serializeDoc } from "./persistence";
@@ -61,6 +61,17 @@ function exampleDoc(): Doc {
 }
 
 describe("document schema", () => {
+  it("preserves body patterns in v40 files and keeps a cut pattern dependent on its seed", () => {
+    const bank = drumPadSampler();
+    expect(migrateDoc({ ...bank, schemaVersion: 40 })).toEqual(bank);
+    const flange = boltCircleFlange();
+    const pattern = flange.features.at(-1)!;
+    if (pattern.type !== "pattern" || !pattern.cutFeatureId) throw new Error("Missing bolt circle");
+    expect(migrateDoc(flange)).toEqual(flange);
+    expect(moveFeature(flange, pattern.id, 2)).toHaveProperty("error");
+    expect(deleteFeature(flange, pattern.cutFeatureId).removedIds).toEqual([pattern.cutFeatureId, pattern.id]);
+  });
+
   it("preserves v22 body identities and appearances when opening a multi-body part", () => {
     const part = punchAndDie();
     part.features = part.features.filter(feature => feature.type !== "combine");

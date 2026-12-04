@@ -1,5 +1,6 @@
 import { displayTolerance, openDisplayCache, type ImportDisplayCache } from "./importDisplayCache";
-import { frameFromNormalAndOrigin } from "../core/doc/support";
+import { rotateAboutAxis } from "../core/rotation";
+import { frameFromNormalAndOrigin, worldPlaneFrame } from "../core/doc/support";
 import { readStepParts, stepColor } from "./stepParts";
 import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/types";
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
@@ -753,6 +754,36 @@ function alignBody(bodies: ReadonlyMap<string, BodyState>, before: BodyState, al
   } finally { rotated?.solid.delete(); }
 }
 
+function buildCutPattern(feature: KernelPatternFeature, source: KernelExtrudeFeature, target: BodyState, statuses: FeatureBuildStatus[]): BodyState {
+  const circular = feature.circular;
+  if (!circular) throw new Error("Choose a circular layout for the cut.");
+  const issue = patternParameterError(feature);
+  if (issue) throw new Error(issue);
+  const axes: Record<BodyRotation["axis"], Vec3> = { X: [1,0,0], Y: [0,1,0], Z: [0,0,1] };
+  const direction = axes[feature.axis];
+  const frame = source.params.frame ?? worldPlaneFrame("XY");
+  const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
+  let previous = target;
+  try {
+    for (let i = 1; i < feature.count; i++) {
+      const angle = i * circular.sweep * Math.PI / (180 * intervals);
+      const turn = (vector: Vec3) => rotateAboutAxis(vector, [0, 0, 0], direction, angle);
+      const params = { ...source.params, frame: {
+        origin: rotateAboutAxis(frame.origin, circular.pivot, direction, angle),
+        normal: turn(frame.normal), xAxis: turn(frame.xAxis), yAxis: turn(frame.yAxis),
+      } };
+      const replay = { ...source, params, preview: false, featureId: feature.featureId };
+      const { body } = evaluateBody(replay, target.id, new Map([[target.id, previous]]), statuses, `instance-${i + 1}/`);
+      if (previous !== target) previous.solid.delete();
+      previous = body;
+    }
+    return previous;
+  } catch (error) {
+    if (previous !== target) previous.solid.delete();
+    throw error;
+  }
+}
+
 function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): BodyState[] {
   const error = patternParameterError(feature);
   if (error) throw new Error(error);
@@ -882,6 +913,7 @@ function evaluateBody(
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
+  rolePrefix?: string,
 ): { body: BodyState; diff?: BodyDiff | null } {
   const before = bodies.get(id);
   if (feature.kind === "stepImport") return { body: importStepBody(id, feature.source, feature.partKey) };
@@ -932,7 +964,8 @@ function evaluateBody(
       ? new Map([...existingTool.roles].flatMap(([origin, roles]) =>
           [...roles].map(([role, hashes]) => [JSON.stringify([origin, role]), hashes] as const)))
       : assignRoles(tool, feature.kind);
-    const toolRoles: RoleTable = new Map([[feature.featureId, toolFaceRoles]]);
+    const newRoles = rolePrefix ? new Map([...toolFaceRoles].map(([key, hashes]) => [rolePrefix + key, hashes])) : toolFaceRoles;
+    const toolRoles: RoleTable = new Map([[feature.featureId, newRoles]]);
     if (feature.operation === "new") {
       retained = tool;
       const turn =
@@ -975,7 +1008,8 @@ function evaluateBody(
       (isEmpty(resultSolid) || unwrap(measureVolume(resultSolid)) <= 1e-9)
     )
       throw new Error("The intersection is empty.");
-    let roles: RoleTable = new Map([...before.roles, ...toolRoles]);
+    const priorInstances = rolePrefix ? before.roles.get(feature.featureId) : undefined;
+    let roles: RoleTable = new Map(before.roles).set(feature.featureId, priorInstances ? new Map([...priorInstances, ...newRoles]) : newRoles);
     for (const origin of [...roles.keys()]) roles = updateRoles(roles, origin, result.evolution);
     roles = adoptUntrackedFaces(resultSolid, tool, feature.featureId, toolRoles, roles);
     const diff = feature.preview
@@ -1112,6 +1146,16 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (feature.kind === "stepImport" && feature.partKeys) {
             created = importPlacedBodies(id, feature.source, feature.partKeys, true, progress);
             body = created[0]!;
+          } else if (feature.kind === "pattern" && feature.cutFeatureId) {
+            const sourceId = feature.cutFeatureId;
+            const source = features.find(f => f.featureId === sourceId);
+            const status = statuses.find(s => s.featureId === sourceId);
+            if (source?.kind !== "extrude" || source.operation !== "cut" || source.params.end !== "throughAll" ||
+                status?.status !== "ok" || status.bodyId !== id)
+              throw new Error("Restore the source through-all cut on this body before patterning it.");
+            const target = bodies.get(id)!;
+            body = buildCutPattern(feature, source, target, statuses);
+            if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);
             body = created[0]!;

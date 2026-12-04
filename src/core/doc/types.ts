@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 40;
+export const CURRENT_SCHEMA_VERSION = 41;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -264,6 +264,8 @@ export interface SplitBodyFeature {
 }
 
 export interface BodyPatternFeature {
+  /** Rotate the cutting profile of this through-all extrude on its existing target. */
+  cutFeatureId?: string;
   type: "pattern";
   id: string;
   name: string;

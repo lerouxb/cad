@@ -73,6 +73,18 @@ function turn(sketch: Sketch, profileName: string, stepName: string) {
   ] as const;
 }
 
+export function boltCircleFlange(): Doc {
+  const ring = addCircle(addCircle(emptySketch(), { point: [0, 0] }, 30), { point: [0, 0] }, 12);
+  const [outline, plate] = pad(ring, "XY", "Annular blank", "Flange", 5);
+  const bore = addCircle(emptySketch(), { point: [22, 0] }, 2);
+  const [section, cut] = pad(bore, "XY", "Bolt hole diameter", "Drill one hole", 5,
+    { operation: "cut", targetBodyId: plate.id, end: "throughAll" });
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-bolt-circle-flange", name: "Bolt-circle flange",
+    features: [{ ...outline, hidden: true }, { ...plate, bodyName: "Flange" }, { ...section, hidden: true }, cut,
+      { type: "pattern", id: "bolt-circle", name: "Bolt circle", cutFeatureId: cut.id, targetBodyId: plate.id,
+        axis: "Z", pitch: 0, count: 6, circular: { pivot: [0, 0, 0], sweep: 360 } }] };
+}
+
 export function drumPadSampler(): Doc {
   const panel = outline([-35, -28], [[35, -28], [38, -25], [38, 25], [35, 28],
     [-35, 28], [-38, 25], [-38, -25]]);

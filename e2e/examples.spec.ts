@@ -33,6 +33,7 @@ function revolvedVolume(doc: Doc): number {
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
   "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2,
+  "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
     - 8 * Math.PI * 6.5 ** 2 * 5,
@@ -100,6 +101,31 @@ for (const example of EXAMPLES) {
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "bolt-circle-flange") {
+      const pattern = page.getByTestId("feature-bolt-circle");
+      await expect(pattern.locator(".body-chip")).toHaveCount(1);
+      await page.getByRole("button", { name: "Actions for Bolt circle", exact: true }).click();
+      await page.getByTestId("feature-delete").click();
+      await page.getByTestId("confirm-step-delete").click();
+      await page.getByRole("button", { name: "Actions for Drill one hole", exact: true }).click();
+      await page.getByRole("button", { name: "Pattern this cut…" }).click();
+      const form = page.getByRole("dialog", { name: "Circular cut pattern" });
+      await form.getByLabel("Instance count including original").fill("8");
+      await form.getByRole("button", { name: "Apply" }).click();
+      const eightHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 12 ** 2 - 8 * radius ** 2);
+      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2), 1);
+      await page.locator('[data-feature-type="sketch"]').last().locator(".step-drawing").click();
+      await page.locator("[data-dimension-id]").filter({ hasText: "⌀" }).dblclick();
+      await page.getByTestId("dimension-input").fill("5");
+      await page.getByTestId("dimension-input").press("Enter");
+      await page.getByTestId("finish-sketch").click();
+      await page.keyboard.press("Escape");
+      await page.locator('[data-feature-type="pattern"] .step-drawing').click();
+      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2.5), 1);
+      await page.reload();
+      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2.5), 1);
+      await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "12");
+    }
     if (example.id === "drum-pad-sampler") {
       const bank = page.getByTestId("feature-pad-bank");
       await bank.locator(".step-drawing").click();
