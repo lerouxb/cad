@@ -477,7 +477,7 @@ on fillet, chamfer, shell and offset-face features.
 
 **Status** — Planned
 
-- [ ] Adapt the existing workspace CSS to narrow screens. At phone and tablet widths in both orientations, check that the document menu, sketch tools and open dialog actions are reachable. Keep horizontal scrolling inside the timeline and leave enough stage visible to pick geometry.
+- [x] Fit the document and example menus, sketch tool rows, feature editors and timeline within phone and tablet viewports. Chromium exercises the same edit in portrait, landscape and at desktop size.
 - [ ] Record elapsed time and cache hits per history step, including worker builds. Expose timings in an optional timeline inspection view and use the same measurements for the Wristle benchmark.
 
 ## M4 — Sketch supports: datum planes and faces

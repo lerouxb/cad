@@ -4221,3 +4221,59 @@ button.body-trigger {
 @media (prefers-reduced-motion: reduce) {
   .assembly-progress .spinner { animation: none; }
 }
+
+/* Let the stage keep its viewport width while long histories scroll within the strip. */
+.app, .workspace, .timeline { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 1050px), (max-height: 540px) {
+  .doc-left, .doc-file { max-width: 100%; }
+  .doc-head { gap: 10px; }
+  .file-menu.example-menu { left: auto; right: 0; min-width: min(320px, 85vw); }
+  .sketch-stage { inset-inline: 0; }
+  .sketch-stage > .tool-line, .sketch-stage > .tool-options {
+    padding-inline: 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    align-items: center;
+    overscroll-behavior-x: contain;
+  }
+  .sketch-stage > :is(.tool-line, .tool-options) > * { flex: none; white-space: nowrap; }
+  .stage-foot { gap: 10px; padding-inline: 12px; }
+  .stage-foot-left {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    white-space: nowrap;
+  }
+  .stage-foot-left > *, .stage-foot-right { flex: none; }
+}
+
+@media (max-width: 660px) {
+  .app { grid-template-rows: auto minmax(0, 1fr); }
+  .doc-head {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+    padding: 5px 12px;
+  }
+  .doc-right { display: flex; grid-area: 1 / 2; }
+  .doc-actions { grid-column: 1 / -1; justify-self: start; gap: 16px; }
+  .doc-head .example-wrap { position: static; }
+  .doc-head .example-menu { inset-inline: 12px; top: 100%; width: auto; }
+  .model-tools { left: 12px; top: 12px; }
+  .model-tools .tool-line, .model-tools .tool-options { column-gap: 9px; }
+}
+
+@media (max-height: 540px) {
+  .app { grid-template-rows: auto minmax(0, 1fr); }
+  .doc-head { height: auto; min-height: 36px; }
+  .model-tools { top: 6px; }
+  .model-tools .tool-options { margin-top: 2px; }
+  .timeline-track { padding-block: 3px; }
+  .timeline-detail { min-height: 18px; }
+  .stage-popover-foot {
+    position: sticky;
+    bottom: -1px;
+    background: var(--bg);
+    padding-block: 5px;
+  }
+}
