@@ -47,7 +47,7 @@ export function CombineControls({
   };
   return (
     <form
-      className="body-controls combine-controls"
+      className="body-controls body-feature-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) onApply();

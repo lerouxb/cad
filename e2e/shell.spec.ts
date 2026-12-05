@@ -31,7 +31,15 @@ test("shells the plate with the top face open", async ({ app: page }) => {
   expect(await selectedFaceRefs(page)).toHaveLength(1);
 
   await page.getByTestId("start-shell").click();
-  await expect(page.getByTestId("shell-feature-popover")).toBeVisible();
+  const editor = page.getByTestId("shell-feature-popover");
+  await expect(editor).toBeVisible();
+  const desktop = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect(editor).toBeInViewport({ ratio: 1 });
+  } finally {
+    await page.setViewportSize(desktop);
+  }
   await expect(page.getByTestId("shell-feature-faces")).toHaveText(
     "1 selected",
   );

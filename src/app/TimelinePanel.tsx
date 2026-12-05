@@ -67,8 +67,8 @@ export function TimelinePanel({
   return (
     <>{direct.leader}<div key={dragTitle ? "editor" : "menu"} data-linked={dragTitle ? "" : undefined} ref={ref} className="insert-menu" role="dialog" aria-label={label} data-insert-menu="">
       {dragTitle && (
-        <div className="insert-menu-head body-editor-handle" {...drag}>
-          <span>{dragTitle}</span>
+        <div className="body-editor-handle" {...drag}>
+          <h2 className="stage-popover-title">{dragTitle}</h2>
           <span className="stage-popover-grip" aria-hidden="true">drag</span>
         </div>
       )}

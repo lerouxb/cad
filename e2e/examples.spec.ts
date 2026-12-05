@@ -192,6 +192,23 @@ for (const example of EXAMPLES) {
       await expect(hole.getByRole("button", { name: "Apply" })).toBeDisabled();
       await hole.getByRole("button", { name: "countersink", exact: true }).click();
       await expect(hole.getByLabel("Included angle (°)")).toHaveValue("90");
+      await expect(hole.getByRole("heading", { name: "Hole" })).toBeVisible();
+      const desktop = page.viewportSize()!;
+      try {
+        await page.setViewportSize({ width: 320, height: 844 });
+        const seats = hole.getByRole("group", { name: "Head seat" });
+        await expect.poll(() => seats.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        for (const label of ["Target body", "Hole centres", "Included angle (°)"]) {
+          const lines = await hole.getByText(label, { exact: true }).evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          });
+          expect(lines, label).toBe(1);
+        }
+      } finally {
+        await page.setViewportSize(desktop);
+      }
       await hole.getByRole("button", { name: "Apply" }).click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       // Replace the four annular counterbores by 90° frusta around the same shanks.

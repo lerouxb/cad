@@ -17,7 +17,7 @@ export function PlaneBodyControls({ feature, bodies, datums, facePicker, error, 
   const result = feature.type === "mirror"
     ? "The original and its reflected copy are separate bodies."
     : "Two bodies, one on each side of the plane.";
-  return <form className="body-controls combine-controls" onSubmit={event => {
+  return <form className="body-controls body-feature-form" onSubmit={event => {
     event.preventDefault();
     if (ready) onApply();
   }}>

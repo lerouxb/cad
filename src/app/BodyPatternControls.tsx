@@ -22,7 +22,7 @@ export function BodyPatternControls({ feature, sourceName, bodies, ready, error,
   const total = feature.count * (second?.count ?? 1);
   const message = patternParameterError(feature) ?? error;
   const valid = ready && !message;
-  return <form className="body-controls combine-controls" onSubmit={event => {
+  return <form className="body-controls body-feature-form" onSubmit={event => {
     event.preventDefault();
     if (valid) onApply();
   }}>

@@ -210,7 +210,7 @@ export function MoveBodyControls({
   const valid = ready && (move.alignment ? Boolean(move.alignment.source && move.alignment.destination) : rotation ? rotation.angle % 360 !== 0 : move.delta.some(value => value !== 0));
   return (
     <form
-      className="body-controls"
+      className="body-controls body-feature-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid) onApply();

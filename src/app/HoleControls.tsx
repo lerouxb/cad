@@ -146,7 +146,7 @@ export function HoleControls({ feature, bodyName, points, picking, onPick, onLin
     hint = `${Number((thickness - seatDepth(seat, holeDiameter(feature.size))).toFixed(3))} mm of material below the seat at the thinnest centre.`;
   }
   const sizeField = <HoleSizeField section={!!seat} size={feature.size} onChange={size => onChange({ ...feature, size })} />;
-  return <form className="body-controls combine-controls hole-controls" onSubmit={event => {
+  return <form className="body-controls body-feature-form hole-controls" onSubmit={event => {
     event.preventDefault();
     if (ready && !picking && sizeValid) onApply();
   }}>

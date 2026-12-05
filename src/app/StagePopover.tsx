@@ -81,7 +81,7 @@ export function StagePopover({
       data-linked={anchor ? "" : undefined}
       ref={rootRef}
       className={`stage-popover${className ? ` ${className}` : ""}`}
-      style={anchor ? undefined : { left: position.x, top: position.y }}
+      style={anchor ? undefined : { left: `clamp(8px, ${position.x}px, calc(100% - var(--stage-dialog-width) - 8px))`, top: position.y }}
       role="dialog"
       aria-label={`${title} · ${kicker}`}
       data-testid={testId}
