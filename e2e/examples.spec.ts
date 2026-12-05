@@ -187,6 +187,22 @@ for (const example of EXAMPLES) {
       await page.getByTestId("feature-lid-clearances").locator(".step-drawing").click();
       const hole = page.getByRole("dialog", { name: "Hole", exact: true });
       await expect(hole.getByLabel("Head Ø (mm)")).toHaveValue("6.4");
+      await expect(hole.getByRole("status")).toContainText("1 mm of material");
+      const heights = await hole.evaluateHandle(el => {
+        const sizes = new Set([el.getBoundingClientRect().height]);
+        const observer = new ResizeObserver(() => sizes.add(el.getBoundingClientRect().height));
+        observer.observe(el);
+        return { observer, sizes };
+      });
+      await hole.getByRole("button", { name: "countersink", exact: true }).click();
+      await expect(hole.getByRole("status")).toContainText("1.5 mm of material");
+      await hole.getByRole("button", { name: "counterbore", exact: true }).click();
+      await expect(hole.getByRole("status")).toContainText("1 mm of material");
+      expect(await heights.evaluate(({ observer, sizes }) => {
+        observer.disconnect();
+        return [...sizes];
+      })).toHaveLength(1);
+      await heights.dispose();
       await hole.getByLabel("Seat depth (mm)").fill("3");
       await expect(hole.getByRole("status")).toContainText("underside");
       await expect(hole.getByRole("button", { name: "Apply" })).toBeDisabled();

@@ -122,10 +122,10 @@ function SeatSection({ seat, feature, thickness, onChange }: {
       {seat.kind === "counterbore" ? field("Seat depth (mm)", seat.depth, depth => onChange({ ...seat, depth })) :
         field("Included angle (°)", seat.angle, angle => onChange({ ...seat, angle }))}
     </div>
-    <svg viewBox={`0 0 280 ${bottom+24}`} aria-label={`${seat.kind} section`} role="img">
+    <svg viewBox="0 0 280 102" aria-label={`${seat.kind} section`} role="img">
       <defs><pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 1l2 -2M0 6l6 -6M5 7l2 -2" stroke="var(--rule)" fill="none"/></pattern></defs>
       <path d={sides} fill={`url(#${hatch})`} stroke="currentColor" />
-      <path fill="none" stroke="var(--muted)" d={`M70 1V18H${140+head}m0 -3v6M${140-head} 15v6 M210 1V15L${140+(seat.kind==="counterbore"?head:(atShoulder+head)/2)} ${seat.kind==="counterbore"?shoulder:(y+shoulder)/2} M${140-half} ${bottom+8}v6m0 -3h${half*2}m0 -3v6M140 ${bottom+11}v13`}/>
+      <path fill="none" stroke="var(--muted)" d={`M70 1V18H${140+head}m0 -3v6M${140-head} 15v6 M210 1V15L${140+(seat.kind==="counterbore"?head:(atShoulder+head)/2)} ${seat.kind==="counterbore"?shoulder:(y+shoulder)/2} M${140-half} ${bottom+8}v6m0 -3h${half*2}m0 -3v6M140 ${bottom+11}V102`}/>
     </svg>
   </div>;
 }

@@ -57,6 +57,7 @@ export function ProjectPopover({
       testId="project-popover"
       position={position}
       onMove={onMove}
+      problem={{ message: error, testId: "project-error" }}
       hint="click faces or edges on the body; Shift adds or removes"
       summary={`${count} selected · project`}
       cancel={{ label: "cancel", onClick: onCancel, testId: "project-cancel" }}
@@ -98,11 +99,6 @@ export function ProjectPopover({
         removeTestId="project-remove-edge"
         testId="project-edge-list"
       />
-      {error ? (
-        <p className="feature-error" data-testid="project-error">
-          {error}
-        </p>
-      ) : null}
     </StagePopover>
   );
 }

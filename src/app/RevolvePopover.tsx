@@ -122,6 +122,7 @@ export function RevolvePopover({
       testId="revolve-popover"
       position={position}
       onMove={onMove}
+      problem={{ message: axisLost || axisPicking ? null : error, testId: "revolve-error" }}
       hint={hint}
       dataAttributes={{ "data-preview-ready": String(previewReady), ...(error && { "data-preview-error": error }) }}
       summary={summary}
@@ -236,11 +237,6 @@ export function RevolvePopover({
       </div>
       {targetRow}
 
-      {error ? (
-        <p className="feature-error" data-testid="revolve-error">
-          {error}
-        </p>
-      ) : null}
     </StagePopover>
   );
 }

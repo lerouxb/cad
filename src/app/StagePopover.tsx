@@ -25,6 +25,7 @@ interface StagePopoverProps {
   onMove: (position: PopoverPosition) => void;
   children: ReactNode;
   hint?: string;
+  problem?: { message?: string | null; testId: string };
   summary: string;
   primary?: PopoverAction;
   /** A second footer action, before cancel (e.g. fillet + chamfer). */
@@ -50,6 +51,7 @@ export function StagePopover({
   onMove,
   children,
   hint,
+  problem,
   summary,
   primary,
   secondary,
@@ -103,7 +105,11 @@ export function StagePopover({
 
       <div className="stage-popover-body">{children}</div>
 
-      {hint ? <div className="stage-popover-hint">{hint}</div> : null}
+      {(hint || problem?.message) && <div className="stage-popover-hint">
+        {problem?.message
+          ? <span className="feature-error" role="status" data-testid={problem.testId}>{problem.message}</span>
+          : hint}
+      </div>}
 
       <div className="stage-popover-foot">
         <span className="stage-popover-summary">{summary}</span>

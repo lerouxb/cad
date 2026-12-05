@@ -3594,6 +3594,7 @@ html[data-theme="night"] .document-menu { color-scheme: dark; }
 }
 
 .stage-popover-hint {
+  min-block-size: calc(8px + 2lh);
   padding-top: 8px;
   color: var(--ink-3);
   font-family: var(--font-mono);
@@ -4175,6 +4176,7 @@ button.body-trigger {
 .body-feature-form .seg { display: flex; }
 .body-feature-form .seg-option { flex: 1 0 auto; }
 .combine-feedback {
+  min-block-size: 2lh;
   color: var(--ink-2);
   font: var(--type-value)/var(--leading-control) var(--font-mono);
   white-space: normal;

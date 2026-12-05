@@ -300,6 +300,8 @@ draft in the sketch stage).
 | Section (`inspect.html`) | popover ✓ | footer `done` | keep |
 | Grid / zoom (mockup 02) | foot menus | — | keep: the decision *is* the view |
 
+Keep the editor and its footer steady when a preview rebuilds or an equivalent option changes. Give section drawings a fixed frame and reuse one feedback area for progress, hints and validation. Longer diagnostics can wrap in full. Adding or removing actual fields can resize the editor.
+
 Every popover in this folder is draggable by its header.
 
 ## Boolean operations

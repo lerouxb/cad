@@ -68,6 +68,7 @@ export function OffsetFacePopover({
       testId="offset-face-popover"
       position={position}
       onMove={onMove}
+      problem={{ message: replacing ? null : error, testId: "offset-face-error" }}
       hint={replacing ? "click a replacement face in the model" : "click faces in the model to add or remove them"}
       summary={summary}
       cancel={{
@@ -139,11 +140,6 @@ export function OffsetFacePopover({
         </div>
       ) : null}
 
-      {error ? (
-        <p className="feature-error" data-testid="offset-face-error">
-          {error}
-        </p>
-      ) : null}
     </StagePopover>
   );
 }

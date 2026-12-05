@@ -63,6 +63,7 @@ export function SolidBlendPopover({
       testId={`${prefix}-popover`}
       position={position}
       onMove={onMove}
+      problem={{ message: replacing ? null : error, testId: `${prefix}-error` }}
       hint={replacing ? "click a replacement edge in the model" : "click edges in the model to add or remove them"}
       summary={summary}
       cancel={{
@@ -115,7 +116,6 @@ export function SolidBlendPopover({
         sliderTestId={`${prefix}-${valueLabel}-slider`}
         ariaLabel={`${title} ${valueLabel} in millimetres`}
       />
-      {error && <p className="feature-error" role="status" data-testid={`${prefix}-error`}>{error}</p>}
     </StagePopover>
   );
 }
