@@ -6,7 +6,7 @@ import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/ty
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import type { KernelHoleFeature, KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
@@ -644,6 +644,10 @@ function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodySt
       : "The target body was consumed by Combine. Edit Combine and choose Keep tool, or restore the body.", { missingBodyId: feature.targetBodyId });
   }
   if (feature.kind === "stepImport") return feature.featureId;
+  if (feature.kind === "hole") {
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The drilling target is missing. Pick another body or restore it.", { missingBodyId: feature.targetBodyId });
+    return feature.targetBodyId;
+  }
   if (feature.kind === "mirror") {
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The mirror source is missing. Restore or reselect its body.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
@@ -752,6 +756,62 @@ function alignBody(bodies: ReadonlyMap<string, BodyState>, before: BodyState, al
     const gap = dot(b.origin, b.normal) + clearance - dot(a.origin, b.normal);
     return transformBody(rotated ?? before, { delta: scale(b.normal, gap) }, featureId, copyId);
   } finally { rotated?.solid.delete(); }
+}
+
+/** Find the first material along the drill axis from the positive-normal side.
+ * A recessed post can start below the highest face of the enclosure. */
+function drillEntry(target: Solid, frame: PlaneFrame) {
+  if (!rawKernel || !kernelAdapter) throw new Error("Geometry kernel is unavailable.");
+  const { min, max } = extentAlongFrame(target, frame);
+  const along = (z: number) => add(frame.origin, scale(frame.normal, z));
+  using axis = line(along(min - 1), along(max + 1));
+  const handle = (shape: Edge | Solid) => kernelAdapter!.shapeId(shape.wrapped) as ShapeHandle;
+  const intervals = rawKernel.common(handle(axis), handle(target));
+  let top = -Infinity;
+  try {
+    const vertices = rawKernel.getSubShapes(intervals, "vertex");
+    try {
+      for (const vertex of vertices) {
+        const { x, y, z } = rawKernel.vertexPosition(vertex);
+        top = Math.max(top, dot(add([x, y, z], scale(frame.origin, -1)), frame.normal));
+      }
+    } finally {
+      for (const vertex of vertices) rawKernel.release(vertex);
+    }
+  } finally {
+    rawKernel.release(intervals);
+  }
+  if (!Number.isFinite(top)) throw new Error("The drill axis misses the target body.");
+  return top;
+}
+
+function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: FeatureBuildStatus[]) {
+  if (!kernelAdapter || !rawKernel) throw new Error("Geometry kernel is unavailable.");
+  let previous = target;
+  let index = 0;
+  try {
+    for (const { frame, key } of feature.centres) {
+      index++;
+      const bottom = feature.end === "blind" ? drillEntry(target.solid, frame) - feature.depth : 0;
+      // Extend the top past the stock so a sloping entry surface is fully opened.
+      const height = feature.end === "blind" ? extentAlongFrame(target.solid, frame).max + 1 - bottom : feature.depth;
+      const params: ExtrudeParams = {
+        regions: [{ outer: { kind: "circle", center: [0, 0], radius: feature.diameter / 2 }, holes: [] }],
+        frame, end: feature.end, height, startOffset: bottom,
+      };
+      const cutter: KernelExtrudeFeature = { kind: "extrude", operation: "cut", params,
+        featureId: feature.featureId, cacheKey: feature.cacheKey, targetBodyId: target.id };
+      const { body } = evaluateBody(cutter, target.id, new Map([[target.id, previous]]), statuses, key + "/");
+      if (previous !== target) previous.solid.delete();
+      previous = body;
+      const handle = kernelAdapter.shapeId(body.solid.wrapped) as ShapeHandle;
+      if (rawKernel.subShapeCount(handle, "solid") !== 1 || !isValid(body.solid)) throw new Error("The hole must leave one valid target body.");
+    }
+    return previous;
+  } catch (error) {
+    if (previous !== target) previous.solid.delete();
+    throw new Error(`Hole centre ${index}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }
 
 function buildCutPattern(feature: KernelPatternFeature, source: KernelExtrudeFeature, target: BodyState, statuses: FeatureBuildStatus[]): BodyState {
@@ -909,7 +969,7 @@ function importStepBody(id: string, source: string, partKey?: string): BodyState
 }
 
 function evaluateBody(
-  feature: Exclude<KernelFeature, KernelSplitFeature | KernelPatternFeature>,
+  feature: Exclude<KernelFeature, KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
@@ -1146,6 +1206,10 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (feature.kind === "stepImport" && feature.partKeys) {
             created = importPlacedBodies(id, feature.source, feature.partKeys, true, progress);
             body = created[0]!;
+          } else if (feature.kind === "hole") {
+            const target = bodies.get(id)!;
+            body = buildHoles(feature, target, statuses);
+            if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern" && feature.cutFeatureId) {
             const sourceId = feature.cutFeatureId;
             const source = features.find(f => f.featureId === sourceId);

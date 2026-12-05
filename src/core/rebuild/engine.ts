@@ -1,3 +1,4 @@
+import { resolveHole } from "../features/hole";
 import { patternParameterError } from "../doc/bodies";
 import { expandLayouts } from "../sketch/layout";
 import { bodyCreatorId, profileBodyId, supportBodySources } from "../doc/bodies";
@@ -209,6 +210,7 @@ function evaluateFeature(
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
     }
+    if (feature.type === "hole") return { ...base, status: "ok", diagnostics: [], output: resolveHole(feature, byId) };
     if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source, partKey: feature.partKey, partKeys: feature.parts?.map(p => p.key) } };
     if (feature.type === "split" || feature.type === "mirror") {
       const plane = feature.plane;
@@ -841,7 +843,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split", "pattern", "mirror", "stepImport"]);
+const solidKinds = new Set(["hole", "extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split", "pattern", "mirror", "stepImport"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1176,7 +1178,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
+    if (feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

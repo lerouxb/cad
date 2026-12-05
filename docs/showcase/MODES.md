@@ -279,6 +279,7 @@ Notes:
 | M15 | Measure mode `[popover]` (0–2 targets) | — | close, drop the targets | canvas: `input` (add/remove a target); elsewhere close | close, then `nav` | — |
 | M16 | Offset face draft/editor `[popover]` | apply when all face rows resolve and the preview is valid | exit row reselect first, then cancel (revert) | cancel (revert); the canvas is the face pick surface | `nav` · cancel (revert) D5 | — |
 | M17 | Revolve draft/editor `[popover]` | see §3.2a | see §3.2a | the canvas is the model profile/axis pick surface | `nav` · cancel (revert) D5 | — |
+| M18 | Hole draft or editor | activate focused point or button, otherwise apply a valid preview | close size choices, then leave target Pick, then cancel draft | click points to toggle centres or click a face during target Pick. Empty space keeps the draft for orbit | sketch eye toggles its point marks. Selecting a step cancels the draft | text edit inside a field. Remove beside a centre drops the pick |
 
 Notes:
 

@@ -14,6 +14,7 @@ import type {
   KernelStepImportFeature,
   KernelSplitFeature,
   KernelPatternFeature,
+  KernelHoleFeature,
   RevolveParams,
   TopoRef,
 } from "../kernel/protocol";
@@ -109,6 +110,7 @@ export interface OffsetFaceRebuildOutput {
 }
 
 export type FeatureOutput =
+  | Pick<KernelHoleFeature, "kind" | "targetBodyId" | "centres" | "diameter" | "end" | "depth">
   | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular" | "secondDirection" | "cutFeatureId">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">

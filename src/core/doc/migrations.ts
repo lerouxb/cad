@@ -76,6 +76,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v39 adds planar face references to Split Body. World and datum splits carry over.
   // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
   // v41 adds the optional source cut. Earlier patterns still produce independent bodies.
+  // v42 adds Hole as a new feature kind. Older documents need no new fields.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -182,8 +183,9 @@ export function validateDoc(raw: unknown): Doc | null {
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
     if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
+    if (feature.type === "hole" && feature.centres.some(p => !before(p.sketchId, feature.id) || features[indexById.get(p.sketchId)!]?.type !== "sketch")) return null;
     if (feature.type === "pattern" && feature.cutFeatureId && ids.has(feature.cutFeatureId) && !before(feature.cutFeatureId, feature.id)) return null;
-    if ((feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
+    if ((feature.type === "hole" || feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
         (candidate) => candidate.id === feature.sketchId,
@@ -327,6 +329,19 @@ function validateFeature(raw: unknown): Feature | null {
       if (!props || key === id || bodyCreatorId(key) !== id) return null;
       outputProperties[key] = props;
     }
+  }
+  if (raw.type === "hole") {
+    const { targetBodyId, size, depth, end } = raw;
+    if (typeof targetBodyId !== "string" || !targetBodyId ||
+        (size !== "m3-clearance" && size !== "m3-tap" && !(typeof size === "number" && Number.isFinite(size) && size > 0)) ||
+        typeof depth !== "number" || !Number.isFinite(depth) || depth <= 0 ||
+        (end !== "blind" && end !== "throughAll") || !Array.isArray(raw.centres) || !raw.centres.length) return null;
+    const centres = [];
+    for (const point of raw.centres) {
+      if (!isRecord(point) || typeof point.sketchId !== "string" || typeof point.pointId !== "string") return null;
+      centres.push({ sketchId: point.sketchId, pointId: point.pointId });
+    }
+    return { type: "hole", id, name, targetBodyId, centres, size, depth, end, ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "pattern") {
     const { axis, pitch, count, targetBodyId } = raw;

@@ -1,18 +1,10 @@
+import { sketchToWorld } from "../core/doc/support";
 import { normalize3, rotateAboutAxis } from "../core/rotation";
 import { expandLayouts } from "../core/sketch/layout";
 import type { RevolveAxis } from "../core/doc/types";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { Sketch } from "../core/sketch/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../core/types";
-
-function sketchToWorld(frame: PlaneFrame | undefined, point: Vec2): Vec3 {
-  if (!frame) return [point[0], point[1], 0];
-  return [
-    frame.origin[0] + point[0] * frame.xAxis[0] + point[1] * frame.yAxis[0],
-    frame.origin[1] + point[0] * frame.xAxis[1] + point[1] * frame.yAxis[1],
-    frame.origin[2] + point[0] * frame.xAxis[2] + point[1] * frame.yAxis[2],
-  ];
-}
 
 function sketchDirectionToWorld(
   frame: PlaneFrame | undefined,

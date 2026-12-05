@@ -193,6 +193,18 @@ export class Viewport {
   private orbitMode: OrbitMode = "upright";
   private orbitDrag: { id: number; x: number; y: number; moved: boolean } | null = null;
   private transition: { from: THREE.Quaternion; to: THREE.Quaternion; start: number } | null = null;
+  /** Screen-space sketch point controls follow camera motion, zoom and resize. */
+  private projectedControls?: () => void;
+
+  listenToProjection(update?: () => void) {
+    this.projectedControls = update;
+    update?.();
+  }
+
+  projectToCanvas(position: Vec3, rect: DOMRect) {
+    return this.projectPoint(new THREE.Vector3(...position), rect);
+  }
+
   private cameraListener?: (orientation: THREE.Quaternion) => void;
   private publishedOrientation = new THREE.Quaternion();
   private controls: OrbitControls;
@@ -2159,7 +2171,9 @@ export class Viewport {
       faceHit && typeof faceHit.faceIndex === "number"
         ? (() => {
             const group = faceGroupForTriangle(this.mesh!, faceHit.faceIndex);
-            return group ? facePick(group) : null;
+            if (!group) return null;
+            const body = this.mesh!.bodyRanges?.find(range => group.start >= range.start && group.start < range.start + range.count);
+            return { ...facePick(group), bodyId: body?.id };
           })()
         : null;
     const datumPickValue =
@@ -3117,6 +3131,7 @@ export class Viewport {
       this.updateExtrudeHandleTip();
       this.updateAngleHandlePoints();
       this.renderer.render(this.scene, this.camera);
+      this.projectedControls?.();
     });
   }
 

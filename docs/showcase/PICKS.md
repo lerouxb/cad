@@ -98,6 +98,21 @@ list is the detail.
 - Select Other is hidden while a form is picking; a click toggles the top
   candidate. Do not leave a cycle chip that competes with the form.
 
+### Hole centres and target body
+
+Start **Hole…** from a body chip or a selected model face. **Target body** names
+the body. **Pick** temporarily makes model faces the candidates. Selecting a
+face replaces the target and resumes centre picking. Escape keeps the target.
+Both paths retain the centres, size and extent.
+
+**Hole centres** shows the count followed by a scrollable list. Each row names
+the source sketch and point and has a Remove action. Visible upstream sketches
+supply point marks in the model view. A sketch eye can reveal more centres
+during the draft. Click a mark to toggle it, or focus it and press Enter.
+Several sketches can supply centres on the same plane. For a blind hole the
+first centre's sketch normal defines the entry side. Depth is measured from
+the target surface along each drill axis. One missed cut invalidates the step.
+
 ## 4. Sketch regions: profiles
 
 - The profile row is `profile  2 selected  pick` / `done` for a new extrude

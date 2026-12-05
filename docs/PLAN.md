@@ -926,7 +926,8 @@ Plane-based Split Body and circular patterns of through-all extrude cuts are ava
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.
 - [x] [Fastener hole placement study](../work/fastener-holes.html) with body-first placement on a sectioned enclosure. Select the body in model view, choose Hole, then pick the centres. The preview shows the drilling diameter and depth in the chosen body.
-- [ ] Fastener hole feature. One Hole step takes one or more selected sketch points on the same sketch plane. All holes share a target body, hole size and depth or Through all. Use one size field to pick a named clearance or tap-drill preset or type a custom diameter in mm. Follow with counterbores and countersinks.
+- [x] Body-first Hole feature with coplanar sketch-point centres, editable M3 clearance and tap-drill presets or a custom diameter. Through all cuts one target body. Blind depth starts at the surface under each centre. The enclosure journey covers two post heights, retargeting, a missed cut, editing and reopening.
+- [ ] Extend Hole with counterbores and countersinks. Study the head diameter, recess depth and included angle on a sectioned enclosure lid before implementing the editor and exact cuts.
 - [ ] Once profile/path references are stable, sweep a section along a cable route and loft between two or more closed sections. Use the smallest representative part to verify exact output and downstream face references.
 - [ ] Add helical paths around an axis, then sweep a profile for a spring or modelled thread.
 - [ ] Build a stiffening rib from an open sketch line up to the surrounding walls. Evaluate wrapping a closed profile onto a cylinder, then a cone, for raised or recessed lettering.

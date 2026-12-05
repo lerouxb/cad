@@ -22,6 +22,7 @@ export function BodyControls({
   onSplit,
   onMirror,
   onPattern,
+  onHole,
 }: {
   owner: BodyOwner;
   creatorChip: boolean;
@@ -34,6 +35,7 @@ export function BodyControls({
   onCombine?: () => void;
   onMirror?: () => void;
   onSplit?: () => void;
+  onHole?: () => void;
   onPattern?: (circular: boolean) => void;
 }) {
   const name = owner.bodyName ?? owner.name;
@@ -70,6 +72,7 @@ export function BodyControls({
           Appearance…
         </button>
       )}
+      {onHole && <button type="button" className="grid-option" onClick={onHole}>Hole…</button>}
       {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(false)}>Linear pattern…</button>}
       {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(true)}>Circular pattern…</button>}
       {onMirror && <button type="button" className="grid-option" onClick={onMirror}>Mirror body…</button>}

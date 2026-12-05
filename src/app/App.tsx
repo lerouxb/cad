@@ -1,5 +1,7 @@
 import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
+import { HoleControls, HolePointPicks, sameCentre, type HolePointOption } from "./HoleControls";
+import { holeDiameter } from "../core/features/hole";
 import { BodyPatternControls } from "./BodyPatternControls";
 import { offsetSources } from "../core/sketch/offset";
 import { SketchLayoutPopover } from "./SketchLayoutPopover";
@@ -50,6 +52,7 @@ import {
   supportLabel,
   offsetFrame,
   worldPlaneFrame,
+  sketchToWorld,
 } from "../core/doc/support";
 import {
   applyProjectionGeometry,
@@ -128,6 +131,8 @@ import {
   type MirrorBodyFeature,
   type StepImportFeature,
   type BodyPatternFeature,
+  type HoleFeature,
+  type HoleCentre,
   type BodyAppearance,
   type PlaneRef,
   type RevolveAxis,
@@ -345,7 +350,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   }
   if (feature.type === "move" && feature.copy) return { op: "+", kind: "body", name: "body" };
   if (
-    feature.type === "combine" || feature.type === "move" || (feature.type === "pattern" && feature.cutFeatureId) ||
+    feature.type === "hole" || feature.type === "combine" || feature.type === "move" || (feature.type === "pattern" && feature.cutFeatureId) ||
     isEdgeBlendFeature(feature) ||
     isShellFeature(feature) ||
     isOffsetFaceFeature(feature)
@@ -860,11 +865,12 @@ export function App({ saved }: { saved: Doc | null }) {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "mirror" | "pattern" | "appearance";
+    kind: "hole" | "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "mirror" | "pattern" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
-    bodyOperation?: MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature;
+    pickingHoleTarget?: boolean;
+    bodyOperation?: HoleFeature | MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature;
     trigger: HTMLElement;
   } | null>(null);
   const [editorBaseline, setEditorBaseline] = useState<EditorBaseline | null>(
@@ -1004,11 +1010,15 @@ export function App({ saved }: { saved: Doc | null }) {
   // A new extrude appends to the document. A revolve inserts at its anchor.
   // Evaluate the same ordered prefix that editing the applied step will show.
   const bodyOperation = timelineMenu?.bodyOperation;
+  const holeDraft = bodyOperation?.type === "hole" ? bodyOperation : undefined;
+  const [linkedHolePoint, setLinkedHolePoint] = useState<HoleCentre>();
+  const [linkedHoleTarget, setLinkedHoleTarget] = useState<string>();
+  const pickingHoleTarget = !!holeDraft && timelineMenu?.pickingHoleTarget === true;
   const moveDraft = bodyOperation?.type === "move" ? bodyOperation : undefined;
   const combineDraft = bodyOperation?.type === "combine" ? bodyOperation : undefined;
   const patternDraft = bodyOperation?.type === "pattern" ? bodyOperation : undefined;
   const planeDraft = bodyOperation?.type === "mirror" || bodyOperation?.type === "split" ? bodyOperation : undefined;
-  const combineTargetId = combineDraft?.targetBodyId;
+  const previewTargetId = combineDraft?.targetBodyId ?? holeDraft?.targetBodyId;
   const previewToolId = combineDraft?.keepTool ? combineDraft.toolBodyId : undefined;
   const movePreviewId = moveDraft?.copy ? copyOutputId(moveDraft.id) : moveDraft?.targetBodyId;
   const visibleMesh = useMemo(() => {
@@ -1019,12 +1029,16 @@ export function App({ saved }: { saved: Doc | null }) {
     ]));
     const isolate = renderedBodies.some(body => body.id === isolatedBody);
     const visible = renderedBodies.filter(body =>
-      (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === combineTargetId || body.id === movePreviewId || (patternDraft?.cutFeatureId && body.id === patternDraft.targetBodyId) || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
+      (importDraft && bodyCreatorId(body.id) === importDraft.id) || (planeDraft?.type === "mirror" && body.id === planeDraft.id) || body.id === previewTargetId || body.id === movePreviewId || (patternDraft?.cutFeatureId && body.id === patternDraft.targetBodyId) || (patternDraft && bodyCreatorId(body.id) === patternDraft.id) || (isolate ? body.id === isolatedBody : !hiddenIds.has(body.id)));
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
-  }, [mesh, renderedBodies, doc.features, isolatedBody, locatedBody, combineTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
+  }, [mesh, renderedBodies, doc.features, isolatedBody, locatedBody, previewTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const pickingPlane = planePick?.id === (bodyOperation?.id ?? extrudeDraft?.id ?? (editorOpen ? activeFeatureId : null)) ? planePick : null;
   const previewDoc = useMemo(() => {
     if (importDraft) return { ...doc, features: [...doc.features, importDraft] };
+    if (pickingHoleTarget && holeDraft) {
+      const index = buildDoc.features.findIndex(f => f.id === holeDraft.id);
+      return index < 0 ? buildDoc : { ...buildDoc, features: buildDoc.features.slice(0, index) };
+    }
     if (pickingPlane) {
       const index = doc.features.findIndex(f => f.id === pickingPlane.id);
       if (index >= 0) return { ...doc, features: doc.features.slice(0, index) };
@@ -1048,7 +1062,7 @@ export function App({ saved }: { saved: Doc | null }) {
       }
     }
     return buildDoc;
-  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft, pickingPlane]);
+  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft, pickingPlane, pickingHoleTarget, holeDraft]);
   const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
   const previewFeatureId = bodyOperation?.id ?? transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
@@ -1721,7 +1735,7 @@ export function App({ saved }: { saved: Doc | null }) {
         feature.output.kind === "fillet" ||
         feature.output.kind === "chamfer" ||
         feature.output.kind === "shell" ||
-        feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
+        feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "offsetFace" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split"
       ) {
         return feature.cacheKey;
       }
@@ -1983,7 +1997,7 @@ export function App({ saved }: { saved: Doc | null }) {
         continue;
       }
       let source = featureStates.get(step.id)?.worker?.bodyId;
-      if (!source && (step.type === "pattern" || step.type === "combine" || step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
+      if (!source && (step.type === "hole" || step.type === "pattern" || step.type === "combine" || step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
       // Paused and suppressed refinements have no current worker status. Their
       // face references still identify which earlier body owns the chip.
       if (!source && ("edges" in step || "faces" in step)) {
@@ -3172,6 +3186,13 @@ export function App({ saved }: { saved: Doc | null }) {
   ): void => {
     // A filtered-out hit is not a background click: keep the selection.
     if (info?.blocked) return;
+    if (holeDraft && timelineMenu) {
+      if (pickingHoleTarget && pick?.kind === "face" && pick.bodyId) {
+        setTimelineMenu({ ...timelineMenu, pickingHoleTarget: false, bodyOperation: { ...holeDraft, targetBodyId: pick.bodyId } });
+      }
+      viewportRef.current?.clearPick();
+      return;
+    }
     if (pickingPlane && pick?.ref && pick.kind === "face") {
       const ref = pick.ref;
       const owner = renderedBodies.find(b => b.mesh.faceGroups.some(group => group.ref && faceRefKey(group.ref) === faceRefKey(ref)));
@@ -3925,7 +3946,7 @@ export function App({ saved }: { saved: Doc | null }) {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
-    if (feature.type === "mirror" || feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
+    if (feature.type === "hole" || feature.type === "mirror" || feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
       const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
         `[data-feature-id="${CSS.escape(feature.id)}"]`);
       if (trigger) {
@@ -4183,6 +4204,31 @@ export function App({ saved }: { saved: Doc | null }) {
     } });
   };
   const splitDatums = bodyOperationPrefix.filter(isDatumPlaneFeature).filter(d => !d.suppressed);
+  const beginHole = (targetBodyId: string) => {
+    setLinkedHolePoint(undefined);
+    setLinkedHoleTarget(undefined);
+    const trigger = timelineMenu?.trigger ?? timelineTrackRef.current?.querySelector<HTMLElement>(
+      `[data-body-trigger="${CSS.escape(targetBodyId)}"], [data-feature-id="${CSS.escape(bodyCreatorId(targetBodyId))}"]`);
+    if (!trigger) return;
+    setMode("model");
+    setModelTool("select");
+    setBodyPick(null);
+    setFaceSelection([]);
+    setSelectOther(null);
+    viewportRef.current?.clearPick();
+    viewportRef.current?.setFaceSelection([]);
+    setTimelineMenu({ kind: "hole", anchorId: activeFeatureId, atStart: false, trigger, bodyOperation: {
+      type: "hole", id: newId("feat"), name: "Hole", targetBodyId, centres: [], size: "m3-clearance", end: "throughAll", depth: 4,
+    } });
+  };
+  const holePoints: HolePointOption[] = holeDraft ? bodyOperationPrefix.flatMap(feature => {
+    if (feature.type !== "sketch" || feature.suppressed) return [];
+    const result = rebuild?.sketchById.get(feature.id);
+    return result?.sketch.points.filter(p => !p.reference).map((p, index) => ({
+      sketchId: feature.id, pointId: p.id, position: sketchToWorld(result.frame, [p.x, p.y]),
+      visible: !feature.hidden, label: `${feature.name} · Point ${index + 1}`,
+    })) ?? [];
+  }) : [];
   const beginPattern = (targetBodyId: string, circular = false, cutFeatureId?: string) => {
     if (!timelineMenu) return;
     setMode("model");
@@ -5855,8 +5901,8 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [picksToMeasure, exactTargets, activeCacheKey, measurePrefixReady]);
 
   useEffect(() => {
-    viewportRef.current?.setPickFilter(pickingPlane ? "faces" : supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
-  }, [modelFilter, modelTool, supportOpen, pickingPlane]);
+    viewportRef.current?.setPickFilter(pickingPlane || pickingHoleTarget ? "faces" : supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
+  }, [modelFilter, modelTool, supportOpen, pickingPlane, pickingHoleTarget]);
 
   useEffect(() => {
     viewportRef.current?.setPickTool(modelTool);
@@ -5903,8 +5949,9 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const appearanceOwner = timelineMenu?.kind === "appearance" ? menuBody?.id : undefined;
   useEffect(() => {
-    viewportRef.current?.setFeatureHighlight(locatedBody || selectedBodyId || appearanceOwner || combineTargetId || planeDraft ? null : featureHighlightId, locatedBody ?? selectedBodyId);
-  }, [featureHighlightId, locatedBody, selectedBodyId, appearanceOwner, combineTargetId, planeDraft]);
+    const body = locatedBody ?? selectedBodyId ?? (holeDraft?.id === linkedHoleTarget ? holeDraft?.targetBodyId : undefined);
+    viewportRef.current?.setFeatureHighlight(body || appearanceOwner || previewTargetId || planeDraft ? null : featureHighlightId, body ?? null);
+  }, [featureHighlightId, locatedBody, selectedBodyId, appearanceOwner, previewTargetId, planeDraft, holeDraft, linkedHoleTarget]);
 
   const previewAppearance = timelineMenu?.appearance ?? menuBody?.inheritedAppearance;
   useEffect(() => {
@@ -5994,12 +6041,12 @@ export function App({ saved }: { saved: Doc | null }) {
     if (!timelineMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Element | null;
-      if ((pickingPlane && target?.closest(".viewport-canvas")) || target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
+      if ((holeDraft && target?.closest(".viewport-canvas, .hole-points, .model-navigation, .chip-eye")) || (pickingPlane && target?.closest(".viewport-canvas")) || target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
       setTimelineMenu(null);
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     return () => window.removeEventListener("pointerdown", onPointerDown, true);
-  }, [timelineMenu, pickingPlane]);
+  }, [timelineMenu, pickingPlane, holeDraft]);
 
   useEffect(() => {
     viewportRef.current?.setDatumPlanes(datumPlaneOverlays);
@@ -7123,13 +7170,14 @@ export function App({ saved }: { saved: Doc | null }) {
         }
       }
       if (event.key === "Escape") {
+        if (pickingHoleTarget && timelineMenu) { setTimelineMenu({ ...timelineMenu, pickingHoleTarget: false }); event.preventDefault(); return; }
         if (pickingPlane) { setPlanePick(null); event.preventDefault(); return; }
         if (viewOptionsOpen && mode === "model") {
           setViewOptionsOpen(false);
           document.getElementById("view-options-trigger")?.focus();
           return;
         }
-        if (!event.defaultPrevented && (timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "pattern" || timelineMenu?.kind === "mirror" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
+        if (!event.defaultPrevented && (timelineMenu?.kind === "hole" || timelineMenu?.kind === "body" || timelineMenu?.kind === "appearance" || timelineMenu?.kind === "combine" || timelineMenu?.kind === "pattern" || timelineMenu?.kind === "mirror" || timelineMenu?.kind === "split" || timelineMenu?.kind === "move")) {
           event.preventDefault();
           closeTimelineMenu();
           return;
@@ -7287,6 +7335,11 @@ export function App({ saved }: { saved: Doc | null }) {
       if (textField || event.defaultPrevented || (viewOptionsOpen && mode === "model")) return;
       if (event.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
       // Menus own their content; Enter activates a focused menu item natively.
+      if (holeDraft && event.key === "Enter" && !pickingHoleTarget) {
+        event.preventDefault();
+        applyBodyOperation();
+        return;
+      }
       if (timelineMenu || fileMenuOpen || exampleMenuOpen) return;
 
       const meta = event.metaKey || event.ctrlKey;
@@ -8041,6 +8094,13 @@ export function App({ saved }: { saved: Doc | null }) {
                 }
               }}
             />
+            {navigationViewport && holeDraft && timelineMenu && !pickingHoleTarget && <HolePointPicks
+              viewport={navigationViewport} points={holePoints} centres={holeDraft.centres} linked={linkedHolePoint} onLink={setLinkedHolePoint}
+              onToggle={point => {
+                const remaining = holeDraft.centres.filter(c => !sameCentre(c, point));
+                const centres = remaining.length === holeDraft.centres.length ? [...remaining, { sketchId: point.sketchId, pointId: point.pointId }] : remaining;
+                setTimelineMenu({ ...timelineMenu, bodyOperation: { ...holeDraft, centres } });
+              }} />}
             {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen}
               setOptionsOpen={setViewOptionsOpen} sectionOpen={sectionOpen}
               fitOpen={fitOpen} fitReady={canCheckFit} onFit={fitImports.length ? () => { setSectionOpen(false); setFitLocation(null); setFitOpen(open => !open); } : null}
@@ -9191,6 +9251,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 setSelectOther(null);
                 viewportRef.current?.clearPick();
               }}
+              onHole={faceSelection.length === 1 && faceSelection[0]?.bodyId ? () => beginHole(faceSelection[0]!.bodyId!) : undefined}
               onShell={beginShellDraft}
               onOffset={beginOffsetDraft}
             />
@@ -9294,7 +9355,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
-              const meta = feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · keep original` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9588,12 +9649,12 @@ export function App({ saved }: { saved: Doc | null }) {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={holeDraft ? "Hole" : timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "pattern" ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "hole" ? "Hole" : timelineMenu.kind === "pattern" ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9644,6 +9705,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   isolated={isolatedBody === menuBody.id}
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
+                  onHole={combineBodies.some(body => body.id === menuBody.id) ? () => beginHole(menuBody.id) : undefined}
                   onPattern={combineBodies.some(body => body.id === menuBody.id) ? circular => beginPattern(menuBody.id, circular) : undefined}
                   onMirror={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "mirror") : undefined}
                   onSplit={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "split") : undefined}
@@ -9681,6 +9743,14 @@ export function App({ saved }: { saved: Doc | null }) {
                     closeTimelineMenu();
                   }}
                 />
+              ) : holeDraft ? (
+                <HoleControls key={holeDraft.id} feature={holeDraft} bodyName={bodyOwners.get(holeDraft.targetBodyId)?.bodyName ?? bodyOwners.get(holeDraft.targetBodyId)?.name ?? "Missing body"}
+                  points={holePoints} picking={pickingHoleTarget} linked={linkedHolePoint} onLink={setLinkedHolePoint}
+                  onTargetHover={linked => setLinkedHoleTarget(linked ? holeDraft.id : undefined)}
+                  onPick={() => setTimelineMenu({ ...timelineMenu, pickingHoleTarget: !pickingHoleTarget })}
+                  onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
+                  error={rebuild?.features.find(f => f.featureId === holeDraft.id)?.diagnostics[0]?.message ?? workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
+                  ready={bodyPreviewReady} onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
               ) : patternDraft ? (
                 <BodyPatternControls sourceName={doc.features.find(f => f.id === patternDraft.cutFeatureId)?.name} feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}

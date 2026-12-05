@@ -301,6 +301,15 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
   delta: Vec3;
 }
 
+export interface KernelHoleFeature extends KernelFeatureBase {
+  kind: "hole";
+  targetBodyId: string;
+  centres: { key: string; frame: PlaneFrame }[];
+  diameter: number;
+  end: "blind" | "throughAll";
+  depth: number;
+}
+
 export interface KernelPatternFeature extends KernelFeatureBase {
   cutFeatureId?: string;
   kind: "pattern";
@@ -313,6 +322,7 @@ export interface KernelPatternFeature extends KernelFeatureBase {
 }
 
 export type KernelFeature =
+  | KernelHoleFeature
   | KernelPatternFeature
   | KernelMirrorFeature
   | KernelStepImportFeature

@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 41;
+export const CURRENT_SCHEMA_VERSION = 42;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -280,7 +280,25 @@ export interface BodyPatternFeature {
   suppressed?: boolean;
 }
 
+export interface HoleCentre {
+  sketchId: string;
+  pointId: string;
+}
+
+export interface HoleFeature {
+  type: "hole";
+  id: string;
+  name: string;
+  targetBodyId: string;
+  centres: HoleCentre[];
+  size: "m3-clearance" | "m3-tap" | number;
+  end: "blind" | "throughAll";
+  depth: number;
+  suppressed?: boolean;
+}
+
 export type Feature =
+  | HoleFeature
   | StepImportFeature
   | MirrorBodyFeature
   | BodyPatternFeature

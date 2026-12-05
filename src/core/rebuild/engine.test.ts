@@ -19,11 +19,11 @@ import {
 import { datumDefinitionFrame } from "../doc/support";
 import { faceRefKey } from "../doc/datum";
 import { extrudeParams } from "../features/extrude";
-import { addCircle, addRectangle, emptySketch } from "../sketch/create";
+import { addCircle, addPoint, addRectangle, emptySketch } from "../sketch/create";
 import { createDemoModel } from "../sketch/demo";
 import { sketchGeometry } from "../sketch/geometry";
 import { regionsFromSketch } from "../sketch/loops";
-import type { Doc, ExtrudeFeature, SketchFeature } from "../doc/types";
+import type { Doc, ExtrudeFeature, HoleFeature, SketchFeature } from "../doc/types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 import type { SolveOutcome } from "../sketch/solver";
 import type { Sketch } from "../sketch/types";
@@ -61,6 +61,22 @@ it("rebuilds the selected bolt-circle cut at its edited angles from solved sourc
     const positions=last.params.regions.map(r=>r.outer.kind === "circle" ? r.outer.center.map(v=>Number(v.toFixed(5)) || 0) : []);
     expect(positions).toContainEqual(angle === 360 ? [0,-12] : [6,10.3923]);
   }
+});
+
+it("drives hole centres from upstream points and diagnoses lost or noncoplanar picks", () => {
+  const part = exampleDoc();
+  const left = createSketchFeature(addPoint(emptySketch(), [8, 4]));
+  const right = createSketchFeature(addPoint(emptySketch(), [16, 4]));
+  const hole: HoleFeature = { id: "drill", name: "Drill", type: "hole", size: "m3-tap", depth: 4, end: "blind",
+    targetBodyId: "extrude", centres: [left, right].map(s => ({ sketchId: s.id, pointId: s.sketch.points[0]!.id })) };
+  const build = (second: SketchFeature) => rebuildDocument({ ...part, features: [...part.features, left, second, hole] }, {}, countingDeps().deps).features.at(-1)!;
+  const moved = { ...right, sketch: { ...right.sketch, points: right.sketch.points.map(p => ({ ...p, x: 18 })) } };
+  expect(build(moved).output).toMatchObject({ kind: "hole", diameter: 2.5, centres: [{ frame: { origin: [8,4,0] } }, { frame: { origin: [18,4,0] } }] });
+  expect(build({ ...right, support: { kind: "world", plane: "XZ" } }).diagnostics[0]?.message).toContain("same sketch plane");
+  expect(build({ ...right, support: { kind: "datum", featureId: "lost-plane", label: "Mounting plane", frame: {
+    origin: [0,0,0], normal: [0,0,1], xAxis: [1,0,0], yAxis: [0,1,0],
+  } } }).diagnostics[0]?.message).toContain("Restore the sketch and its support");
+  expect(build({ ...right, sketch: emptySketch() }).diagnostics[0]?.message).toContain("Centre 2 is missing");
 });
 
 function countingDeps(): {

@@ -7,6 +7,7 @@ import { StagePopover, type PopoverPosition } from "./StagePopover";
 interface FaceSelectionPopoverProps {
   measurement: MeasureResult | null;
   faces: readonly TopoRef[];
+  onHole?: () => void;
   onShell: () => void;
   onOffset: () => void;
   /** One planar face can start a sketch; a face is a support, not a profile. */
@@ -34,6 +35,7 @@ function faceDetail(face: TopoRef, area = face.hint.area): string {
 export function FaceSelectionPopover({
   measurement,
   faces,
+  onHole,
   onShell,
   onOffset,
   onNewSketch,
@@ -83,6 +85,7 @@ export function FaceSelectionPopover({
       )}
       <div className="sc-chip-row">
         <span className="tool-kicker">feature</span>
+        {onHole && <button className="sc-chip" type="button" onClick={onHole}>Hole…</button>}
         {onNewSketch && canNewSketch ? (
           <button
             className="sc-chip"

@@ -4277,3 +4277,17 @@ button.body-trigger {
     padding-block: 5px;
   }
 }
+
+.hole-points { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hole-point { position: absolute; top: 0; left: 0; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: crosshair; }
+.hole-point::after { content: ""; display: block; width: 6px; height: 6px; margin: auto; border: 1px solid var(--ink); border-radius: 50%; background: var(--bg); }
+.hole-point:is(:hover, :focus-visible, [aria-pressed=true], [data-linked=true])::after { background: var(--marker); box-shadow: 0 0 0 3px var(--marker-soft); }
+.hole-target, .hole-centres li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.hole-centres { list-style: none; padding: 0; margin: 0; max-height: 7rem; overflow: auto; }
+.hole-centres li { padding-block: 3px; border-bottom: 1px solid var(--rule); }
+.hole-size .detail-input { min-width: 0; width: 100%; }
+.hole-size { display: flex; position: relative; min-width: 0; }
+.hole-size [role=listbox] { position: absolute; z-index: 1; inset: 100% 0 auto auto; width: max-content; padding: 4px; background: var(--bg); border: 1px solid var(--ink); }
+.hole-size [role=option] { display: block; width: 100%; }
+.hole-size [data-active=true] { background: var(--marker-soft); }
+.hole-centres li[data-linked=true] { background: var(--marker-soft); }

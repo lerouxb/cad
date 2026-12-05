@@ -1,4 +1,4 @@
-import type { PlaneFrame, Vec3 } from "../types";
+import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { TopoHint } from "../kernel/protocol";
 import type { DatumPlaneDefinition, PlaneRef, WorldPlane } from "./types";
 
@@ -203,4 +203,13 @@ export function frameFromNormalAndOrigin(
     xAxis,
     yAxis,
   };
+}
+
+export function sketchToWorld(frame: PlaneFrame | undefined, point: Vec2): Vec3 {
+  if (!frame) return [point[0], point[1], 0];
+  return [
+    frame.origin[0] + point[0] * frame.xAxis[0] + point[1] * frame.yAxis[0],
+    frame.origin[1] + point[0] * frame.xAxis[1] + point[1] * frame.yAxis[1],
+    frame.origin[2] + point[0] * frame.xAxis[2] + point[1] * frame.yAxis[2],
+  ];
 }
