@@ -3,7 +3,33 @@ import type { ProfileLoop, Vec2 } from "../types";
 import { findFacesFromArrangement, type SketchLoop } from "./closedLoops";
 export { findLoops, type SketchLoop } from "./closedLoops";
 import { allPoints, type Sketch } from "./types";
-import { planarArrangement } from "./arrangement";
+import { planarArrangement, type PlanarArrangement } from "./arrangement";
+
+/**
+ * A split changes the editable edges but keeps their old profile address.
+ * Only intersections with another edge start a new arrangement interval.
+ */
+function splitBoundaryIds(sketch: Sketch, arrangement: PlanarArrangement) {
+  const aliases = new Map<string, string>();
+  if (!sketch.splitEdges?.length) return aliases;
+  const degree = new Map<string, number>();
+  for (const piece of arrangement.pieces) {
+    for (const node of [piece.start, piece.end]) degree.set(node, (degree.get(node) ?? 0) + 1);
+  }
+  for (const group of sketch.splitEdges) {
+    const pieces = group.pieces.map(id => arrangement.bySource.get(id));
+    if (pieces.some(parts => !parts?.length)) continue;
+    const chain = pieces.flatMap(parts => parts!);
+    if (chain.some((p, i) => i > 0 && chain[i - 1]!.end !== p.start)) continue;
+    let interval = 0;
+    const indices = chain.map((p, i) => {
+      if (i && (chain[i - 1]!.sourceId === p.sourceId || degree.get(p.start) !== 2)) interval++;
+      return interval;
+    });
+    chain.forEach((p, i) => aliases.set(p.id, interval ? group.source + "~" + indices[i] : group.source));
+  }
+  return aliases;
+}
 
 /**
  * Closed faces of the planar arrangement's line/arc graph.
@@ -215,9 +241,11 @@ export function regionsFromSketch(source: Sketch, expanded = expandLayouts(sourc
     candidate.depth = parent === null ? 0 : candidates[parent]!.depth + 1;
   }
 
+  const aliases = splitBoundaryIds(sketch, arrangement);
   function boundaryIds(candidate: RegionCandidate) {
     const offsetId = offsetBoundaries?.get(JSON.stringify([...candidate.curves].sort()));
-    return offsetId ? [offsetId] : candidate.curves;
+    if (offsetId) return [offsetId];
+    return aliases.size ? [...new Set(candidate.curves.map(id => aliases.get(id) ?? id))] : candidate.curves;
   }
   const regions: SketchRegion[] = [];
   for (let i = 0; i < candidates.length; i++) {

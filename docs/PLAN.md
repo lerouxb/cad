@@ -626,7 +626,8 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 - [x] Centre-to-centre sketch slots use two tangent semicircles and parallel sides. One editable diameter drives the width of the Pocket enclosure’s patterned vents.
 - [x] Draw a regular polygon from a centre and corner. Equal sides and a construction circle keep the Captive nut plate pocket regular when resized.
 - [x] Make circles and arcs concentric by constraining their centres.
-- [ ] Split a sketch edge at a picked point. Reuse the split for circle trimming, retaining the chosen arc and reporting affected dimensions or downstream profiles.
+- [x] Split a sketch line or arc at a picked point. Both pieces share the endpoint and existing profile selections keep their identity.
+- [ ] Trim a circle between intersections, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 
 - [x] Horizontal and vertical alignment for a pair of sketch points. H shares Y, V shares X, and a downstream Hole follows the pair when dragged.

@@ -2,4 +2,6 @@
 
 Work from the top. Remove each item once verified and committed. Longer-term work lives in [PLAN.md](PLAN.md).
 
-1. **Split a sketch edge at a picked point.** Start with a line or arc, share the new endpoint and retain the original outline. Check an existing extrusion, report affected dimensions, and verify undo before extending Trim to circles.
+1. **Trim a circle between intersections.** Pick the part to remove and keep the remaining arc exact. Check a circle crossed by a line, its diameter dimension, the resulting extrusion and Undo.
+2. **Extrude two sides to independent distances.** Use a PCB standoff that extends different amounts above and below its sketch plane. Check both handles in create and edit, then reopen the part.
+3. **Record per-step rebuild timings and cache hits.** Measure a cold open and an upstream edit on the Wristle fixture. Use the same readings for the benchmark and an optional timeline readout.

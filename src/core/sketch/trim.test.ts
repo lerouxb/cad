@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addArc, addPolyline, emptySketch } from "./create";
 import { initSolver, solveSketch } from "./solver";
-import { trimCurveAt } from "./trim";
+import { regionsFromSketch } from "./loops";
+import { splitCurveAt, trimCurveAt } from "./trim";
 import { allPoints, type Sketch } from "./types";
 
 function at(sketch: Sketch, x: number, y: number): { x: number; y: number } {
@@ -49,6 +50,22 @@ function horizontalWithVerticals(xs: number[]): {
 describe("trim", () => {
   beforeAll(async () => {
     await initSolver();
+  });
+
+  it("splits an arc at its projected pick and keeps the selected profile through repeated splits", () => {
+    let sketch = addArc(emptySketch(), { point: [-10,0] }, { point: [10,0] }, [0,10]);
+    const arc = sketch.curves[0]!;
+    if (arc.type !== "arc") throw new Error("Missing arc");
+    sketch = addPolyline(sketch, [{ point: [-10,0] }, { point: [10,0] }], false);
+    const id = regionsFromSketch(sketch)[0]!.id;
+    const split = splitCurveAt(sketch, arc.id, [0,10.2])!;
+    expect(split.dropped).toEqual([]);
+    expect(split.sketch.curves.filter(c => c.type === "arc")).toHaveLength(2);
+    expect(solveSketch(split.sketch).ok).toBe(true);
+    expect(regionsFromSketch(split.sketch)[0]!.id).toBe(id);
+    const repeated = splitCurveAt(split.sketch, arc.id, [7,7])!;
+    expect(regionsFromSketch(repeated.sketch)[0]!.id).toBe(id);
+    expect(splitCurveAt(sketch, arc.id, [10,0])).toBeNull();
   });
 
   it("removes an unsplit line", () => {
@@ -192,6 +209,7 @@ describe("trim", () => {
       ],
     };
 
+    expect(splitCurveAt(sketch, first.id, [5, 0])!.dropped).toEqual(["equal"]);
     const result = trimCurveAt(sketch, first.id, [5, 0]);
     expect(result.removed).toBe(true);
     expect(result.droppedConstraints).toBeGreaterThan(0);

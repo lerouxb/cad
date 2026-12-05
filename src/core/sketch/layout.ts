@@ -92,7 +92,7 @@ function definingPoints(c: SketchCurve): string[] {
 }
 
 /** Generate from the solved source. Stable addresses use the operation, instance and original entity. */
-export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
+export function layoutCopies(sketch: Sketch, layout: SketchLayout, copiedEdges?: Sketch["splitEdges"]) {
   const points: SketchPoint[] = [],
     curves: SketchCurve[] = [];
   const fail = (error: string) => ({ points, curves, error });
@@ -121,6 +121,14 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
       [layout.id, i, j, source]
         .map((v) => encodeURIComponent(String(v)).replaceAll("~", "%7E"))
         .join("~");
+    if (copiedEdges && !moving) {
+      for (const group of sketch.splitEdges ?? []) {
+        if (!group.pieces.every(piece => layout.source.includes(piece))) continue;
+        const pieces = group.pieces.map(id);
+        if (layout.kind === "mirror" && byId.get(group.source)?.type === "arc") pieces.reverse();
+        copiedEdges.push({ source: id(group.source), pieces });
+      }
+    }
     for (const p of originals) {
       const [x, y] = transform(p.x, p.y);
       points.push({ id: id(p.id), x, y });
@@ -159,9 +167,23 @@ export function layoutCopies(sketch: Sketch, layout: SketchLayout) {
     if (!center) return fail("Choose a sketch point for the centre.");
     // Unrotated copies translate the selection as a rigid group about its mean defining point.
     const anchor = { x: 0, y: 0 };
-    for (const p of originals) {
-      anchor.x += p.x / originals.length;
-      anchor.y += p.y / originals.length;
+    const interior = new Set<string>();
+    const inherited = new Set<string>();
+    for (const group of sketch.splitEdges ?? []) {
+      if (!group.pieces.every(piece => layout.source.includes(piece))) continue;
+      for (const piece of group.pieces) inherited.add(piece);
+      for (const piece of group.pieces.slice(1)) {
+        const c = byId.get(piece);
+        if (c && c.type !== "circle") interior.add(c.type === "line" ? c.a : c.start);
+      }
+    }
+    for (const curve of sources) {
+      if (!inherited.has(curve.id)) for (const id of definingPoints(curve)) interior.delete(id);
+    }
+    const anchors = originals.filter(p => !interior.has(p.id));
+    for (const p of anchors) {
+      anchor.x += p.x / anchors.length;
+      anchor.y += p.y / anchors.length;
     }
     const intervals = Math.abs(layout.angle) === 360 ? layout.count : layout.count - 1;
     for (let i = 1; i < layout.count; i++) {
@@ -229,8 +251,9 @@ export function expandLayouts(sketch: Sketch): {
     curves: [...sketch.curves],
   };
   const offsetBoundaries = new Map<string, string>();
+  if (derived.splitEdges) derived.splitEdges = [...derived.splitEdges];
   for (const layout of sketch.layouts) {
-    const copy = layoutCopies(sketch, layout);
+    const copy = layoutCopies(sketch, layout, derived.splitEdges);
     if (copy.error)
       return { sketch: derived, error: layoutNames[layout.kind] + " · " + copy.error };
     if (layout.kind === "offset") {

@@ -1483,6 +1483,21 @@ test("trims a split segment and rebuilds the profile", async ({ app: page }) => 
 
   await page.getByTestId("timeline-sketch").click();
   await clickSketch(page, 0, 10);
+  const countBefore = await page.locator("[data-geometry-id]").count();
+  const regionsBefore = await page.locator("[data-region-id]").evaluateAll(nodes =>
+    nodes.map(n => n.getAttribute("data-region-id")).sort());
+  await page.getByTestId("split-edge").click();
+  await clickSketch(page, 0, 10);
+  await expect(page.locator("[data-geometry-id]")).toHaveCount(countBefore + 1);
+  expect(await page.locator("[data-region-id]").evaluateAll(nodes =>
+    nodes.map(n => n.getAttribute("data-region-id")).sort())).toEqual(regionsBefore);
+  await page.getByTestId("timeline-extrude").click();
+  await expect(page.getByTestId("extrude-profiles")).toHaveText("1 selected");
+  await expect.poll(() => volume(page)).toBeCloseTo(40 * 40 * 12, -1);
+  await page.keyboard.press("Control+z");
+  await page.getByTestId("timeline-sketch").click();
+  await expect(page.locator("[data-geometry-id]")).toHaveCount(countBefore);
+  await clickSketch(page, 0, 10);
   await page.getByTestId("tool-trim").click();
   await clickSketch(page, 0, 10);
   await expect(page.locator("[data-region-id]")).toHaveCount(1);

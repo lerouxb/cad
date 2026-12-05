@@ -228,7 +228,7 @@ import {
   type DragTarget,
   type SolveOutcome,
 } from "../core/sketch/solver";
-import { trimCurveAt } from "../core/sketch/trim";
+import { splitCurveAt, trimCurveAt } from "../core/sketch/trim";
 import { findSketchPoint, type Sketch } from "../core/sketch/types";
 import type { PlaneFrame, Vec2, Vec3 } from "../core/types";
 import { constraintParticipantSummary } from "../sketch/constraintMarks";
@@ -6324,6 +6324,18 @@ export function App({ saved }: { saved: Doc | null }) {
     setFilletRadiusBefore(null);
   };
 
+  const handleSplitCurve = (curveId: string, point: Vec2) => {
+    const result = splitCurveAt(currentSketch(), curveId, point);
+    if (!result) {
+      setTrimNotice("Pick a point inside a sketch line or arc.");
+      return;
+    }
+    if (!solveAndCommit(result.sketch)) return;
+    setTool("select");
+    setSelection([]);
+    setTrimNotice(result.dropped.length ? "Split released: " + result.dropped.map(constraintLabel).join(", ") : null);
+  };
+
   const handleTrimCurve = (curveId: string, point: Vec2): void => {
     const base = currentSketch();
     const result = trimCurveAt(base, curveId, point);
@@ -7676,6 +7688,8 @@ export function App({ saved }: { saved: Doc | null }) {
   const hint =
     tool === "dimension"
         ? "Click two points, a line, or a circle, then click to place the dimension. Drag a placed label to move it; double-click a value to edit it."
+        : tool === "split-edge"
+          ? "Click where to split a sketch line or arc. Esc cancels."
         : tool === "slot"
           ? "Double-click the end diameter to edit the slot width. Esc cancels an unfinished slot."
         : tool === "line"
@@ -8600,7 +8614,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   circleVariant={circleVariant}
                   arcVariant={arcVariant}
                   onCreatePoint={handlePoint}
-                  onTrimCurve={handleTrimCurve}
+                  onEditEdgeAt={tool === "split-edge" ? handleSplitCurve : handleTrimCurve}
                   onCreateDimension={handleCreateDimension}
                   onChangeDimension={handleChangeDimension}
                   onMoveDimension={handleMoveDimension}
@@ -8712,7 +8726,10 @@ export function App({ saved }: { saved: Doc | null }) {
                   }
                   trim={
                     !constraintSelected && trimCurve
-                      ? { onClick: startTrim }
+                      ? { onClick: startTrim, onSplit: trimCurve.construction ? undefined : () => {
+                        setTool("split-edge");
+                        setSelection([]);
+                      } }
                       : undefined
                   }
                   onEditDimension={

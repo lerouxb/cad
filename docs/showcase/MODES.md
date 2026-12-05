@@ -486,3 +486,5 @@ Locate temporarily shows the named component alone. Show assembly or Close fit c
 **Mirror this cut** opens from a through-all cut’s step menu. It uses the Mirror plane editor, locks the target to the source body and disables Apply when the reflected cutter misses.
 
 **Polygon** takes a side count, centre and corner. The second click commits one closed outline. Escape cancels the unfinished polygon. Its construction circle’s diameter controls the size.
+
+**Split edge…** in the line/arc selection panel arms a single pick on the sketch. Clicking an edge splits it and returns to Select. Escape disarms it, an empty click pans, a timeline click leaves the tool, and Enter and Delete follow the idle sketch rules. Undo restores the whole edge and its original constraints.

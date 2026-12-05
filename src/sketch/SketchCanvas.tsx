@@ -84,6 +84,7 @@ export type SketchTool =
   | "circle"
   | "arc"
   | "dimension"
+  | "split-edge"
   | "trim";
 export type DimensionMode = "distance" | "angle";
 export type SketchTone = "under" | "full" | "conflict";
@@ -159,7 +160,7 @@ export interface SketchCanvasProps {
   circleVariant?: CircleVariant;
   arcVariant?: ArcVariant;
   onCreatePoint: (vertex: DraftVertex) => void;
-  onTrimCurve: (curveId: string, point: Vec2) => void;
+  onEditEdgeAt: (curveId: string, point: Vec2) => void;
   onCreateDimension: (target: DimensionTarget, placement: DimensionPlacement) => void;
   /** A contextual dimension target chosen from the selection popover. */
   dimensionRequest?: { target: DimensionTarget; seq: number } | null;
@@ -241,7 +242,7 @@ export function SketchCanvas({
   circleVariant = "center",
   arcVariant = "3-point",
   onCreatePoint,
-  onTrimCurve,
+  onEditEdgeAt,
   onCreateDimension,
   dimensionRequest,
   editDimensionRequest,
@@ -361,6 +362,7 @@ export function SketchCanvas({
   const px = 1 / scale;
   const pointsSelectable =
     selectionFilter === "all" || selectionFilter === "points";
+  const editingEdge = tool === "trim" || tool === "split-edge";
   const curvesSelectable =
     selectionFilter === "all" || selectionFilter === "curves";
   const dimensionsSelectable =
@@ -1344,7 +1346,7 @@ export function SketchCanvas({
       }
       return;
     }
-    if (tool === "trim") {
+    if (editingEdge) {
       startPan(event);
       return;
     }
@@ -1661,7 +1663,7 @@ export function SketchCanvas({
       }
       return;
     }
-    if (tool === "select" || tool === "trim") return;
+    if (tool === "select" || editingEdge) return;
 
     const axisFrom =
       tool === "line"
@@ -1787,7 +1789,7 @@ export function SketchCanvas({
   const onCurvePointerDown = (event: ReactPointerEvent, curve: SketchCurve) => {
     // Drawing tools must see the gesture themselves: a click near an existing
     // edge is how you start/end a snapped line, not a selection.
-    if (tool !== "select" && tool !== "dimension" && tool !== "trim") return;
+    if (tool !== "select" && tool !== "dimension" && !editingEdge) return;
     if (!curvesSelectable) return;
     event.stopPropagation();
     event.preventDefault();
@@ -1797,8 +1799,8 @@ export function SketchCanvas({
       return;
     }
 
-    if (tool === "trim") {
-      if (!curve.construction) onTrimCurve(curve.id, toSketch(event));
+    if (editingEdge) {
+      if (!curve.construction) onEditEdgeAt(curve.id, toSketch(event));
       return;
     }
 
@@ -2377,9 +2379,9 @@ export function SketchCanvas({
         );
       })}
 
-      {tool === "select" || tool === "dimension" || tool === "trim" ? (
+      {tool === "select" || tool === "dimension" || editingEdge ? (
         <g>
-          {tool === "trim"
+          {editingEdge
             ? null
             : sketch.references?.lines.map((axis) => {
                 const a = points[axis.a];
@@ -2404,6 +2406,7 @@ export function SketchCanvas({
             );
               })}
           {sketch.references?.circles?.map((circle) => {
+            if (editingEdge) return null;
             const center = points[circle.center];
             if (!center) return null;
             return (
@@ -2426,7 +2429,7 @@ export function SketchCanvas({
               />
             );
           })}
-          {sketch.references && origin && tool !== "trim" ? (
+          {sketch.references && origin && !editingEdge ? (
             <circle
               cx={origin[0]}
               cy={origin[1]}
@@ -2436,7 +2439,7 @@ export function SketchCanvas({
               style={{ cursor: tool === "select" ? "pointer" : "crosshair" }}
               data-point-id={sketch.references.origin.id}
               onPointerDown={(event) => {
-                if (!pointsSelectable) return;
+                if (!pointsSelectable || editingEdge) return;
                 event.stopPropagation();
                 event.preventDefault();
                 if (!sketch.references) return;
@@ -2472,7 +2475,7 @@ export function SketchCanvas({
                   data-reference-id={point.id}
                   data-projection-point-id={point.projectionId}
                   onPointerDown={(event) => {
-                    if (!pointsSelectable) return;
+                    if (!pointsSelectable || editingEdge) return;
                     event.stopPropagation();
                     event.preventDefault();
                     if (tool === "dimension") {
@@ -2505,7 +2508,7 @@ export function SketchCanvas({
                     cursor:
                       tool === "select"
                         ? "grab"
-                        : tool === "trim"
+                        : editingEdge
                           ? "crosshair"
                           : "pointer",
                   }}
@@ -2530,7 +2533,7 @@ export function SketchCanvas({
                     cursor:
                       tool === "select"
                         ? "grab"
-                        : tool === "trim"
+                        : editingEdge
                           ? "crosshair"
                           : "pointer",
                   }}
@@ -2539,7 +2542,7 @@ export function SketchCanvas({
                 />
               );
             }
-            if (tool === "trim") return null;
+            if (editingEdge) return null;
             const center = points[curve.center];
             if (!center) return null;
             return (

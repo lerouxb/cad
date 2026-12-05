@@ -79,8 +79,9 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v42 adds Hole as a new feature kind. Older documents need no new fields.
   // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
-  // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
+  // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -838,6 +839,10 @@ function isSketch(raw: unknown): raw is Sketch {
   if (!Array.isArray(raw.curves)) return false;
   if (!Array.isArray(raw.constraints)) return false;
   return (
+    (raw.splitEdges === undefined || (Array.isArray(raw.splitEdges) && raw.splitEdges.every(group =>
+      isRecord(group) && typeof group.source === "string" && Array.isArray(group.pieces) &&
+      group.pieces.includes(group.source) && group.pieces.every(id => typeof id === "string") &&
+      new Set(group.pieces).size === group.pieces.length))) &&
     (raw.layouts === undefined || (Array.isArray(raw.layouts) && raw.layouts.every(isSketchLayout) &&
       new Set(raw.layouts.map(op => op.id)).size === raw.layouts.length)) &&
     raw.points.every(isSketchPoint) &&

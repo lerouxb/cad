@@ -1,4 +1,5 @@
 import type { Vec2 } from "../types";
+import { normalizeAngle } from "./geometry";
 import { newId } from "./create";
 import { deleteEntities, pruneSketch } from "./edit";
 import {
@@ -28,6 +29,51 @@ export interface TrimResult {
 }
 
 const EPS = 1e-6;
+
+/** Project the pick onto the exact edge. Both new pieces share the split point. */
+export function splitCurveAt(sketch: Sketch, curveId: string, click: Vec2) {
+  const arrangement = planarArrangement(sketch);
+  const record = arrangement.records.get(curveId);
+  if (!record || !sketch.curves.some(c => c.id === curveId)) return null;
+  let t: number;
+  if (record.kind === "line") {
+    const dx = record.end[0] - record.start[0], dy = record.end[1] - record.start[1];
+    t = ((click[0] - record.start[0]) * dx + (click[1] - record.start[1]) * dy) / (dx * dx + dy * dy);
+  } else {
+    const { center, startAngle, sweep } = record.geometry;
+    t = normalizeAngle(Math.atan2(click[1] - center[1], click[0] - center[0]) - startAngle) / sweep;
+  }
+  if (!Number.isFinite(t) || t <= EPS || t >= 1 - EPS) return null;
+  const points = [...sketch.points];
+  const cut = resolveCutPoint(record, t, newId("p"), sketch, points);
+  if (record.kind === "line" ? [record.curve.a, record.curve.b].includes(cut.id)
+    : [record.curve.start, record.curve.end].includes(cut.id)) return null;
+  const tailId = newId(record.kind === "line" ? "l" : "a");
+  const parts: SketchCurve[] = record.kind === "line"
+    ? [{ ...record.curve, b: cut.id }, { ...record.curve, id: tailId, a: cut.id }]
+    : [{ ...record.curve, end: cut.id }, { ...record.curve, id: tailId, start: cut.id }];
+  const constraints: SketchConstraint[] = [];
+  const dropped: SketchConstraint["type"][] = [];
+  for (const constraint of sketch.constraints) {
+    // At a T-junction the formerly point-on-line attachment is now a shared endpoint.
+    if ((constraint.type === "pointOnLine" && constraint.line === curveId ||
+        constraint.type === "pointOnCircle" && constraint.circle === curveId) && constraint.point === cut.id) continue;
+    const updated = remapConstraint(constraint, curveId, parts[0]!, parts, sketch);
+    if (updated) constraints.push(updated);
+    else dropped.push(constraint.type);
+  }
+  if (record.kind === "line") constraints.push({ id: newId("c"), type: "parallel", a: curveId, b: tailId });
+  addIntersectionConstraints(constraints, sketch, arrangement, curveId, cut.id, cut.point);
+  const insertTail = (ids: string[]) => ids.flatMap(id => id === curveId ? [id, tailId] : [id]);
+  const prior = sketch.splitEdges ?? [];
+  const splitEdges = prior.some(group => group.pieces.includes(curveId))
+    ? prior.map(group => ({ ...group, pieces: insertTail(group.pieces) }))
+    : [...prior, { source: curveId, pieces: [curveId, tailId] }];
+  const next: Sketch = { ...sketch, points, constraints, splitEdges,
+    curves: sketch.curves.flatMap(c => c.id === curveId ? parts : [c]),
+    ...(sketch.layouts && { layouts: sketch.layouts.map(op => ({ ...op, source: insertTail(op.source) })) }) };
+  return { sketch: next, dropped };
+}
 
 /**
  * Trim the clicked line/arc segment between its neighbouring intersections or

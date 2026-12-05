@@ -5,6 +5,7 @@ import { migrateDoc } from "../doc/migrations";
 import { primarySketch } from "../doc/selectors";
 import { offsetSources } from "./offset";
 import { addCircle, addRectangle, addPolyline, emptySketch } from "./create";
+import { splitCurveAt } from "./trim";
 import { expandLayouts, layoutCopies, withLayout, type SketchLayout } from "./layout";
 import { regionsFromSketch } from "./loops";
 import type { Sketch } from "./types";
@@ -38,6 +39,9 @@ describe("parametric sketch layouts", () => {
       const reopened = primarySketch(migrateDoc(JSON.parse(JSON.stringify(createDocument(sketch))))!);
       expect(regionsFromSketch(reopened)).toEqual(regionsFromSketch(sketch));
       expect(reopened.constraints).toEqual(rectangle.constraints);
+      const split = splitCurveAt(reopened, rectangle.curves[0]!.id, [2,0])!;
+      const reread = primarySketch(migrateDoc(JSON.parse(JSON.stringify(createDocument(split.sketch))))!);
+      expect(regionsFromSketch(reread).map(r => r.id).sort()).toEqual(regionsFromSketch(reopened).map(r => r.id).sort());
     }
     expect(layoutCopies(rectangle, { ...op, dx: 0 }).error).toMatch(/nonzero/);
     expect(layoutCopies(moved, { ...op, id: "again" }).error).toMatch(/existing displacement/);

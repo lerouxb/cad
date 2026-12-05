@@ -150,6 +150,8 @@ export interface SketchReferences {
 }
 
 export interface Sketch {
+  /** Ordered pieces of an explicitly split boundary, used to retain profile identities. */
+  splitEdges?: { source: string; pieces: string[] }[];
   layouts?: SketchLayout[];
   points: SketchPoint[];
   curves: SketchCurve[];

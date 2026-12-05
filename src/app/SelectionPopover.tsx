@@ -27,7 +27,7 @@ interface SelectionPopoverProps {
     onSelect: () => void;
     onRadius?: () => void;
   };
-  trim?: { onClick: () => void };
+  trim?: { onClick: () => void; onSplit?: () => void };
   /** Open the inline editor for the one selected dimension. */
   onEditDimension?: () => void;
   position: PopoverPosition;
@@ -177,6 +177,9 @@ export function SelectionPopover({
               radius
             </button>
           ) : null}
+          {trim?.onSplit && <button className="sc-chip" type="button" onClick={trim.onSplit} data-testid="split-edge">
+            Split edge…
+          </button>}
           {trim ? (
             <button
               className="sc-chip"
