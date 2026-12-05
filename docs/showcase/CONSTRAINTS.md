@@ -509,3 +509,5 @@ Remaining:
 - Q3, Q5, Q6, Q9, Q14, Q21, Q22 and Q23–Q28 remain open; Q16 is fixed.
 - Kernel/OCCT is not involved. Unit tests cover the pure mark geometry; e2e
   covers the applied chips and the angle editor unit.
+
+Selecting two circles or arcs offers **Concentric**. Their centres share the coincidence mark and each radius stays independent. Select the curves again to release the constraint.

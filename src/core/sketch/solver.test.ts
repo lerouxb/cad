@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addPolyline, addSlot, emptySketch, slotWidthAt } from "./create";
-import { applyConstraint } from "./constraints";
+import { applicableConstraints, applyConstraint } from "./constraints";
 import { regionsFromSketch } from "./loops";
 import { frozenSupportPoints } from "./drag";
 import { DEMO_DEFAULTS, createDemoModel } from "./demo";
@@ -30,6 +30,25 @@ function radius(outcome: SolveOutcome, id: string): number {
 describe("slvs adapter", () => {
   beforeAll(async () => {
     await initSolver();
+  });
+
+  it("keeps screw clearance and head outlines concentric as their centres move", () => {
+    const sketch: Sketch = { points: [{ id: "p", x: 1, y: 1 }, { id: "q", x: 2, y: 3 }],
+      curves: [{ id: "clearance", type: "circle", center: "p", radius: 1.7 },
+        { id: "head", type: "circle", center: "q", radius: 3.2 }], constraints: [] };
+    const ids = ["head", "clearance"];
+    const constrained = applyConstraint(sketch, "concentric", ids);
+    const solved = applySolution(constrained, solveSketch(constrained));
+    const dragged = solveDrag(solved, { pointId: "p", x: 8, y: 4 })!;
+    expect(dragged.ok).toBe(true);
+    expect(at(dragged, "q")[0]).toBeCloseTo(8);
+    expect(at(dragged, "q")[1]).toBeCloseTo(4);
+    expect(radius(dragged, "head")).toBeCloseTo(3.2);
+    expect(radius(dragged, "clearance")).toBeCloseTo(1.7);
+    expect(applicableConstraints(solved, ids)).toContainEqual({ type: "concentric",
+      label: "Concentric", applied: true, id: constrained.constraints[0]!.id });
+    expect(applyConstraint(solved, "concentric", ids)).toBe(solved);
+    expect(sketch.constraints).toHaveLength(0);
   });
 
   it("keeps a slot tangent and equally wide when the end centre moves", () => {

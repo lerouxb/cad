@@ -67,13 +67,13 @@ describe("constraint applicability", () => {
     expect(types).toEqual(["parallel", "perpendicular", "equal", "collinear"]);
   });
 
-  it("offers equal for two circles", () => {
+  it("offers concentric and equal for two circles", () => {
     const first = addCircle(emptySketch(), { point: [0, 0] }, 10);
     const sketch = addCircle(first, { point: [40, 0] }, 6);
     const ids = sketch.curves.map((curve) => curve.id);
 
     expect(applicableConstraints(sketch, ids).map((action) => action.type)).toEqual([
-      "equal",
+      "concentric", "equal",
     ]);
   });
 

@@ -624,7 +624,8 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 ### Sketch refinements (from gap backlog)
 
 - [x] Centre-to-centre sketch slots use two tangent semicircles and parallel sides. One editable diameter drives the width of the Pocket enclosure’s patterned vents.
-- [ ] Build a regular-polygon tool from constrained lines. Add a concentric action for circles/arcs. Verify solve and drag behaviour together.
+- [ ] Build a regular-polygon tool from constrained lines.
+- [x] Make circles and arcs concentric by constraining their centres.
 - [ ] Split a sketch edge at a picked point. Reuse the split for circle trimming, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 

@@ -13,6 +13,7 @@ export type ConstraintType =
   | "tangent"
   | "symmetric"
   | "midpoint"
+  | "concentric"
   | "coincident"
   | "fix";
 
@@ -50,6 +51,7 @@ const LABELS: Record<ConstraintType, string> = {
   tangent: "Tangent",
   symmetric: "Symmetric",
   midpoint: "Midpoint",
+  concentric: "Concentric",
   coincident: "Coincident",
   fix: "Fix",
 };
@@ -96,6 +98,19 @@ function inspect(sketch: Sketch, ids: readonly string[]): Selection {
   };
 }
 
+/** Concentric round curves use the same point coincidence as selecting their centres. */
+function concentricPair(sketch: Sketch, selection: Selection) {
+  const [a, b] = selection.curves;
+  if (selection.points.length || selection.curves.length !== 2 || !a || !b ||
+      a.type === "line" || b.type === "line" || a.center === b.center) return null;
+  const centres = [a.center, b.center];
+  const coincidence = sketch.constraints.find(c => c.type === "coincident" &&
+    centres.includes(c.a) && centres.includes(c.b));
+  const movable = allPoints(sketch).some(p => centres.includes(p.id) && isFreePoint(p) &&
+    !sketch.constraints.some(c => c.type === "fix" && c.point === p.id));
+  return movable || coincidence ? { a: a.center, b: b.center, coincidence } : null;
+}
+
 /**
  * Which constraints make sense for the current selection? Only exact,
  * non-redundant combinations are offered; already-applied constraints are
@@ -113,6 +128,9 @@ export function applicableConstraints(
     }
   };
 
+  const pair = concentricPair(sketch, selection);
+  if (pair) actions.push({ type: "concentric", label: LABELS.concentric,
+    ...(pair.coincidence && { id: pair.coincidence.id, applied: true }) });
   const line = selection.lines[0];
   const point = selection.points[0];
   if (
@@ -288,6 +306,12 @@ export function applyConstraint(
   ids: readonly string[],
 ): Sketch {
   const selection = inspect(sketch, ids);
+  if (type === "concentric") {
+    const pair = concentricPair(sketch, selection);
+    if (!pair || pair.coincidence) return sketch;
+    return { ...sketch, constraints: [...sketch.constraints,
+      { id: newId("c"), type: "coincident", a: pair.a, b: pair.b }] };
+  }
   if (hasConstraint(sketch, type, selection, ids)) return sketch;
   if (!isApplicable(selection, type)) return sketch;
 
@@ -497,7 +521,7 @@ function symmetricLinePair(
   return pairs.length === 2 ? { axis, pairs } : null;
 }
 
-function isApplicable(selection: Selection, type: ConstraintType): boolean {
+function isApplicable(selection: Selection, type: Exclude<ConstraintType, "concentric">): boolean {
   switch (type) {
     case "horizontal":
     case "vertical":
