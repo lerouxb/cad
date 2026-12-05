@@ -16,7 +16,7 @@ import { formatEditable, formatLength } from "../core/format";
 import type { ProfileLoop, Vec2 } from "../core/types";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { SketchPalette } from "../app/theme";
-import { slotWidthAt, type DraftVertex } from "../core/sketch/create";
+import { polygonCorners, slotWidthAt, type DraftVertex } from "../core/sketch/create";
 import {
   dimensionCanDrive,
   type DimensionPlacement,
@@ -80,6 +80,7 @@ export type SketchTool =
   | "point"
   | "rect"
   | "slot"
+  | "polygon"
   | "circle"
   | "arc"
   | "dimension"
@@ -147,6 +148,8 @@ export interface SketchCanvasProps {
   onDragEnd: () => void;
   /** Returns false when the sketch could not be solved; keep the draft then. */
   onCreatePolyline: (vertices: DraftVertex[], closed: boolean) => boolean;
+  polygonSides: number;
+  onCreatePolygon: (center: DraftVertex, corner: DraftVertex) => boolean;
   onCreateSlot: (a: DraftVertex, b: DraftVertex, width: number) => boolean;
   onCreateRectangle: (spec: RectangleSpec) => void;
   onCreateCircle: (spec: CircleSpec) => void;
@@ -230,6 +233,8 @@ export function SketchCanvas({
   onCreatePolyline,
   onCreateRectangle,
   onCreateSlot,
+  polygonSides,
+  onCreatePolygon,
   onCreateCircle,
   onCreateArc,
   rectVariant = "corner",
@@ -1380,6 +1385,13 @@ export function SketchCanvas({
           referenceLineIds: snap.referenceLineIds,
           referenceCircleId: snap.referenceCircleId,
         });
+      return;
+    }
+    if (tool === "polygon") {
+      const snap = snapPoint(raw);
+      if (!circleCenter) setCircleCenter(snap);
+      else if (onCreatePolygon(circleCenter, snap)) setCircleCenter(null);
+      setHover(snap);
       return;
     }
     if (tool === "slot") {
@@ -3005,6 +3017,9 @@ export function SketchCanvas({
         </g>
       ) : null}
 
+      {tool === "polygon" && circleCenter && hover && <polygon
+        points={polygonCorners(circleCenter.point, hover.point, polygonSides).map(p => p.join(",")).join(" ")}
+        fill={palette.grid} stroke={color} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
       {tool === "slot" && slotCentres[0] && hover && (() => {
         const a = slotCentres[0].point, b = slotCentres[1]?.point ?? hover.point;
         const dx = b[0] - a[0], dy = b[1] - a[1];

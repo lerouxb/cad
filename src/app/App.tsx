@@ -176,6 +176,7 @@ import {
   addPolyline,
   addRectangle,
   addSlot,
+  addRegularPolygon,
   addTangentArc,
   emptySketch,
   newId,
@@ -825,6 +826,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const [sketchFilter, setSketchFilter] =
     useState<SketchSelectionFilter>("all");
   const [rectVariant, setRectVariant] = useState<RectangleVariant>("corner");
+  const [polygonSides, setPolygonSides] = useState(6);
   const [circleVariant, setCircleVariant] = useState<CircleVariant>("center");
   const [arcVariant, setArcVariant] = useState<ArcVariant>("3-point");
   const [selectOther, setSelectOther] = useState<PickInfo | null>(null);
@@ -8391,6 +8393,8 @@ export function App({ saved }: { saved: Doc | null }) {
                   onClick={() => changeTool("rect")}
                   testId="tool-rect"
                 />
+                <ToolButton label="polygon" active={tool === "polygon"}
+                  onClick={() => changeTool("polygon")} testId="tool-polygon" />
                 <ToolButton label="slot" active={tool === "slot"}
                   onClick={() => changeTool("slot")} testId="tool-slot" />
                 <ToolButton
@@ -8452,6 +8456,11 @@ export function App({ saved }: { saved: Doc | null }) {
                   note={selectionFilterNote(sketchFilter)}
                   testPrefix="sketch-filter"
                 />
+              ) : tool === "polygon" ? (
+                <div className="tool-options"><label className="tool-kicker">Sides <select aria-label="Polygon sides"
+                  value={polygonSides} onChange={event => setPolygonSides(Number(event.target.value))}>
+                  {Array.from({ length: 30 }, (_, i) => <option key={i + 3}>{i + 3}</option>)}
+                </select></label><span className="tool-note">Pick the centre, then a corner.</span></div>
               ) : tool === "slot" ? (
                 <div className="tool-options"><span className="tool-kicker">centre-to-centre slot</span>
                   <span className="tool-note">Pick two centres, then a point on the side to set the width.</span></div>
@@ -8572,6 +8581,11 @@ export function App({ saved }: { saved: Doc | null }) {
                   onDragLine={handleDragLine}
                   onDragEnd={endMerge}
                   onCreatePolyline={handlePolyline}
+                  polygonSides={polygonSides}
+                  onCreatePolygon={(center, corner) => {
+                    const base = currentSketch();
+                    return drawAndCommit(base, addRegularPolygon(base, center, corner, polygonSides));
+                  }}
                   onCreateSlot={(a, b, width) => {
                     const base = currentSketch();
                     return drawAndCommit(base, addSlot(base, a, b, width));

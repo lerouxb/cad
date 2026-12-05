@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addPolyline, addSlot, emptySketch, slotWidthAt } from "./create";
+import { addPolyline, addRegularPolygon, addSlot, emptySketch, slotWidthAt } from "./create";
 import { applicableConstraints, applyConstraint } from "./constraints";
 import { regionsFromSketch } from "./loops";
 import { frozenSupportPoints } from "./drag";
@@ -49,6 +49,24 @@ describe("slvs adapter", () => {
       label: "Concentric", applied: true, id: constrained.constraints[0]!.id });
     expect(applyConstraint(solved, "concentric", ids)).toBe(solved);
     expect(sketch.constraints).toHaveLength(0);
+  });
+
+  it("preserves equal sides and the corner orientation of a resized nut pocket", () => {
+    const base = emptySketch();
+    const hex = addRegularPolygon(base, { point: [0,0], existingPointId: base.references!.origin.id },
+      { point: [0,4], referenceLineId: "axis-y" }, 6);
+    const diameter = hex.constraints.find(c => c.type === "diameter")!;
+    const wider = updateConstraintValue(hex, diameter.id, 12);
+    const solved = solveSketch(wider);
+    expect(solved.ok).toBe(true);
+    const lines = hex.curves.filter(c => c.type === "line");
+    expect(at(solved, lines[0]!.a)[0]).toBeCloseTo(0);
+    expect(at(solved, lines[0]!.a)[1]).toBeCloseTo(6);
+    for (const edge of lines) {
+      const [x,y] = at(solved, edge.a), [u,v] = at(solved, edge.b);
+      expect(Math.hypot(x-u,y-v)).toBeCloseTo(6);
+    }
+    expect(regionsFromSketch(applySolution(wider, solved))[0]!.area).toBeCloseTo(54 * Math.sqrt(3));
   });
 
   it("keeps a slot tangent and equally wide when the end centre moves", () => {

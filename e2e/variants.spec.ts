@@ -139,6 +139,17 @@ test("draws a three-point circle", async ({ emptySketch: page }) => {
   expect(errors).toEqual([]);
 });
 
+test("draws a regular polygon from a centre and corner", async ({ emptySketch: page }) => {
+  await page.getByTestId("tool-polygon").click();
+  await page.getByLabel("Polygon sides").selectOption("5");
+  await clickSketch(page, 0, 0);
+  await clickSketch(page, 0, 20);
+  await expect(page.locator("[data-region-id]")).toHaveCount(1);
+  await expect(page.locator("[data-geometry-id]")).toHaveCount(6);
+  await page.getByTestId("undo").click();
+  await expect(page.locator("[data-region-id]")).toHaveCount(0);
+});
+
 test("draws a centre-point arc", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
   await page.getByTestId("tool-arc").click();

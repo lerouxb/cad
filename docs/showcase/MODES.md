@@ -484,3 +484,5 @@ Locate temporarily shows the named component alone. Show assembly or Close fit c
 | Activate the focused control | Close the fit panel | Normal model selection | Inspect the chosen prefix | Normal selection rules |
 
 **Mirror this cut** opens from a through-all cut’s step menu. It uses the Mirror plane editor, locks the target to the source body and disables Apply when the reflected cutter misses.
+
+**Polygon** takes a side count, centre and corner. The second click commits one closed outline. Escape cancels the unfinished polygon. Its construction circle’s diameter controls the size.

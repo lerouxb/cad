@@ -33,6 +33,7 @@ function revolvedVolume(doc: Doc): number {
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
   "pocket-enclosure": pocketEnclosureVolume(62),
+  "captive-nut-plate": 24 * 16 * 5 - 2.5 * (Math.PI * 1.7 ** 2 + Math.sqrt(3) / 2 * 5.6 ** 2),
   "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10

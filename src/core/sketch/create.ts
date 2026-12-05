@@ -728,6 +728,34 @@ export function addCircle(
   };
 }
 
+export function polygonCorners(center: Vec2, corner: Vec2, sides: number): Vec2[] {
+  if (!Number.isInteger(sides) || sides < 3 || sides > 32) return [];
+  const dx = corner[0] - center[0], dy = corner[1] - center[1];
+  return Array.from({ length: sides }, (_, i) => {
+    const angle = 2 * Math.PI * i / sides;
+    return [center[0] + dx * Math.cos(angle) - dy * Math.sin(angle),
+      center[1] + dx * Math.sin(angle) + dy * Math.cos(angle)];
+  });
+}
+
+/** Equal chords on one construction circle keep the polygon regular when resized. */
+export function addRegularPolygon(sketch: Sketch, center: DraftVertex, corner: DraftVertex, sides: number): Sketch {
+  const corners = polygonCorners(center.point, corner.point, sides);
+  if (!corners.length) return sketch;
+  const next = addCircle(sketch, center, Math.hypot(corner.point[0] - center.point[0], corner.point[1] - center.point[1]));
+  if (next === sketch) return sketch;
+  const guide = next.curves.at(-1)!;
+  guide.construction = true;
+  const ids = corners.map((point, index) => resolveDraftPoint(sketch, next.points, next.constraints, index ? { point } : corner));
+  const edges = ids.map((a, i) => ({ id: newId("l"), type: "line" as const, a, b: ids[(i + 1) % sides]! }));
+  next.curves.push(...edges);
+  for (const [i, edge] of edges.entries()) {
+    next.constraints.push({ id: newId("c"), type: "pointOnCircle", point: edge.a, circle: guide.id });
+    if (i) next.constraints.push({ id: newId("c"), type: "equal", a: edges[0]!.id, b: edge.id });
+  }
+  return next;
+}
+
 /** A circle from two clicks on a diameter. */
 export function addCircleByDiameter(
   sketch: Sketch,

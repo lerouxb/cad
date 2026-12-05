@@ -1,6 +1,6 @@
 import pcbStepSource from "#pocket-controller-step";
 import { patternInstances, splitOutputId } from "./bodies";
-import { addArc, addCircle, addPoint, addPolyline, addSlot, emptySketch } from "../sketch/create";
+import { addArc, addCircle, addPoint, addPolyline, addRegularPolygon, addSlot, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Sketch } from "../sketch/types";
@@ -71,6 +71,18 @@ function turn(sketch: Sketch, profileName: string, stepName: string) {
       regions: materialRegions(sketch),
     },
   ] as const;
+}
+
+export function captiveNutPlate(): Doc {
+  const blank = outline([-12, -8], [[12,-8],[12,8],[-12,8]]);
+  const [profile, plate] = pad(addCircle(blank, { point: [0,0] }, 1.7), "XY", "Drilled blank", "Clamp plate", 5);
+  const sketch = emptySketch();
+  const hex = addRegularPolygon(sketch, { point: [0,0], existingPointId: sketch.references!.origin.id },
+    { point: [0, 5.6 / Math.sqrt(3)] }, 6);
+  const [seat, pocket] = pad(hex, "XY", "Nut outline", "Cut nut pocket", 2.5,
+    { operation: "cut", targetBodyId: plate.id });
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-captive-nut-plate", name: "Captive nut plate",
+    features: [{ ...profile, hidden: true }, plate, { ...seat, hidden: true }, { ...pocket, startOffset: 2.5 }] };
 }
 
 export function boltCircleFlange(): Doc {

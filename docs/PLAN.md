@@ -624,7 +624,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 ### Sketch refinements (from gap backlog)
 
 - [x] Centre-to-centre sketch slots use two tangent semicircles and parallel sides. One editable diameter drives the width of the Pocket enclosure’s patterned vents.
-- [ ] Build a regular-polygon tool from constrained lines.
+- [x] Draw a regular polygon from a centre and corner. Equal sides and a construction circle keep the Captive nut plate pocket regular when resized.
 - [x] Make circles and arcs concentric by constraining their centres.
 - [ ] Split a sketch edge at a picked point. Reuse the split for circle trimming, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
@@ -639,7 +639,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
       3-point circle, and 3-point / center / tangent arc. The 3-point rectangle uses
       parallel/perpendicular (it can rotate); the centre arc is CCW from start to end;
       a tangent arc starts at a line endpoint because `slvs` tangency needs a shared
-      endpoint. Polygon remains low priority.
+      endpoint.
 - [x] **Constraint mark grammar, Phase 1** (`docs/showcase/CONSTRAINTS.md`): a pure
       `src/sketch/constraintMarks.ts` layer draws equal ticks/group order, point-on-object
       rings and normal/radial ticks, the symmetric connector + inward chevrons + active
