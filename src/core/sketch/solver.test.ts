@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addPolyline, emptySketch } from "./create";
+import { addPolyline, addSlot, emptySketch, slotWidthAt } from "./create";
 import { applyConstraint } from "./constraints";
+import { regionsFromSketch } from "./loops";
 import { frozenSupportPoints } from "./drag";
 import { DEMO_DEFAULTS, createDemoModel } from "./demo";
 import { applySolution, updateConstraintValue } from "./geometry";
@@ -29,6 +30,34 @@ function radius(outcome: SolveOutcome, id: string): number {
 describe("slvs adapter", () => {
   beforeAll(async () => {
     await initSolver();
+  });
+
+  it("keeps a slot tangent and equally wide when the end centre moves", () => {
+    const base = emptySketch();
+    const a = { point: [0, 0] as Vec2, existingPointId: base.references!.origin.id };
+    const b = { point: [6, 8] as Vec2 };
+    expect(addSlot(base, a, a, 2)).toBe(base);
+    expect(addSlot(base, a, b, slotWidthAt(a.point, b.point, [3, 4]))).toBe(base);
+    const slot = addSlot(base, a, b, slotWidthAt(a.point, b.point, [1.4, 5.2]));
+    const solution = solveSketch(slot);
+    expect(solution.ok).toBe(true);
+    expect(solution.dof).toBe(2);
+    const caps = slot.curves.filter(c => c.type === "arc");
+    expect(caps[0]!.center).toBe(a.existingPointId);
+    const dimension = slot.constraints.find(c => c.type === "diameter")!;
+    expect(dimension.value).toBeCloseTo(4);
+    const wider = updateConstraintValue(slot, dimension.id, 6);
+    const moved = solveDrag(applySolution(wider, solveSketch(wider)), { pointId: caps[1]!.center, x: 8, y: 7 })!;
+    expect(moved.ok).toBe(true);
+    expect(at(moved, caps[1]!.center)).not.toEqual(b.point);
+    for (const cap of caps) {
+      const centre = cap.center === a.existingPointId ? a.point : at(moved, cap.center);
+      const start = at(moved, cap.start), end = at(moved, cap.end);
+      expect(Math.hypot(start[0]-end[0], start[1]-end[1])).toBeCloseTo(6);
+      expect((start[0]+end[0])/2).toBeCloseTo(centre[0]);
+      expect((start[1]+end[1])/2).toBeCloseTo(centre[1]);
+    }
+    expect(regionsFromSketch(applySolution(wider, moved))).toHaveLength(1);
   });
 
   it("solves the demo rectangle and reports its real in-plane DOF", () => {

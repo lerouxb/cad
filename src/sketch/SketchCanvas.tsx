@@ -16,7 +16,7 @@ import { formatEditable, formatLength } from "../core/format";
 import type { ProfileLoop, Vec2 } from "../core/types";
 import type { SketchRegion } from "../core/sketch/loops";
 import type { SketchPalette } from "../app/theme";
-import type { DraftVertex } from "../core/sketch/create";
+import { slotWidthAt, type DraftVertex } from "../core/sketch/create";
 import {
   dimensionCanDrive,
   type DimensionPlacement,
@@ -79,6 +79,7 @@ export type SketchTool =
   | "line"
   | "point"
   | "rect"
+  | "slot"
   | "circle"
   | "arc"
   | "dimension"
@@ -146,6 +147,7 @@ export interface SketchCanvasProps {
   onDragEnd: () => void;
   /** Returns false when the sketch could not be solved; keep the draft then. */
   onCreatePolyline: (vertices: DraftVertex[], closed: boolean) => boolean;
+  onCreateSlot: (a: DraftVertex, b: DraftVertex, width: number) => boolean;
   onCreateRectangle: (spec: RectangleSpec) => void;
   onCreateCircle: (spec: CircleSpec) => void;
   onCreateArc: (spec: ArcSpec) => void;
@@ -227,6 +229,7 @@ export function SketchCanvas({
   onDragEnd,
   onCreatePolyline,
   onCreateRectangle,
+  onCreateSlot,
   onCreateCircle,
   onCreateArc,
   rectVariant = "corner",
@@ -275,6 +278,7 @@ export function SketchCanvas({
     active: boolean;
   } | null>(null);
   const panRef = useRef<{ clientX: number; clientY: number; box: ViewBox } | null>(null);
+  const [slotCentres, setSlotCentres] = useState<DraftVertex[]>([]);
   const [rectStart, setRectStart] = useState<Vec2 | null>(null);
   const [rectSecond, setRectSecond] = useState<Vec2 | null>(null);
   const [boxStart, setBoxStart] = useState<Vec2 | null>(null);
@@ -499,6 +503,7 @@ export function SketchCanvas({
     setBoxStart(null);
     setBoxEnd(null);
     setRect(null);
+    setSlotCentres([]);
     setRectStart(null);
     setRectSecond(null);
     setCircleCenter(null);
@@ -609,6 +614,7 @@ export function SketchCanvas({
   // key listener here.
   const gestureActive =
     draft.length > 0 ||
+    slotCentres.length > 0 ||
     rectStart !== null ||
     rectSecond !== null ||
     circleSecond !== null ||
@@ -1374,6 +1380,18 @@ export function SketchCanvas({
           referenceLineIds: snap.referenceLineIds,
           referenceCircleId: snap.referenceCircleId,
         });
+      return;
+    }
+    if (tool === "slot") {
+      const snap = snapPoint(raw);
+      const [a, b] = slotCentres;
+      if (!a) setSlotCentres([snap]);
+      else if (!b) {
+        if (Math.hypot(snap.point[0] - a.point[0], snap.point[1] - a.point[1]) > 1e-6) setSlotCentres([a, snap]);
+      } else if (onCreateSlot(a, b, slotWidthAt(a.point, b.point, snap.point))) {
+        setSlotCentres([]);
+      }
+      setHover(snap);
       return;
     }
     if (tool === "rect") {
@@ -2986,6 +3004,25 @@ export function SketchCanvas({
           ))}
         </g>
       ) : null}
+
+      {tool === "slot" && slotCentres[0] && hover && (() => {
+        const a = slotCentres[0].point, b = slotCentres[1]?.point ?? hover.point;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const width = slotCentres[1] ? slotWidthAt(a, b, hover.point) : 0;
+        const length = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        return <g pointerEvents="none">
+          <g transform={`translate(${a[0]} ${a[1]}) rotate(${angle})`}>
+            {width > 0 && <rect x={-width / 2} y={-width / 2} width={length + width} height={width}
+              rx={width / 2} fill={palette.grid} stroke={color} vectorEffect="non-scaling-stroke" />}
+            <line x2={length} stroke={color} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+            <circle r={pointRadius} fill={color} />
+            {slotCentres[1] && <circle cx={length} r={pointRadius} fill={color} />}
+          </g>
+          {width > 0 && <text x={hover.point[0] + 8 * px} y={hover.point[1] - 8 * px}
+            fontSize={fontSize} fontFamily="var(--font-mono)" fill={color}>{formatLength(width)} mm</text>}
+        </g>;
+      })()}
 
       {tool === "rect" && rectVariant !== "3-point" && rectGeometry ? (
         <rect

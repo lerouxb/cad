@@ -184,6 +184,43 @@ export function addPoint(
   };
 }
 
+/** Width is measured perpendicular to the line through the two end centres. */
+export function slotWidthAt(a: Vec2, b: Vec2, cursor: Vec2): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const length = Math.hypot(dx, dy);
+  return length > 1e-6 ? 2 * Math.abs(dx * (cursor[1] - a[1]) - dy * (cursor[0] - a[0])) / length : 0;
+}
+
+export function addSlot(sketch: Sketch, first: DraftVertex, second: DraftVertex, width: number): Sketch {
+  const dx = second.point[0] - first.point[0], dy = second.point[1] - first.point[1];
+  const length = Math.hypot(dx, dy);
+  if (!Number.isFinite(length) || length < 1e-6 || !Number.isFinite(width) || width < 1e-6) return sketch;
+  const points = [...sketch.points];
+  const constraints = [...sketch.constraints];
+  const a = resolveDraftPoint(sketch, points, constraints, first);
+  const b = resolveDraftPoint(sketch, points, constraints, second);
+  if (a === b) return sketch;
+  const nx = -dy / length * width / 2, ny = dx / length * width / 2;
+  function sidePoint(centre: Vec2, sign: number) {
+    const id = newId("p");
+    points.push({ id, x: centre[0] + sign * nx, y: centre[1] + sign * ny });
+    return id;
+  }
+  const leftA = sidePoint(first.point, 1), leftB = sidePoint(second.point, 1);
+  const rightA = sidePoint(first.point, -1), rightB = sidePoint(second.point, -1);
+  const left = { id: newId("l"), type: "line" as const, a: leftA, b: leftB };
+  const right = { id: newId("l"), type: "line" as const, a: rightA, b: rightB };
+  const capA = { id: newId("a"), type: "arc" as const, center: a, start: leftA, end: rightA };
+  const capB = { id: newId("a"), type: "arc" as const, center: b, start: rightB, end: leftB };
+  for (const cap of [capA, capB]) {
+    for (const side of [left, right]) constraints.push({ id: newId("c"), type: "tangent", a: cap.id, b: side.id });
+  }
+  // With both sides tangent and parallel, one diameter drives both semicircles.
+  constraints.push({ id: newId("c"), type: "parallel", a: left.id, b: right.id },
+    { id: newId("c"), type: "diameter", circle: capA.id, value: width, angle: Math.atan2(-dy, -dx) * 180 / Math.PI });
+  return { ...sketch, points, constraints, curves: [...sketch.curves, capA, right, capB, left] };
+}
+
 export function addRectangle(sketch: Sketch, a: Vec2, b: Vec2): Sketch {
   const x0 = Math.min(a[0], b[0]);
   const x1 = Math.max(a[0], b[0]);

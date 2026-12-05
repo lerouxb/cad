@@ -175,6 +175,7 @@ import {
   addPoint,
   addPolyline,
   addRectangle,
+  addSlot,
   addTangentArc,
   emptySketch,
   newId,
@@ -7673,6 +7674,8 @@ export function App({ saved }: { saved: Doc | null }) {
   const hint =
     tool === "dimension"
         ? "Click two points, a line, or a circle, then click to place the dimension. Drag a placed label to move it; double-click a value to edit it."
+        : tool === "slot"
+          ? "Double-click the end diameter to edit the slot width. Esc cancels an unfinished slot."
         : tool === "line"
           ? "Click to add points · Enter or double-click finishes the line · Esc cancels."
           : tool === "select" && activeFeature?.type === "sketch"
@@ -8388,6 +8391,8 @@ export function App({ saved }: { saved: Doc | null }) {
                   onClick={() => changeTool("rect")}
                   testId="tool-rect"
                 />
+                <ToolButton label="slot" active={tool === "slot"}
+                  onClick={() => changeTool("slot")} testId="tool-slot" />
                 <ToolButton
                   label="circle"
                   shortcut="c"
@@ -8447,6 +8452,9 @@ export function App({ saved }: { saved: Doc | null }) {
                   note={selectionFilterNote(sketchFilter)}
                   testPrefix="sketch-filter"
                 />
+              ) : tool === "slot" ? (
+                <div className="tool-options"><span className="tool-kicker">centre-to-centre slot</span>
+                  <span className="tool-note">Pick two centres, then a point on the side to set the width.</span></div>
               ) : tool === "rect" ? (
                 <ToolOptionsRow
                   kicker="rectangle"
@@ -8564,6 +8572,10 @@ export function App({ saved }: { saved: Doc | null }) {
                   onDragLine={handleDragLine}
                   onDragEnd={endMerge}
                   onCreatePolyline={handlePolyline}
+                  onCreateSlot={(a, b, width) => {
+                    const base = currentSketch();
+                    return drawAndCommit(base, addSlot(base, a, b, width));
+                  }}
                   onCreateRectangle={handleRectangle}
                   onCreateCircle={handleCircle}
                   onCreateArc={handleArc}

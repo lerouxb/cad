@@ -1,6 +1,6 @@
 import pcbStepSource from "#pocket-controller-step";
 import { patternInstances, splitOutputId } from "./bodies";
-import { addArc, addCircle, addPoint, addPolyline, emptySketch } from "../sketch/create";
+import { addArc, addCircle, addPoint, addPolyline, addSlot, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Sketch } from "../sketch/types";
@@ -502,9 +502,13 @@ export function pocketEnclosure(): Doc {
   const mirrorId = "opposite-key";
   const split = "case-parting";
   const base = splitOutputId(split, "negative"), lid = splitOutputId(split, "positive");
-  const [ventSketch, vent] = pad(outline([-15,9], [
-    { via: [-14,8], to: [-13,9] }, [-13,13], { via: [-14,14], to: [-15,13] },
-  ]), "XY", "Vent slot", "Cut first vent", 3, { operation: "cut", end: "throughAll", targetBodyId: lid });
+  const slot = addSlot(emptySketch(), { point: [-14, 9] }, { point: [-14, 13] }, 2);
+  // Locate the seed on the lid so changing its width keeps the row registered.
+  for (const curve of slot.curves) {
+    if (curve.type === "arc") slot.constraints.push({ id: `fix-${curve.center}`, type: "fix", point: curve.center });
+  }
+  const [ventSketch, vent] = pad(slot, "XY", "Vent slot", "Cut first vent", 3,
+    { operation: "cut", end: "throughAll", targetBodyId: lid });
   // The straight end rails leave stock around each screw, clear of the board and keys.
   let mountingSketch = emptySketch();
   for (const x of [-27.5, 27.5]) {

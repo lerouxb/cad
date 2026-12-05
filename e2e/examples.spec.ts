@@ -232,6 +232,17 @@ for (const example of EXAMPLES) {
       const coneSeats = Math.PI * sinkDepth * (head**2 + head*shank - 2*shank**2) / 3;
       const countersunkVolume = widenedVolume + 4*(Math.PI*(head**2-shank**2)*2 - coneSeats);
       await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
+      const ventSketch = page.locator('[data-feature-type="sketch"]').filter({ has: page.getByTitle("Vent slot", { exact: true }) });
+      await ventSketch.locator(".step-drawing").click();
+      await page.locator("[data-dimension-id]").filter({ hasText: "⌀" }).dblclick();
+      await page.getByTestId("dimension-input").fill("3");
+      await page.getByTestId("dimension-input").press("Enter");
+      await page.getByTestId("finish-sketch").click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      // Each 3 mm-deep cut is a 4 mm straight section and two semicircular ends.
+      const oneVent = (width: number) => 3 * (4 * width + Math.PI * (width / 2) ** 2);
+      const widerVents = countersunkVolume + 5 * (oneVent(2) - oneVent(3));
+      await expect.poll(() => volume(page)).toBeCloseTo(widerVents, 1);
       await page.getByTestId("feature-lid-vent-row").locator(".step-drawing").click();
       const vents = page.getByRole("dialog", { name: "Linear cut pattern" });
       await vents.getByLabel("Pattern pitch in millimetres").fill("30");
@@ -241,7 +252,7 @@ for (const example of EXAMPLES) {
       await vents.getByLabel("Instance count including original").fill("6");
       await vents.getByRole("button", { name: "Apply" }).click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
-      const ventedVolume = countersunkVolume - 3 * (8 + Math.PI);
+      const ventedVolume = widerVents - oneVent(3);
       await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");

@@ -92,6 +92,20 @@ test("draws a three-point rectangle at an arbitrary angle", async ({
   expect(errors).toEqual([]);
 });
 
+test("draws a centre-to-centre slot as one undoable profile", async ({ emptySketch: page }) => {
+  await page.getByTestId("tool-slot").click();
+  await clickSketch(page, -20, 10);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: "Sketch editor" })).toHaveAttribute("data-tool", "slot");
+  await clickSketch(page, -20, -10);
+  await clickSketch(page, 20, -10);
+  await clickSketch(page, 10, 0);
+  await expect(page.locator("[data-geometry-id]")).toHaveCount(4);
+  expect(await readProfileRect(page)).toEqual({ minX: -30, maxX: 30, minY: -20, maxY: 0 });
+  await page.getByTestId("undo").click();
+  await expect(page.locator("[data-geometry-id]")).toHaveCount(0);
+});
+
 test("draws a two-point diameter circle", async ({ emptySketch: page }) => {
   const errors = collectErrors(page);
   await page.getByTestId("tool-circle").click();
