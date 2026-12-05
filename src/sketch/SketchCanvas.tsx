@@ -2542,7 +2542,7 @@ export function SketchCanvas({
                 />
               );
             }
-            if (editingEdge) return null;
+            if (tool === "split-edge") return null;
             const center = points[curve.center];
             if (!center) return null;
             return (
@@ -2556,7 +2556,7 @@ export function SketchCanvas({
                 strokeWidth={12}
                 vectorEffect="non-scaling-stroke"
                 pointerEvents="stroke"
-                style={{ cursor: tool === "select" ? "grab" : "pointer" }}
+                style={{ cursor: tool === "trim" ? "crosshair" : tool === "select" ? "grab" : "pointer" }}
                 data-curve-id={curve.id}
                 onPointerDown={(event) => onCurvePointerDown(event, curve)}
               />

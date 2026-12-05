@@ -13,6 +13,7 @@ import {
 } from "./arrangement";
 import {
   allCurves,
+  allPoints,
   type Sketch,
   type SketchArc,
   type SketchConstraint,
@@ -86,11 +87,40 @@ export function trimCurveAt(
   click: Vec2,
 ): TrimResult {
   const source = sketch.curves.find((curve) => curve.id === curveId);
-  if (!source || source.type === "circle" || source.construction) {
+  if (!source || source.construction) {
     return { sketch, removed: false, droppedConstraints: 0 };
   }
 
   const arrangement = planarArrangement(sketch);
+  if (source.type === "circle") {
+    const pieces = arrangement.bySource.get(curveId) ?? [];
+    const centre = arrangement.nodes.get(source.center);
+    if (!centre || pieces.length < 2) return { sketch, removed: false, droppedConstraints: 0 };
+    const t = normalizeAngle(Math.atan2(click[1] - centre[1], click[0] - centre[0])) / (2 * Math.PI);
+    const removed = pieces.find(p => (t - p.t0 + 1) % 1 <= p.t1 - p.t0 + 1e-10);
+    if (!removed) return { sketch, removed: false, droppedConstraints: 0 };
+
+    // The complement is one CCW arc, even when it crosses zero radians.
+    const points = [...sketch.points];
+    const existing = allPoints(sketch);
+    const constraints = [...sketch.constraints];
+    const endpoint = (node: string) => {
+      const xy = arrangement.nodes.get(node)!;
+      const shared = existing.find(p => p.id === node);
+      const id = shared?.id ?? newId("p");
+      if (!shared) points.push({ id, x: xy[0], y: xy[1] });
+      addIntersectionConstraints(constraints, sketch, arrangement, curveId, id, xy);
+      return id;
+    };
+    const arc: SketchArc = { type: "arc", id: curveId, center: source.center,
+      start: endpoint(removed.end), end: endpoint(removed.start) };
+    // Same supporting circle and ID: its diameter, equal radii and layouts
+    // still apply. The arc itself now puts its endpoints on that circle.
+    const next = { ...sketch, points, curves: sketch.curves.map(c => c.id === curveId ? arc : c),
+      constraints: constraints.filter(c => !(c.type === "pointOnCircle" && c.circle === curveId &&
+        (c.point === arc.start || c.point === arc.end))) };
+    return { sketch: next, removed: true, droppedConstraints: 0 };
+  }
   const record = arrangement.records.get(curveId);
   const pieces = arrangement.bySource.get(curveId);
   if (!record || !pieces || pieces.length === 0) {
@@ -323,9 +353,9 @@ function addIntersectionConstraints(
     else add("pointOnCircle", record.curve.id);
   }
 
-  for (const curve of sketch.curves) {
-    if (curve.type !== "circle") continue;
-    const center = sketch.points.find((candidate) => candidate.id === curve.center);
+  for (const curve of allCurves(sketch)) {
+    if (curve.type !== "circle" || curve.id === sourceId || curve.construction) continue;
+    const center = allPoints(sketch).find((candidate) => candidate.id === curve.center);
     if (!center) continue;
     if (Math.abs(Math.hypot(point[0] - center.x, point[1] - center.y) - curve.radius) < 1e-5) {
       add("pointOnCircle", curve.id);

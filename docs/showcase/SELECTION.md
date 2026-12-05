@@ -125,7 +125,7 @@ selection
 | 1 line | horizontal / vertical | length | construction, trim | — |
 | 2 lines | parallel / perpendicular / collinear / equal | angle | construction, fillet | — |
 | 3 lines | symmetric (two edges about the third) | — | construction | — |
-| 1 circle / arc | — | diameter / radius | construction, trim (arc) | — |
+| 1 circle / arc | — | diameter / radius | construction, trim (circle between intersections, or arc) | — |
 | 2 circles | equal | — | construction | — |
 | point + line | point on line, midpoint | point-line distance | construction | — |
 | point + circle/arc | point on circle | — | construction | — |

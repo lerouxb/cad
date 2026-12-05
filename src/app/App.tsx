@@ -2192,7 +2192,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const curve = sketch.curves.find((candidate) => candidate.id === selection[0]);
     if (!curve) return null;
     if (curve.type === "line" && curve.reference) return null;
-    return curve.type === "line" || curve.type === "arc" ? curve : null;
+    return curve.type === "circle" && curve.construction ? null : curve;
   }, [sketch.curves, selection]);
   const filletSelection = useMemo(() => {
     const lines = sketch.curves.filter(
@@ -6339,7 +6339,12 @@ export function App({ saved }: { saved: Doc | null }) {
   const handleTrimCurve = (curveId: string, point: Vec2): void => {
     const base = currentSketch();
     const result = trimCurveAt(base, curveId, point);
-    if (!result.removed) return;
+    if (!result.removed) {
+      if (base.curves.some(c => c.id === curveId && c.type === "circle")) {
+        setTrimNotice("A circle needs two distinct intersections to trim an arc.");
+      }
+      return;
+    }
     setSelection([]);
     if (!solveAndCommit(result.sketch)) return;
     setDeleteNotice(null);
@@ -8726,7 +8731,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   }
                   trim={
                     !constraintSelected && trimCurve
-                      ? { onClick: startTrim, onSplit: trimCurve.construction ? undefined : () => {
+                      ? { onClick: startTrim, onSplit: trimCurve.construction || trimCurve.type === "circle" ? undefined : () => {
                         setTool("split-edge");
                         setSelection([]);
                       } }

@@ -1423,6 +1423,19 @@ test("splits a circle crossed by a line into selectable halves", async ({
   const halfCylinder = (Math.PI * 20 * 20 * 12) / 2;
   await expect.poll(() => volume(page)).toBeCloseTo(halfCylinder, -1);
 
+  await page.getByTestId("timeline-sketch").click();
+  await clickSketch(page, -14, -14);
+  await page.getByTestId("tool-trim").click();
+  await clickSketch(page, -14, -14);
+  await expect(page.locator("[data-region-id]")).toHaveCount(1);
+  await expect(page.locator("path[data-geometry-id]")).toHaveCount(1);
+  await expect(page.locator("[data-dimension-id]").filter({ hasText: "40" })).toBeVisible();
+  await page.getByTestId("timeline-extrude").click();
+  await expect.poll(() => volume(page)).toBeCloseTo(halfCylinder, -1);
+  await page.keyboard.press("Control+z");
+  await page.getByTestId("timeline-sketch").click();
+  await expect(page.locator("[data-region-id]")).toHaveCount(2);
+  await expect(page.locator("circle[data-geometry-id]")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addArc, addPolyline, emptySketch } from "./create";
+import { addArc, addCircle, addPolyline, emptySketch } from "./create";
 import { initSolver, solveSketch } from "./solver";
 import { regionsFromSketch } from "./loops";
 import { splitCurveAt, trimCurveAt } from "./trim";
@@ -66,6 +66,25 @@ describe("trim", () => {
     const repeated = splitCurveAt(split.sketch, arc.id, [7,7])!;
     expect(regionsFromSketch(repeated.sketch)[0]!.id).toBe(id);
     expect(splitCurveAt(sketch, arc.id, [10,0])).toBeNull();
+  });
+
+  it("opens a crossed circle into the complementary exact arc and retains its diameter", () => {
+    const base = emptySketch();
+    const circle = addCircle(base, { point: [0, 0], existingPointId: base.references!.origin.id }, 10);
+    const id = circle.curves[0]!.id;
+    const chord = addPolyline(circle, [{ point: [5, -12] }, { point: [5, 12] }], false);
+    expect(trimCurveAt(circle, id, [10, 0]).removed).toBe(false);
+    for (const [pick, left] of [[10, true], [-10, false]] as const) {
+      const result = trimCurveAt(chord, id, [pick, 0]);
+      const arc = result.sketch.curves[0]!;
+      expect(arc.type).toBe("arc");
+      expect(result.sketch.constraints).toContainEqual(circle.constraints[0]);
+      expect(result.sketch.constraints.filter(c => c.type === "pointOnLine")).toHaveLength(2);
+      expect(solveSketch(result.sketch).ok).toBe(true);
+      const region = regionsFromSketch(result.sketch)[0]!;
+      expect(region.outer.kind).toBe("path");
+      expect(region.area > 50 * Math.PI).toBe(left);
+    }
   });
 
   it("removes an unsplit line", () => {

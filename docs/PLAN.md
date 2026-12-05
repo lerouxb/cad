@@ -211,8 +211,7 @@ rebuild exist; they are tracked at the top of M3.
 - [x] Full planar face traversal: the arrangement splits lines/arcs at crossings,
       T-junctions and circle intersections; a half-edge walk extracts faces that share an
       edge. A circle crossed by a line/arc is converted into arcs, so a chord through a
-      hole yields two plate faces and two half-disks. Trim still does not turn a circle
-      into arcs (M9)
+      hole yields two plate faces and two half-disks.
 - [x] Rebuild goldens: representative profiles assert bbox and face count, not just volume;
       `BodyStats.bounds` comes from the tessellated mesh, so curved goldens round
 - [x] Face/edge picking + hover/selection highlight: raycast `faceGroups`/`edgeGroups`,
@@ -277,8 +276,7 @@ did not split the graph.
 `planarArrangement` is non-destructive and region extraction consumes it;
 trim materializes only the cuts it keeps, remaps h/v, parallel/perpendicular, angle,
 point-on-line/circle, tangent and diameter constraints where the kept geometry still
-supports them, and reports any constraint it had to remove. Circles remain whole-region
-candidates rather than being trimmed into arcs.
+supports them, and reports any constraint it had to remove. Trimming a circle between two crossings retains one exact arc and its diameter.
 
 ## M2.7 — Standalone sketch points
 
@@ -627,7 +625,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 - [x] Draw a regular polygon from a centre and corner. Equal sides and a construction circle keep the Captive nut plate pocket regular when resized.
 - [x] Make circles and arcs concentric by constraining their centres.
 - [x] Split a sketch line or arc at a picked point. Both pieces share the endpoint and existing profile selections keep their identity.
-- [ ] Trim a circle between intersections, retaining the chosen arc and reporting affected dimensions or downstream profiles.
+- [x] Trim a circle between intersections, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 
 - [x] Horizontal and vertical alignment for a pair of sketch points. H shares Y, V shares X, and a downstream Hole follows the pair when dragged.

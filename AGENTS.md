@@ -73,7 +73,7 @@ is an editable sketcher driving an exact solid:
   imported, while their index/notes prose is the design contract in `docs/PLAN.md`.
 - Temporary: existing extrudes with an empty region list still resolve to the largest
   material region (legacy documents); new extrude drafts require an explicit profile.
-  Trim supports lines and arcs but not turning a circle into an arc; body
+  Trim supports lines, arcs and circles with two distinct intersections; body
   selection starts a sketch on a planar face from the insert gap's `sketch` option,
   and the supporting boundary is projected live as fixed dashed references. Offset and
   midplane datum features are in, with a support picker, 3D preview and ray-picking;
@@ -786,7 +786,7 @@ docs/
   steal point/axis picks. There is no selection card or constraint bar.
 - **Dimension and trim are contextual.** The top tool line only holds selection and
   creation modes. A selected line, circle/arc or pair of points/lines exposes the
-  dimension chip (and a radius chip for a circle/arc); a selected line/arc exposes trim.
+  dimension chip (and a radius chip for a circle/arc); a selected line, arc or circle exposes trim.
   Selecting a dimension opens the inline editor at its label: value + unit + driving/
   reference, Enter commits, Escape or click outside cancels, no apply/cancel pair. Point
   X/Y uses the same inline shape at the point.
