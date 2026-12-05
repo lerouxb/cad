@@ -24,6 +24,15 @@ svg text,.readout,small {font-family:var(--font-mono,monospace)} svg text {font-
 .size-control [role=listbox] {position:absolute;z-index:1;top:100%;left:-1px;right:-1px;background:var(--paper,#fff);border:1px solid #929698;box-shadow:2px 3px 0 #8883}
 .size-control [role=option] {padding:8px;cursor:pointer}
 .size-control [role=option]:hover,.size-control [data-active=true] {background:#d6e8df;color:#18191a}
+.target-value,.point-row {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.point-list {list-style:none;padding:0;margin:0;max-height:8rem;overflow:auto}
+.point-row {padding:3px 0;border-top:1px solid #92969855}
+.point-row span {font-family:var(--font-mono,monospace);font-size:.875rem}
+.point-row button {border:0;background:transparent;text-decoration:underline}
+.point-row.linked {background:#d6e8df}.point.linked {stroke-width:4}
+.target.candidate:hover,.target.candidate:focus-visible,
+main:has(#targetRow:hover, #targetRow:focus-within) .target.active {stroke-width:3}
+main:has(.target.active:hover) #targetName {text-decoration:underline}
 </style>
 <header><div><small>MODEL VIEW · ENCLOSURE STUDY</small><h1>Fastener holes</h1></div>
 </header>
@@ -39,7 +48,9 @@ svg text,.readout,small {font-family:var(--font-mono,monospace)} svg text {font-
 </svg></figure><aside id="selection" aria-label="Model selection"><small>MODEL SELECTION</small>
 <h2 id="selectionName">Select a body</h2><button class="primary" id="startHole" disabled>Hole…</button></aside>
 <aside id="editor" aria-label="Hole editor" hidden><small>HOLE FEATURE</small><h2 id="title">Mounting hole</h2>
-<div class="size-row"><span>Target body</span><strong id="targetName"></strong></div>
+<div class="size-row" id="targetRow"><span>Target body</span><div class="target-value"><strong id="targetName"></strong><button id="pickTarget" aria-label="Pick target body">Pick</button></div></div>
+<div class="size-row"><span>Hole centres</span><span id="pointCount">0 selected</span></div>
+<ul id="pointList" class="point-list" aria-label="Selected sketch points"></ul>
 <div class="size-row"><label for="holeSize">Hole size</label>
 <div class="size-control" id="sizeControl">
 <input id="holeSize" type="text" role="combobox" aria-expanded="false" aria-controls="commonSizes" aria-autocomplete="none" aria-describedby="sizeHint" autocomplete="off">
@@ -57,18 +68,50 @@ svg text,.readout,small {font-family:var(--font-mono,monospace)} svg text {font-
 const at = id => document.getElementById(id);
 let targetId = "";
 const end = at("end"), depth = at("depth");
-const names = ["Upper left", "Upper right", "Lower right", "Lower left"];
+const centres = [
+  { x:108, y:62, location:"Upper left", source:"Rear mounts · Point 1" },
+  { x:322, y:62, location:"Upper right", source:"Rear mounts · Point 2" },
+  { x:322, y:129, location:"Lower right", source:"Front mounts · Point 1" },
+  { x:108, y:129, location:"Lower left", source:"Front mounts · Point 2" }
+];
 const selectedPoints = new Set();
 let editing = false;
+let pickingTarget = false;
 let applied = false;
 function selectable(el, action) {
   const choose = () => { if (el.getAttribute("aria-disabled") !== "true") action(); };
   el.addEventListener("click", choose);
   el.addEventListener("keydown", event => { if (["Enter"," "].includes(event.key)) {event.preventDefault();choose()} });
 }
-for (const [i, [x, y]] of [[108,62],[322,62],[322,129],[108,129]].entries()) {
+for (const [i, {x, y, location, source}] of centres.entries()) {
   const point = document.createElementNS("http://www.w3.org/2000/svg","circle");
-  for (const [key,value] of Object.entries({cx:x,cy:y,r:7,class:"point",tabindex:0,role:"button","aria-label":names[i]+" point"})) point.setAttribute(key,value);
+  for (const [key,value] of Object.entries({cx:x,cy:y,r:7,class:"point",tabindex:0,role:"button","aria-label":location+" point · "+source})) point.setAttribute(key,value);
+  const tooltip = document.createElementNS(point.namespaceURI, "title");
+  tooltip.textContent = source;
+  point.append(tooltip);
+  const row = document.createElement("li");
+  row.className = "point-row";
+  const label = document.createElement("span");
+  label.textContent = source;
+  const remove = document.createElement("button");
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", "Remove " + source);
+  remove.onclick = () => {
+    selectedPoints.delete(i);
+    applied = false;
+    render();
+    point.focus();
+  };
+  row.append(label, remove);
+  at("pointList").append(row);
+  function link(active) {
+    point.classList.toggle("linked", active);
+    row.classList.toggle("linked", active);
+  }
+  for (const item of [point, row]) {
+    for (const event of ["pointerenter","focusin"]) item.addEventListener(event, () => link(editing && !pickingTarget));
+    for (const event of ["pointerleave","focusout"]) item.addEventListener(event, () => link(false));
+  }
   selectable(point, () => {
     if (selectedPoints.has(i)) selectedPoints.delete(i);
     else selectedPoints.add(i);
@@ -154,11 +197,26 @@ function pickBody(id) {
     end.value = id === "post" ? "blind" : "all";
   }
   applied = false;
+  const replacing = pickingTarget;
+  pickingTarget = false;
   render();
+  if (replacing) at("pickTarget").focus();
 }
+function setTargetPick(active) {
+  pickingTarget = active;
+  render();
+  (active ? at(targetId) : at("pickTarget")).focus();
+}
+at("pickTarget").onclick = () => setTargetPick(!pickingTarget);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && pickingTarget) {
+    event.preventDefault();
+    setTargetPick(false);
+  }
+});
 function reset() {
   selectedPoints.clear();targetId="";end.value="all";depth.value="4";
-  editing=false;usePreset(at("clearance"));applied=false;render();
+  editing=false;pickingTarget=false;usePreset(at("clearance"));applied=false;render();
 }
 function render() {
   const id=targetId, hasPoint=selectedPoints.size>0, blind=end.value==="blind";
@@ -172,21 +230,30 @@ function render() {
   at("selection").hidden = editing;
   at("selectionName").textContent = id ? bodyName : "Select a body";
   at("targetName").textContent = id ? bodyName : "";
+  at("pickTarget").textContent = pickingTarget ? "Cancel" : "Pick";
+  at("pickTarget").setAttribute("aria-label", pickingTarget ? "Cancel target pick" : "Pick target body");
+  at("pointCount").textContent = selectedPoints.size + " selected";
   at("startHole").disabled = !id;
-  at("hint").textContent = editing ? "Click each sketch point you want to drill. Click again to remove it."
+  at("hint").textContent = pickingTarget ? "Pick the lid or case in the section. Escape keeps the current target."
+    : editing ? "Click sketch points in plan to add or remove hole centres."
     : "Select the lid or case in the section view, then choose Hole.";
-  at("depthRow").hidden=!blind;at("apply").disabled=!valid || applied;
+  at("depthRow").hidden=!blind;at("apply").disabled=!valid || applied || pickingTarget;
   function enablePick(el, enabled) {
     el.setAttribute("aria-disabled", String(!enabled));
     el.setAttribute("tabindex", enabled ? "0" : "-1");
   }
   for(const name of ["lid","post"]) {
+    enablePick(at(name), !editing || pickingTarget);
+    at(name).classList.toggle("candidate", pickingTarget);
     at(name).classList.toggle("active", name===id);
     at(name).setAttribute("aria-pressed", String(name === id));
   }
-  for(const point of at("points").children) enablePick(point, editing);
+  for(const point of at("points").children) enablePick(point, editing && !pickingTarget);
   [...at("points").children].forEach((point,i) => {
     const selected = selectedPoints.has(i);
+    const row = at("pointList").children[i];
+    row.hidden = !selected;
+    row.querySelector("button").disabled = pickingTarget;
     point.classList.toggle("chosen", selected);
     point.setAttribute("aria-pressed", String(selected));
     const bore = at("bores").children[i];
