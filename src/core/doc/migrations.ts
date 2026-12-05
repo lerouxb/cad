@@ -81,6 +81,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v48 adds a reverse distance to blind extrudes. Its absence preserves the previous direction.
   // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
@@ -409,6 +410,8 @@ function validateFeature(raw: unknown): Feature | null {
       ...(raw.suppressed === true && { suppressed: true }), ...(Object.keys(outputProperties).length > 0 && { outputProperties }) };
   }
   if (raw.type === "extrude") {
+    if (raw.reverseHeight !== undefined && (typeof raw.reverseHeight !== "number" || !Number.isFinite(raw.reverseHeight) ||
+        raw.end !== "blind" || raw.symmetric === true)) return null;
     if (raw.startOffset !== undefined && (typeof raw.startOffset !== "number" || !Number.isFinite(raw.startOffset))) return null;
     if (raw.primaryRegion !== undefined && (typeof raw.primaryRegion !== "string" || !raw.primaryRegion)) return null;
     if (typeof raw.sketchId !== "string") return null;
@@ -434,6 +437,7 @@ function validateFeature(raw: unknown): Feature | null {
         ? raw.regions.filter((region): region is string => typeof region === "string")
         : [],
       height: raw.height,
+      ...(typeof raw.reverseHeight === "number" && { reverseHeight: raw.reverseHeight }),
       ...(typeof raw.startOffset === "number" && { startOffset: raw.startOffset }),
       operation: isOperation(raw.operation) ? raw.operation : "new",
       symmetric: raw.symmetric === true,

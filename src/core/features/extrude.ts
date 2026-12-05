@@ -76,12 +76,16 @@ export function extrudeParams(
   regions: readonly SketchRegion[],
   height: number,
   options: {
+    reverseHeight?: number;
     startOffset?: number;
     symmetric?: boolean;
     end?: "blind" | "throughAll";
     frame?: PlaneFrame;
   } = {},
 ): ExtrudeParams {
+  // The kernel already extrudes a positive span from a signed plane offset.
+  const reverse = options.reverseHeight ?? 0;
+  const start = (options.startOffset ?? 0) - reverse;
   return {
     regions: regions.map(
       (region): ProfileRegion => ({
@@ -89,8 +93,8 @@ export function extrudeParams(
         holes: region.holes.map(counterClockwiseLoop),
       }),
     ),
-    height,
-    ...(options.startOffset && options.end !== "throughAll" ? { startOffset: options.startOffset } : {}),
+    height: height + reverse,
+    ...(start && options.end !== "throughAll" ? { startOffset: start } : {}),
     ...(options.symmetric ? { symmetric: true } : {}),
     ...(options.end === "throughAll" ? { end: "throughAll" } : {}),
     ...(options.frame ? { frame: options.frame } : {}),

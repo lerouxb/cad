@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 47;
+export const CURRENT_SCHEMA_VERSION = 48;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -130,6 +130,7 @@ export interface ExtrudeFeature {
   regions: string[];
   height: number;
   /** Signed displacement along the support normal for blind extrudes. */
+  reverseHeight?: number;
   startOffset?: number;
   operation: ExtrudeOperation;
   /** Two-sided extrude (the sketch plane is the midplane). */

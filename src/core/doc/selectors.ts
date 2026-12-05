@@ -420,6 +420,7 @@ export function addExtrudeFeature(
     operation?: ExtrudeOperation;
     regions?: string[];
     symmetric?: boolean;
+    reverseHeight?: number;
     startOffset?: number;
     end?: ExtrudeFeature["end"];
     limit?: ExtrudeFeature["limit"];
@@ -445,6 +446,7 @@ export function addExtrudeFeature(
     ...(operation === "new" && options.regions && options.regions.length > 1 && { primaryRegion: options.regions[0]! }),
     regions: [...(options.regions ?? base.regions)],
     symmetric: options.symmetric ?? base.symmetric,
+    ...(options.reverseHeight !== undefined && { reverseHeight: options.reverseHeight }),
     ...(options.startOffset !== undefined && { startOffset: options.startOffset }),
     end: options.end ?? base.end,
     ...(options.limit && { limit: options.limit }),

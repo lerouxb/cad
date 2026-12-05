@@ -176,6 +176,7 @@ export interface RebuildDeps {
     regions: readonly SketchRegion[],
     height: number,
     options?: {
+      reverseHeight?: number;
       startOffset?: number;
       symmetric?: boolean;
       end?: "blind" | "throughAll";

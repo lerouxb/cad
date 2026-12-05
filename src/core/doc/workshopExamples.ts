@@ -73,6 +73,20 @@ function turn(sketch: Sketch, profileName: string, stepName: string) {
   ] as const;
 }
 
+export function pcbStandoff(): Doc {
+  const ring = (outer: number) => {
+    const sketch = emptySketch();
+    const centre = { point: [0, 0] as Vec2, existingPointId: sketch.references!.origin.id };
+    return addCircle(addCircle(sketch, centre, outer), centre, 1.7);
+  };
+  const [section, tube] = pad(ring(3.2), "XY", "Sleeve section", "Sleeve through board plane", 6);
+  const [shoulder, collar] = pad(ring(4.5), "XY", "Shoulder section", "Seat against board", 1,
+    { operation: "join", targetBodyId: tube.id });
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-pcb-standoff", name: "PCB standoff",
+    features: [{ ...section, hidden: true }, { ...tube, reverseHeight: 2, bodyName: "Standoff" },
+      { ...shoulder, hidden: true }, collar] };
+}
+
 export function captiveNutPlate(): Doc {
   const blank = outline([-12, -8], [[12,-8],[12,8],[-12,8]]);
   const [profile, plate] = pad(addCircle(blank, { point: [0,0] }, 1.7), "XY", "Drilled blank", "Clamp plate", 5);

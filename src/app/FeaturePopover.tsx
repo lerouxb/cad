@@ -26,7 +26,8 @@ interface FeaturePopoverProps {
   onHeightEnd: () => void;
   onStartOffset: (offset: number) => void;
   onSketchChange?: (sketchId: string) => void;
-  onToggleSymmetric: () => void;
+  onDirection: (mode: "one side" | "symmetric" | "two sides") => void;
+  onReverseHeight: (value: number) => void;
   targetRow: ReactNode;
   limitRow: ReactNode;
   onOperation: (operation: ExtrudeFeature["operation"]) => void;
@@ -72,7 +73,8 @@ export function FeaturePopover({
   onHeightEnd,
   onStartOffset,
   onSketchChange,
-  onToggleSymmetric,
+  onDirection,
+  onReverseHeight,
   targetRow,
   limitRow,
   onOperation,
@@ -97,13 +99,14 @@ export function FeaturePopover({
   hint = "changes rebuild live · cancel reverts",
   summaryOverride,
 }: FeaturePopoverProps) {
+  const direction = feature.reverseHeight !== undefined ? "two sides" : feature.symmetric ? "symmetric" : "one side";
   const profileCount = profiles.length;
   const profileWords = `${profileCount} profile${profileCount === 1 ? "" : "s"}`;
   const summary =
     summaryOverride ??
     (feature.end === "toPlane" ? `to plane · ${OPERATION_LABELS[feature.operation]} · ${profileWords}` : feature.end === "throughAll"
       ? `through all · ${OPERATION_LABELS[feature.operation]} · ${profileWords}`
-      : `${formatLength(feature.height)} mm · ${OPERATION_LABELS[feature.operation]}${
+      : `${formatLength(feature.height)}${feature.reverseHeight !== undefined ? ` / ${formatLength(feature.reverseHeight)}` : ""} mm · ${OPERATION_LABELS[feature.operation]}${
           feature.symmetric ? " · symmetric" : ""
         } · ${profileWords}`);
 
@@ -187,7 +190,7 @@ export function FeaturePopover({
         sliderAriaLabel="Adjust start offset"
       />}
       {feature.end !== "toPlane" && <MeasureField
-        label="distance"
+        label={direction === "two sides" ? "side 1" : "distance"}
         value={feature.height}
         min={0.1}
         max={100}
@@ -200,18 +203,18 @@ export function FeaturePopover({
         sliderAriaLabel="Extrude height"
       />}
 
-      <div className="feature-row">
+      {feature.reverseHeight !== undefined && <MeasureField label="side 2" value={feature.reverseHeight}
+        min={0.1} max={Math.max(100, feature.reverseHeight)} onChange={onReverseHeight} onEnd={onHeightEnd}
+        testId="extrude-reverse-height" ariaLabel="Reverse distance in millimetres" sliderAriaLabel="Adjust reverse distance" />}
+
+      <div className="feature-row operation-row">
         <span className="detail-key">direction</span>
-        <button
-          className={`text-action${feature.symmetric ? " is-primary" : ""}`}
-          type="button"
-          disabled={feature.end === "toPlane"}
-          onClick={onToggleSymmetric}
-          aria-pressed={feature.symmetric}
-          data-testid="extrude-symmetric"
-        >
-          {feature.symmetric ? "symmetric" : "one side"}
-        </button>
+        <div className="seg" role="group" aria-label="Extrude direction">
+          {(["one side", "symmetric", "two sides"] as const).map(mode =>
+            <button type="button" className={`seg-option${direction === mode ? " is-active" : ""}`}
+              key={mode} disabled={feature.end !== "blind"} aria-pressed={direction === mode}
+              data-testid={`extrude-${mode.replace(" ", "-")}`} onClick={() => onDirection(mode)}>{mode}</button>)}
+        </div>
       </div>
 
       <div className="feature-row operation-row">

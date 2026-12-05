@@ -403,6 +403,7 @@ interface ExtrudeDraft {
   sketchId: string;
   regions: string[];
   height: number;
+  reverseHeight?: number;
   startOffset?: number;
   symmetric: boolean;
   operation: ExtrudeFeature["operation"];
@@ -962,7 +963,7 @@ export function App({ saved }: { saved: Doc | null }) {
       tool: "box" | "lasso",
     ) => void
   >(() => {});
-  const extrudeHandleHeightRef = useRef<(height: number) => void>(() => {});
+  const extrudeHandleHeightRef = useRef<(height: number, reverse?: boolean) => void>(() => {});
   const extrudeHandleEndRef = useRef<() => void>(() => {});
   const angleHandleAngleRef = useRef<(angle: number) => void>(() => {});
   const angleHandleEndRef = useRef<() => void>(() => {});
@@ -1502,6 +1503,7 @@ export function App({ saved }: { saved: Doc | null }) {
       origin,
       direction: frame ? frame.normal : [0, 0, 1],
       height: feature.height,
+      reverseHeight: feature.reverseHeight,
     };
   }, [
     mode,
@@ -1527,6 +1529,7 @@ export function App({ saved }: { saved: Doc | null }) {
       activeExtrude && activeRegions.length > 0
         ? extrudeParams(activeRegions, extrudeHeight, {
             startOffset: activeExtrude.startOffset,
+            reverseHeight: activeExtrude.reverseHeight,
             symmetric: activeExtrude.symmetric,
             end: activeExtrude.end === "toPlane" ? "blind" : activeExtrude.end,
           })
@@ -3739,6 +3742,7 @@ export function App({ saved }: { saved: Doc | null }) {
         primaryRegion: original.primaryRegion,
         height: original.height,
         startOffset: original.startOffset,
+        reverseHeight: original.reverseHeight,
         operation: original.operation,
         targetBodyId: original.targetBodyId,
         end: original.end,
@@ -3784,11 +3788,14 @@ export function App({ saved }: { saved: Doc | null }) {
     setFitToken((token) => token + 1);
   };
 
-  const handleToggleSymmetric = (): void => {
-    updateActiveExtrude((feature) => ({
-      ...feature,
-      symmetric: !feature.symmetric,
-    }));
+  const setExtrudeDirection = (direction: "one side" | "symmetric" | "two sides") => {
+    function change<T extends ExtrudeDraft | ExtrudeFeature>(f: T): T {
+      const height = direction === "two sides" && f.symmetric ? f.height / 2 : f.height;
+      return { ...f, height, symmetric: direction === "symmetric",
+        reverseHeight: direction === "two sides" ? f.reverseHeight ?? height : undefined };
+    }
+    if (extrudeDraft) updateExtrudeDraft(change);
+    else updateActiveExtrude(change);
   };
 
   const handleExtrudeEnd = (end: ExtrudeFeature["end"]): void => {
@@ -3797,11 +3804,11 @@ export function App({ saved }: { saved: Doc | null }) {
         ...feature,
         operation: "cut",
         targetBodyId: feature.targetBodyId ?? onlyTarget,
-        end,
+        end, reverseHeight: undefined,
       }));
       return;
     }
-    updateActiveExtrude((feature) => ({ ...feature, end, symmetric: end === "toPlane" ? false : feature.symmetric }));
+    updateActiveExtrude((feature) => ({ ...feature, end, reverseHeight: end === "blind" ? feature.reverseHeight : undefined, symmetric: end === "toPlane" ? false : feature.symmetric }));
   };
 
   const toggleSketchVisibility = (feature: SketchFeature): void => {
@@ -4681,7 +4688,12 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   /** The height arrow: drafts are UI-only, editors commit live with a merge. */
-  const applyExtrudeHandleHeight = (height: number): void => {
+  const applyExtrudeHandleHeight = (height: number, reverse = false): void => {
+    if (reverse) {
+      if (extrudeDraft) updateExtrudeDraft(draft => ({ ...draft, reverseHeight: height }));
+      else if (editorOpen) updateActiveExtrude(f => ({ ...f, reverseHeight: height }), "extrude-reverse-height");
+      return;
+    }
     if (extrudeDraft) {
       updateExtrudeDraft((draft) => ({ ...draft, height }));
       return;
@@ -5252,8 +5264,8 @@ export function App({ saved }: { saved: Doc | null }) {
       onProfileMarquee: (points, additive, tool) => {
         handleProfileMarqueeRef.current(points, additive, tool);
       },
-      onExtrudeHandleHeight: (height) => {
-        extrudeHandleHeightRef.current(height);
+      onExtrudeHandleHeight: (height, reverse) => {
+        extrudeHandleHeightRef.current(height, reverse);
       },
       onExtrudeHandleEnd: () => {
         extrudeHandleEndRef.current();
@@ -7726,6 +7738,7 @@ export function App({ saved }: { saved: Doc | null }) {
         regions: extrudeDraft.regions,
         height: extrudeDraft.height,
         startOffset: extrudeDraft.startOffset,
+        reverseHeight: extrudeDraft.reverseHeight,
         operation: extrudeDraft.operation,
         targetBodyId: extrudeDraft.targetBodyId,
         symmetric: extrudeDraft.symmetric,
@@ -9057,9 +9070,8 @@ export function App({ saved }: { saved: Doc | null }) {
               }}
               onSketchChange={handleExtrudeSketch}
               showSketchRow={!extrudeDraft}
-              onToggleSymmetric={extrudeDraft
-                ? () => updateExtrudeDraft(draft => ({ ...draft, symmetric: !draft.symmetric }))
-                : handleToggleSymmetric}
+              onDirection={setExtrudeDirection}
+              onReverseHeight={height => applyExtrudeHandleHeight(height, true)}
               onOperation={extrudeDraft
                 ? operation => updateExtrudeDraft(draft => ({
                     ...draft, operation, targetBodyId: operation === "new" ? undefined : draft.targetBodyId ?? onlyTarget, end: operation !== "cut" && draft.end === "throughAll" ? "blind" : draft.end,
@@ -9067,7 +9079,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 : handleExtrudeOperation}
               onEnd={extrudeDraft
                 ? end => updateExtrudeDraft(draft => ({
-                    ...draft, end, symmetric: end === "toPlane" ? false : draft.symmetric, targetBodyId: draft.targetBodyId ?? onlyTarget, operation: end === "throughAll" ? "cut" : draft.operation,
+                    ...draft, end, reverseHeight: end === "blind" ? draft.reverseHeight : undefined, symmetric: end === "toPlane" ? false : draft.symmetric, targetBodyId: draft.targetBodyId ?? onlyTarget, operation: end === "throughAll" ? "cut" : draft.operation,
                   }))
                 : handleExtrudeEnd}
               hasBase={targetBodies.length > 0}
@@ -9419,7 +9431,7 @@ export function App({ saved }: { saved: Doc | null }) {
                             ? `${feature.regions.length} profile${feature.regions.length === 1 ? "" : "s"} · ${feature.angle}° · ${feature.operation === "new" ? "new body" : feature.operation}`
                             : `${
                                 feature.end === "toPlane" ? "up to plane" : feature.end === "throughAll" ? "through all" : `${formatLength(feature.height)} mm`
-                              } · ${feature.operation} · ${feature.symmetric ? "symmetric" : "one side"}`;
+                              } · ${feature.operation} · ${feature.reverseHeight !== undefined ? `reverse ${formatLength(feature.reverseHeight)} mm` : feature.symmetric ? "symmetric" : "one side"}`;
               // State (paused, suppressed, hidden, skipped) is conveyed by
               // dimming/underline only. Extra meta text would appear and
               // disappear as the cursor and visibility change, making the

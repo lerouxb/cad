@@ -349,7 +349,33 @@ test("drags the on-geometry extrude height arrow", async ({ app: page }) => {
   // A symmetric extrude has no single distance, so the arrow goes away.
   await page.getByTestId("extrude-symmetric").click();
   await expect(canvas).toHaveAttribute("data-extrude-handle", "off");
-  await page.getByTestId("extrude-cancel").click();
+  await page.getByTestId("extrude-two-sides").click();
+  await page.getByTestId("extrude-height").fill("14");
+  await page.getByTestId("extrude-reverse-height").fill("5");
+  const dragSide = async (side: "tip" | "reverse-tip") => {
+    await waitForCameraSettled(page);
+    const tip = parse(await canvas.getAttribute("data-extrude-handle-" + side));
+    const base = parse(await canvas.getAttribute("data-extrude-handle-base"));
+    await page.mouse.move(tip.x, tip.y);
+    await page.mouse.down();
+    await page.mouse.move(tip.x + (tip.x - base.x) * 0.4, tip.y + (tip.y - base.y) * 0.4, { steps: 4 });
+    await page.mouse.up();
+  };
+  await dragSide("reverse-tip");
+  const back = await page.getByTestId("extrude-reverse-height").inputValue();
+  expect(Number(back)).toBeGreaterThan(5);
+  await expect(page.getByTestId("extrude-height")).toHaveValue("14");
+  await applyFeaturePreview(page, "extrude-apply");
+  await page.locator('[data-feature-type="extrude"]').last().locator(".step-drawing").click();
+  await dragSide("tip");
+  expect(Number(await page.getByTestId("extrude-height").inputValue())).toBeGreaterThan(14);
+  await expect(page.getByTestId("extrude-reverse-height")).toHaveValue(back);
+  await page.getByTestId("feature-popover-apply").click();
+  await page.reload();
+  await page.locator('[data-feature-type="extrude"]').last().locator(".step-drawing").click();
+  await expect(page.getByTestId("extrude-two-sides")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("extrude-reverse-height")).toHaveValue(back);
+  await page.getByTestId("feature-popover-cancel").click();
   expect(errors).toEqual([]);
 });
 

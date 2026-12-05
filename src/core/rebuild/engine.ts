@@ -553,6 +553,11 @@ function evaluateExtrude(
     };
   }
 
+  if (feature.reverseHeight !== undefined && (!Number.isFinite(feature.reverseHeight) || feature.reverseHeight <= 0)) {
+    return { ...base, status: "error", output: null, diagnostics: [{
+      severity: "error", code: "invalid-reverse-height", message: "Side 2 distance must be greater than zero.",
+    }] };
+  }
   const selection = selectExtrudeRegions(source.output.regions, feature.regions);
   if (selection.regions.length === 0 || (feature.primaryRegion && selection.auto && selection.stale)) {
     return {
@@ -603,6 +608,7 @@ function evaluateExtrude(
     ...(limit && { limit }),
     params: deps.extrudeParams(selection.regions, feature.height, {
       startOffset: feature.startOffset,
+      reverseHeight: feature.reverseHeight,
       symmetric: feature.symmetric,
       end: feature.end === "toPlane" ? "blind" : feature.end,
       frame: source.output.frame,

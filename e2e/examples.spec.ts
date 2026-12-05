@@ -4,7 +4,7 @@ import { EXAMPLES } from "../src/core/doc/examples";
 import { examplePlateVolume, pocketEnclosureVolume } from "../src/core/doc/exampleMetrics";
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
-import { testWithExample, collectErrors, openCadFile, loadExample, test, volume } from "./support/app";
+import { testWithExample, collectErrors, meshBounds, openCadFile, loadExample, test, volume } from "./support/app";
 import { dragSketch } from "./support/sketch";
 
 /** Pappus: a full revolution of a profile is 2π · area · centroid distance. */
@@ -34,6 +34,7 @@ function revolvedVolume(doc: Doc): number {
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
   "pocket-enclosure": pocketEnclosureVolume(62),
+  "pcb-standoff": Math.PI * ((3.2 ** 2 - 1.7 ** 2) * 8 + 4.5 ** 2 - 3.2 ** 2),
   "captive-nut-plate": 24 * 16 * 5 - 2.5 * (Math.PI * 1.7 ** 2 + Math.sqrt(3) / 2 * 5.6 ** 2),
   "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
@@ -103,6 +104,14 @@ for (const example of EXAMPLES) {
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "pcb-standoff") {
+      await expect.poll(() => meshBounds(page)).toBe("-4.5,-4.5,-2,4.5,4.5,6");
+      await page.locator('[data-feature-type="extrude"]').first().locator(".step-drawing").click();
+      await page.getByTestId("extrude-reverse-height").fill("3");
+      await page.getByTestId("feature-popover-apply").click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      await expect.poll(() => meshBounds(page)).toBe("-4.5,-4.5,-3,4.5,4.5,6");
+    }
     if (example.id === "captive-nut-plate") {
       await page.locator('[data-feature-type="sketch"]').last().locator(".step-drawing").click();
       const r = 5.6 / Math.sqrt(3);

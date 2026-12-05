@@ -102,7 +102,7 @@ export interface ViewportOptions {
     tool: "box" | "lasso",
   ) => void;
   /** The on-geometry height arrow is being dragged. */
-  onExtrudeHandleHeight?: (height: number) => void;
+  onExtrudeHandleHeight?: (height: number, reverse: boolean) => void;
   onExtrudeHandleEnd?: () => void;
   /** The angle-arc knob is being dragged. */
   onAngleHandleAngle?: (angle: number) => void;
@@ -160,6 +160,7 @@ export type { BodyPick };
 
 /** The draggable distance arrow for a blind, one-sided extrude. */
 export interface ExtrudeHandle {
+  reverseHeight?: number;
   origin: Vec3;
   direction: Vec3;
   height: number;
@@ -261,11 +262,11 @@ export class Viewport {
     additive: boolean,
     tool: "box" | "lasso",
   ) => void;
-  private readonly onExtrudeHandleHeight?: (height: number) => void;
+  private readonly onExtrudeHandleHeight?: (height: number, reverse: boolean) => void;
   private readonly onExtrudeHandleEnd?: () => void;
   private extrudeHandle: ExtrudeHandle | null = null;
   private readonly extrudeHandleGroup = new THREE.Group();
-  private extrudeHandleDrag: { pointerId: number } | null = null;
+  private extrudeHandleDrag: { pointerId: number; reverse: boolean } | null = null;
   private readonly onAngleHandleAngle?: (angle: number) => void;
   private readonly onAngleHandleEnd?: () => void;
   private angleHandle: AngleHandle | null = null;
@@ -573,6 +574,7 @@ export class Viewport {
       ? handle.height.toFixed(3)
       : "";
     if (!handle) {
+      this.canvas.dataset.extrudeHandleReverseTip = "";
       this.canvas.dataset.extrudeHandleTip = "";
       this.canvas.dataset.extrudeHandleBase = "";
     }
@@ -582,9 +584,17 @@ export class Viewport {
       this.dirty = true;
       return;
     }
+    this.drawExtrudeHandle(handle, handle.height, false);
+    if (handle.reverseHeight !== undefined) this.drawExtrudeHandle(handle, handle.reverseHeight, true);
+    this.updateExtrudeHandleTip();
+    this.dirty = true;
+  }
+
+  private drawExtrudeHandle(handle: ExtrudeHandle, distance: number, reverse: boolean): void {
     const direction = new THREE.Vector3(...handle.direction).normalize();
     const origin = new THREE.Vector3(...handle.origin);
-    const height = Math.max(0.1, handle.height);
+    const height = Math.max(0.1, distance);
+    if (reverse) direction.negate();
     const tip = origin.clone().addScaledVector(direction, height);
     const material = new THREE.MeshBasicMaterial({
       color: this.highlightColor,
@@ -611,6 +621,8 @@ export class Viewport {
     knob.position.copy(tip);
     knob.renderOrder = 11;
     knob.raycast = () => {};
+    this.extrudeHandleGroup.add(shaft, knob);
+    if (reverse) return;
     const base = new THREE.Mesh(
       new THREE.SphereGeometry(0.9, 12, 8),
       material,
@@ -618,9 +630,7 @@ export class Viewport {
     base.position.copy(origin);
     base.renderOrder = 10;
     base.raycast = () => {};
-    this.extrudeHandleGroup.add(shaft, knob, base);
-    this.updateExtrudeHandleTip();
-    this.dirty = true;
+    this.extrudeHandleGroup.add(base);
   }
 
   /** The draggable knob at the end of a partial revolve's angle arc. */
@@ -742,11 +752,11 @@ export class Viewport {
     return Math.max(1, Math.min(360, (traveled * 180) / Math.PI));
   }
 
-  private extrudeHandleTip(): THREE.Vector3 | null {
-    if (!this.extrudeHandle) return null;
+  private extrudeHandleTip(reverse = false): THREE.Vector3 | null {
+    if (!this.extrudeHandle || (reverse && this.extrudeHandle.reverseHeight === undefined)) return null;
     return new THREE.Vector3(...this.extrudeHandle.origin).addScaledVector(
       new THREE.Vector3(...this.extrudeHandle.direction).normalize(),
-      Math.max(0.1, this.extrudeHandle.height),
+      reverse ? -this.extrudeHandle.reverseHeight! : this.extrudeHandle.height,
     );
   }
 
@@ -764,10 +774,14 @@ export class Viewport {
   private updateExtrudeHandleTip(): void {
     const tip = this.extrudeHandleTip();
     if (!tip) {
+      this.canvas.dataset.extrudeHandleReverseTip = "";
       this.canvas.dataset.extrudeHandleTip = "";
       this.canvas.dataset.extrudeHandleBase = "";
       return;
     }
+    const back = this.extrudeHandleTip(true);
+    const reverse = back && this.worldToClient(back);
+    this.canvas.dataset.extrudeHandleReverseTip = reverse ? `${reverse.x.toFixed(1)},${reverse.y.toFixed(1)}` : "";
     const screen = this.worldToClient(tip);
     this.canvas.dataset.extrudeHandleTip = screen
       ? `${screen.x.toFixed(1)},${screen.y.toFixed(1)}`
@@ -782,17 +796,15 @@ export class Viewport {
       : "";
   }
 
-  private hitExtrudeHandle(event: PointerEvent): boolean {
-    const tip = this.extrudeHandleTip();
-    if (!tip) return false;
-    const screen = this.worldToClient(tip);
-    if (!screen) return false;
-    return (
-      Math.hypot(
-        event.clientX - screen.x,
-        event.clientY - screen.y,
-      ) <= 20
-    );
+  private hitExtrudeHandle(event: PointerEvent): "forward" | "reverse" | null {
+    const distance = (reverse: boolean) => {
+      const tip = this.extrudeHandleTip(reverse);
+      const screen = tip && this.worldToClient(tip);
+      return screen ? Math.hypot(event.clientX - screen.x, event.clientY - screen.y) : Infinity;
+    };
+    const forward = distance(false), reverse = distance(true);
+    if (Math.min(forward, reverse) > 20) return null;
+    return reverse < forward ? "reverse" : "forward";
   }
 
   private extrudeHandleHeightAt(event: PointerEvent): number | null {
@@ -810,6 +822,7 @@ export class Viewport {
     const direction = new THREE.Vector3(
       ...this.extrudeHandle.direction,
     ).normalize();
+    if (this.extrudeHandleDrag?.reverse) direction.negate();
     const w = ray.origin.clone().sub(origin);
     const b = ray.direction.dot(direction);
     const d = ray.direction.dot(w);
@@ -1726,12 +1739,9 @@ export class Viewport {
       event.preventDefault();
       return;
     }
-    if (
-      this.extrudeHandle &&
-      this.pickTool === "select" &&
-      this.hitExtrudeHandle(event)
-    ) {
-      this.extrudeHandleDrag = { pointerId: event.pointerId };
+    const handle = this.extrudeHandle && this.pickTool === "select" ? this.hitExtrudeHandle(event) : null;
+    if (handle) {
+      this.extrudeHandleDrag = { pointerId: event.pointerId, reverse: handle === "reverse" };
       this.pointerStart = null;
       this.controls.enabled = false;
       this.canvas.setPointerCapture(event.pointerId);
@@ -1773,7 +1783,7 @@ export class Viewport {
     if (this.extrudeHandleDrag) {
       if (event.pointerId !== this.extrudeHandleDrag.pointerId) return;
       const height = this.extrudeHandleHeightAt(event);
-      if (height !== null) this.onExtrudeHandleHeight?.(height);
+      if (height !== null) this.onExtrudeHandleHeight?.(height, this.extrudeHandleDrag.reverse);
       return;
     }
     if (this.marquee) {

@@ -659,7 +659,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 ### Model refinement
 
 - [x] Extrude start offset — blind and symmetric extrudes accept a signed displacement along the sketch normal.
-- [ ] Give the two sides of an extrude independent distances. Keep each side editable in preview and history.
+- [x] Give the two sides of an extrude independent distances. Keep each side editable in preview and history.
 - [ ] Extrude taper angle — drafted side walls without a separate Draft feature
 
 - [x] Fillet (constant radius) on selected edges, with failure handling
