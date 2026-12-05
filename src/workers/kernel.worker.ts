@@ -1244,15 +1244,26 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             const target = bodies.get(id)!;
             body = buildHoles(feature, target, statuses, stockReadout);
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
-          } else if (feature.kind === "pattern" && feature.cutFeatureId) {
+          } else if ((feature.kind === "pattern" || feature.kind === "mirror") && feature.cutFeatureId) {
             const sourceId = feature.cutFeatureId;
             const source = features.find(f => f.featureId === sourceId);
             const status = statuses.find(s => s.featureId === sourceId);
             if (source?.kind !== "extrude" || source.operation !== "cut" || source.params.end !== "throughAll" ||
                 status?.status !== "ok" || status.bodyId !== id)
-              throw new Error("Restore the source through-all cut on this body before patterning it.");
+              throw new Error("Restore the source through-all cut on this body before repeating it.");
             const target = bodies.get(id)!;
-            body = buildCutPattern(feature, source, target, statuses);
+            if (feature.kind === "mirror") {
+              const plane = feature.frame;
+              const frame = source.params.frame ?? worldPlaneFrame("XY");
+              const reflect = (v: Vec3) => add(v, scale(plane.normal, -2 * dot(v, plane.normal)));
+              const xAxis = reflect(frame.xAxis), yAxis = reflect(frame.yAxis);
+              // A through-all cut spans the stock in both directions. Rebuild its
+              // right-handed frame from the reflected in-plane axes.
+              const reflected = { xAxis, yAxis, normal: crossVector(xAxis, yAxis),
+                origin: add(plane.origin, reflect(add(frame.origin, scale(plane.origin, -1)))) };
+              const replay = { ...source, params: { ...source.params, frame: reflected }, preview: false, featureId: feature.featureId };
+              body = evaluateBody(replay, id, bodies, statuses).body;
+            } else body = buildCutPattern(feature, source, target, statuses);
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);

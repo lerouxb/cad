@@ -232,6 +232,14 @@ for (const example of EXAMPLES) {
       const coneSeats = Math.PI * sinkDepth * (head**2 + head*shank - 2*shank**2) / 3;
       const countersunkVolume = widenedVolume + 4*(Math.PI*(head**2-shank**2)*2 - coneSeats);
       await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
+      await page.getByRole("button", { name: "Actions for Cut first vent", exact: true }).click();
+      await page.getByRole("button", { name: "Mirror this cut…" }).click();
+      const mirror = page.getByRole("dialog", { name: "Mirror cut", exact: true });
+      await mirror.getByLabel("Mirror plane").selectOption("XY");
+      await expect(mirror.getByRole("status")).toContainText("does not intersect");
+      await expect(mirror.getByRole("button", { name: "Apply" })).toBeDisabled();
+      await mirror.getByLabel("Mirror plane").selectOption("XZ");
+      await mirror.getByRole("button", { name: "Apply" }).click();
       const ventSketch = page.locator('[data-feature-type="sketch"]').filter({ has: page.getByTitle("Vent slot", { exact: true }) });
       await ventSketch.locator(".step-drawing").click();
       await page.locator("[data-dimension-id]").filter({ hasText: "⌀" }).dblclick();
@@ -241,7 +249,7 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       // Each 3 mm-deep cut is a 4 mm straight section and two semicircular ends.
       const oneVent = (width: number) => 3 * (4 * width + Math.PI * (width / 2) ** 2);
-      const widerVents = countersunkVolume + 5 * (oneVent(2) - oneVent(3));
+      const widerVents = countersunkVolume + 5 * oneVent(2) - 6 * oneVent(3);
       await expect.poll(() => volume(page)).toBeCloseTo(widerVents, 1);
       await page.getByTestId("feature-lid-vent-row").locator(".step-drawing").click();
       const vents = page.getByRole("dialog", { name: "Linear cut pattern" });

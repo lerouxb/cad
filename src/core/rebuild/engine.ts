@@ -224,7 +224,7 @@ function evaluateFeature(
       }] };
       return { ...base, status: "ok", diagnostics: [], output: feature.type === "split"
         ? { kind: "split", plane: { frame }, targetBodyId: feature.targetBodyId }
-        : { kind: "mirror", frame, targetBodyId: feature.targetBodyId } };
+        : { kind: "mirror", frame, targetBodyId: feature.targetBodyId, cutFeatureId: feature.cutFeatureId } };
     }
     if (feature.type === "pattern") {
       const { targetBodyId, axis, pitch, count } = feature;

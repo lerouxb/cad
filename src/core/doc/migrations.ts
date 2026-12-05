@@ -79,6 +79,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v42 adds Hole as a new feature kind. Older documents need no new fields.
   // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
+  // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
@@ -187,7 +188,7 @@ export function validateDoc(raw: unknown): Doc | null {
     )) return null;
     if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
     if (feature.type === "hole" && feature.centres.some(p => !before(p.sketchId, feature.id) || features[indexById.get(p.sketchId)!]?.type !== "sketch")) return null;
-    if (feature.type === "pattern" && feature.cutFeatureId && ids.has(feature.cutFeatureId) && !before(feature.cutFeatureId, feature.id)) return null;
+    if ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && ids.has(feature.cutFeatureId) && !before(feature.cutFeatureId, feature.id)) return null;
     if ((feature.type === "hole" || feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (isExtrudeFeature(feature) || isRevolveFeature(feature)) {
       const source = features.find(
@@ -396,7 +397,9 @@ function validateFeature(raw: unknown): Feature | null {
       ? { kind: "world" as const, plane: plane.plane }
       : plane.kind === "datum" && typeof plane.featureId === "string" && plane.featureId
         ? { kind: "datum" as const, featureId: plane.featureId } : null;
-    if (raw.type === "mirror" && support) return { type: "mirror", id, name, targetBodyId: raw.targetBodyId, plane: support, ...properties,
+    const cutFeatureId = raw.cutFeatureId;
+    if (cutFeatureId !== undefined && (raw.type !== "mirror" || typeof cutFeatureId !== "string" || !cutFeatureId)) return null;
+    if (raw.type === "mirror" && support) return { type: "mirror", id, name, ...(cutFeatureId && { cutFeatureId }), targetBodyId: raw.targetBodyId, plane: support, ...properties,
       ...(raw.suppressed === true && { suppressed: true }) };
     const face = plane.kind === "face" ? validateBodyFace(plane) : null;
     const splitPlane = support ?? (face && { kind: "face" as const, ...face });

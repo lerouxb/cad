@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { DatumPlaneFeature, MirrorBodyFeature, SplitBodyFeature, WorldPlane } from "../core/doc/types";
 
-export function PlaneBodyControls({ feature, bodies, datums, facePicker, error, ready, onChange, onApply, onCancel }: {
+export function PlaneBodyControls({ feature, sourceName, bodies, datums, facePicker, error, ready, onChange, onApply, onCancel }: {
   feature: SplitBodyFeature | MirrorBodyFeature;
   bodies: { id: string; name: string }[];
   datums: DatumPlaneFeature[];
+  sourceName?: string;
   facePicker?: ReactNode;
   error?: string;
   ready: boolean;
@@ -15,14 +16,15 @@ export function PlaneBodyControls({ feature, bodies, datums, facePicker, error, 
   const support = feature.plane;
   const planeValue = support.kind === "world" ? support.plane : support.kind === "face" ? "face" : `datum/${support.featureId}`;
   const result = feature.type === "mirror"
-    ? "The original and its reflected copy are separate bodies."
+    ? (feature.cutFeatureId ? "The reflected cut removes material from the same body." : "The original and its reflected copy are separate bodies.")
     : "Two bodies, one on each side of the plane.";
   return <form className="body-controls body-feature-form" onSubmit={event => {
     event.preventDefault();
     if (ready) onApply();
   }}>
+    {feature.type === "mirror" && feature.cutFeatureId && <div className="feature-row"><span className="detail-key">Source cut</span><span>{sourceName ?? "Missing cut"}</span></div>}
     <label className="feature-row"><span className="detail-key">Body</span>
-      <select className="detail-select" aria-label={`Body to ${feature.type}`} data-initial-focus value={feature.targetBodyId}
+      <select className="detail-select" disabled={feature.type === "mirror" && !!feature.cutFeatureId} aria-label={`Body to ${feature.type}`} data-initial-focus value={feature.targetBodyId}
         onChange={event => onChange({ ...feature, targetBodyId: event.target.value })}>
         {!bodies.some(body => body.id === feature.targetBodyId) && <option value={feature.targetBodyId}>Missing body</option>}
         {bodies.map(body => <option key={body.id} value={body.id}>{body.name}</option>)}

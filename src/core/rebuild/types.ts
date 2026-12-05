@@ -113,7 +113,7 @@ export type FeatureOutput =
   | Pick<KernelHoleFeature, "kind" | "targetBodyId" | "centres" | "diameter" | "end" | "depth" | "seat">
   | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular" | "secondDirection" | "cutFeatureId">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
-  | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame">
+  | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame" | "cutFeatureId">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "plane">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "alignment" | "delta" | "targetBodyId">

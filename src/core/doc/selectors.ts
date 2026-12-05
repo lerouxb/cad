@@ -320,7 +320,7 @@ export function placeBodyOperation(doc: Doc, feature: HoleFeature | MoveBodyFeat
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
   if (feature.type === "hole") inputs.push(...feature.centres.map(point => point.sketchId));
-  if (feature.type === "pattern" && feature.cutFeatureId) inputs.push(feature.cutFeatureId);
+  if ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId) inputs.push(feature.cutFeatureId);
   if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
   if (feature.type === "split" && feature.plane.kind === "face") inputs.push(feature.plane.bodyId, feature.plane.ref.source);
   if (feature.type === "move" && feature.alignment) {
@@ -702,7 +702,7 @@ export function deleteFeature(
       if (removed.has(feature.id)) continue;
       const dependsOnRemoved =
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
-        (feature.type === "pattern" && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
+        ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
         ((isExtrudeFeature(feature) || isRevolveFeature(feature)) &&
           removed.has(feature.sketchId)) ||
         (isSketchFeature(feature) &&
@@ -779,6 +779,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "mirror":
       case "split":
         sources = [feature.targetBodyId, ...(feature.plane.kind === "datum" ? [feature.plane.featureId] : [])];
+        if (feature.type === "mirror" && feature.cutFeatureId) sources.push(feature.cutFeatureId);
         if (feature.plane.kind === "face") sources.push(feature.plane.bodyId, feature.plane.ref.source);
         break;
       case "hole":

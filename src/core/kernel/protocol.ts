@@ -274,6 +274,7 @@ export interface KernelStepImportFeature extends KernelFeatureBase {
 
 export interface KernelMirrorFeature extends KernelFeatureBase {
   kind: "mirror";
+  cutFeatureId?: string;
   targetBodyId: string;
   frame: PlaneFrame;
 }

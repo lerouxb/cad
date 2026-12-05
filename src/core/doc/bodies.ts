@@ -11,8 +11,8 @@ export interface BodyOwner extends BodyProperties {
 
 export function createsBody(
   feature: Feature,
-): feature is MirrorBodyFeature | StepImportFeature | ((ExtrudeFeature | RevolveFeature) & { operation: "new" }) | (MoveBodyFeature & { copy: true }) {
-  if (feature.type === "stepImport" || feature.type === "mirror") return true;
+): feature is (MirrorBodyFeature & { cutFeatureId?: undefined }) | StepImportFeature | ((ExtrudeFeature | RevolveFeature) & { operation: "new" }) | (MoveBodyFeature & { copy: true }) {
+  if (feature.type === "stepImport" || (feature.type === "mirror" && !feature.cutFeatureId)) return true;
   if (feature.type === "move") return feature.copy === true;
   return (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new";
 }

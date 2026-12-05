@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 45;
+export const CURRENT_SCHEMA_VERSION = 46;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -225,6 +225,7 @@ export interface StepImportFeature extends BodyProperties {
 export interface MirrorBodyFeature extends BodyProperties {
   id: string;
   type: "mirror";
+  cutFeatureId?: string;
   name: string;
   targetBodyId: string;
   plane: SplitPlane;
