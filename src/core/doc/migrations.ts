@@ -76,6 +76,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v39 adds planar face references to Split Body. World and datum splits carry over.
   // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
   // v41 adds the optional source cut. Earlier patterns still produce independent bodies.
+  // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
   // v42 adds Hole as a new feature kind. Older documents need no new fields.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
@@ -341,7 +342,17 @@ function validateFeature(raw: unknown): Feature | null {
       if (!isRecord(point) || typeof point.sketchId !== "string" || typeof point.pointId !== "string") return null;
       centres.push({ sketchId: point.sketchId, pointId: point.pointId });
     }
-    return { type: "hole", id, name, targetBodyId, centres, size, depth, end, ...(raw.suppressed === true && { suppressed: true }) };
+    let seat;
+    if (raw.seat !== undefined) {
+      const v = raw.seat;
+      if (!isRecord(v) || typeof v.diameter !== "number" || !Number.isFinite(v.diameter) || v.diameter <= 0) return null;
+      if (v.kind === "counterbore" && typeof v.depth === "number" && Number.isFinite(v.depth) && v.depth > 0) {
+        seat = { kind: v.kind, diameter: v.diameter, depth: v.depth } as const;
+      } else if (v.kind === "countersink" && typeof v.angle === "number" && v.angle > 0 && v.angle < 180) {
+        seat = { kind: v.kind, diameter: v.diameter, angle: v.angle } as const;
+      } else return null;
+    }
+    return { type: "hole", id, name, targetBodyId, centres, size, depth, end, ...(seat && { seat }), ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "pattern") {
     const { axis, pitch, count, targetBodyId } = raw;

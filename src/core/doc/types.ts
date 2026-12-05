@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 42;
+export const CURRENT_SCHEMA_VERSION = 43;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -285,7 +285,12 @@ export interface HoleCentre {
   pointId: string;
 }
 
+export type HoleSeat =
+  | { kind: "counterbore"; diameter: number; depth: number }
+  | { kind: "countersink"; diameter: number; angle: number };
+
 export interface HoleFeature {
+  seat?: HoleSeat;
   type: "hole";
   id: string;
   name: string;

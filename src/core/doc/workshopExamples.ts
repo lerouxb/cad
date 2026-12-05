@@ -535,7 +535,7 @@ export function pocketEnclosure(): Doc {
       { id: "attach-opposite", type: "combine", name: "Join left key to lid", targetBodyId: lid, toolBodyId: mirrorId, operation: "join", keepTool: false },
       { ...mounts, hidden: true },
       { id: "lid-clearances", type: "hole", name: "Drill lid clearances", targetBodyId: lid,
-        centres, size: "m3-clearance", end: "throughAll", depth: 3 },
+        centres, size: "m3-clearance", end: "throughAll", depth: 3, seat: { kind: "counterbore", diameter: 6.4, depth: 2 } },
       { id: "case-tap-drills", type: "hole", name: "Drill case for tapping", targetBodyId: base,
         centres, size: "m3-tap", end: "blind", depth: 6 },
       { id: "display-lid", type: "move", name: "Set lid beside case", targetBodyId: lid, delta: [0,48,0] },

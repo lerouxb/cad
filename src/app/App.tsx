@@ -9745,6 +9745,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 />
               ) : holeDraft ? (
                 <HoleControls key={holeDraft.id} feature={holeDraft} bodyName={bodyOwners.get(holeDraft.targetBodyId)?.bodyName ?? bodyOwners.get(holeDraft.targetBodyId)?.name ?? "Missing body"}
+                  thickness={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.holeStockThickness}
                   points={holePoints} picking={pickingHoleTarget} linked={linkedHolePoint} onLink={setLinkedHolePoint}
                   onTargetHover={linked => setLinkedHoleTarget(linked ? holeDraft.id : undefined)}
                   onPick={() => setTimelineMenu({ ...timelineMenu, pickingHoleTarget: !pickingHoleTarget })}

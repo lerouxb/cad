@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import type { HoleCentre, HoleFeature } from "../core/doc/types";
-import { holePresets } from "../core/features/hole";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { HoleCentre, HoleFeature, HoleSeat } from "../core/doc/types";
+import { holePresets, holeDiameter, seatDepth } from "../core/features/hole";
 import type { Vec3 } from "../core/types";
 import { MeasureField } from "./MeasureField";
 import type { Viewport } from "../viewer/Viewport";
@@ -46,7 +46,7 @@ const presetText = (key: keyof typeof holePresets) => `${holePresets[key].label}
 
 const presetKeys = Object.keys(holePresets) as (keyof typeof holePresets)[];
 
-function HoleSizeField({ size, onChange }: { size: HoleFeature["size"]; onChange: (size: HoleFeature["size"]) => void }) {
+function HoleSizeField({ size, onChange, section }: { section?: boolean; size: HoleFeature["size"]; onChange: (size: HoleFeature["size"]) => void }) {
   const [text, setText] = useState(() => typeof size === "number" ? String(size) : presetText(size));
   const [active, setActive] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -57,7 +57,7 @@ function HoleSizeField({ size, onChange }: { size: HoleFeature["size"]; onChange
     input.current?.focus();
     input.current?.select();
   }
-  return <div className="feature-row"><label htmlFor="hole-size" className="detail-key">Size (mm)</label>
+  return <div className="feature-row"><label htmlFor="hole-size" className="detail-key">{section ? "Shank Ø (mm)" : "Size (mm)"}</label>
     <div className="hole-size" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setActive(null); }}>
       <input id="hole-size" ref={input} aria-label="Hole size" className="detail-input" role="combobox"
         aria-controls="fastener-sizes" aria-expanded={active !== null} aria-autocomplete="none" autoComplete="off"
@@ -91,8 +91,47 @@ function HoleSizeField({ size, onChange }: { size: HoleFeature["size"]; onChange
   </div>;
 }
 
-export function HoleControls({ feature, bodyName, points, picking, onPick, onLink, linked, onTargetHover, onChange, error, ready, onApply, onCancel }: {
-  feature: HoleFeature; bodyName: string; points: HolePointOption[]; picking: boolean; onPick: () => void;
+/** Diagram coordinates scale together, while the three HTML inputs keep their screen size. */
+function SeatSection({ seat, feature, thickness, onChange }: {
+  seat: HoleSeat; feature: HoleFeature; thickness?: number; onChange: (seat: HoleSeat) => void;
+}) {
+  const hatch = useId();
+  const shank = holeDiameter(feature.size);
+  const valid = shank > 0 && seat.diameter > shank && seatDepth(seat, shank) > 0;
+  const depth = valid ? seatDepth(seat, shank) : 0;
+  const stock = thickness ?? Math.max(3, depth * 1.5);
+  const scale = Math.min(115 / (seat.diameter || 6), 47 / stock);
+  const half = valid ? shank * scale / 2 : 15;
+  const head = valid ? seat.diameter * scale / 2 : 30;
+  const y = 31, bottom = y + stock * scale;
+  const shoulder = y + Math.min(depth, stock) * scale;
+  const boreBottom = feature.end === "blind" ? Math.min(bottom, y + feature.depth * scale) : bottom;
+  const atShoulder = seat.kind === "counterbore" || !depth ? head : head + (half - head) * Math.min(stock / depth, 1);
+  // One material outline also covers a blind bore with a floor.
+  const sides = [1,-1].map(sign => {
+    const x = (r: number) => 140 + sign*r;
+    return `M${x(113)} ${y}H${x(head)}L${x(atShoulder)} ${shoulder}H${x(half)}V${Math.max(shoulder,boreBottom)}` +
+      (boreBottom < bottom ? `H140V${bottom}` : "") + `H${x(113)}Z`;
+  }).join(" ");
+  const field = (label: string, value: number, set: (n: number) => void) =>
+    <label><span className="detail-key">{label}</span><input type="number" step="any" min="0" className="detail-input"
+      value={Number.isFinite(value) ? value : ""} onChange={e => set(e.currentTarget.valueAsNumber)} /></label>;
+  return <div className="hole-section">
+    <div className="hole-section-fields">
+      {field("Head Ø (mm)", seat.diameter, diameter => onChange({ ...seat, diameter }))}
+      {seat.kind === "counterbore" ? field("Seat depth (mm)", seat.depth, depth => onChange({ ...seat, depth })) :
+        field("Included angle (°)", seat.angle, angle => onChange({ ...seat, angle }))}
+    </div>
+    <svg viewBox={`0 0 280 ${bottom+24}`} aria-label={`${seat.kind} section`} role="img">
+      <defs><pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 1l2 -2M0 6l6 -6M5 7l2 -2" stroke="var(--rule)" fill="none"/></pattern></defs>
+      <path d={sides} fill={`url(#${hatch})`} stroke="currentColor" />
+      <path fill="none" stroke="var(--muted)" d={`M70 1V18H${140+head}m0 -3v6M${140-head} 15v6 M210 1V15L${140+(seat.kind==="counterbore"?head:(atShoulder+head)/2)} ${seat.kind==="counterbore"?shoulder:(y+shoulder)/2} M${140-half} ${bottom+8}v6m0 -3h${half*2}m0 -3v6M140 ${bottom+11}v13`}/>
+    </svg>
+  </div>;
+}
+
+export function HoleControls({ feature, bodyName, points, picking, onPick, onLink, linked, onTargetHover, onChange, error, ready, thickness, onApply, onCancel }: {
+  feature: HoleFeature; bodyName: string; thickness?: number; points: HolePointOption[]; picking: boolean; onPick: () => void;
   onTargetHover: (active: boolean) => void;
   linked?: HoleCentre; onLink: (centre?: HoleCentre) => void; onChange: (value: HoleFeature) => void; error?: string; ready: boolean;
   onApply: () => void; onCancel: () => void;
@@ -102,6 +141,11 @@ export function HoleControls({ feature, bodyName, points, picking, onPick, onLin
   let hint = error ?? "Click sketch points to add or remove centres.";
   if (!feature.centres.length && !hasVisiblePoints) hint = "Show a sketch with the eye in the timeline to pick its points.";
   if (picking) hint = "Pick a face on the target body. Escape keeps the current target.";
+  const seat = feature.seat;
+  if (seat && thickness !== undefined && !error && !picking) {
+    hint = `${Number((thickness - seatDepth(seat, holeDiameter(feature.size))).toFixed(3))} mm of material below the seat at the thinnest centre.`;
+  }
+  const sizeField = <HoleSizeField section={!!seat} size={feature.size} onChange={size => onChange({ ...feature, size })} />;
   return <form className="body-controls combine-controls hole-controls" onSubmit={event => {
     event.preventDefault();
     if (ready && !picking && sizeValid) onApply();
@@ -118,11 +162,22 @@ export function HoleControls({ feature, bodyName, points, picking, onPick, onLin
           onClick={() => { onLink(); onChange({ ...feature, centres: feature.centres.filter((_, n) => n !== i) }); }}>Remove</button>
       </li>;
     })}</ul>}
-    <HoleSizeField size={feature.size} onChange={size => onChange({ ...feature, size })} />
+    {!seat && sizeField}
     <label className="feature-row"><span className="detail-key">Extent</span><select className="detail-select" value={feature.end} onChange={e => onChange({ ...feature, end: e.target.value === "blind" ? "blind" : "throughAll" })}>
       <option value="throughAll">Through all</option><option value="blind">Depth</option></select></label>
     {feature.end === "blind" && <MeasureField label="Depth" value={feature.depth} min={0.1} max={Math.max(20, feature.depth)} numberStep="any"
       testId="hole-depth" ariaLabel="Depth (mm)" sliderAriaLabel="Adjust hole depth" onEnd={() => {}} onChange={depth => onChange({ ...feature, depth })} />}
+    <span className="detail-key">Head seat</span>
+    <div className="seg" role="group" aria-label="Head seat">
+      {(["none","counterbore","countersink"] as const).map(kind => {
+        const active = kind === (seat?.kind ?? "none");
+        const diameter = seat?.diameter ?? Math.max(6.4, holeDiameter(feature.size) + 2);
+        return <button type="button" className={`seg-option${active ? " is-active" : ""}`} key={kind} aria-pressed={active}
+          onClick={() => { if (!active) onChange({ ...feature, seat: kind === "none" ? undefined :
+            kind === "counterbore" ? { kind, diameter, depth: 2 } : { kind, diameter, angle: 90 } }); }}>{kind}</button>;
+      })}
+    </div>
+    {seat && <><SeatSection seat={seat} feature={feature} thickness={thickness} onChange={seat => onChange({ ...feature, seat })} />{sizeField}</>}
     <div className="combine-feedback" role="status">{hint}</div>
     <div className="body-actions"><button type="button" className="grid-option" onClick={onCancel}>Cancel</button>
       <button className="text-action is-primary" disabled={!ready || picking || !sizeValid}>Apply</button></div>

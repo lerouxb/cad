@@ -4290,4 +4290,10 @@ button.body-trigger {
 .hole-size [role=listbox] { position: absolute; z-index: 1; inset: 100% 0 auto auto; width: max-content; padding: 4px; background: var(--bg); border: 1px solid var(--ink); }
 .hole-size [role=option] { display: block; width: 100%; }
 .hole-size [data-active=true] { background: var(--marker-soft); }
+.hole-section-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hole-section-fields label { display: grid; justify-items: center; gap: 3px; text-align: center; }
+.hole-section-fields input { width: 5em; text-align: center; }
+.hole-section svg { width: 100%; display: block; }
+.hole-controls > .seg { width: 100%; }
+.hole-controls > .seg .seg-option { flex: 1 1 auto; }
 .hole-centres li[data-linked=true] { background: var(--marker-soft); }

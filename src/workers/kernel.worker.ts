@@ -1,3 +1,4 @@
+import { seatDepth } from "../core/features/hole";
 import { displayTolerance, openDisplayCache, type ImportDisplayCache } from "./importDisplayCache";
 import { rotateAboutAxis } from "../core/rotation";
 import { frameFromNormalAndOrigin, worldPlaneFrame } from "../core/doc/support";
@@ -596,6 +597,7 @@ interface BodyState {
 }
 
 interface PrefixEntry {
+  holeStockThickness?: number;
   splitFrame?: PlaneFrame;
   created?: BodyState[];
   consumedSources: ReadonlyMap<string, "combine" | "split">;
@@ -760,39 +762,48 @@ function alignBody(bodies: ReadonlyMap<string, BodyState>, before: BodyState, al
 
 /** Find the first material along the drill axis from the positive-normal side.
  * A recessed post can start below the highest face of the enclosure. */
-function drillEntry(target: Solid, frame: PlaneFrame) {
+function drillStock(target: Solid, frame: PlaneFrame) {
   if (!rawKernel || !kernelAdapter) throw new Error("Geometry kernel is unavailable.");
   const { min, max } = extentAlongFrame(target, frame);
   const along = (z: number) => add(frame.origin, scale(frame.normal, z));
   using axis = line(along(min - 1), along(max + 1));
   const handle = (shape: Edge | Solid) => kernelAdapter!.shapeId(shape.wrapped) as ShapeHandle;
   const intervals = rawKernel.common(handle(axis), handle(target));
-  let top = -Infinity;
+  let entry = -Infinity, thickness = 0;
   try {
-    const vertices = rawKernel.getSubShapes(intervals, "vertex");
+    const edges = rawKernel.getSubShapes(intervals, "edge");
     try {
-      for (const vertex of vertices) {
-        const { x, y, z } = rawKernel.vertexPosition(vertex);
-        top = Math.max(top, dot(add([x, y, z], scale(frame.origin, -1)), frame.normal));
+      for (const edge of edges) {
+        const vertices = rawKernel.getSubShapes(edge, "vertex");
+        try {
+          const heights = vertices.map(vertex => {
+            const { x, y, z } = rawKernel!.vertexPosition(vertex);
+            return dot(add([x, y, z], scale(frame.origin, -1)), frame.normal);
+          });
+          const top = Math.max(...heights);
+          if (top > entry) { entry = top; thickness = top - Math.min(...heights); }
+        } finally { for (const v of vertices) rawKernel.release(v); }
       }
-    } finally {
-      for (const vertex of vertices) rawKernel.release(vertex);
-    }
-  } finally {
-    rawKernel.release(intervals);
-  }
-  if (!Number.isFinite(top)) throw new Error("The drill axis misses the target body.");
-  return top;
+    } finally { for (const edge of edges) rawKernel.release(edge); }
+  } finally { rawKernel.release(intervals); }
+  if (!(thickness > 0)) throw new Error("The drill axis misses the target body.");
+  return { entry, thickness };
 }
 
-function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: FeatureBuildStatus[]) {
+function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: FeatureBuildStatus[], stockReadout: { holeStockThickness?: number }) {
   if (!kernelAdapter || !rawKernel) throw new Error("Geometry kernel is unavailable.");
   let previous = target;
   let index = 0;
   try {
     for (const { frame, key } of feature.centres) {
       index++;
-      const bottom = feature.end === "blind" ? drillEntry(target.solid, frame) - feature.depth : 0;
+      const stock = feature.seat || feature.end === "blind" ? drillStock(target.solid, frame) : undefined;
+      const bottom = feature.end === "blind" ? stock!.entry - feature.depth : 0;
+      if (feature.seat && stock) {
+        stockReadout.holeStockThickness = Math.min(stockReadout.holeStockThickness ?? Infinity, stock.thickness);
+        if (seatDepth(feature.seat, feature.diameter) >= stock.thickness - 1e-7)
+          throw new Error(`The recess reaches the underside of the ${Number(stock.thickness.toFixed(3))} mm stock.`);
+      }
       // Extend the top past the stock so a sloping entry surface is fully opened.
       const height = feature.end === "blind" ? extentAlongFrame(target.solid, frame).max + 1 - bottom : feature.depth;
       const params: ExtrudeParams = {
@@ -804,8 +815,26 @@ function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: Fea
       const { body } = evaluateBody(cutter, target.id, new Map([[target.id, previous]]), statuses, key + "/");
       if (previous !== target) previous.solid.delete();
       previous = body;
-      const handle = kernelAdapter.shapeId(body.solid.wrapped) as ShapeHandle;
-      if (rawKernel.subShapeCount(handle, "solid") !== 1 || !isValid(body.solid)) throw new Error("The hole must leave one valid target body.");
+      if (feature.seat && stock) {
+        const seat = feature.seat, depth = seatDepth(seat, feature.diameter);
+        const radial = seat.diameter / 2;
+        const top = extentAlongFrame(target.solid, frame).max - stock.entry + 1;
+        const lowerRadius = seat.kind === "counterbore" ? radial : feature.diameter / 2;
+        // Revolve the meridian around local Y, aligned to the drill normal.
+        const params: RevolveParams = {
+          frame: { origin: add(frame.origin, scale(frame.normal, stock.entry)), xAxis: frame.xAxis,
+            yAxis: frame.normal, normal: scale(frame.yAxis, -1) },
+          axis: { at: [0,0], direction: [0,1] }, angle: 360, direction: "ccw",
+          regions: [{ outer: { kind: "polygon", points: [[0,-depth],[lowerRadius,-depth],
+            ...(seat.kind === "countersink" ? [[radial,0] as const] : []),[radial,top],[0,top]] }, holes: [] }],
+        };
+        const cut = evaluateBody({ ...cutter, kind: "revolve", params }, target.id,
+          new Map([[target.id, previous]]), statuses, key + "/seat/");
+        previous.solid.delete();
+        previous = cut.body;
+      }
+      const handle = kernelAdapter.shapeId(previous.solid.wrapped) as ShapeHandle;
+      if (rawKernel.subShapeCount(handle, "solid") !== 1 || !isValid(previous.solid)) throw new Error("The hole must leave one valid target body.");
     }
     return previous;
   } catch (error) {
@@ -1194,6 +1223,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
     for (let feature of features) {
       preview ||= !!feature.preview;
       const cached = preview || cacheInvalid ? undefined : solidCache.get(feature.cacheKey);
+      const stockReadout: { holeStockThickness?: number } = {};
       try {
         let entry = cached;
         if (!entry) {
@@ -1208,7 +1238,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             body = created[0]!;
           } else if (feature.kind === "hole") {
             const target = bodies.get(id)!;
-            body = buildHoles(feature, target, statuses);
+            body = buildHoles(feature, target, statuses, stockReadout);
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern" && feature.cutFeatureId) {
             const sourceId = feature.cutFeatureId;
@@ -1248,7 +1278,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             consumedSources = consumed;
             next.delete(tool.id);
           }
-          entry = { changed: body, bodies: next, consumedSources, created, splitFrame };
+          entry = { ...stockReadout, changed: body, bodies: next, consumedSources, created, splitFrame };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
@@ -1258,6 +1288,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
         statuses.push({
           featureId: feature.featureId,
           bodyId: entry.changed.id,
+          holeStockThickness: entry.holeStockThickness,
           ...(entry.splitFrame && { splitFrame: entry.splitFrame }),
           ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor,
             importedColors: Object.fromEntries((entry.created ?? []).flatMap(b => b.importedColor ? [[b.id, b.importedColor]] : [])) }),
@@ -1278,6 +1309,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           cached: false,
           buildKey: feature.cacheKey,
           message: errorMessage(error),
+          ...stockReadout,
           ...(error instanceof UnresolvedInputs ? error.inputs : {}),
         });
       }

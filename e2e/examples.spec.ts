@@ -179,12 +179,27 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       const widenedVolume = pocketEnclosureVolume(64);
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+      await page.getByTestId("feature-lid-clearances").locator(".step-drawing").click();
+      const hole = page.getByRole("dialog", { name: "Hole", exact: true });
+      await expect(hole.getByLabel("Head Ø (mm)")).toHaveValue("6.4");
+      await hole.getByLabel("Seat depth (mm)").fill("3");
+      await expect(hole.getByRole("status")).toContainText("underside");
+      await expect(hole.getByRole("button", { name: "Apply" })).toBeDisabled();
+      await hole.getByRole("button", { name: "countersink", exact: true }).click();
+      await expect(hole.getByLabel("Included angle (°)")).toHaveValue("90");
+      await hole.getByRole("button", { name: "Apply" }).click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      // Replace the four annular counterbores by 90° frusta around the same shanks.
+      const head = 3.2, shank = 1.7, sinkDepth = head - shank;
+      const coneSeats = Math.PI * sinkDepth * (head**2 + head*shank - 2*shank**2) / 3;
+      const countersunkVolume = widenedVolume + 4*(Math.PI*(head**2-shank**2)*2 - coneSeats);
+      await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");
       await page.getByTestId("download-doc").click();
       const buffer = readFileSync((await (await downloading).path())!);
       await openCadFile(page, { name: "Wider case.cad", mimeType: "application/json", buffer });
-      await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+      await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
       await expect(page.getByTestId("body-health")).toContainText("3 bodies · 3 shells · valid B-rep");
       const imported = page.getByTestId("feature-pocket-controller");
       const editPcbAppearance = async () => {
@@ -213,7 +228,7 @@ for (const example of EXAMPLES) {
       await expect(page.getByRole("button", { name: "Import solid" })).toBeEnabled();
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(page.locator('[data-feature-type="stepImport"]')).toHaveCount(1);
-      await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
+      await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
     }
     if (
       example.id === "watercolour-palette" ||

@@ -297,3 +297,6 @@ The [model-stage draft workflow](DRAFT_VIEW.md) uses a profile pick toggle and
 model tool options while preserving the list, ordinals, pruning and summary rules.
 
 Extrude’s **End target** accepts an earlier datum or a planar face parallel to the sketch. In Move’s **Align faces** mode, pick one planar face on the moving body and one on a different body. Both use the single-candidate pick pattern. The face list also supports keyboard selection.
+
+
+The Hole editor uses **Editable section** from the [head seat study](../../work/hole-head-seats.html). None keeps the ordinary Size row. A counterbore puts head diameter and depth above the section. A countersink substitutes included angle for depth. Both place the existing shank size picker below the drawing. Each dimension appears once. Apply requires a seat shallower than the first continuous material interval at every centre and shallower than a blind shank.

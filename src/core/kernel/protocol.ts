@@ -1,4 +1,4 @@
-import type { BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
+import type { HoleSeat, BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -302,6 +302,7 @@ export interface KernelMoveBodyFeature extends KernelFeatureBase {
 }
 
 export interface KernelHoleFeature extends KernelFeatureBase {
+  seat?: HoleSeat;
   kind: "hole";
   targetBodyId: string;
   centres: { key: string; frame: PlaneFrame }[];
@@ -337,6 +338,7 @@ export type KernelFeature =
   | KernelOffsetFaceFeature;
 
 export interface FeatureBuildStatus {
+  holeStockThickness?: number;
   /** sRGB body colour read from the STEP part label. */
   importedColor?: string;
   importedColors?: Record<string, string>;
