@@ -13,6 +13,11 @@
 
 ## The one-line version
 
+Sketch lines, arcs and circles use solid ink for ordinary geometry and long dashes
+for construction geometry. A regular polygon shows its dashed construction
+circle while placing the first corner and after committing it. Projected
+construction guides use shorter dashes so they can be read alongside drawn guides.
+
 **The geometry is the drawing. A constraint is a quiet mark on it, a dimension
 is a quiet measurement beside it, and only the current thing gets the
 highlighter.**

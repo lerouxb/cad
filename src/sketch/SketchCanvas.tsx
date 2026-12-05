@@ -372,6 +372,13 @@ export function SketchCanvas({
   const regionsSelectableNow =
     regionsSelectable && selectionFilter === "all";
   const color = palette[tone];
+  const curveStroke = (curve: SketchCurve) => {
+    const moved = moveSources.has(curve.id);
+    return {
+      stroke: moved || curve.construction ? palette.construction : color,
+      strokeDasharray: moved ? "3 5" : curve.construction ? "5 4" : undefined,
+    };
+  };
   // Selection and hover use the highlighter, like the model view and the
   // studies: a wide marker wash for selected geometry, a 5 px marker stroke
   // for the entity under the cursor.
@@ -2271,8 +2278,7 @@ export function SketchCanvas({
               cy={center[1]}
               r={radius}
               fill="none"
-              stroke={moveSources.has(circle.id) ? palette.construction : color}
-              strokeDasharray={moveSources.has(circle.id) ? "3 5" : undefined}
+              {...curveStroke(circle)}
               strokeWidth={1.4}
               vectorEffect="non-scaling-stroke"
             />
@@ -2324,9 +2330,8 @@ export function SketchCanvas({
               y1={a[1]}
               x2={b[0]}
               y2={b[1]}
-              stroke={curve.construction || moveSources.has(curve.id) ? palette.construction : color}
+              {...curveStroke(curve)}
               strokeWidth={1.6}
-              strokeDasharray={moveSources.has(curve.id) ? "3 5" : curve.construction ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -2369,9 +2374,8 @@ export function SketchCanvas({
               data-geometry-id={curve.id}
               d={d}
               fill="none"
-              stroke={curve.construction || moveSources.has(curve.id) ? palette.construction : color}
+              {...curveStroke(curve)}
               strokeWidth={1.6}
-              strokeDasharray={moveSources.has(curve.id) ? "3 5" : curve.construction ? "5 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -3020,9 +3024,14 @@ export function SketchCanvas({
         </g>
       ) : null}
 
-      {tool === "polygon" && circleCenter && hover && <polygon
-        points={polygonCorners(circleCenter.point, hover.point, polygonSides).map(p => p.join(",")).join(" ")}
-        fill={palette.grid} stroke={color} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+      {tool === "polygon" && circleCenter && hover && <g data-testid="polygon-preview" pointerEvents="none">
+        <circle cx={circleCenter.point[0]} cy={circleCenter.point[1]}
+          r={Math.hypot(hover.point[0] - circleCenter.point[0], hover.point[1] - circleCenter.point[1])}
+          fill="none" stroke={palette.construction} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+        <polygon
+          points={polygonCorners(circleCenter.point, hover.point, polygonSides).map(p => p.join(",")).join(" ")}
+          fill={palette.grid} stroke={color} vectorEffect="non-scaling-stroke" />
+      </g>}
       {tool === "slot" && slotCentres[0] && hover && (() => {
         const a = slotCentres[0].point, b = slotCentres[1]?.point ?? hover.point;
         const dx = b[0] - a[0], dy = b[1] - a[1];

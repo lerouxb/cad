@@ -4,6 +4,7 @@ import {
   clickSketch,
   dragSketch,
   readProfileRect,
+  sketchPoint,
 } from "./support/sketch";
 
 test("collinear joins two lines' supporting line", async ({ emptySketch: page }) => {
@@ -157,9 +158,14 @@ test("draws a regular polygon from a centre and corner", async ({ emptySketch: p
   await page.getByTestId("tool-polygon").click();
   await page.getByLabel("Polygon sides").selectOption("5");
   await clickSketch(page, 0, 0);
+  const corner = await sketchPoint(page, 0, 20);
+  await page.mouse.move(corner.x, corner.y);
+  await expect(page.getByTestId("polygon-preview").locator("circle")).toHaveAttribute("stroke-dasharray", "5 4");
   await clickSketch(page, 0, 20);
   await expect(page.locator("[data-region-id]")).toHaveCount(1);
   await expect(page.locator("[data-geometry-id]")).toHaveCount(6);
+  await expect(page.locator("circle[data-geometry-id]")).toHaveAttribute("stroke-dasharray", "5 4");
+  await expect(page.locator("line[data-geometry-id]:not([stroke-dasharray])")).toHaveCount(5);
   await page.getByTestId("undo").click();
   await expect(page.locator("[data-region-id]")).toHaveCount(0);
 });
