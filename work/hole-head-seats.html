@@ -32,30 +32,62 @@
 #hole-head-seats .foot [data-error=true]{color:var(--error)}
 #hole-head-seats .apply{border:0;border-bottom:2px solid var(--ink);padding:2px;background:none;font:650 12px sans-serif}
 #hole-head-seats .apply:disabled{opacity:.42}
-#hole-head-seats .dimension-controls button{position:absolute;top:3%;left:50%;transform:translateX(-50%);white-space:nowrap;border:0;border-bottom:1px dotted var(--ink);padding:3px;font:12px ui-monospace,monospace}
-#hole-head-seats .dimension-controls button:not([data-dim=diameter]){left:auto;right:0;transform:none;top:15%}
-#hole-head-seats .dimension-controls [aria-pressed=true]{background:var(--wash)}
 @media(max-width:480px){#hole-head-seats .bench{padding:4px;min-height:580px}#hole-head-seats .paper{padding:12px}#hole-head-seats .seg button{padding:6px}#hole-head-seats .foot output{max-width:100%}}
+#hole-head-seats .paper{width:min(100%,395px)}
+#hole-head-seats .mast{border-bottom:1px solid var(--rule);padding-bottom:10px}
+#hole-head-seats .row{display:grid;grid-template-columns:7.3em minmax(0,1fr);align-items:center;gap:8px;margin:9px 0}
+#hole-head-seats .value,#hole-head-seats .point-list li{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#hole-head-seats .row input,#hole-head-seats .row select{min-width:0;width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;font:13px ui-monospace,monospace}
+#hole-head-seats .point-list{list-style:none;padding:0 0 0 10px;margin:0 0 12px;border-left:1px solid var(--rule)}
+#hole-head-seats .point-list li{font:12px ui-monospace,monospace;margin:2px 0}
+#hole-head-seats .quiet{background:transparent;border:0;padding:2px 3px;color:var(--soft);font-size:12px}
+#hole-head-seats .pick-area{margin:8px 0;padding:8px;background:var(--sheet);border:1px dashed var(--rule)}
+#hole-head-seats .pick-area button{margin:2px;border:1px solid var(--rule)}
+#hole-head-seats .pick-area [aria-pressed=true]{background:var(--wash)}
+#hole-head-seats fieldset{border-top:1px solid var(--rule);padding-top:6px}
+#hole-head-seats .section-wrap{width:min(100%,270px);margin-bottom:-10px}
+#hole-head-seats .foot output{max-width:100%;width:100%}
+#hole-head-seats .foot{justify-content:flex-end}
+#hole-head-seats .fields{margin-top:8px}
+#hole-head-seats .scene-label{color:var(--soft);font:11px ui-monospace,monospace;margin-top:8px}
+#hole-head-seats .dimensioned .section-wrap{width:min(100%,300px);margin:7px auto 10px}
+#hole-head-seats .dimensioned .fields{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0;text-align:center}
+#hole-head-seats .dimensioned .fields label{justify-items:center}
+#hole-head-seats .dimensioned .fields input{width:5em;text-align:center}
+#hole-head-seats .dimensioned .section-wrap .row{margin:0 auto;width:min(100%,290px);display:flex;align-items:center;gap:6px}
+#hole-head-seats .dimensioned .size-control input{font-size:12px}
+#hole-head-seats .dimensioned .section-wrap .row label{white-space:nowrap}
+#hole-head-seats .size-control{position:relative;display:flex;min-width:0;width:100%}
+#hole-head-seats .size-control input{flex:1}
+#hole-head-seats .size-control .presets{position:absolute;top:100%;left:0;right:0;z-index:2;background:var(--sheet);border:1px solid var(--ink)}
+#hole-head-seats .presets button{display:block;width:100%;text-align:left;border:0;padding:5px;font:12px ui-monospace,monospace}
+#hole-head-seats .presets button:hover{background:var(--wash)}
 </style>
 <div class="viz-carousel viz-dotted-background" aria-label="Hole head recess controls">
-  <section class="bench" data-variant="Head seat row" aria-label="Head seat row"><div class="paper"></div></section>
-  <section class="bench dimensioned" data-variant="Dimensioned section" aria-label="Dimensioned section" hidden><div class="paper"></div></section>
+  <section class="bench dimensioned" data-variant="Editable section" aria-label="Editable section"><div class="paper"></div></section>
+  <section class="bench" data-variant="Fields above section" aria-label="Fields above section" hidden><div class="paper"></div></section>
 </div>
 <template>
   <div class="mast"><h3>Drill lid clearances</h3><span class="k">Hole feature</span></div>
-  <div class="facts"><span>Target · Lid</span><span>Lid screw centres · 4 points</span></div>
-  <div class="sample"><span>Shank · M3 clearance · Ø3.4 · through all</span><label>Test lid <select data-thickness><option value="3">3 mm</option><option value="1.5">1.5 mm</option><option value="5">5 mm</option></select></label></div>
+  <div class="row"><span class="k">Target body</span><div class="value"><span data-target>Lid</span><button class="quiet" type="button" data-pick>Pick</button></div></div>
+  <div class="pick-area" data-bodies hidden><span class="k">Pick a model face</span> <button type="button">Lid</button><button type="button">Case</button></div>
+  <div class="row"><span class="k">Hole centres</span><div class="value"><span data-count>4 selected</span><button class="quiet" type="button" data-show-points aria-expanded="false">Show points</button></div></div>
+  <div class="pick-area" data-points hidden><span class="k">Lid screw centres</span></div>
+  <ul class="point-list" aria-label="Selected sketch points"></ul>
+  <div class="row" data-size-row><label class="k">Size (mm)</label><div class="size-control"><input data-size value="M3 clearance · Ø3.4" autocomplete="off"><button type="button" class="quiet" aria-label="Common hole sizes" aria-expanded="false">▾</button><div class="presets" hidden><button type="button">M3 clearance · Ø3.4</button><button type="button">M3 tap drill · Ø2.5</button></div></div></div>
+  <label class="row"><span class="k">Extent</span><select data-extent><option>Through all</option><option>Depth</option></select></label>
+  <label class="row" data-blind-row hidden><span class="k">Hole depth (mm)</span><input type="number" step="any" min=".1" value="2.5"></label>
   <fieldset><legend class="k">Head seat</legend><div class="seg">
     <button type="button" data-kind="plain">None</button><button type="button" data-kind="bore">Counterbore</button><button type="button" data-kind="sink">Countersink</button>
   </div></fieldset>
   <div class="fields">
-    <label data-field="diameter"><span class="k">Head Ø (mm)</span><input type="number" step=".1" min="3.5" max="12" value="6.4"></label>
+    <label data-field="diameter"><span class="k">Head Ø (mm)</span><input type="number" step="any" min=".1" value="6.4"></label>
     <label data-field="depth"><span class="k">Seat depth (mm)</span><input type="number" step=".1" min=".1" max="8" value="2"></label>
     <label data-field="angle"><span class="k">Included angle (°)</span><input type="number" step="1" min="45" max="150" value="90"></label>
   </div>
-  <div class="section-wrap"><svg class="section" viewBox="0 0 280 160" role="img"></svg>
-    <div class="dimension-controls"></div></div>
-  <div class="foot"><output aria-live="polite"></output><button type="button" class="apply">Apply</button></div>
+  <div class="scene-label"></div>
+  <div class="section-wrap"><svg class="section" viewBox="0 0 280 160" role="img"></svg></div>
+  <div class="foot"><output aria-live="polite"></output><button type="button" class="quiet" data-cancel>Cancel</button><button type="button" class="apply">Apply</button></div>
 </template>
 </div>
 <script>
@@ -71,47 +103,65 @@
     }
   }
   const panels = [];
-  const settings = { hatching: true };
+  const settings = { hatching: true, lidThickness: 3 };
   const format = value => String(Number(value.toFixed(2)));
   for (const [index, panel] of Array.from(root.querySelectorAll(".bench")).entries()) {
     const paper = panel.querySelector(".paper");
     paper.append(root.querySelector("template").content.cloneNode(true));
     const diagram = paper.querySelector(".section");
-    const thickness = paper.querySelector("[data-thickness]");
+    const target = paper.querySelector("[data-target]");
+    const pick = paper.querySelector("[data-pick]");
+    const bodies = paper.querySelector("[data-bodies]");
+    const pointPicker = paper.querySelector("[data-points]");
+    const list = paper.querySelector(".point-list");
+    const size = paper.querySelector("[data-size]");
+    const extent = paper.querySelector("[data-extent]");
+    const blind = paper.querySelector("[data-blind-row] input");
+    const sizeRow = paper.querySelector("[data-size-row]");
+    const presets=sizeRow.querySelector(".presets"), sizesButton=sizeRow.querySelector(".quiet");
+    const sizeLabel=sizeRow.querySelector("label");
+    sizeLabel.htmlFor=size.id="seat-shank-"+index;
+    function showSizes(open){presets.hidden=!open;sizesButton.setAttribute("aria-expanded",String(open));}
+    sizesButton.onclick=()=>showSizes(presets.hidden);
+    presets.onclick=e=>{if(e.target.matches("button")){size.value=e.target.textContent;showSizes(false);size.focus();update();}};
+    sizeRow.onfocusout=e=>{if(!sizeRow.contains(e.relatedTarget)) showSizes(false);};
+    sizeRow.onkeydown=e=>{if(e.key==="Escape" && !presets.hidden){showSizes(false);size.focus();e.stopPropagation();}};
+    size.onfocus=()=>size.select();
+    let selected = [1,2,3,4];
     const fields = paper.querySelector(".fields");
-    const dimensions = paper.querySelector(".dimension-controls");
     const output = paper.querySelector("output");
     const apply = paper.querySelector(".apply");
     const inputs = Object.fromEntries(Array.from(fields.querySelectorAll("label"), label =>
       [label.dataset.field, label.querySelector("input")]));
-    const dimensioned = index === 1;
-    if (dimensioned) diagram.parentElement.after(fields);
-    let kind = "bore", editing = "diameter", applied = false;
-    const draft = () => ({kind, editing, thickness: thickness.value, diameter:inputs.diameter.value, depth:inputs.depth.value, angle:inputs.angle.value});
+    const dimensioned = panel.classList.contains("dimensioned");
+    if (dimensioned) diagram.before(fields);
+    let kind = "bore", applied = false;
+    const draft = () => ({kind, target:target.textContent, selected:[...selected], size:size.value, extent:extent.value, blind:blind.value, diameter:inputs.diameter.value, depth:inputs.depth.value, angle:inputs.angle.value});
+    const initial = draft();
+    let committed = initial;
     const persist = () => window.openai?.setWidgetState?.({modelContent:{designs:panels.map(p => p.draft())},privateContent:null})?.catch(() => {});
     function render() {
+      blind.parentElement.hidden = extent.value !== "Depth";
+      paper.querySelector("[data-count]").textContent=selected.length+" selected";
+      showPoints.hidden=selected.length===4 && pointPicker.hidden;
+      for (const row of list.children) row.hidden=!selected.includes(Number(row.dataset.point));
+      for (const b of pointPicker.querySelectorAll("button")) b.setAttribute("aria-pressed",String(selected.includes(Number(b.value))));
       const activeKeys = kind === "plain" ? [] : ["diameter", kind === "bore" ? "depth" : "angle"];
-      if (!activeKeys.includes(editing)) editing = "diameter";
       for (const button of paper.querySelectorAll("[data-kind]")) button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
-      for (const [key,input] of Object.entries(inputs)) input.parentElement.hidden = !activeKeys.includes(key) || (dimensioned && editing !== key);
-      dimensions.hidden = !dimensioned || !activeKeys.length;
-      const labels = {diameter:"Head Ø", depth:"Seat depth", angle:"Included angle"};
-      for (const key of ["diameter","depth","angle"]) {
-        let b = dimensions.querySelector('[data-dim="'+key+'"]');
-        if (!b) {
-          b = document.createElement("button"); b.type="button"; b.dataset.dim=key;
-          b.onclick = () => { editing=key; render(); inputs[key].focus(); inputs[key].select(); persist(); };
-          dimensions.append(b);
-        }
-        b.hidden = !activeKeys.includes(key); b.setAttribute("aria-pressed",String(key===editing));
-        const value=(inputs[key].value || "—")+(key==="angle"?"°":" mm");
-        b.textContent = (key==="angle"?"Angle":key==="depth"?"Depth":labels[key])+" "+value;
-        b.setAttribute("aria-label",labels[key]+" "+value);
+      for (const [key,input] of Object.entries(inputs)) input.parentElement.hidden = !activeKeys.includes(key);
+      if (dimensioned) {
+        const inSection=kind!=="plain";
+        const parent=inSection?diagram.parentElement:paper;
+        if(sizeRow.parentElement!==parent) parent.insertBefore(sizeRow,inSection?null:extent.parentElement);
+        sizeLabel.textContent=inSection?"Shank Ø (mm)":"Size (mm)";
       }
-      const t=Number(thickness.value), shank=3.4, head=inputs.diameter.valueAsNumber, angle=inputs.angle.valueAsNumber;
-      const valid=activeKeys.every(key => inputs[key].value!=="" && inputs[key].validity.valid);
+      const t=target.textContent==="Case"?10:settings.lidThickness;
+      const dia=Number(size.value.split("Ø").at(-1).trim());
+      const sizeOK=Number.isFinite(dia) && dia>0;
+      const shank=sizeOK?dia:3.4, head=inputs.diameter.valueAsNumber, angle=inputs.angle.valueAsNumber;
+      const valid=sizeOK && activeKeys.every(key => inputs[key].value!=="" && inputs[key].validity.valid) && (kind==="plain" || head>shank);
       const d=kind==="plain"?0:kind==="bore"?inputs.depth.valueAsNumber:(head-shank)/(2*Math.tan(angle*Math.PI/360));
-      const h=12, cx=140, y=42, bottom=y+t*h, half=shank*h/2;
+      const h=Math.min(12,65/t,135/Math.max(shank,head||0)), cx=140, y=42, bottom=y+t*h, half=shank*h/2;
       const wide=kind==="plain" || !valid ? half : head*h/2;
       const depth=valid?d:0, clipped=Math.min(depth,t), floor=y+clipped*h;
       const exit=kind==="sink" && depth>0 ? wide-(wide-half)*clipped/depth : wide;
@@ -128,28 +178,64 @@
       const dim=(radius,yy,label,above)=>'<path class="dim" d="M'+(cx-radius)+' '+(yy-3)+'v6m0 -3h'+(2*radius)+'m0 -3v6"/><text x="'+cx+'" y="'+(above?yy-6:yy+17)+'" text-anchor="middle">'+label+'</text>';
       const breakthrough = valid && kind!=="plain" && depth>=t-1e-8;
       const overshoot = depth-t;
-      const message = !valid ? "Check the head dimensions." : breakthrough ? (overshoot>1e-8?"Recess breaks through by "+format(overshoot)+" mm.":"Recess reaches the underside.") :
-        kind==="plain"?"Plain clearance through the lid.":format(t-depth)+" mm of lid below the seat.";
+      const blindHole=extent.value==="Depth";
+      const holeDepth=blind.valueAsNumber;
+      const depthOK=!blindHole || (holeDepth>0 && (kind==="plain" || holeDepth>depth));
+      const material=target.textContent.toLowerCase();
+      const message = !bodies.hidden?"Pick a model face for the target body.":!selected.length?"Pick at least one sketch point.":!sizeOK?"Enter a positive shank diameter.":!valid?"Head diameter must exceed shank diameter. Check the seat dimensions.":breakthrough?(overshoot>1e-8?"Recess breaks through by "+format(overshoot)+" mm.":"Recess reaches the underside.") :
+        !depthOK?"Set a hole depth greater than the seat depth.":kind==="plain"?"Click sketch points to add or remove centres.":format(t-depth)+" mm of "+material+" below the seat.";
+      if (blindHole && holeDepth>0 && holeDepth<t && depthOK) {
+        const end=y+holeDepth*h;
+        const cap="M"+(cx-half-1)+" "+end+"H"+(cx+half+1)+"V"+bottom+"H"+(cx-half-1)+"Z";
+        walls+='<path fill="var(--sheet)" d="'+cap+'"/>'+(settings.hatching?'<path fill="url(#seat-hatch-'+index+')" d="'+cap+'"/>':'')+
+          '<path fill="none" stroke="var(--ink)" d="M'+(cx-half)+' '+end+'h'+(2*half)+' M'+(cx-half-1)+' '+bottom+'h'+(2*half+2)+'"/>';
+      }
+      const plain = kind==="plain";
+      diagram.parentElement.hidden=plain;
+      const caption=paper.querySelector(".scene-label");
+      caption.hidden=plain;
+      caption.textContent=target.textContent+" section · "+t+" mm thick";
       diagram.innerHTML='<defs><pattern id="seat-hatch-'+index+'" patternUnits="userSpaceOnUse" width="7" height="7"><path class="dim" opacity=".42" d="M-1 1l2 -2M0 7l7 -7M6 8l2 -2"/></pattern></defs>'+
         walls+cuts+'<path class="centreline" d="M140 31V'+(bottom+8)+'"/>'+
         (kind!=="plain" && valid?dim(wide,26,dimensioned?"":"Head Ø"+format(head),true)+
-          '<path class="dim" d="M'+(cx+(kind==="bore"?wide:(wide+exit)/2))+' '+(kind==="bore"?floor:(floor+y)/2)+'L220 39h20"/>'+
+          (dimensioned?'<path class="dim" d="M140 26H70V2"/>':'')+
+          '<path class="dim" d="M'+(cx+(kind==="bore"?wide:(wide+exit)/2))+' '+(kind==="bore"?floor:(floor+y)/2)+(dimensioned?'L210 31V2':'L220 39h20')+'"/>'+
           (dimensioned?"":'<text x="237" y="34" text-anchor="middle">'+(kind==="bore"?format(depth)+" mm":format(angle)+"°")+'</text>'):"")+
-        dim(half,bottom+13,"Shank Ø3.4",false)+
+        dim(half,bottom+13,dimensioned?"":"Shank Ø"+format(shank),false)+
+        (dimensioned?'<path class="dim" d="M140 '+(bottom+13)+'v13"/>':'')+
         (breakthrough?'<path class="break" d="M'+(cx-exit)+' '+bottom+'h'+(2*exit)+'"/>':"");
-      diagram.setAttribute("aria-label", (kind==="bore"?"Flat-bottom counterbore":kind==="sink"?"Conical countersink":"Plain hole")+", "+t+" mm lid. "+message);
-      output.dataset.error=String(!valid || breakthrough);
-      output.textContent=applied?"Applied to 4 lid holes.":message;
-      apply.disabled=!valid || breakthrough || applied;
+      diagram.setAttribute("viewBox","0 0 280 "+Math.ceil(bottom+(dimensioned?28:40)));
+      diagram.setAttribute("aria-label", (kind==="bore"?"Flat-bottom counterbore":kind==="sink"?"Conical countersink":"Plain hole")+", "+t+" mm "+material+". "+message);
+      output.dataset.error=String(!valid || breakthrough || !depthOK);
+      output.textContent=applied?"Applied to "+selected.length+" "+material+" "+(selected.length===1?"hole.":"holes."):message;
+      apply.disabled=!valid || breakthrough || !depthOK || applied || !selected.length || !bodies.hidden;
     }
+    function update(){applied=false;render();persist();}
+    for(const n of [1,2,3,4]){
+      const toggle=document.createElement("button");toggle.type="button";toggle.value=String(n);toggle.textContent="Point "+n;
+      toggle.onclick=()=>{selected=selected.includes(n)?selected.filter(i=>i!==n):[...selected,n].sort();update();};pointPicker.append(toggle);
+      const row=document.createElement("li");row.dataset.point=String(n);row.append("Lid screw centres · Point\u00a0"+n);
+      const remove=document.createElement("button");remove.className="quiet";remove.textContent="Remove";remove.setAttribute("aria-label","Remove point "+n);remove.onclick=()=>toggle.click();
+      row.append(remove);list.append(row);
+    }
+    const showPoints=paper.querySelector("[data-show-points]");
+    showPoints.onclick=()=>{pointPicker.hidden=!pointPicker.hidden;showPoints.setAttribute("aria-expanded",String(!pointPicker.hidden));showPoints.textContent=pointPicker.hidden?"Show points":"Hide points";};
+    function targetPick(open){bodies.hidden=!open;pick.textContent=open?"Cancel pick":"Pick";render();}
+    pick.onclick=()=>targetPick(bodies.hidden);
+    bodies.onclick=e=>{if(e.target.matches("button")){target.textContent=e.target.textContent;targetPick(false);update();}};
+    paper.onkeydown=e=>{if(e.key==="Escape" && !bodies.hidden){targetPick(false);pick.focus();}};
     panel.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{kind=b.dataset.kind;applied=false;render();persist();});
     paper.addEventListener("input",()=>{applied=false;render();persist();});
-    apply.onclick=()=>{applied=true;render();};
+    apply.onclick=()=>{committed=draft();applied=true;render();};
+    paper.querySelector("[data-cancel]").onclick=()=>{targetPick(false);panels[index].restore(committed);persist();};
     panels.push({render,draft,restore(saved){
       if (!saved) return;
       if (["plain","bore","sink"].includes(saved.kind)) kind=saved.kind;
-      if (Object.hasOwn(inputs,saved.editing)) editing=saved.editing;
-      if (["3","1.5","5"].includes(saved.thickness)) thickness.value=saved.thickness;
+      if (["Lid","Case"].includes(saved.target)) target.textContent=saved.target;
+      if(Array.isArray(saved.selected)) selected=[1,2,3,4].filter(n=>saved.selected.includes(n));
+      if(typeof saved.size==="string") size.value=saved.size;
+      if(["Through all","Depth"].includes(saved.extent)) extent.value=saved.extent;
+      if(typeof saved.blind==="string") blind.value=saved.blind;
       for (const [k,v] of Object.entries(inputs)) if(typeof saved[k]==="string") v.value=saved[k];
       applied=false;render();
     }});
@@ -160,6 +246,7 @@
   window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
   if(globalThis.Tweak){
     const tweak=new Tweak({container:root,onChange:()=>panels.forEach(p=>p.render())});
+    tweak.addSlider(settings,"lidThickness",{label:"Test lid thickness",min:1,max:5,step:0.5,unit:"mm"});
     tweak.addToggle(settings,"hatching",{label:"Hatch sectioned material"});
   }
 })();
