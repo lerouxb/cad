@@ -1225,6 +1225,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
   let previewDiff: { id: string; value: BodyDiff } | undefined;
   try {
     for (let feature of features) {
+      const started = performance.now();
       preview ||= !!feature.preview;
       const cached = preview || cacheInvalid ? undefined : solidCache.get(feature.cacheKey);
       const stockReadout: { holeStockThickness?: number } = {};
@@ -1309,6 +1310,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             importedColors: Object.fromEntries((entry.created ?? []).flatMap(b => b.importedColor ? [[b.id, b.importedColor]] : [])) }),
           status: "ok",
           cached: !!cached,
+          elapsedMs: performance.now() - started,
           drawingKey: feature.cacheKey,
           buildKey: feature.cacheKey,
           ...((feature.kind === "split" || (feature.kind === "combine" && !feature.keepTool)) && { consumedSources: [...consumedSources.keys()] }),
@@ -1322,6 +1324,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           featureId: feature.featureId,
           status: "error",
           cached: false,
+          elapsedMs: performance.now() - started,
           buildKey: feature.cacheKey,
           message: errorMessage(error),
           ...stockReadout,

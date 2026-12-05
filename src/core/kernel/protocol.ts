@@ -339,6 +339,8 @@ export type KernelFeature =
   | KernelOffsetFaceFeature;
 
 export interface FeatureBuildStatus {
+  /** Prefix lookup and solid evaluation, before display meshing. */
+  elapsedMs: number;
   holeStockThickness?: number;
   /** sRGB body colour read from the STEP part label. */
   importedColor?: string;

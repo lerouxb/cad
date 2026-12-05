@@ -126,6 +126,45 @@ async function measure(page, session, action) {
   }
 }
 
+// Read the same two clocks and cache flags shown by the status-bar inspector.
+async function stepReadings(page) {
+  const toggle = page.getByRole("button", { name: "Rebuild timings" });
+  await toggle.click();
+  const panel = page.getByRole("dialog", { name: "Rebuild timings" });
+  const last = panel.locator('[data-timing-step="lid-recess"] td').last();
+  await expect(last).toHaveAttribute("data-ms", /.+/);
+  const rows = await panel.locator("tbody tr").evaluateAll(rows => rows.map(row => {
+    const read = cell => cell.hasAttribute("data-ms")
+      ? { ms: Number(cell.dataset.ms), hit: cell.dataset.cacheHit === "true" } : null;
+    return { name: row.cells[0].textContent, history: read(row.cells[1]), solid: read(row.cells[2]) };
+  }));
+  await toggle.click();
+  return rows;
+}
+
+async function editSwitchSurround(page) {
+  await page.getByTestId("feature-switch-land").locator(".step-drawing").click();
+  await page.getByTestId("extrude-height").fill("2.38");
+  await expect(page.getByTestId("feature-popover")).toHaveAttribute("data-preview-ready", "true");
+  await page.getByTestId("feature-popover-apply").click();
+  await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", "lid-recess");
+  await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+  return stepReadings(page);
+}
+
+function medianSteps(samples) {
+  return samples[0].map((row, i) => {
+    function phase(key) {
+      if (!row[key]) return null;
+      const readings = samples.map(rows => rows[i][key]);
+      return { ms: Number(readings.map(r => r.ms).sort((a,b) => a-b)[1].toFixed(1)),
+        hits: readings.filter(r => r.hit).length };
+    }
+    return { name: row.name, history: phase("history"), solid: phase("solid") };
+  });
+}
+
 try {
   const subset = await readFile("e2e/fixtures/wristle-fit-subset.step", "utf8");
   for (const count of [10, 152]) {
@@ -145,6 +184,7 @@ try {
         await page.getByText("Geometry studies", { exact: true }).click();
         const open = await measure(page, session, () => page.getByTestId("example-wristle-fit").click());
         await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
+        const coldSteps = await stepReadings(page);
         const reopen = await measure(page, session, () => page.reload());
         await expect(page.getByTestId("feature-reference").locator(".body-count")).toContainText(String(count));
         expect(open.cachedMeshes).toBe(0);
@@ -164,7 +204,8 @@ try {
           expect(moved.hits).toBe(count - 1);
           expect(moved.dx).toBeCloseTo(5, 4);
         }
-        samples.push({ open, reopen, evicted });
+        const editedSteps = await editSwitchSurround(page);
+        samples.push({ open, reopen, evicted, coldSteps, editedSteps });
       } finally { await browser.close(); }
     }
     function medians(path) {
@@ -173,6 +214,7 @@ try {
         return [key, values[1] === null ? null : Math.round(values[1])];
       }));
     }
-    process.stdout.write(JSON.stringify({ solids: count, open: medians("open"), reopen: medians("reopen"), evicted: medians("evicted") }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ solids: count, open: medians("open"), reopen: medians("reopen"), evicted: medians("evicted"),
+      coldSteps: medianSteps(samples.map(s => s.coldSteps)), editedSteps: medianSteps(samples.map(s => s.editedSteps)) }, null, 2) + "\n");
   }
 } finally { await server.close(); }

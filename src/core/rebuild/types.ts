@@ -143,7 +143,7 @@ export interface FeatureResult {
 export interface RebuildResult {
   generation: number;
   status: RebuildStatus;
-  features: FeatureResult[];
+  features: (FeatureResult & { elapsedMs: number })[];
   /** The current kernel input: the last successful extrude. */
   params: ExtrudeParams | null;
   /** The first sketch's solved output, kept for the legacy single-sketch canvas. */

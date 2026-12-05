@@ -476,7 +476,7 @@ on fillet, chamfer, shell and offset-face features.
 **Status** — Planned
 
 - [x] Fit the document and example menus, sketch tool rows, feature editors and timeline within phone and tablet viewports. Chromium exercises the same edit in portrait, landscape and at desktop size.
-- [ ] Record elapsed time and cache hits per history step, including worker builds. Expose timings in an optional timeline inspection view and use the same measurements for the Wristle benchmark.
+- [x] The model status line opens per-step history and solid timings with cache hits. The [Wristle benchmark](TESTING.md#per-step-rebuild-timings) reads the same table after opening the example and after editing the switch surround.
 
 ## M4 — Sketch supports: datum planes and faces
 
@@ -920,6 +920,7 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [x] Pattern a through-all extrude cut around a world axis on the same target body. The Bolt-circle flange example drives every instance from one editable hole diameter. The cut step’s menu starts the pattern.
 - [x] Pattern a through-all extrude cut along a world axis with signed pitch. The Pocket enclosure lid repeats one rounded vent and reports the first instance that misses the target.
 - [x] Mirror a through-all cut on its original target across a world or named datum plane.
+- [ ] Mirror a patterned through-all cut, including its seed. Pattern an original cut and its mirrored partner as a pair on the same body. Both layouts should follow edits to their sources.
 - [ ] Evaluate other feature mirror sources such as blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.

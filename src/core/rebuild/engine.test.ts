@@ -170,6 +170,7 @@ describe("ordered rebuild", () => {
 
     expect(result.features[0]?.cached).toBe(true);
     expect(result.features[1]?.cached).toBe(false);
+    for (const step of result.features) expect(step.elapsedMs).toBeGreaterThanOrEqual(0);
     expect(result.params?.height).toBe(30);
     expect(calls).toEqual({ solve: 1, regions: 1, extrude: 2 });
   });

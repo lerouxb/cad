@@ -77,7 +77,7 @@ export function rebuildDocument(
   deps: RebuildDeps = defaultRebuildDeps,
 ): RebuildResult {
   const cache = inputs.cache ?? new RebuildCache();
-  const results: FeatureResult[] = [];
+  const results: RebuildResult["features"] = [];
   const byId = new Map<string, FeatureResult>();
   const sketchById = new Map<string, SketchRebuildOutput>();
   // Support-loss changes are derived input, not document content. Fold them into
@@ -88,6 +88,7 @@ export function rebuildDocument(
 
   let consumed: ReadonlySet<string> = new Set();
   for (const feature of doc.features) {
+    const started = performance.now();
     // Only a successful worker boolean consumes geometry. Earlier sketches on
     // the same face remain valid when a later one loses its support.
     const lostBody = consumed.size > 0 && supportBodySources(feature).some(source => consumed.has(source));
@@ -131,7 +132,7 @@ export function rebuildDocument(
     const consumedHere = inputs.consumedAt?.get(cacheKey);
     if (consumedHere) consumed = consumedHere;
 
-    results.push(result);
+    results.push({ ...result, elapsedMs: performance.now() - started });
     byId.set(feature.id, result);
     upstreamKey = cacheKey;
 

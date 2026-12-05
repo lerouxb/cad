@@ -487,4 +487,6 @@ Locate temporarily shows the named component alone. Show assembly or Close fit c
 
 **Polygon** takes a side count, centre and corner. The second click commits one closed outline. Escape cancels the unfinished polygon. Its construction circle’s diameter controls the size.
 
+The elapsed time in the model status line opens a read-only rebuild table for the current history prefix. Enter on the trigger toggles the table. Escape dismisses it and preserves the selection and editor. Clicking elsewhere dismisses it and performs the usual action there.
+
 **Split edge…** in the line/arc selection panel arms a single pick on the sketch. Clicking an edge splits it and returns to Select. Escape disarms it, an empty click pans, a timeline click leaves the tool, and Enter and Delete follow the idle sketch rules. Undo restores the whole edge and its original constraints.

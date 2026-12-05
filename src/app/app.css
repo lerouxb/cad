@@ -4317,3 +4317,31 @@ button.body-trigger {
 .hole-controls > .seg { width: 100%; }
 .hole-controls > .seg .seg-option { padding-inline: 5px; }
 .hole-centres li[data-linked=true] { background: var(--marker-soft); }
+
+.timing-trigger { anchor-name: --rebuild-timing; }
+.timing-panel {
+  position: fixed;
+  inset: auto auto 22vh 1rem;
+  margin: 0;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  max-height: 48vh;
+  overflow: auto;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+}
+@supports (bottom: anchor(top)) {
+  .timing-panel {
+    position-anchor: --rebuild-timing;
+    left: clamp(0.5rem, anchor(left), max(0.5rem, 100vw - 28rem));
+    bottom: calc(anchor(top) + 6px);
+  }
+}
+.timing-panel table { border-collapse: collapse; }
+.timing-panel caption { text-align: left; font-weight: var(--weight-heading); margin-bottom: 8px; }
+.timing-panel th, .timing-panel td { padding: 3px 6px; text-align: left; }
+.timing-panel thead { border-bottom: 1px solid var(--rule); }
+.timing-panel tbody th { font-weight: var(--weight-regular); }
+.timing-panel td { font-family: var(--font-mono); font-size: var(--type-micro); white-space: nowrap; }

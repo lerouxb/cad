@@ -218,3 +218,16 @@ The benchmark now compares an empty origin, a reload of the saved document and a
 Measured on 4 December 2026. Before caching, IndexedDB used 268 KiB and 948 KiB for the two fixtures. The full assembly saved about three seconds per reload for 2,100 KiB of extra storage. The worker keeps one assembly’s display data and rebuilds exact solids from the embedded STEP on every fresh open. Its key includes the STEP digest, selected occurrences, feature identity, meshing tolerance, library versions and cache format. Edited or moved bodies are drawn from their new solids.
 
 After the timed opens, the benchmark resolves a face from the display pick groups through exact measurement, compares the source colours and runs Check Fit against the case and lid. A translated occurrence must move 5 mm while its unchanged neighbours still hit the cache.
+
+### Per-step rebuild timings
+
+Click the elapsed time in the model status line to see each step’s history evaluation and solid build. The benchmark reads this same table on cold open and after changing Switch surround from 2.28 to 2.38 mm. Each cell below is the median worker time from three Chromium runs on 5 December 2026. A hit reused the exact solid in all three trials. The full browser suite was running concurrently.
+
+| Solid step | 10 solids, cold | 10 solids, edit | 152 solids, cold | 152 solids, edit |
+| --- | ---: | ---: | ---: | ---: |
+| Populated Wristle PCB | 187.8 ms | hit | 800.5 ms | hit |
+| Switch surround | 10.7 ms | hit | 10.2 ms | hit |
+| Fit SW1 housing | 73.2 ms | 48.9 ms | 76.0 ms | 63.2 ms |
+| U4 lid recess | 4.4 ms | 2.2 ms | 4.3 ms | 2.8 ms |
+
+The edit column captures the full rebuild after Apply. The live preview has already built the modified switch surround, so this pass can reuse it. Tessellation, transfer and presentation are measured separately in the complete-view benchmark above.

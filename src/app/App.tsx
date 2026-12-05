@@ -1,3 +1,4 @@
+import { RebuildTimings } from "./RebuildTimings";
 import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
 import { HoleControls, HolePointPicks, sameCentre, type HolePointOption } from "./HoleControls";
@@ -7175,6 +7176,7 @@ export function App({ saved }: { saved: Doc | null }) {
       // MODES §7: an Enter that confirms an IME composition is the input
       // method's, not a form primary or a sketch commit.
       if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Escape" && document.querySelector(".timing-panel:popover-open")) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       const textField = Boolean(
@@ -8831,8 +8833,9 @@ export function App({ saved }: { saved: Doc | null }) {
               ) : (
                 <span className="mono stage-stats dim">no body</span>
               )}
-              {shownRoundTrip !== null && mode === "model" ? (
-                <span className="stage-meta">{shownRoundTrip.toFixed(0)} ms</span>
+              {rebuild && mode === "model" ? (
+                <RebuildTimings elapsed={shownRoundTrip} features={rebuild.features} workers={activeWorkerStatuses}
+                  requests={solidFeatures} />
               ) : null}
             </div>
             <div className="stage-foot-right">
