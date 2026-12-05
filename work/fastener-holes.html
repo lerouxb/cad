@@ -11,37 +11,55 @@ header {display:flex;align-items:end;justify-content:space-between;gap:12px;bord
 label,button,select,input {font:inherit} button,select,input {color:inherit;background:var(--paper,#fff);border:1px solid #929698;padding:5px 8px} button,select {cursor:pointer}
 main {display:grid;grid-template-columns: minmax(0,1.45fr) minmax(230px,1fr);align-items:center;gap:clamp(12px,3vw,32px);padding:24px 0}
 aside {padding:16px;border:1px solid #999;border-top:3px solid;box-shadow:3px 4px 0 #8883}
-aside label {display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:8px;margin:12px 0} input,select {min-width:0}
+aside label, .size-row {display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:8px;margin:12px 0} input,select {min-width:0}
 figure {margin:0} svg {width:100%;height:auto;overflow:visible}
 svg text,.readout,small {font-family:var(--font-mono,monospace)} svg text {font-size:12px;fill:currentColor} .fine {stroke:#8b9093;fill:none;stroke-width:1}
 .target {cursor:pointer;stroke:currentColor;fill:#afb4b6}.target.active {fill:#b8d5c6}.cut {fill:#ed958b;stroke:#aa534e}
 .point {cursor:pointer;fill:white;stroke:currentColor;stroke-width:2}#axis,#cut,#dim,#dia {pointer-events:none}.chosen {fill:#32cc83}.target:focus:not(:focus-visible),.point:focus:not(:focus-visible){outline:none}.point[aria-disabled=true],.target[aria-disabled=true]{cursor:default;opacity:.65}.target:focus-visible,.point:focus-visible {outline:2px solid #268460}
 .readout {padding:12px 0;border-top:1px solid #999;min-height:1.5em} footer {display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #999;padding-top:12px}
 [hidden] {display:none!important}.primary {border:0;border-bottom:3px solid #34c882;font-weight:650} @media(max-width:650px){main{grid-template-columns:1fr}}
+.size-row label {display:block;margin:0}.size-control {position:relative;display:flex;min-width:0;border:1px solid #929698}
+.size-control input {flex:1;width:0;border:0}
+.size-control button {border:0;padding:4px 8px}
+.size-control [role=listbox] {position:absolute;z-index:1;top:100%;left:-1px;right:-1px;background:var(--paper,#fff);border:1px solid #929698;box-shadow:2px 3px 0 #8883}
+.size-control [role=option] {padding:8px;cursor:pointer}
+.size-control [role=option]:hover,.size-control [data-active=true] {background:#d6e8df;color:#18191a}
 </style>
-<header><div><small>ENCLOSURE STUDY</small><h1>Fastener holes</h1></div>
-<label>Start with <select id="flow"><option value="point">Sketch point</option><option value="body">Target body</option></select></label></header>
+<header><div><small>MODEL VIEW · ENCLOSURE STUDY</small><h1>Fastener holes</h1></div>
+</header>
 <p id="hint" aria-live="polite"></p>
-<main><figure><svg viewBox="0 0 430 360" aria-labelledby="drawing"><title id="drawing">Lid in plan and section through the selected mounting post</title>
-<text x="15" y="23">LID PLAN</text><rect x="85" y="37" width="260" height="116" rx="13" class="fine"/>
-<g id="points"></g><text x="15" y="193">SECTION</text>
+<main><figure><svg viewBox="0 0 430 360" aria-labelledby="drawing"><title id="drawing">Mounting points in plan and a typical section through one hole</title>
+<text x="15" y="23">MOUNTING POINTS · PLAN</text><rect x="85" y="37" width="260" height="116" rx="13" class="fine"/>
+<g id="points"></g><g id="bores" pointer-events="none" aria-hidden="true"></g><text x="15" y="193">TYPICAL SECTION</text>
 <path class="target" id="lid" d="M75 211H355V229H75Z" tabindex="0" role="button" aria-label="Select lid"/>
-<path class="target" id="post" d="M75 320H181V255H249V320H355V338H75Z" tabindex="0" role="button" aria-label="Select mounting post"/>
+<path class="target" id="post" d="M75 320H181V255H249V320H355V338H75Z" tabindex="0" role="button" aria-label="Select case"/>
+<text x="365" y="225">Lid</text><text x="365" y="335">Case</text>
 <path id="axis" class="fine" stroke-dasharray="6 4" d="M215 196V344"/>
 <rect id="cut" class="cut"/><path id="dim" class="fine"/><text id="dia" x="289"></text>
-</svg></figure><aside><small>HOLE FEATURE</small><h2 id="title">Mounting hole</h2>
-<label>Position <select id="position"><option value="">Pick point…</option></select></label>
-<label>Target body <select id="target"><option value="">Pick body…</option><option value="lid">Lid</option><option value="post">Case · mounting post</option></select></label>
-<label>Hole <select id="kind"><option value="clearance">M3 clearance</option><option value="tap">M3 tap drill</option></select></label>
-<label>Diameter (mm) <input id="diameter" type="number" step="0.1" min="0.1"></label>
+</svg></figure><aside id="selection" aria-label="Model selection"><small>MODEL SELECTION</small>
+<h2 id="selectionName">Select a body</h2><button class="primary" id="startHole" disabled>Hole…</button></aside>
+<aside id="editor" aria-label="Hole editor" hidden><small>HOLE FEATURE</small><h2 id="title">Mounting hole</h2>
+<div class="size-row"><span>Target body</span><strong id="targetName"></strong></div>
+<div class="size-row"><label for="holeSize">Hole size</label>
+<div class="size-control" id="sizeControl">
+<input id="holeSize" type="text" role="combobox" aria-expanded="false" aria-controls="commonSizes" aria-autocomplete="none" aria-describedby="sizeHint" autocomplete="off">
+<button id="showSizes" type="button" aria-label="Show common hole sizes" tabindex="-1">▾</button>
+<div id="commonSizes" role="listbox" aria-label="Common hole sizes" hidden>
+<div role="option" id="clearance" data-diameter="3.4">M3 clearance · Ø 3.4 mm</div>
+<div role="option" id="tap" data-diameter="2.5">M3 tap drill · Ø 2.5 mm</div>
+</div></div></div>
+<small id="sizeHint">Pick a common size or type a diameter in mm.</small>
 <label>Extent <select id="end"><option value="all">Through all</option><option value="blind">Depth</option></select></label>
 <label id="depthRow">Depth (mm) <input id="depth" type="number" value="4" min="0.1" step="0.1"></label>
 <footer><button id="reset">Reset</button><button class="primary" id="apply" disabled>Apply</button></footer></aside></main>
 <div class="readout" id="status" role="status"></div>
 <script>
 const at = id => document.getElementById(id);
-const position = at("position"), target = at("target"), kind = at("kind"), diameter = at("diameter"), end = at("end"), depth = at("depth");
+let targetId = "";
+const end = at("end"), depth = at("depth");
 const names = ["Upper left", "Upper right", "Lower right", "Lower left"];
+const selectedPoints = new Set();
+let editing = false;
 let applied = false;
 function selectable(el, action) {
   const choose = () => { if (el.getAttribute("aria-disabled") !== "true") action(); };
@@ -51,23 +69,112 @@ function selectable(el, action) {
 for (const [i, [x, y]] of [[108,62],[322,62],[322,129],[108,129]].entries()) {
   const point = document.createElementNS("http://www.w3.org/2000/svg","circle");
   for (const [key,value] of Object.entries({cx:x,cy:y,r:7,class:"point",tabindex:0,role:"button","aria-label":names[i]+" point"})) point.setAttribute(key,value);
-  selectable(point, () => {position.value=String(i);applied=false;render()});
+  selectable(point, () => {
+    if (selectedPoints.has(i)) selectedPoints.delete(i);
+    else selectedPoints.add(i);
+    applied = false;
+    render();
+  });
+  const bore = document.createElementNS("http://www.w3.org/2000/svg","circle");
+  bore.setAttribute("class","cut");
+  bore.setAttribute("cx",x);
+  bore.setAttribute("cy",y);
+  at("bores").append(bore);
   at("points").append(point);
-  position.add(new Option(names[i],String(i)));
 }
-function preset() {diameter.value=kind.value==="tap"?"2.5":"3.4"}
+const sizeInput = at("holeSize"), list = at("commonSizes");
+const presets = [...list.children];
+let preset = null;
+let activeOption = -1;
+
+
+function closeSizes() {
+  list.hidden = true;
+  sizeInput.setAttribute("aria-expanded", "false");
+  sizeInput.removeAttribute("aria-activedescendant");
+  activeOption = -1;
+}
+function openSizes(index) {
+  list.hidden = false;
+  sizeInput.setAttribute("aria-expanded", "true");
+  activeOption = index;
+  presets.forEach((option,i) => { option.dataset.active = String(i === index); });
+  if (index >= 0) sizeInput.setAttribute("aria-activedescendant", presets[index].id);
+  else sizeInput.removeAttribute("aria-activedescendant");
+}
+function usePreset(option) {
+  preset = option;
+  sizeInput.value = option.textContent;
+  closeSizes();
+}
+function chooseSize(option) {
+  usePreset(option);
+  sizeInput.focus();
+  sizeInput.select();
+  applied = false;
+  render();
+}
+for (const option of presets) {
+  option.onpointerdown = event => event.preventDefault();
+  option.onclick = () => chooseSize(option);
+}
+at("showSizes").onpointerdown = event => event.preventDefault();
+at("showSizes").onclick = () => {
+  sizeInput.focus();
+  if (list.hidden) openSizes(presets.indexOf(preset));
+  else closeSizes();
+};
+sizeInput.onfocus = () => sizeInput.select();
+sizeInput.onkeydown = event => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? activeOption + 1 : activeOption < 0 ? presets.length - 1 : activeOption - 1;
+    openSizes((next + presets.length) % presets.length);
+  } else if (event.key === "Enter" && !list.hidden && activeOption >= 0) {
+    event.preventDefault();
+    chooseSize(presets[activeOption]);
+  } else if (event.key === "Escape" || event.key === "Tab") closeSizes();
+};
+sizeInput.onblur = closeSizes;
+sizeInput.oninput = () => {
+  preset = null;
+  closeSizes();
+  applied = false;
+  render();
+};
+function holeDiameter() {
+  if (preset) return Number(preset.dataset.diameter);
+  const match = /^\s*(?:Ø\s*)?(\d+(?:\.\d*)?|\.\d+)\s*(?:mm)?\s*$/i.exec(sizeInput.value);
+  return match ? Number(match[1]) : NaN;
+}
 function pickBody(id) {
-  target.value=id;kind.value=id==="post"?"tap":"clearance";preset();
-  end.value=id==="post"?"blind":"all";applied=false;render();
+  targetId = id;
+  if (!editing) {
+    usePreset(at(id === "post" ? "tap" : "clearance"));
+    end.value = id === "post" ? "blind" : "all";
+  }
+  applied = false;
+  render();
 }
-function reset() {position.value="";target.value="";kind.value="clearance";end.value="all";depth.value="4";preset();applied=false;render()}
+function reset() {
+  selectedPoints.clear();targetId="";end.value="all";depth.value="4";
+  editing=false;usePreset(at("clearance"));applied=false;render();
+}
 function render() {
-  const id=target.value, hasPoint=position.value!=="", blind=end.value==="blind";
-  const valid=hasPoint && !!id && diameter.validity.valid && +diameter.value>0 && (!blind || (depth.validity.valid && +depth.value>0));
-  const bodyFirst=at("flow").value==="body";
-  at("hint").textContent=bodyFirst?"Select the lid or post in section, then choose its centre in the plan.":"Select a sketch point in the lid plan, then choose which body the hole enters.";
-  position.parentElement.hidden=bodyFirst && !id;
-  target.parentElement.hidden=!bodyFirst && !hasPoint;
+  const id=targetId, hasPoint=selectedPoints.size>0, blind=end.value==="blind";
+  const diameter = holeDiameter();
+  const validSize = Number.isFinite(diameter) && diameter > 0;
+  sizeInput.setAttribute("aria-invalid", String(!validSize));
+  presets.forEach(option => option.setAttribute("aria-selected", String(preset === option)));
+  const valid=hasPoint && !!id && validSize && (!blind || (depth.validity.valid && +depth.value>0));
+  const bodyName = id === "lid" ? "Lid" : "Case";
+  at("editor").hidden = !editing;
+  at("selection").hidden = editing;
+  at("selectionName").textContent = id ? bodyName : "Select a body";
+  at("targetName").textContent = id ? bodyName : "";
+  at("startHole").disabled = !id;
+  at("hint").textContent = editing ? "Click each sketch point you want to drill. Click again to remove it."
+    : "Select the lid or case in the section view, then choose Hole.";
   at("depthRow").hidden=!blind;at("apply").disabled=!valid || applied;
   function enablePick(el, enabled) {
     el.setAttribute("aria-disabled", String(!enabled));
@@ -75,22 +182,41 @@ function render() {
   }
   for(const name of ["lid","post"]) {
     at(name).classList.toggle("active", name===id);
-    enablePick(at(name), bodyFirst || hasPoint);
+    at(name).setAttribute("aria-pressed", String(name === id));
   }
-  for(const point of at("points").children) enablePick(point, !bodyFirst || !!id);
-  [...at("points").children].forEach((el,i)=>el.classList.toggle("chosen",String(i)===position.value));
+  for(const point of at("points").children) enablePick(point, editing);
+  [...at("points").children].forEach((point,i) => {
+    const selected = selectedPoints.has(i);
+    point.classList.toggle("chosen", selected);
+    point.setAttribute("aria-pressed", String(selected));
+    const bore = at("bores").children[i];
+    bore.style.display = valid && selected ? "" : "none";
+    bore.setAttribute("r", valid ? diameter * 2 : 0);
+  });
   for (const el of ["cut","dim","dia"]) at(el).style.display=valid?"":"none";
   if(valid) {
     const top=id==="lid"?211:255, thickness=id==="lid"?18:83;
-    const width=Math.min(120,+diameter.value*9), height=blind?Math.min(thickness,+depth.value*9):thickness;
+    const width=Math.min(120,diameter*9), height=blind?Math.min(thickness,+depth.value*9):thickness;
     const cut=at("cut");cut.setAttribute("x",215-width/2);cut.setAttribute("y",top);cut.setAttribute("width",width);cut.setAttribute("height",height);
-    at("dim").setAttribute("d","M"+(215+width/2)+" "+top+"l22 -15h46");at("dia").setAttribute("y",top-12);at("dia").textContent="Ø "+diameter.value;
+    at("dim").setAttribute("d","M"+(215+width/2)+" "+top+"l22 -15h46");at("dia").setAttribute("y",top-12);at("dia").textContent="Ø "+diameter;
   }
-  at("status").textContent=valid?(applied?"Applied · ":"Preview · ")+names[+position.value]+" · "+(id==="lid"?"Lid":"Case post")+" · Ø "+diameter.value+" mm · "+(blind?depth.value+" mm deep":"Through all"):(!id && (bodyFirst || hasPoint)?"Pick the target body in section.":"Pick a mounting point in plan.");
+  const holes = selectedPoints.size === 1 ? "1 hole" : selectedPoints.size + " holes";
+  if (!editing) {
+    at("status").textContent = id ? bodyName + " selected" : "No body selected";
+    return;
+  }
+  if (!valid) {
+    at("status").textContent = !hasPoint ? "Pick mounting points in plan." : !validSize ? "Enter a positive diameter in mm." : "Enter a positive depth in mm.";
+    return;
+  }
+  at("status").textContent=(applied?"Applied · ":"Preview · ")+holes+" · "+(id==="lid"?"Lid":"Case")+" · Ø "+diameter+" mm · "+(blind?depth.value+" mm deep":"Through all");
 }
 for(const id of ["post","lid"]) selectable(at(id),()=>pickBody(id));
-target.onchange=()=>pickBody(target.value);
-kind.onchange=()=>{preset();applied=false;render()};
-for(const el of [position,diameter,end,depth]) el.oninput=()=>{applied=false;render()};
-at("reset").onclick=reset;at("flow").onchange=reset;at("apply").onclick=()=>{applied=true;render()};reset();
+at("startHole").onclick = () => {
+  editing = true;
+  render();
+  at("points").firstElementChild.focus();
+};
+for(const el of [end,depth]) el.oninput=()=>{applied=false;render()};
+at("reset").onclick=reset;at("apply").onclick=()=>{applied=true;render()};reset();
 </script></html>
