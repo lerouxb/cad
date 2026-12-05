@@ -117,6 +117,20 @@ test("draws a two-point diameter circle", async ({ emptySketch: page }) => {
   await expect(
     page.locator("[data-dimension-id]").filter({ hasText: /^⌀ 20(?:\.0+)?$/ }),
   ).toHaveCount(1);
+  await clickSketch(page, 20, 10);
+  await clickSketch(page, 30, 10);
+  await page.getByTestId("tool-select").click();
+  await page.getByTestId("sketch-filter-curves").click();
+  await clickSketch(page, -7.07, 7.07);
+  await page.keyboard.down("Shift");
+  await clickSketch(page, 28.54, 6.46);
+  await page.keyboard.up("Shift");
+  await expect(page.getByTestId("constraint-concentric")).toBeVisible();
+  await page.getByTestId("constraint-concentric").click();
+  await expect(page.getByTestId("constraint-concentric")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-constraint-type="coincident"]')).toHaveCount(1);
+  await page.getByTestId("undo").click();
+  await expect(page.locator('[data-constraint-type="coincident"]')).toHaveCount(0);
   await page.getByTestId("grid-auto").click();
   expect(errors).toEqual([]);
 });
