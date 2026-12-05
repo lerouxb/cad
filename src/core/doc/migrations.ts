@@ -76,9 +76,10 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v39 adds planar face references to Split Body. World and datum splits carry over.
   // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
   // v41 adds the optional source cut. Earlier patterns still produce independent bodies.
-  // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
-  // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
   // v42 adds Hole as a new feature kind. Older documents need no new fields.
+  // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
+  // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
+  // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -373,7 +374,7 @@ function validateFeature(raw: unknown): Feature | null {
       (axis !== "X" && axis !== "Y" && axis !== "Z") ||
       typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ axis, pitch, count, circular, secondDirection })) return null;
     const cutFeatureId = raw.cutFeatureId;
-    if (cutFeatureId !== undefined && (!circular || typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
+    if (cutFeatureId !== undefined && (typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
     return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };

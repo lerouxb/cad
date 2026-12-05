@@ -3,6 +3,10 @@ import { AngleField } from "./AngleField";
 import type { BodyPatternFeature } from "../core/doc/types";
 import { patternParameterError, type BodyOwner } from "../core/doc/bodies";
 
+export function patternTitle(feature?: BodyPatternFeature | null) {
+  return `${feature?.circular ? "Circular" : "Linear"} ${feature?.cutFeatureId ? "cut" : "body"} pattern`;
+}
+
 export function BodyPatternControls({ feature, sourceName, bodies, ready, error, onChange, onApply, onCancel }: {
   feature: BodyPatternFeature;
   sourceName?: string;
@@ -30,6 +34,23 @@ export function BodyPatternControls({ feature, sourceName, bodies, ready, error,
         {bodies.map(body => <option key={body.id} value={body.id}>{body.bodyName ?? body.name}</option>)}
       </select>
     </label>
+    {feature.cutFeatureId && <>
+      <span className="detail-key">Layout</span>
+      <div className="seg" role="group" aria-label="Cut pattern layout">
+        {(["Linear", "Circular"] as const).map(layout => {
+          const useCircle = layout === "Circular";
+          const active = useCircle === !!circular;
+          return <button key={layout} type="button" className={`seg-option${active ? " is-active" : ""}`}
+            aria-pressed={active} onClick={() => {
+              if (active) return;
+              const next: BodyPatternFeature = { ...feature, axis: useCircle ? "Z" : "X",
+                circular: useCircle ? { pivot: [0, 0, 0], sweep: 360 } : undefined };
+              if (next.name === patternTitle(feature)) next.name = patternTitle(next);
+              onChange(next);
+            }}>{layout}</button>;
+        })}
+      </div>
+    </>}
     {circular ? <WorldAxisField axis={feature.axis} onChange={axis => onChange({ ...feature, axis })} /> : <label className="feature-row"><span className="detail-key">Direction</span>
       <select className="detail-select" aria-label="Pattern direction" value={feature.axis}
         onChange={event => onChange({ ...feature, axis: event.target.value as BodyPatternFeature["axis"] })}>
@@ -48,7 +69,7 @@ export function BodyPatternControls({ feature, sourceName, bodies, ready, error,
       <input className="detail-input" type="number" aria-label="Pattern pitch in millimetres" step="any"
         value={Number.isFinite(feature.pitch) ? feature.pitch : ""} onChange={event => onChange({ ...feature, pitch: event.currentTarget.valueAsNumber })} />
     </label>}
-    {!circular && <label className="feature-row"><span className="detail-key">Second direction</span>
+    {!circular && !feature.cutFeatureId && <label className="feature-row"><span className="detail-key">Second direction</span>
       <select className="detail-select" aria-label="Second world axis" value={second?.axis ?? ""} onChange={event => {
         const axis = event.currentTarget.value as BodyPatternFeature["axis"] | "";
         onChange({ ...feature, secondDirection: axis ? { count: second?.count ?? 2, pitch: second?.pitch ?? feature.pitch, axis } : undefined });

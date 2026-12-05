@@ -2,7 +2,7 @@ import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
 import { HoleControls, HolePointPicks, sameCentre, type HolePointOption } from "./HoleControls";
 import { holeDiameter } from "../core/features/hole";
-import { BodyPatternControls } from "./BodyPatternControls";
+import { BodyPatternControls, patternTitle } from "./BodyPatternControls";
 import { offsetSources } from "../core/sketch/offset";
 import { SketchLayoutPopover } from "./SketchLayoutPopover";
 import { expandLayouts, layoutCopies, layoutNames, withLayout, type SketchLayout } from "../core/sketch/layout";
@@ -9649,12 +9649,12 @@ export function App({ saved }: { saved: Doc | null }) {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={holeDraft ? "Hole" : timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={holeDraft ? "Hole" : timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? patternTitle(patternDraft) : planeDraft?.type === "mirror" ? "Mirror body" : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "hole" ? "Hole" : timelineMenu.kind === "pattern" ? (patternDraft?.cutFeatureId ? "Circular cut pattern" : patternDraft?.circular ? "Circular body pattern" : "Linear body pattern") : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : timelineMenu.kind === "hole" ? "Hole" : timelineMenu.kind === "pattern" ? patternTitle(patternDraft) : timelineMenu.kind === "mirror" ? "Mirror body" : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`

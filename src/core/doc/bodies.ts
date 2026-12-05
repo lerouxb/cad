@@ -95,8 +95,9 @@ export function patternInstances(step: Pick<BodyPatternFeature, "id" | "count" |
   return copies;
 }
 
-export function patternParameterError({ axis, count, pitch, circular, secondDirection }: Pick<BodyPatternFeature, "axis" | "count" | "pitch" | "circular" | "secondDirection">) {
+export function patternParameterError({ axis, count, pitch, circular, secondDirection, cutFeatureId }: Pick<BodyPatternFeature, "axis" | "count" | "pitch" | "circular" | "secondDirection" | "cutFeatureId">) {
   if (secondDirection) {
+    if (cutFeatureId) return "A cut pattern uses one direction.";
     if (circular) return "A circular pattern uses one rotation axis.";
     if (secondDirection.axis === axis) return "Choose two different directions.";
     if (!Number.isInteger(secondDirection.count) || secondDirection.count < 2) return "Enter at least two rows.";

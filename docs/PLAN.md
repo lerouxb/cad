@@ -911,13 +911,14 @@ The design and stored-operation decision are recorded in the [showcase](showcase
 
 ### Feature/body patterns and shape
 
-Plane-based Split Body and circular patterns of through-all extrude cuts are available. Other feature patterns, feature mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
+Split Body supports plane-based splits. Through-all extrude cuts support linear and circular patterns. Other feature patterns, feature mirror and additional splitting tools remain open. Loft and sweep remain deferred until a real part needs them.
 
 - [x] Linear body pattern along world X, Y or Z. Count includes the source, pitch is signed and each copy has a stable body ID.
 - [x] Circular body patterns around a world axis through a pivot. A full turn spaces each instance once. A partial sweep includes its endpoint. Copies keep their IDs through count edits.
 - [x] A second world direction turns a linear body pattern into a grid. Each direction has its own pitch and count, with a limit of 256 instances including the original. Row and column identify each copy through edits and reopening. The Drum pad sampler example lifts one coloured pad from a 4 × 3 bank.
 - [x] Pattern a through-all extrude cut around a world axis on the same target body. The Bolt-circle flange example drives every instance from one editable hole diameter. The cut step’s menu starts the pattern.
-- [ ] Extend cut replay to linear patterns and mirrors, then evaluate other source features such as blends and ribs.
+- [x] Pattern a through-all extrude cut along a world axis with signed pitch. The Pocket enclosure lid repeats one rounded vent and reports the first instance that misses the target.
+- [ ] Mirror a through-all cut on its target, then evaluate other source features such as blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.
 - [ ] Datum axes and points, including an axis derived from a straight model edge. Resolve these before implementing dependent revolve, pattern and helix inputs.

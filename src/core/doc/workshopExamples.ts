@@ -502,6 +502,9 @@ export function pocketEnclosure(): Doc {
   const mirrorId = "opposite-key";
   const split = "case-parting";
   const base = splitOutputId(split, "negative"), lid = splitOutputId(split, "positive");
+  const [ventSketch, vent] = pad(outline([-15,9], [
+    { via: [-14,8], to: [-13,9] }, [-13,13], { via: [-14,14], to: [-15,13] },
+  ]), "XY", "Vent slot", "Cut first vent", 3, { operation: "cut", end: "throughAll", targetBodyId: lid });
   // The straight end rails leave stock around each screw, clear of the board and keys.
   let mountingSketch = emptySketch();
   for (const x of [-27.5, 27.5]) {
@@ -538,6 +541,9 @@ export function pocketEnclosure(): Doc {
         centres, size: "m3-clearance", end: "throughAll", depth: 3, seat: { kind: "counterbore", diameter: 6.4, depth: 2 } },
       { id: "case-tap-drills", type: "hole", name: "Drill case for tapping", targetBodyId: base,
         centres, size: "m3-tap", end: "blind", depth: 6 },
+      { ...ventSketch, hidden: true }, { ...vent, id: "lid-vent-cut" },
+      { id: "lid-vent-row", type: "pattern", name: "Lid vent row", cutFeatureId: "lid-vent-cut",
+        targetBodyId: lid, axis: "X", pitch: 7, count: 5 },
       { id: "display-lid", type: "move", name: "Set lid beside case", targetBodyId: lid, delta: [0,48,0] },
     ],
     groups: [{ id: "lid-keys", name: "Lid registration", members: [

@@ -845,22 +845,26 @@ function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: Fea
 
 function buildCutPattern(feature: KernelPatternFeature, source: KernelExtrudeFeature, target: BodyState, statuses: FeatureBuildStatus[]): BodyState {
   const circular = feature.circular;
-  if (!circular) throw new Error("Choose a circular layout for the cut.");
   const issue = patternParameterError(feature);
   if (issue) throw new Error(issue);
   const axes: Record<BodyRotation["axis"], Vec3> = { X: [1,0,0], Y: [0,1,0], Z: [0,0,1] };
   const direction = axes[feature.axis];
   const frame = source.params.frame ?? worldPlaneFrame("XY");
-  const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
+  function instanceFrame(index: number) {
+    if (!circular) return { ...frame, origin: add(frame.origin, scale(direction, index * feature.pitch)) };
+    const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
+    const angle = index * circular.sweep * Math.PI / (180 * intervals);
+    const turn = (vector: Vec3) => rotateAboutAxis(vector, [0, 0, 0], direction, angle);
+    return {
+      origin: rotateAboutAxis(frame.origin, circular.pivot, direction, angle),
+      normal: turn(frame.normal), xAxis: turn(frame.xAxis), yAxis: turn(frame.yAxis),
+    };
+  }
   let previous = target;
+  let i = 1;
   try {
-    for (let i = 1; i < feature.count; i++) {
-      const angle = i * circular.sweep * Math.PI / (180 * intervals);
-      const turn = (vector: Vec3) => rotateAboutAxis(vector, [0, 0, 0], direction, angle);
-      const params = { ...source.params, frame: {
-        origin: rotateAboutAxis(frame.origin, circular.pivot, direction, angle),
-        normal: turn(frame.normal), xAxis: turn(frame.xAxis), yAxis: turn(frame.yAxis),
-      } };
+    for (; i < feature.count; i++) {
+      const params = { ...source.params, frame: instanceFrame(i) };
       const replay = { ...source, params, preview: false, featureId: feature.featureId };
       const { body } = evaluateBody(replay, target.id, new Map([[target.id, previous]]), statuses, `instance-${i + 1}/`);
       if (previous !== target) previous.solid.delete();
@@ -869,7 +873,7 @@ function buildCutPattern(feature: KernelPatternFeature, source: KernelExtrudeFea
     return previous;
   } catch (error) {
     if (previous !== target) previous.solid.delete();
-    throw error;
+    throw new Error(`Cut instance ${i + 1} of ${feature.count}: ${errorMessage(error)}`, { cause: error });
   }
 }
 

@@ -110,6 +110,11 @@ for (const example of EXAMPLES) {
       await page.getByRole("button", { name: "Actions for Drill one hole", exact: true }).click();
       await page.getByRole("button", { name: "Pattern this cut…" }).click();
       const form = page.getByRole("dialog", { name: "Circular cut pattern" });
+      await form.getByRole("button", { name: "Linear", exact: true }).click();
+      const linear = page.getByRole("dialog", { name: "Linear cut pattern" });
+      await expect(linear.getByLabel("Pattern pitch in millimetres")).toBeVisible();
+      await expect(linear.getByLabel("Pattern body")).toBeDisabled();
+      await linear.getByRole("button", { name: "Circular", exact: true }).click();
       await form.getByLabel("Instance count including original").fill("8");
       await form.getByRole("button", { name: "Apply" }).click();
       const eightHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 12 ** 2 - 8 * radius ** 2);
@@ -194,12 +199,23 @@ for (const example of EXAMPLES) {
       const coneSeats = Math.PI * sinkDepth * (head**2 + head*shank - 2*shank**2) / 3;
       const countersunkVolume = widenedVolume + 4*(Math.PI*(head**2-shank**2)*2 - coneSeats);
       await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
+      await page.getByTestId("feature-lid-vent-row").locator(".step-drawing").click();
+      const vents = page.getByRole("dialog", { name: "Linear cut pattern" });
+      await vents.getByLabel("Pattern pitch in millimetres").fill("30");
+      await expect(vents.getByRole("status")).toContainText("Cut instance 3 of 5");
+      await expect(vents.getByRole("button", { name: "Apply" })).toBeDisabled();
+      await vents.getByLabel("Pattern pitch in millimetres").fill("6");
+      await vents.getByLabel("Instance count including original").fill("6");
+      await vents.getByRole("button", { name: "Apply" }).click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      const ventedVolume = countersunkVolume - 3 * (8 + Math.PI);
+      await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");
       await page.getByTestId("download-doc").click();
       const buffer = readFileSync((await (await downloading).path())!);
       await openCadFile(page, { name: "Wider case.cad", mimeType: "application/json", buffer });
-      await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
+      await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
       await expect(page.getByTestId("body-health")).toContainText("3 bodies · 3 shells · valid B-rep");
       const imported = page.getByTestId("feature-pocket-controller");
       const editPcbAppearance = async () => {
@@ -228,7 +244,7 @@ for (const example of EXAMPLES) {
       await expect(page.getByRole("button", { name: "Import solid" })).toBeEnabled();
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(page.locator('[data-feature-type="stepImport"]')).toHaveCount(1);
-      await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
+      await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
     }
     if (
       example.id === "watercolour-palette" ||
