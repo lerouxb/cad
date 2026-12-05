@@ -59,13 +59,6 @@ describe("built-in examples", () => {
       shell.create().features.some((feature) => feature.type === "shell"),
     ).toBe(true);
     const blind = EXAMPLES.find((example) => example.id === "blind-hole")!;
-    expect(
-      blind
-        .create()
-        .features.some(
-          (feature) =>
-            feature.type === "extrude" && feature.operation === "join",
-        ),
-    ).toBe(true);
+    expect(blind.create().features.at(-1)).toMatchObject({ type: "hole", size: 16, end: "blind", depth: 5 });
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { EXAMPLES } from "../src/core/doc/examples";
-import { examplePlateVolume } from "../src/core/doc/exampleMetrics";
+import { examplePlateVolume, pocketEnclosureVolume } from "../src/core/doc/exampleMetrics";
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
 import { testWithExample, collectErrors, openCadFile, loadExample, test, volume } from "./support/app";
@@ -32,7 +32,7 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
-  "pocket-enclosure": (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2,
+  "pocket-enclosure": pocketEnclosureVolume(62),
   "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
@@ -172,11 +172,12 @@ for (const example of EXAMPLES) {
       } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
     }
     if (example.id === "pocket-enclosure") {
+      await expect(page.locator('[data-feature-type="hole"]')).toHaveCount(2);
       await page.getByTestId("timeline-extrude").locator(".step-drawing").click();
       await page.getByTestId("extrude-height").fill("64");
       await page.getByTestId("feature-popover-apply").click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
-      const widenedVolume = (40 * 13 - (4 - Math.PI) * 9) * 64 - 0.5 * 32 * 2;
+      const widenedVolume = pocketEnclosureVolume(64);
       await expect.poll(() => volume(page)).toBeCloseTo(widenedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");

@@ -2,7 +2,7 @@ import { clearanceGauges } from "./clearanceGauges";
 import { bindSingleBodyTargets } from "./bodies";
 import {
   addArc,
-  addCircle,
+  addPoint,
   addPolyline,
   emptySketch,
 } from "../sketch/create";
@@ -10,7 +10,6 @@ import { regionsFromSketch } from "../sketch/loops";
 import {
   createChamferFeature,
   createDocument,
-  createExtrudeFeature,
   createFilletFeature,
   createRevolveFeature,
   createShellFeature,
@@ -258,48 +257,27 @@ function dShapeSketch() {
 }
 
 function blindHoleDocument(): Doc {
-  const plate = addCircle(
-    addPolyline(
-      emptySketch(),
-      [
-        { point: [-30, -20] },
-        { point: [30, -20] },
-        { point: [30, 20] },
-        { point: [-30, 20] },
-      ],
-      true,
-    ),
-    { point: [0, 0] },
-    8,
-  );
-  const base = createDocument(plate, {
-    id: "doc-example-blind-hole",
-    name: "Blind hole plate",
-    height: 12,
-    sketchId: "blind-sketch",
-    extrudeId: "blind-extrude",
+  const base = createDocument(boxSketch(), {
+    id: "doc-example-blind-hole", name: "Blind hole plate", height: 12,
+    sketchId: "blind-sketch", extrudeId: "blind-extrude",
   });
-  const plugSketch = createSketchFeature(
-    addCircle(emptySketch(), { point: [0, 0] }, 8.1),
-    { id: "blind-plug-sketch", name: "Bottom plug" },
-  );
-  const plug = createExtrudeFeature(plugSketch.id, {
-    id: "blind-plug",
-    name: "Bottom plug",
-    height: 7,
+  const centre = createSketchFeature(addPoint(emptySketch(), [0, 0]), {
+    id: "bore-centre", name: "Bore centre",
   });
   return {
     ...base,
     features: [
-      ...base.features,
-      plugSketch,
-      { ...plug, operation: "join", regions: [] },
+      ...base.features.map(f => f.type === "sketch" ? { ...f, hidden: true } : f),
+      { ...centre, hidden: true },
+      { type: "hole", id: "blind-bore", name: "Drill blind bore", targetBodyId: "blind-extrude",
+        centres: [{ sketchId: centre.id, pointId: centre.sketch.points[0]!.id }],
+        size: 16, end: "blind", depth: 5 },
     ],
   };
 }
 
 export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
-  { id: "pocket-enclosure", label: "Pocket enclosure", description: "Split the case at the imported PCB face and cut matching pockets", create: pocketEnclosure },
+  { id: "pocket-enclosure", label: "Pocket enclosure", description: "A fitted PCB pocket with matching M3 lid clearances and blind case holes", create: pocketEnclosure },
   { id: "drum-pad-sampler", label: "Drum pad sampler", description: "A two-direction body pattern with twelve pads and one lifted accent key", create: drumPadSampler },
   { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },
@@ -400,7 +378,7 @@ export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
   {
     id: "blind-hole",
     label: "Blind hole plate",
-    description: "Plate with a plugged central hole; blind Ø16 × 5 with a planar cap",
+    description: "Edit a custom Ø16 mm bore drilled 5 mm into a solid plate",
     create: blindHoleDocument,
   },
   {

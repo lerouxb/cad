@@ -1,6 +1,6 @@
 import pcbStepSource from "#pocket-controller-step";
 import { patternInstances, splitOutputId } from "./bodies";
-import { addArc, addCircle, addPolyline, emptySketch } from "../sketch/create";
+import { addArc, addCircle, addPoint, addPolyline, emptySketch } from "../sketch/create";
 import { withLayout } from "../sketch/layout";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Sketch } from "../sketch/types";
@@ -493,7 +493,7 @@ export function pocketEnclosure(): Doc {
     [-17, 3], { via: [-17 - corner, corner], to: [-20, 0] },
     [-20, -7], { via: [-17 - corner, -7 - corner], to: [-17, -10] },
   ]);
-  const [profile, stock] = pad(section, "YZ", "Rounded section", "Enclosure width", 56, { symmetric: true });
+  const [profile, stock] = pad(section, "YZ", "Rounded section", "Enclosure width", 62, { symmetric: true });
   const pcb = "pocket-controller";
   // The key enters the case by 3 mm and overlaps the lid by 1 mm.
   // Both key pockets are cut in the closed position before the lid moves aside.
@@ -502,6 +502,13 @@ export function pocketEnclosure(): Doc {
   const mirrorId = "opposite-key";
   const split = "case-parting";
   const base = splitOutputId(split, "negative"), lid = splitOutputId(split, "positive");
+  // The straight end rails leave stock around each screw, clear of the board and keys.
+  let mountingSketch = emptySketch();
+  for (const x of [-27.5, 27.5]) {
+    for (const y of [-13, 13]) mountingSketch = addPoint(mountingSketch, [x, y]);
+  }
+  const mounts = createSketchFeature(mountingSketch, { id: "lid-screw-centres", name: "Lid screw centres" });
+  const centres = mountingSketch.points.map(point => ({ sketchId: mounts.id, pointId: point.id }));
   return {
     id: "doc-pocket-enclosure", name: "Pocket enclosure", schemaVersion: CURRENT_SCHEMA_VERSION,
     features: [
@@ -526,6 +533,11 @@ export function pocketEnclosure(): Doc {
       { id: "opposite-seat", type: "combine", name: "Seat left key", targetBodyId: base, toolBodyId: mirrorId, operation: "cut", keepTool: true },
       { id: "attach-key", type: "combine", name: "Join right key to lid", targetBodyId: lid, toolBodyId: key.id, operation: "join", keepTool: false },
       { id: "attach-opposite", type: "combine", name: "Join left key to lid", targetBodyId: lid, toolBodyId: mirrorId, operation: "join", keepTool: false },
+      { ...mounts, hidden: true },
+      { id: "lid-clearances", type: "hole", name: "Drill lid clearances", targetBodyId: lid,
+        centres, size: "m3-clearance", end: "throughAll", depth: 3 },
+      { id: "case-tap-drills", type: "hole", name: "Drill case for tapping", targetBodyId: base,
+        centres, size: "m3-tap", end: "blind", depth: 6 },
       { id: "display-lid", type: "move", name: "Set lid beside case", targetBodyId: lid, delta: [0,48,0] },
     ],
     groups: [{ id: "lid-keys", name: "Lid registration", members: [

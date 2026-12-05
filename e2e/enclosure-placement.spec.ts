@@ -1,3 +1,4 @@
+import { pocketEnclosureVolume } from "../src/core/doc/exampleMetrics";
 import { readStepParts } from "../src/workers/stepParts";
 import { readFileSync } from "node:fs";
 import { createDatumPlaneFeature, createDocument } from "../src/core/doc/create";
@@ -26,7 +27,7 @@ testWithExample(null)("position an imported asymmetric tab and cut the case with
   const plane = { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 0 } as const;
   enclosure.features.push(createDatumPlaneFeature(plane, datumDefinitionFrame(plane)!, { id: "tab-plane", name: "Tab centre", hidden: true }));
   await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(enclosure)) });
-  const base = (40 * 13 - (4 - Math.PI) * 9) * 56 - 0.5 * 32 * 2;
+  const base = pocketEnclosureVolume(62);
   await expect.poll(() => volume(app)).toBeCloseTo(base, 1);
   await app.getByTestId("file-menu").click();
   // Simulate the embedded file exceeding the browser quota. Restore the
