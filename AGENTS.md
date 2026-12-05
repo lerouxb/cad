@@ -6,6 +6,8 @@ and Delete…. The app uses the drawing strip, anchored insert and step menus, a
 
 Instructions for anyone (human or AI) working in this repo.
 
+Develop UI studies interactively in chat with the Visualize skill when available. Keep the study in `work/` and record the chosen behaviour in the relevant design contract once a direction is selected.
+
 ## What this is
 
 A browser-based parametric CAD application. The mental model is Autodesk Fusion 360's
