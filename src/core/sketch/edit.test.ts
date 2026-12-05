@@ -15,7 +15,7 @@ describe("deleteEntities", () => {
     );
     expect(
       next.constraints.some(
-        (constraint) => constraint.type === "horizontal" && constraint.line === "l-bottom",
+        (constraint) => constraint.type === "horizontal" && "line" in constraint && constraint.line === "l-bottom",
       ),
     ).toBe(false);
     // The other edges keep their symmetry constraints.

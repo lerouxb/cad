@@ -261,7 +261,7 @@ export function constraintParticipants(
   switch (constraint.type) {
     case "horizontal":
     case "vertical":
-      return [constraint.line];
+      return "line" in constraint ? [constraint.line] : [constraint.a, constraint.b];
     case "parallel":
     case "perpendicular":
     case "collinear":
@@ -407,6 +407,17 @@ export function constraintMarks(
     switch (constraint.type) {
       case "horizontal":
       case "vertical": {
+        if ("a" in constraint) {
+          const a = points[constraint.a], b = points[constraint.b];
+          if (!a || !b) break;
+          const style = styleFor([constraint.a, constraint.b]);
+          const horizontal = constraint.type === "horizontal";
+          for (const p of [a,b]) badge(constraint.id, constraint.type,
+            [p[0] + (horizontal ? 0 : MARK*px), p[1] + (horizontal ? MARK*px : 0)], horizontal ? "H" : "V", style);
+          if (style !== "quiet") push({ kind: "segment", id: constraint.id, type: constraint.type, style,
+            x1:a[0], y1:a[1], x2:b[0], y2:b[1], dashed:true });
+          break;
+        }
         const curve = line(constraint.line);
         const base = curve ? lineBase(curve) : null;
         if (!curve || !base) break;

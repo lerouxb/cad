@@ -76,6 +76,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v39 adds planar face references to Split Body. World and datum splits carry over.
   // v40 adds an optional second linear pattern direction. Existing rows retain their IDs.
   // v41 adds the optional source cut. Earlier patterns still produce independent bodies.
+  // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v43 adds an optional head seat. Absent on earlier holes means a plain bore.
   // v42 adds Hole as a new feature kind. Older documents need no new fields.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
@@ -876,7 +877,11 @@ function isSketchCurve(raw: unknown): raw is SketchCurve {
 }
 
 function isConstraintLike(raw: unknown): raw is SketchConstraint {
-  return isRecord(raw) && typeof raw.id === "string" && typeof raw.type === "string";
+  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.type !== "string") return false;
+  if (raw.type === "horizontal" || raw.type === "vertical") {
+    return "line" in raw ? typeof raw.line === "string" : typeof raw.a === "string" && typeof raw.b === "string" && raw.a !== raw.b;
+  }
+  return true;
 }
 
 function isRecord(value: unknown): value is UnknownRecord {

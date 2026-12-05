@@ -82,7 +82,7 @@ describe("trim", () => {
     expect(
       result.sketch.constraints.some(
         (constraint) =>
-          constraint.type === "horizontal" && constraint.line === line.id,
+          constraint.type === "horizontal" && "line" in constraint && constraint.line === line.id,
       ),
     ).toBe(true);
     expect(

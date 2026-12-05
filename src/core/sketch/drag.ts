@@ -387,8 +387,8 @@ function buildRows(sketch: Sketch, params: Parameters): Row[] {
       }
       case "horizontal":
       case "vertical": {
-        const line = byId.get(constraint.line);
-        if (!line || line.type !== "line") break;
+        const line = "line" in constraint ? byId.get(constraint.line) : constraint;
+        if (!line || !("a" in line)) break;
         const r = row();
         if (constraint.type === "horizontal") {
           addPoint(r, line.a, 0, 1);

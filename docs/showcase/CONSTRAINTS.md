@@ -123,6 +123,7 @@ changes on hover/selection.
 
 | Constraint | Selection | Mark | Where | On a vertical / horizontal line | Notes |
 | --- | --- | --- | --- | --- | --- |
+| **Horizontal / Vertical point pair** | two points | paired H or V badges | one beside each point, linked by a dashed tie on hover or selection | badges stay upright | H shares Y and V shares X. Dragging one centre preserves the shared coordinate. |
 | **Horizontal** | one line | `H` badge | line midpoint, **on** the line; its paper fill interrupts the line; slides along the line if a point/mark occupies the midpoint | upright; the line may be vertical in the sketch, the badge never rotates | single-participant badge: no outside offset; H cannot coexist with V on the same line |
 | **Vertical** | one line | `V` badge | as above | upright | single-participant badge: no outside offset |
 | **Parallel** | two lines | `∥` badge on each + a faint dashed tie on hover | 70 % along each line | badges stay upright; the tie follows the pair | do not use two full arrows; the tie is what says *which* lines |

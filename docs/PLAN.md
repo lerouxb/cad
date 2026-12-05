@@ -623,10 +623,11 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 
 ### Sketch refinements (from gap backlog)
 
-- [ ] Build slot and regular-polygon tools from constrained lines and arcs. Add horizontal/vertical alignment for selected points and a concentric action for circles/arcs. Verify solve and drag behaviour together.
+- [ ] Build slot and regular-polygon tools from constrained lines and arcs. Add a concentric action for circles/arcs. Verify solve and drag behaviour together.
 - [ ] Split a sketch edge at a picked point. Reuse the split for circle trimming, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 
+- [x] Horizontal and vertical alignment for a pair of sketch points. H shares Y, V shares X, and a downstream Hole follows the pair when dragged.
 - [x] Collinear constraint. The solver has no collinear primitive, so it maps to
       parallel + point-on-line (a shared endpoint needs only parallel); it is one
       document constraint/chip with solver and drag rows. Covered by unit tests

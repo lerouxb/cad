@@ -1193,6 +1193,16 @@ test("uses the fixed origin and X axis as references", async ({ emptySketch: pag
   await page.keyboard.up("Shift");
   await expect(page.getByTestId("selection-panel")).toHaveAttribute("data-count", "2");
   await expect(page.getByTestId("selection-panel")).toContainText("Origin");
+  // These same two points can instead share only one coordinate.
+  await expect(page.getByTestId("constraint-horizontal")).toBeEnabled();
+  await page.getByTestId("constraint-vertical").click();
+  await expect(page.locator('[data-constraint-type="vertical"]')).not.toHaveCount(0);
+  await page.getByTestId("undo").click();
+  await page.keyboard.press("Escape");
+  await clickSketch(page, 10, 10);
+  await page.keyboard.down("Shift");
+  await clickSketch(page, 0, 0);
+  await page.keyboard.up("Shift");
   await page.getByTestId("constraint-coincident").click();
 
   const afterOrigin = await page.locator("[data-geometry-id]").evaluate((element) => [

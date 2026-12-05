@@ -294,7 +294,7 @@ function referencesCurve(
   switch (constraint.type) {
     case "horizontal":
     case "vertical":
-      return constraint.line === curveId;
+      return "line" in constraint && constraint.line === curveId;
     case "parallel":
     case "perpendicular":
     case "collinear":
@@ -333,7 +333,7 @@ function remapConstraint(
   switch (constraint.type) {
     case "horizontal":
     case "vertical":
-      if (constraint.line !== oldId) return constraint;
+      if (!("line" in constraint) || constraint.line !== oldId) return constraint;
       return primaryLine ? { ...constraint, line: primary.id } : null;
 
     case "parallel":

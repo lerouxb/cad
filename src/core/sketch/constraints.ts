@@ -182,6 +182,8 @@ export function applicableConstraints(
     selection.points.some(isFreePoint)
   ) {
     push("coincident");
+    push("horizontal");
+    push("vertical");
   }
   if (
     selection.curves.length === 3 &&
@@ -227,7 +229,7 @@ export function appliedConstraints(
     switch (constraint.type) {
       case "horizontal":
       case "vertical":
-        applies = wanted.has(constraint.line);
+        applies = "line" in constraint ? wanted.has(constraint.line) : wanted.has(constraint.a) && wanted.has(constraint.b);
         break;
       case "parallel":
       case "perpendicular":
@@ -291,8 +293,9 @@ export function applyConstraint(
 
   let constraint: SketchConstraint | null = null;
   if (type === "horizontal" || type === "vertical") {
-    if (selection.lines[0]!.reference) return sketch;
-    constraint = { id: newId("c"), type, line: selection.lines[0]!.id };
+    const line = selection.lines[0];
+    if (line) constraint = { id: newId("c"), type, line: line.id };
+    else constraint = { id: newId("c"), type, a: selection.points[0]!.id, b: selection.points[1]!.id };
   } else if (
     type === "parallel" ||
     type === "perpendicular" ||
@@ -499,9 +502,8 @@ function isApplicable(selection: Selection, type: ConstraintType): boolean {
     case "horizontal":
     case "vertical":
       return (
-        selection.curves.length === 1 &&
-        selection.lines.length === 1 &&
-        !selection.lines[0]?.reference
+        (selection.curves.length === 0 && selection.points.length === 2 && selection.points.some(isFreePoint)) ||
+        (selection.points.length === 0 && selection.curves.length === 1 && selection.lines.length === 1 && !selection.lines[0]?.reference)
       );
     case "parallel":
     case "perpendicular":
@@ -594,10 +596,9 @@ function hasConstraint(
   ids: readonly string[] = [],
 ): boolean {
   if ((type === "horizontal" || type === "vertical") && selection.lines[0]) {
-    return sketch.constraints.some(
-      (constraint) =>
-        constraint.type === type && constraint.line === selection.lines[0]!.id,
-    );
+    const line = selection.lines[0];
+    return sketch.constraints.some(c => c.type === type && ("line" in c ? c.line === line.id :
+      (c.a === line.a && c.b === line.b) || (c.a === line.b && c.b === line.a)));
   }
   if (
     (type === "parallel" ||
@@ -658,6 +659,15 @@ function hasConstraint(
         constraint.point === selection.points[0]!.id &&
         constraint.line === selection.lines[0]!.id,
     );
+  }
+  if ((type === "horizontal" || type === "vertical") && selection.points.length === 2) {
+    const ids = new Set(selection.points.map(p => p.id));
+    return sketch.constraints.some(c => {
+      if (c.type === "coincident") return ids.has(c.a) && ids.has(c.b);
+      if (c.type !== type) return false;
+      const pair = "line" in c ? sketch.curves.find(curve => curve.id === c.line && curve.type === "line") : c;
+      return !!pair && "a" in pair && ids.has(pair.a) && ids.has(pair.b);
+    });
   }
   if (type === "coincident" && selection.points.length === 2) {
     const [a, b] = [selection.points[0]!.id, selection.points[1]!.id];

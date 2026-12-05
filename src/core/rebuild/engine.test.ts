@@ -25,7 +25,9 @@ import { sketchGeometry } from "../sketch/geometry";
 import { regionsFromSketch } from "../sketch/loops";
 import type { Doc, ExtrudeFeature, HoleFeature, SketchFeature } from "../doc/types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
-import type { SolveOutcome } from "../sketch/solver";
+import { initSolver, solveDrag, solveSketch, type SolveOutcome } from "../sketch/solver";
+import { applyConstraint, applicableConstraints } from "../sketch/constraints";
+import { applySolution } from "../sketch/geometry";
 import type { Sketch } from "../sketch/types";
 import { extractKernelFeatures, rebuildDocument } from "./engine";
 import { canonicalJson, stableHash } from "./hash";
@@ -77,6 +79,28 @@ it("drives hole centres from upstream points and diagnoses lost or noncoplanar p
     origin: [0,0,0], normal: [0,0,1], xAxis: [1,0,0], yAxis: [0,1,0],
   } } }).diagnostics[0]?.message).toContain("Restore the sketch and its support");
   expect(build({ ...right, sketch: emptySketch() }).diagnostics[0]?.message).toContain("Centre 2 is missing");
+});
+
+it.each(["horizontal", "vertical"] as const)("moves holes with a %s point pair", async type => {
+  await initSolver();
+  const part = exampleDoc();
+  const points = addPoint(addPoint(emptySketch(), [4,5]), [12,9]);
+  const ids = points.points.map(p => p.id);
+  expect(applicableConstraints(points, ids).map(a => a.type)).toContain(type);
+  const aligned = applyConstraint(points, type, ids);
+  expect(applyConstraint(aligned, type, [...ids].reverse())).toBe(aligned);
+  const solution = solveSketch(aligned);
+  expect(solution.dof).toBe(3);
+  const dragged = solveDrag(applySolution(aligned, solution), { pointId: ids[0]!, x: 7, y: 13 })!;
+  expect(dragged.ok).toBe(true);
+  const sketch = createSketchFeature(applySolution(aligned, dragged));
+  const hole: HoleFeature = { id:"mounts", name:"Mounts", type:"hole", targetBodyId:"extrude",
+    size:"m3-clearance", end:"throughAll", depth:2, centres:ids.map(pointId => ({sketchId:sketch.id,pointId})) };
+  const last = rebuildDocument({ ...part, features:[...part.features,sketch,hole] }, {}, { ...countingDeps().deps, solveSketch }).features.at(-1)!;
+  expect(last.status).toBe("ok");
+  if (last.output?.kind !== "hole") throw new Error("Missing holes");
+  const coord = type === "horizontal" ? 1 : 0;
+  for (const centre of last.output.centres) expect(centre.frame.origin[coord]).toBeCloseTo(type === "horizontal" ? 13 : 7, 4);
 });
 
 function countingDeps(): {

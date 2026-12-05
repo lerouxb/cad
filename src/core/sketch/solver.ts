@@ -281,10 +281,16 @@ function solveWithModule(s: SlvsModule, sketch: Sketch, drag?: DragTarget): Solv
         );
         break;
       case "horizontal":
-        added = s.horizontal(group, need(entities, constraint.line), workplane, none);
-        break;
       case "vertical":
-        added = s.vertical(group, need(entities, constraint.line), workplane, none);
+        if ("line" in constraint) {
+          added = s[constraint.type](group, need(entities, constraint.line), workplane, none);
+        } else {
+          const points = [...sketch.points, ...(sketch.references?.points ?? [])];
+          if (constraint.a === constraint.b || ![constraint.a, constraint.b].every(id => points.some(p => p.id === id)))
+            throw new Error("Point alignment requires two distinct sketch points.");
+          added = s.addConstraint(group, constraint.type === "horizontal" ? s.C_HORIZONTAL : s.C_VERTICAL,
+            workplane, 0, need(entities, constraint.a), need(entities, constraint.b), none, none, none, none, false, false);
+        }
         break;
       case "distance":
         added = s.distance(

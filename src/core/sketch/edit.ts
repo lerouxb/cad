@@ -74,7 +74,7 @@ export function deleteEntities(sketch: Sketch, ids: readonly string[]): Sketch {
         return keptPoints.has(constraint.a) && keptPoints.has(constraint.b);
       case "horizontal":
       case "vertical":
-        return !doomedCurves.has(constraint.line);
+        return "line" in constraint ? !doomedCurves.has(constraint.line) : keptPoints.has(constraint.a) && keptPoints.has(constraint.b);
       case "parallel":
       case "perpendicular":
       case "collinear":
@@ -158,7 +158,7 @@ export function pruneSketch(sketch: Sketch): Sketch {
         return pointIds.has(constraint.a) && pointIds.has(constraint.b);
       case "horizontal":
       case "vertical":
-        return curveIds.has(constraint.line);
+        return "line" in constraint ? curveIds.has(constraint.line) : pointIds.has(constraint.a) && pointIds.has(constraint.b);
       case "parallel":
       case "perpendicular":
       case "collinear":

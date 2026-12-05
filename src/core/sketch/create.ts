@@ -849,6 +849,7 @@ function curveUsesPoint(curve: SketchCurve, point: string): boolean {
 }
 
 function referencesPoint(constraint: SketchConstraint, point: string): boolean {
+  if ((constraint.type === "horizontal" || constraint.type === "vertical") && "a" in constraint) return constraint.a === point || constraint.b === point;
   switch (constraint.type) {
     case "coincident":
     case "distance":
