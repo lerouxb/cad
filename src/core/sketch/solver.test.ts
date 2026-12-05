@@ -69,6 +69,41 @@ describe("slvs adapter", () => {
     expect(regionsFromSketch(applySolution(wider, solved))[0]!.area).toBeCloseTo(54 * Math.sqrt(3));
   });
 
+  it("rotates the nut outline by a corner or a side without folding its six equal chords", () => {
+    const base = emptySketch();
+    const r = 5.6 / Math.sqrt(3);
+    const hex = addRegularPolygon(base, { point: [0, 0], existingPointId: base.references!.origin.id },
+      { point: [0, r] }, 6);
+    const first = hex.curves.find(c => c.type === "line")!;
+    const region = regionsFromSketch(hex)[0]!;
+    for (const ids of [[first.a], [first.a, first.b]]) {
+      let sketch = hex;
+      // The canvas translates both original endpoints on each event. This folded
+      // the hexagon after 95° of a slow edge drag. Also exercise a fast jump.
+      const points = ids.map(id => hex.points.find(p => p.id === id)!);
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      for (const degrees of [...Array.from({ length: 20 }, (_, i) => 5 * (i + 1)), 245]) {
+        const angle = degrees * Math.PI / 180;
+        const dx = x * Math.cos(angle) - y * Math.sin(angle) - x;
+        const dy = x * Math.sin(angle) + y * Math.cos(angle) - y;
+        const outcome = solveDragTargets(sketch, points.map(p => ({ pointId: p.id, x: p.x + dx, y: p.y + dy })), {
+          frozen: frozenSupportPoints(sketch, ids),
+          preserveAngle: ids.length === 2 ? first : undefined,
+        });
+        expect(outcome?.ok).toBe(true);
+        const updated = applySolution(sketch, outcome!);
+        expect(regionsFromSketch(updated)[0]).toMatchObject({ id: region.id, area: expect.closeTo(region.area, 5) });
+        for (const p of hex.points) {
+          const [sx, sy] = at(outcome!, p.id);
+          expect(sx).toBeCloseTo(p.x * Math.cos(angle) - p.y * Math.sin(angle), 5);
+          expect(sy).toBeCloseTo(p.x * Math.sin(angle) + p.y * Math.cos(angle), 5);
+        }
+        sketch = updated;
+      }
+    }
+  });
+
   it("keeps a slot tangent and equally wide when the end centre moves", () => {
     const base = emptySketch();
     const a = { point: [0, 0] as Vec2, existingPointId: base.references!.origin.id };

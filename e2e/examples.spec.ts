@@ -5,6 +5,7 @@ import { examplePlateVolume, pocketEnclosureVolume } from "../src/core/doc/examp
 import type { Doc } from "../src/core/doc/types";
 import { regionsFromSketch } from "../src/core/sketch/loops";
 import { testWithExample, collectErrors, openCadFile, loadExample, test, volume } from "./support/app";
+import { dragSketch } from "./support/sketch";
 
 /** Pappus: a full revolution of a profile is 2π · area · centroid distance. */
 function revolvedVolume(doc: Doc): number {
@@ -102,6 +103,19 @@ for (const example of EXAMPLES) {
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "captive-nut-plate") {
+      await page.locator('[data-feature-type="sketch"]').last().locator(".step-drawing").click();
+      const r = 5.6 / Math.sqrt(3);
+      const top = page.locator('circle[data-point-id]').filter({ visible: true });
+      const id = await top.evaluateAll(points => points.find(p => Number(p.getAttribute("cy")) > 3)?.getAttribute("data-point-id"));
+      expect(id).toBeTruthy();
+      await dragSketch(page, [0, r], [r, 0]);
+      await expect.poll(async () => Number(await page.locator(`[data-point-id="${id}"]`).getAttribute("cx"))).toBeCloseTo(r, 1);
+      await page.getByTestId("finish-sketch").click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      await expect.poll(() => volume(page)).toBeCloseTo(expected!, 1);
+      await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    }
     if (example.id === "bolt-circle-flange") {
       const pattern = page.getByTestId("feature-bolt-circle");
       await expect(pattern.locator(".body-chip")).toHaveCount(1);

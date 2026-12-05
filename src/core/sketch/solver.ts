@@ -1,9 +1,11 @@
 import type { Entity, SlvsModule } from "slvs";
 import { projectDrag, type DragTarget } from "./drag";
+import { rotatePolygonForDrag } from "./polygonDrag";
 
-export type { DragTarget };
 import type { Vec2 } from "../types";
 import { allCurves, type Sketch } from "./types";
+
+export type { DragTarget };
 
 /**
  * Adapter around SolveSpace's `slvs` constraint solver (GPLv3, WASM).
@@ -129,13 +131,17 @@ export function solveDragTargets(
   }
   if (origins.size === 0) return null;
 
-  const projected = projectDrag(sketch, targets, options);
+  const rotated = rotatePolygonForDrag(sketch, targets, options.frozen);
+  if (rotated === sketch) return null;
+  const projected = rotated
+    ? { sketch: rotated, detached: rotated.points.filter((p, i) => p === sketch.points[i]).map(p => p.id) }
+    : projectDrag(sketch, targets, options);
   if (!projected) return null;
 
   // The tangent projection is first-order. A curved constraint leaves a
   // second-order error, so fall back to shorter steps if the kernel rejects
   // the full one.
-  for (const scale of [1, 0.5, 0.25, 0.1]) {
+  for (const scale of rotated ? [1] : [1, 0.5, 0.25, 0.1]) {
     const seeded =
       scale === 1 ? projected.sketch : interpolateSketch(sketch, projected.sketch, scale);
     const outcome = solveSketch(seeded);
