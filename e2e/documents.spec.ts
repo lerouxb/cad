@@ -138,6 +138,42 @@ test("exports the current body as STL and STEP", async ({ app: page }) => {
   expect(stepText.startsWith("ISO-10303-21;")).toBe(true);
   expect(stepText).toContain("END-ISO-10303-21;");
 
+  for (const theme of ["Day", "Night"]) {
+    await page.getByRole("button", { name: theme + " appearance" }).click();
+    const canvas = page.locator(".viewport-canvas");
+    const screenshot = await canvas.screenshot();
+    const size = await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
+    await page.getByTestId("file-menu").click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Save model view as PNG" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Example.png");
+    const png = readFileSync((await download.path())!);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(size);
+    const comparison = await page.evaluate(async ([view, saved]) => {
+      async function sample(data: string) {
+        const response = await fetch("data:image/png;base64," + data);
+        const bitmap = await createImageBitmap(await response.blob());
+        const context = new OffscreenCanvas(80, 60).getContext("2d")!;
+        context.drawImage(bitmap, 0, 0, 80, 60);
+        bitmap.close();
+        // Compare the modelling area below the floating tools.
+        return context.getImageData(5, 23, 70, 32).data;
+      }
+      const [a, b] = await Promise.all([sample(view), sample(saved)]);
+      let differences = 0;
+      const colours = new Set<number>();
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i]! - b[i]!) > 8) differences++;
+        colours.add(b[i]!);
+      }
+      return { ratio: differences / (a.length / 4), tones: colours.size };
+    }, [screenshot.toString("base64"), png.toString("base64")] as const);
+    expect(comparison.ratio).toBeLessThan(0.02);
+    expect(comparison.tones).toBeGreaterThan(5);
+  }
+
   // The history cursor is the export source: the first sketch has no body yet.
   await page.getByTestId("timeline-sketch").click();
   await page.getByTestId("file-menu").click();

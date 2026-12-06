@@ -831,7 +831,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
       [Body appearance study](mockups/08-body.html)
 - [ ] Save named section planes and offsets with the document. Use the exact fit-check intersection to highlight overlapping material on the active slice.
 - [ ] Let users choose material density and calculate mass from exact body volume. Add millimetre/inch entry and display at the UI boundary while keeping model geometry in millimetres.
-- [ ] Export the current viewport as PNG. Reuse the same camera and framing for before/after model reviews.
+- [x] Save the current model view as PNG from the document menu. The image uses the viewport resolution, camera, visible geometry and current appearance. The export journey compares the image with the displayed canvas in both themes.
 
 **Acceptance criterion** — you can fillet the four vertical edges of a plate, then change the plate
 size and the fillets survive. The printer export page reports real checks and produces

@@ -263,6 +263,8 @@ Under **Guides**, try the origin by itself, then add the world planes. Compare a
 
 ## Document menu
 
+In model view, **Save model view as PNG** downloads the canvas at its current resolution, including visible geometry, guides and camera framing. The document controls and timeline sit outside the image.
+
 The filename opens the **Document menu**. Current document groups Rename and Make a copy.
 On disk offers an editable .cad download and a separate solid export. **In this browser**
 shows the two most recent other documents. All local files… opens the full browser library,

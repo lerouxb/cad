@@ -9,6 +9,8 @@ export interface DocumentMenuActions {
   entries: readonly LocalFileEntry[];
   error: string | null;
   canExport: boolean;
+  canExportView: boolean;
+  downloadView(): void;
   download(): void;
   inspectStep(source: string): Promise<StepPart[]>;
   previewStep(filename: string, source: string, parts: StepPart[]): void;
@@ -196,6 +198,8 @@ export function DocumentMenu({ doc, actions }: {
                 <button type="button" data-testid="download-doc" onClick={actions.download}>Download editable .cad</button>
                 <button type="button" data-testid="open-export" disabled={!actions.canExport} onClick={actions.openExport}
                   title={actions.canExport ? "Inspect and export the current body" : "There is no body at this step to export"}>Export solid…</button>
+                <button type="button" disabled={!actions.canExportView} onClick={actions.downloadView}
+                  title={actions.canExportView ? undefined : "Open the model view to save an image"}>Save model view as PNG</button>
               </section>
               <section>
                 <h2>In this browser</h2>

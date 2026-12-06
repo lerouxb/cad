@@ -3145,6 +3145,18 @@ export class Viewport {
     });
   }
 
+  capturePng(): Promise<Blob> {
+    // WebGL may discard the drawing buffer after compositing. Capture in the
+    // same task as the render, without keeping the buffer alive between frames.
+    return new Promise((resolve, reject) => {
+      this.renderer.render(this.scene, this.camera);
+      this.canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error("The browser could not save the model view."));
+      }, "image/png");
+    });
+  }
+
   private resize(): void {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;

@@ -6936,6 +6936,21 @@ export function App({ saved }: { saved: Doc | null }) {
     setFileMenuOpen(false);
   };
 
+  const downloadView = async (): Promise<void> => {
+    const viewport = viewportRef.current;
+    if (!viewport || mode !== "model") {
+      setFileError("The model view is unavailable.");
+      return;
+    }
+    try {
+      downloadBlob(await viewport.capturePng(), `${doc.name || "part"}.png`);
+      setFileError(null);
+      setFileMenuOpen(false);
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : "Could not save the model view.");
+    }
+  };
+
   const exportBody = renderedBodies.find(body => body.id === exportBodyId);
   const exportName = exportBodyId
     ? bodyOwners.get(exportBodyId)?.bodyName || bodyOwners.get(exportBodyId)?.name || "Body"
@@ -7874,6 +7889,7 @@ export function App({ saved }: { saved: Doc | null }) {
         fileMenu={{
           open: fileMenuOpen, toggle: toggleFileMenu, entries: fileIndex,
           error: fileError ?? storageMessage, canExport: Boolean(activeCacheKey),
+          canExportView: mode === "model", downloadView,
           inspectStep(source) {
             if (!clientRef.current) return Promise.reject(new Error("The STEP reader is starting. Try again in a moment."));
             return clientRef.current.inspectStep(source);
