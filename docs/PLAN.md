@@ -25,7 +25,7 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 **In progress.** Extrude supports independent parallel face or datum references with signed start and end offsets. Exercise a distance on one side and a face limit on the other with the Disqo button shaft. [Native extrusion settings](FUSION_AUDIT.md#extrude-dialog-settings)
 
-Resolve general to-object and first/last intersections against the target body at the relevant history step. Use the mirrored button side holes and repeated pogo-pin press-fit holes as trials for cuts that stop at an entity. Start with the supported parallel-face limit and keep a missing intersection repairable. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
+Resolve general to-object and first/last intersections against the target body at the relevant history step. Mirrored and patterned cuts can already terminate on a parallel face. Use the pogo-pin press-fit holes to trial more general intersections. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
 
 ## M5 — Refinement features
 
@@ -42,7 +42,7 @@ Resolve general to-object and first/last intersections against the target body a
 
 | Area | Remaining outcome |
 | --- | --- |
-| Feature patterns and construction | Extend the verified blind-cut and linear pin-row patterns to circular omissions, face-limited cuts and mirroring dependent details such as the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
+| Feature patterns and construction | Extend the verified blind-cut and linear pin-row patterns to circular omissions and mirroring dependent details such as the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
 | Solid modeling | Thin-wall extrudes, ribs, lofts and sweeps, including helical paths. Establish path references before sweeps. Extend split tools and raised or recessed lettering. |
 | Enclosures | Implement the approved lip-and-groove workflow, then study paired snap features. Build editable screw bosses and board supports. |
 | STEP and appearance | Replace an imported revision and repair lost references. Benchmark persistent B-rep caching. Study face painting, directional finishes and colour exchange together before implementation. |

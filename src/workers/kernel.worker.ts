@@ -636,25 +636,64 @@ function currentFacePlane(bodies: ReadonlyMap<string, BodyState>, target: BodyFa
     const match = faces.length === 1 ? { face: faces[0]! } : resolveFaceOnSolid(body.solid, body.roles, target.ref);
     if ("face" in match && hashes.includes(getHashCode(match.face))) {
       const hint = captureHint(match.face);
-      if (hint.surfaceType === "PLANE" && hint.centroid && hint.normal) return { origin: hint.centroid, normal: unit(hint.normal) };
+      if (hint.surfaceType === "PLANE" && hint.centroid && hint.normal) return { origin: hint.centroid, normal: unit(hint.normal), face: match.face };
     }
   }
   throw new Error("The referenced planar face is missing or ambiguous. Pick its replacement.");
 }
 
-function resolveExtrudeLimit(feature: KernelExtrudeFeature, bodies: ReadonlyMap<string, BodyState>): KernelExtrudeFeature {
+interface CutPlane {
+  origin: Vec3;
+  normal: Vec3;
+  offsetOrigin: Vec3;
+  boundary?: Uint8Array;
+}
+
+interface CutLimits {
+  start?: CutPlane;
+  end?: CutPlane;
+  localStart: number;
+}
+
+/** Keep the seed's trimmed face in world space even after the cut changes its topology. */
+function cutLimits(feature: KernelExtrudeFeature, bodies: ReadonlyMap<string, BodyState>): CutLimits {
   const normal = feature.params.frame?.normal ?? [0, 0, 1];
-  const origin = feature.params.frame?.origin ?? [0, 0, 0];
-  const coordinate = (ref: NonNullable<KernelExtrudeFeature["limit"]>, row: "start" | "end") => {
-    const plane = "frame" in ref ? ref.frame : currentFacePlane(bodies, ref);
-    if (Math.abs(dot(normal, plane.normal)) < 1 - 1e-7) throw new Error(`Choose a ${row} plane parallel to the sketch.`);
-    return dot(plane.origin, normal) - dot(origin, normal);
-  };
-  const start = (feature.startLimit ? coordinate(feature.startLimit, "start") : 0) + (feature.params.startOffset ?? 0);
-  if (!feature.limit) return { ...feature, params: { ...feature.params, startOffset: start } };
-  const end = coordinate(feature.limit, "end") + (feature.endOffset ?? 0);
+  function plane(ref: KernelExtrudeFeature["limit"], offset: number): CutPlane | undefined {
+    if (!ref) return undefined;
+    const support = "frame" in ref ? ref.frame : currentFacePlane(bodies, ref);
+    const boundary = feature.operation === "cut" && "face" in support
+      ? rawKernel!.toBREPBinary(kernelAdapter!.shapeId(support.face.wrapped) as ShapeHandle) : undefined;
+    return { origin: support.origin, normal: support.normal, offsetOrigin: add(support.origin, scale(normal, offset)), boundary };
+  }
+  const localStart = feature.params.startOffset ?? 0;
+  return { start: plane(feature.startLimit, localStart), end: plane(feature.limit, feature.endOffset ?? 0), localStart };
+}
+
+function limitedExtrusion(params: ExtrudeParams, limits: CutLimits, repeated: boolean): ExtrudeParams {
+  const frame = params.frame ?? worldPlaneFrame("XY");
+  function coordinate(plane: CutPlane, row: string) {
+    if (Math.abs(dot(frame.normal, plane.normal)) < 1 - 1e-7) throw new Error(`Choose a ${row} plane parallel to the sketch.`);
+    const along = (point: Vec3) => dot(point, frame.normal) - dot(frame.origin, frame.normal);
+    if (repeated && plane.boundary) {
+      // Intersect the actual trimmed face with a thin prism across its unoffset plane.
+      const probe = buildSolid({ ...params, symmetric: false, height: 0.02, startOffset: along(plane.origin) - 0.01 }, null);
+      try {
+        const face = rawKernel!.fromBREPBinary(plane.boundary);
+        try {
+          const contact = rawKernel!.common(face, kernelAdapter!.shapeId(probe.wrapped) as ShapeHandle);
+          try {
+            if (rawKernel!.getSurfaceArea(contact) < 1e-9) throw new Error(`The profile misses the ${row} face. Change the placement or pick another face on the source cut.`);
+          } finally { rawKernel!.release(contact); }
+        } finally { rawKernel!.release(face); }
+      } finally { probe.delete(); }
+    }
+    return along(plane.offsetOrigin);
+  }
+  const start = limits.start ? coordinate(limits.start, "start") : limits.localStart;
+  if (!limits.end) return { ...params, startOffset: start };
+  const end = coordinate(limits.end, "end");
   if (Math.abs(end - start) < 1e-7) throw new Error("The end plane coincides with the start of the extrusion.");
-  return { ...feature, params: { ...feature.params, startOffset: Math.min(start, end), height: Math.abs(end - start), symmetric: false } };
+  return { ...params, startOffset: Math.min(start, end), height: Math.abs(end - start), symmetric: false };
 }
 
 function targetBodyId(feature: Exclude<KernelFeature, KernelDatumAxis>, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlyMap<string, "combine" | "split">): string {
@@ -863,6 +902,7 @@ function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: Fea
 }
 
 interface PlacedCut {
+  limits?: CutLimits;
   params: ExtrudeParams;
   rolePrefix: string;
 }
@@ -951,8 +991,12 @@ function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: Pla
       for (const [i, source] of sources.entries()) {
         member = i;
         const frame = source.params.frame ?? worldPlaneFrame("XY");
-        const params = { ...source.params, frame: isPattern ? patternFrame(feature, frame, index) : reflectedCutFrame(feature.frame, frame) };
-        if (!isPattern && params.end !== "throughAll") {
+        let params: ExtrudeParams = { ...source.params, frame: isPattern ? patternFrame(feature, frame, index) : reflectedCutFrame(feature.frame, frame) };
+        let limits = source.limits;
+        if (limits?.end) {
+          if (!isPattern) limits = { ...limits, localStart: -limits.localStart };
+          params = limitedExtrusion(params, limits, true);
+        } else if (!isPattern && params.end !== "throughAll") {
           // Map the whole blind interval onto the reversed local Z axis.
           params.startOffset = -(params.startOffset ?? 0) - (params.symmetric ? 0 : params.height);
         }
@@ -962,7 +1006,7 @@ function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: Pla
         const { body } = evaluateBody(replay, target.id, new Map([[target.id, previous]]), statuses, rolePrefix);
         if (previous !== target) previous.solid.delete();
         previous = body;
-        cuts.push({ params, rolePrefix });
+        cuts.push({ params, rolePrefix, limits });
       }
     }
     // A preview or cache entry owns its shape, even if every copy was skipped.
@@ -1361,7 +1405,11 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
         }
         let entry = cached;
         if (!entry) {
-          if (feature.kind === "extrude" && (feature.limit || feature.startLimit)) feature = resolveExtrudeLimit(feature, bodies);
+          let limits: CutLimits | undefined;
+          if (feature.kind === "extrude" && (feature.limit || feature.startLimit)) {
+            limits = cutLimits(feature, bodies);
+            feature = { ...feature, params: limitedExtrusion(feature.params, limits, false) };
+          }
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
           let splitFrame: PlaneFrame | undefined;
@@ -1378,7 +1426,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if ((feature.kind === "pattern" || feature.kind === "mirror") && feature.cutFeatureId) {
             const source = cutSources.get(feature.cutFeatureId);
-            if (!source || source.bodyId !== id) throw new Error("Restore a blind or through-all source cut on this body before repeating it.");
+            if (!source || source.bodyId !== id) throw new Error("Restore the source cut on this body before repeating it.");
             const target = bodies.get(id)!;
             let seeds = source.cuts;
             if (feature.kind === "pattern" && feature.includeOriginalCut) {
@@ -1417,8 +1465,8 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             consumedSources = consumed;
             next.delete(tool.id);
           }
-          if (feature.kind === "extrude" && feature.operation === "cut" && !feature.limit) {
-            cuts = [{ params: feature.params, rolePrefix: "" }];
+          if (feature.kind === "extrude" && feature.operation === "cut") {
+            cuts = [{ params: feature.params, rolePrefix: "", limits }];
           }
           entry = { ...stockReadout, extrudeStart: feature.kind === "extrude" && feature.startLimit ? feature.params.startOffset : undefined, cuts, changed: body, bodies: next, consumedSources, created, splitFrame, axis };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
