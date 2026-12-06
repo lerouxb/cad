@@ -2894,7 +2894,7 @@ function buildOffsetFaceFeature(
 }
 
 type OffsetSurface =
-  | ({ kind: "plane" } & OffsetPlane)
+  | ({ kind: "plane"; original: Face } & OffsetPlane)
   | {
       kind: "cylinder";
       axis: NonNullable<ReturnType<typeof faceAxis>>;
@@ -2906,7 +2906,7 @@ type OffsetSurface =
 
 function offsetSurface(face: Face): OffsetSurface {
   if (String(faceGeomType(face)).toUpperCase().includes("PLANE"))
-    return { kind: "plane", ...facePlane(face) };
+    return { kind: "plane", original: face, ...facePlane(face) };
   const axis = faceAxis(face);
   const { radius, radialSign } = cylinderHint(face);
   if (!axis || radius === undefined || !radialSign)
@@ -2952,6 +2952,22 @@ function uniqueOffsetFace(solid: Solid, surface: OffsetSurface, distance: number
       Math.abs((captureHint(face).area ?? 0) - area) <= 1e-5 * Math.max(1, area)
     );
   });
+  if (surface.kind === "plane" && matches.length > 1) {
+    // Separate coplanar pocket floors by their trimmed footprint. An edge or
+    // vertex contact alone does not identify a face after adjacent walls move.
+    const delta = scale(surface.normal, distance);
+    return withScope(scope => {
+      const footprint = scope.track(translate(surface.original, delta));
+      const handle = kernelAdapter!.shapeId(footprint.wrapped) as ShapeHandle;
+      const overlaps = matches.filter(face => {
+        const common = rawKernel!.common(handle, kernelAdapter!.shapeId(face.wrapped) as ShapeHandle);
+        try { return rawKernel!.getSurfaceArea(common) > tol * tol; }
+        finally { rawKernel!.release(common); }
+      });
+      if (overlaps.length === 1) return overlaps[0]!;
+      throw new Error("The moved footprint no longer identifies one pocket face. Reduce the distance or offset these faces separately.");
+    });
+  }
   if (matches.length !== 1)
     throw new Error(
       "The offset cannot keep each selected face distinct. Reduce the distance or offset these faces separately.",

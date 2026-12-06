@@ -215,6 +215,12 @@ for (const example of EXAMPLES) {
       await expect(page.getByTestId("feature-lift-accent")).toHaveAttribute("data-status", "ok");
     }
     if (example.id === "enclosure-clearances") {
+      // Widen the gasket 2 mm while preserving its clipped corners, then reopen the edited history.
+      const outline = doc.features.find(f => f.name === "Clipped gasket outline");
+      if (outline?.type !== "sketch") throw new Error("Missing gasket outline");
+      for (const point of outline.sketch.points) point.x += point.x > 50 ? 1 : -1;
+      await openCadFile(page, { name: "Wider gasket.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+      await expect(page.getByTestId("feature-seal-seat")).toHaveAttribute("data-status", "ok");
       await page.getByTestId("file-menu").click();
       await page.getByTestId("open-export").click();
       const downloading = page.waitForEvent("download");
@@ -224,15 +230,15 @@ for (const example of EXAMPLES) {
       const shape = kernel.importStep(readFileSync((await (await downloading).path())!, "utf8"));
       const solids = kernel.getSubShapes(shape, "solid");
       try {
-        expect(solids).toHaveLength(5);
+        expect(solids).toHaveLength(6);
         const [plate, ...inserts] = solids.toSorted((a, b) => kernel.getBoundingBox(a).xmin - kernel.getBoundingBox(b).xmin);
         const faces = kernel.getSubShapes(plate!, "face");
         try {
-          const wallAt = (xmin: number, xmax: number, ymin: number) => {
+          const wallAt = (xmin: number, xmax: number, ymin: number, zmin = 2) => {
             const found = faces.filter(face => {
               const b = kernel.getBoundingBox(face);
               return Math.abs(b.xmin - xmin) < 0.001 && Math.abs(b.xmax - xmax) < 0.001 &&
-                Math.abs(b.ymin - ymin) < 0.001 && Math.abs(b.zmax - 5) < 0.001 && Math.abs(b.zmin - 2) < 0.001;
+                Math.abs(b.ymin - ymin) < 0.001 && Math.abs(b.zmax - 5) < 0.001 && Math.abs(b.zmin - zmin) < 0.001;
             });
             expect(found).toHaveLength(1);
             return found[0]!;
@@ -244,7 +250,21 @@ for (const example of EXAMPLES) {
           expect(kernel.distanceBetween(wallAt(-16.2, -3.8, -6.2), inserts[1]!)).toBeCloseTo(0.2, 4);
           expect(kernel.distanceBetween(wallAt(4.85, 15.15, -5.15), inserts[2]!)).toBeCloseTo(0.15, 4);
           expect(kernel.distanceBetween(wallAt(6, 14, -4), inserts[2]!)).toBeCloseTo(0, 4);
-          expect(kernel.distanceBetween(wallAt(36.5, 36.5, -4), inserts[3]!)).toBeCloseTo(0.5, 4);
+          expect(kernel.distanceBetween(wallAt(36.5, 36.5, -4, 1.5), inserts[3]!)).toBeCloseTo(0.5, 4);
+          const floor = faces.find(face => {
+            const b = kernel.getBoundingBox(face);
+            return b.xmin > 23 && b.xmax < 37 && Math.abs(b.zmax - 1.5) < 0.001 && Math.abs(b.zmin - 1.5) < 0.001;
+          });
+          expect(kernel.distanceBetween(floor!, inserts[3]!)).toBeCloseTo(0.5, 4);
+          const gasketWalls = faces.map(face => kernel.getBoundingBox(face)).filter(b =>
+            b.xmin > 42 && b.xmax < 58 && Math.abs(b.zmin - 2) < 0.001 && Math.abs(b.zmax - 5) < 0.001);
+          expect(gasketWalls).toHaveLength(8);
+          for (const b of gasketWalls) {
+            const x = Math.abs((b.xmin + b.xmax) / 2 - 50);
+            const y = Math.abs((b.ymin + b.ymax) / 2);
+            const gap = b.xmax - b.xmin < 0.001 ? 7 - x : b.ymax - b.ymin < 0.001 ? 5 - y : (10 - x - y) / Math.SQRT2;
+            expect(gap).toBeCloseTo(0.15, 4);
+          }
         } finally { for (const face of faces) kernel.release(face); }
       } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
     }
