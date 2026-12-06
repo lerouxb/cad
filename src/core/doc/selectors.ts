@@ -26,6 +26,7 @@ import {
   isShellFeature,
   isSketchFeature,
   type ChamferFeature,
+  datumPlaneRefs, mapDatumPlaneRefs,
   type DatumPlaneDefinition,
   type DatumPlaneFeature,
   type Doc,
@@ -388,13 +389,7 @@ export function addDatumPlaneFeature(
     name: options.name ?? nextFeatureName(doc, "datum"),
     ...(options.id ? { id: options.id } : {}),
   });
-  const dependencies =
-    definition.kind === "offset"
-      ? planeRefDependencies(definition.base)
-      : [
-          ...planeRefDependencies(definition.a),
-          ...planeRefDependencies(definition.b),
-        ];
+  const dependencies = datumDependencies(definition);
   return {
     doc: insertFeature(
       doc,
@@ -746,15 +741,14 @@ export function deleteFeature(
 export function datumBaseFeatureIds(
   definition: DatumPlaneDefinition,
 ): string[] {
-  const ids: string[] = [];
-  const add = (ref: PlaneRef): void => {
-    if (ref.kind === "datum") ids.push(ref.featureId);
-  };
-  if (definition.kind === "offset") add(definition.base);
-  else {
-    add(definition.a);
-    add(definition.b);
-  }
+  const ids = datumPlaneRefs(definition).flatMap(ref => ref.kind === "datum" ? [ref.featureId] : []);
+  if (definition.kind === "angled") ids.push(definition.axisId);
+  return ids;
+}
+
+function datumDependencies(definition: DatumPlaneDefinition): string[] {
+  const ids = datumPlaneRefs(definition).flatMap(planeRefDependencies);
+  if (definition.kind === "angled") ids.push(definition.axisId);
   return ids;
 }
 
@@ -811,11 +805,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         if (feature.type === "extrude" && feature.end === "toPlane" && feature.limit) sources.push(...(feature.limit.kind === "datum" ? [feature.limit.featureId] : [feature.limit.bodyId, feature.limit.ref.source]));
         break;
       case "datum": {
-        const d = feature.definition;
-        sources =
-          d.kind === "offset"
-            ? planeRefDependencies(d.base)
-            : [...planeRefDependencies(d.a), ...planeRefDependencies(d.b)];
+        sources = datumDependencies(feature.definition);
         break;
       }
       case "datumAxis":
@@ -885,19 +875,8 @@ export function renameFeature(doc: Doc, featureId: string, name: string): Doc {
       }
       if (isDatumPlaneFeature(feature)) {
         const definition = feature.definition;
-        const nextDefinition: DatumPlaneDefinition =
-          definition.kind === "offset"
-            ? { ...definition, base: relabel(definition.base) }
-            : { ...definition, a: relabel(definition.a), b: relabel(definition.b) };
-        const changed =
-          (definition.kind === "offset" &&
-            nextDefinition.kind === "offset" &&
-            nextDefinition.base !== definition.base) ||
-          (definition.kind === "midplane" &&
-            nextDefinition.kind === "midplane" &&
-            (nextDefinition.a !== definition.a ||
-              nextDefinition.b !== definition.b));
-        return changed ? { ...feature, definition: nextDefinition } : feature;
+        const nextDefinition = mapDatumPlaneRefs(definition, relabel);
+        return nextDefinition === definition ? feature : { ...feature, definition: nextDefinition };
       }
       return feature;
     }),

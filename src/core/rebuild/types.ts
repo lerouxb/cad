@@ -21,7 +21,7 @@ import type {
 import type { regionsFromSketch, SketchRegion } from "../sketch/loops";
 import type { SolveOutcome, SolveStatus } from "../sketch/solver";
 import type { Sketch } from "../sketch/types";
-import type { PlaneFrame } from "../types";
+import type { PlaneFrame, Vec3 } from "../types";
 
 export type RebuildStatus = "ok" | "error";
 
@@ -167,6 +167,7 @@ export interface RebuildInputs {
   sketchOutcomes?: ReadonlyMap<string, SolveOutcome>;
   /** Face refs the live resolver could not find on the source prefix solid. */
   lostFaceRefs?: ReadonlySet<string>;
+  axesByBuildKey?: ReadonlyMap<string, [Vec3, Vec3]>;
   consumedAt?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 

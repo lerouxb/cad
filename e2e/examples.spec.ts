@@ -117,6 +117,14 @@ for (const example of EXAMPLES) {
       for (const id of ["spindle", "washer", "wheel", "pin"]) {
         await expect(cutBodies).toHaveAttribute("data-section-bodies", new RegExp('"' + id + '"'));
       }
+      await page.keyboard.press("Escape");
+      await page.getByTestId("feature-section").locator(".step-drawing").click();
+      await page.getByTestId("datum-kind-angled").click();
+      await page.getByLabel("Hinge axis").selectOption("spindle-axis");
+      await page.getByLabel("Plane angle", { exact: true }).fill("-30");
+      await page.getByTestId("datum-popover-apply").click();
+      await expect(page.getByTestId("feature-section")).toContainText("-30° about axis");
+      await expect(page.getByTestId("rebuild-status")).toHaveAttribute("data-status", "ok");
     }
     if (example.id === "pcb-standoff") {
       await expect.poll(() => meshBounds(page)).toBe("-4.5,-4.5,-2,4.5,4.5,6");

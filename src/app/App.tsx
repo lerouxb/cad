@@ -267,7 +267,7 @@ import { offsetHintFor } from "../viewer/offsetHint";
 import { FeaturePopover } from "./FeaturePopover";
 import { SupportPopover } from "./SupportPopover";
 import {
-  DatumPlanePopover,
+  DatumPlanePopover, draftPlaneDefinition,
   type DatumPlaneDraft,
   type DatumSupportOption,
 } from "./DatumPlanePopover";
@@ -313,6 +313,7 @@ function sketchGeometryLabel(sketch: Sketch): string {
 }
 
 function datumDefinitionLabel(definition: DatumPlaneDefinition): string {
+  if (definition.kind === "angled") return `${definition.angle}° about axis`;
   return definition.kind === "offset"
     ? `offset ${definition.distance} mm`
     : "midplane";
@@ -821,6 +822,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const [kernelState, setKernelState] = useState<LoadState>("loading");
   const [kernelError, setKernelError] = useState<string | null>(null);
   const [consumedAt, setConsumedAt] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  const [axesByBuildKey, setAxesByBuildKey] = useState<ReadonlyMap<string, [Vec3, Vec3]>>(new Map());
   const [workerStatuses, setWorkerStatuses] = useState<FeatureBuildStatus[]>([]);
   const [stepDrawings, setStepDrawings] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [kernelVersion, setKernelVersion] = useState(0);
@@ -1118,14 +1120,14 @@ export function App({ saved }: { saved: Doc | null }) {
       cache: rebuildCache,
       sketchOutcomes,
       lostFaceRefs: activeLostFaceRefs,
-      consumedAt,
+      axesByBuildKey, consumedAt,
     });
   }, [
     previewDoc,
     solverState,
     sketchOutcomes,
     rebuildCache,
-    activeLostFaceRefs,
+    activeLostFaceRefs, axesByBuildKey,
     consumedAt,
   ]);
   // Paused steps keep their drawings. An upstream geometry change gives every
@@ -4057,7 +4059,9 @@ export function App({ saved }: { saved: Doc | null }) {
       id: feature.id,
       name: feature.name,
       kind: definition.kind,
-      base: definition.kind === "offset" ? definition.base : definition.a,
+      base: definition.kind === "midplane" ? definition.a : definition.base,
+      axisId: definition.kind === "angled" ? definition.axisId : "",
+      angle: definition.kind === "angled" ? definition.angle : 45,
       second:
         definition.kind === "midplane"
           ? definition.b
@@ -4090,7 +4094,7 @@ export function App({ saved }: { saved: Doc | null }) {
       kind: "offset",
       base: base ?? { kind: "world", plane: "XY" },
       second: { kind: "world", plane: "YZ" },
-      distance: base ? 0 : 10,
+      distance: base ? 0 : 10, axisId: "", angle: 45,
     });
     setSupportOpen(false);
     setFileMenuOpen(false);
@@ -4390,19 +4394,8 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const commitDatumDraft = (): void => {
     if (!datumDraft) return;
-    const definition: DatumPlaneDefinition =
-      datumDraft.kind === "offset"
-        ? {
-            kind: "offset",
-            base: datumDraft.base,
-            distance: datumDraft.distance,
-          }
-        : {
-            kind: "midplane",
-            a: datumDraft.base,
-            b: datumDraft.second,
-          };
-    const frame = datumDefinitionFrame(definition);
+    const definition = draftPlaneDefinition(datumDraft);
+    const frame = getDatumCandidateFrame();
     if (!frame) {
       setHistoryNotice(
         datumDraft.kind === "midplane"
@@ -5131,6 +5124,14 @@ export function App({ saved }: { saved: Doc | null }) {
     viewportRef.current?.setPickedFace(pick);
   };
 
+  const updateResolvedAxes = useEffectEvent((statuses: FeatureBuildStatus[]) => {
+    const ids = new Set(getState().doc.features.filter(f => f.type === "datumAxis").map(f => f.id));
+    const axes = new Map<string, [Vec3, Vec3]>();
+    for (const status of statuses) if (ids.has(status.featureId) && status.buildKey && status.axis && status.status === "ok") {
+      axes.set(status.buildKey, status.axis);
+    }
+    setAxesByBuildKey(previous => axes.size === previous.size && [...axes.keys()].every(key => previous.has(key)) ? previous : axes);
+  });
   const deleteKey = useEffectEvent(() => deleteSelection());
   const enterSketchMode = useEffectEvent(() => {
     const { sketchFeature: target } = resolveCurrent();
@@ -5232,6 +5233,7 @@ export function App({ saved }: { saved: Doc | null }) {
         setRoundTripMs(elapsed);
         setKernelState("ready");
         setKernelError(null);
+        updateResolvedAxes(features);
         setWorkerStatuses(features);
         setConsumedAt(previous => {
           const records = features.filter(s => s.consumedSources && s.buildKey);
@@ -5244,6 +5246,7 @@ export function App({ saved }: { saved: Doc | null }) {
         if (features && !features.some(feature => feature.status === "ok")) setRenderedBodies([]);
         setKernelError(message);
         setKernelState("error");
+        updateResolvedAxes(features ?? []);
         setWorkerStatuses(features ?? []);
       },
     });
@@ -5745,7 +5748,9 @@ export function App({ saved }: { saved: Doc | null }) {
         );
         if (cached) frames.set(faceRefKey(ref), cached.frame);
       }
-      const nextDoc = refreshDatumFrames(latest.doc, frames);
+      const planes = new Map<string, PlaneFrame>();
+      for (const result of rebuild.features) if (result.status === "ok" && result.output?.kind === "datum") planes.set(result.featureId, result.output.frame);
+      const nextDoc = refreshDatumFrames(latest.doc, frames, planes);
       if (nextDoc === latest.doc) return;
       replace({
         doc: nextDoc,
@@ -7733,6 +7738,10 @@ export function App({ saved }: { saved: Doc | null }) {
         ref: { kind: "face", ref: supportFace, frame: supportFaceFrame },
       });
     }
+    for (const ref of [datumDraft?.base, datumDraft?.second]) {
+      if (ref?.kind === "face" && !options.some(o => o.key === `face:${ref.ref.role}`))
+        options.push({ key: `face:${ref.ref.role}`, label: `Face · ${ref.ref.role}`, ref });
+    }
     for (const feature of datumPlaneFeatures(buildDoc)) {
       options.push({
         key: `datum:${feature.id}`,
@@ -7746,7 +7755,7 @@ export function App({ saved }: { saved: Doc | null }) {
       });
     }
     return options;
-  }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame]);
+  }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame, datumDraft]);
   const importPreviewKey = importDraft && solidFeatures.find(f => f.featureId === importDraft.id && f.kind === "stepImport" && f.partKey === importDraft.partKey && JSON.stringify(f.partKeys) === JSON.stringify(importDraft.parts?.map(p => p.key)))?.cacheKey;
   const importStatus = importPreviewKey ? workerStatuses.find(s => s.buildKey === importPreviewKey) : undefined;
   useEffect(() => {
@@ -7754,6 +7763,11 @@ export function App({ saved }: { saved: Doc | null }) {
     const body = renderedBodies.find(b => bodyCreatorId(b.id) === importStatus.featureId);
     if (body) viewportRef.current?.revealBounds(body.mesh.stats.bounds);
   }, [importStatus, renderedBodies]);
+  function getDatumCandidateFrame() {
+    if (!datumDraft) return null;
+    const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
+    return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
+  }
   const supportPreviewActive = supportOpen || datumDraft !== null;
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
     if (planeDraft) {
@@ -7764,19 +7778,8 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
-      const definition: DatumPlaneDefinition =
-        datumDraft.kind === "offset"
-          ? {
-              kind: "offset",
-              base: datumDraft.base,
-              distance: datumDraft.distance,
-            }
-          : {
-              kind: "midplane",
-              a: datumDraft.base,
-              b: datumDraft.second,
-            };
-      return datumDefinitionFrame(definition);
+      const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
+      return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
     }
     if (supportFace) {
       if (!supportFaceFrame) return null;
@@ -7794,7 +7797,7 @@ export function App({ saved }: { saved: Doc | null }) {
     rebuild,
     workerStatuses,
     bodyPreviewKey,
-    supportPreviewActive,
+    supportPreviewActive, featureStates, axesByBuildKey,
     supportOpen,
     datumDraft,
     supportFace,
@@ -8950,6 +8953,10 @@ export function App({ saved }: { saved: Doc | null }) {
             <DatumPlanePopover
               draft={datumDraft}
               options={datumDraftOptions}
+              valid={datumDraft.kind !== "angled" || !!supportPreviewFrame}
+              axes={doc.features.slice(0, datumDraft.id ? doc.features.findIndex(f => f.id === datumDraft.id) : creationAtStart ? 0 : creationAnchorId ? doc.features.findIndex(f => f.id === creationAnchorId) + 1 : doc.features.length).filter(f => f.type === "datumAxis" && !f.suppressed)}
+              onAxis={axisId => setDatumDraft({ ...datumDraft, axisId })}
+              onAngle={angle => setDatumDraft({ ...datumDraft, angle })}
               position={popoverPosition}
               onMove={setPopoverPosition}
               onCancel={cancelDatumDraft}

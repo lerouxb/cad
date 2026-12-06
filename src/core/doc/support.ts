@@ -97,15 +97,29 @@ export function midplaneFrame(
   };
 }
 
+/** Rotate the starting orientation about the directed hinge. The new plane contains the hinge. */
+export function angledPlaneFrame(base: PlaneFrame, endpoints: readonly [Vec3, Vec3], angle: number): PlaneFrame | null {
+  const axis = normalize(subtract(endpoints[1], endpoints[0]));
+  if (!axis || !Number.isFinite(angle) || Math.abs(dot(axis, base.normal)) > 1e-6) return null;
+  const radians = angle * Math.PI / 180;
+  const perpendicular = cross(axis, base.normal);
+  const c = Math.cos(radians), s = Math.sin(radians);
+  const normal: Vec3 = [base.normal[0] * c + perpendicular[0] * s,
+    base.normal[1] * c + perpendicular[1] * s, base.normal[2] * c + perpendicular[2] * s];
+  return { origin: endpoints[0], normal, xAxis: axis, yAxis: cross(normal, axis) };
+}
+
 /** Resolve a datum definition from already-resolved base frames. */
 export function datumDefinitionFrame(
   definition: DatumPlaneDefinition,
+  axis?: [Vec3, Vec3],
 ): PlaneFrame | null {
   if (definition.kind === "offset") {
     return Number.isFinite(definition.distance)
       ? offsetFrame(supportFrame(definition.base), definition.distance)
       : null;
   }
+  if (definition.kind === "angled") return axis ? angledPlaneFrame(supportFrame(definition.base), axis, definition.angle) : null;
   return midplaneFrame(
     supportFrame(definition.a),
     supportFrame(definition.b),

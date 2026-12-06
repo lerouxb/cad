@@ -949,7 +949,8 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Add datum points for dependent construction planes and paths.
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Define a datum plane tangent to a cylindrical face at a picked location. Use it for both a sketch and a cutaway, then change the shaft diameter and check that the plane follows the surface.
-- [ ] Through-three-point and angled datum planes once datum points and axes are available.
+- [x] Angle a datum plane from a starting support around an earlier straight-edge datum axis.
+- [ ] Construct a plane through three datum points.
 - [x] Revolve around a straight model edge or an earlier datum axis. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.

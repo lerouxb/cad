@@ -11,6 +11,7 @@ import {
   isExtrudeFeature,
   isRevolveFeature,
   isSketchFeature,
+  datumPlaneRefs,
   type DatumPlaneDefinition,
   type BodyAppearance,
   type BodyProperties,
@@ -82,6 +83,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v54 adds hinged planes. Existing offset and midplane records carry over.
   // v53 adds model edges and datum axes as revolve inputs. Sketch-local axes carry over.
   // v52 allows circular patterns to reference an earlier axis; existing patterns keep their world pivot.
   // v51 adds a straight-edge datum axis. Earlier documents need no new fields.
@@ -211,7 +213,9 @@ export function validateDoc(raw: unknown): Doc | null {
     if (feature.type === "datumAxis" && [feature.targetBodyId, ...feature.edge.faces.map(f => f.source)]
         .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (isDatumPlaneFeature(feature)) {
-      for (const base of datumDefinitionRefs(feature.definition)) {
+      const def = feature.definition;
+      if (def.kind === "angled" && (!before(def.axisId, feature.id) || features[indexById.get(def.axisId)!]?.type !== "datumAxis")) return null;
+      for (const base of datumPlaneRefs(feature.definition)) {
         if (base.kind !== "datum") continue;
         const source = features.find(
           (candidate) => candidate.id === base.featureId,
@@ -656,6 +660,11 @@ function validateDatumDefinition(
     }
     return { kind: "offset", base, distance: raw.distance };
   }
+  if (raw.kind === "angled") {
+    const base = validateSupport(raw.base);
+    if (!base || typeof raw.axisId !== "string" || !raw.axisId || typeof raw.angle !== "number" || !Number.isFinite(raw.angle)) return null;
+    return { kind: "angled", base, axisId: raw.axisId, angle: raw.angle };
+  }
   if (raw.kind === "midplane") {
     const a = validateSupport(raw.a);
     const b = validateSupport(raw.b);
@@ -663,14 +672,6 @@ function validateDatumDefinition(
     return { kind: "midplane", a, b };
   }
   return null;
-}
-
-function datumDefinitionRefs(
-  definition: DatumPlaneDefinition,
-): PlaneRef[] {
-  return definition.kind === "offset"
-    ? [definition.base]
-    : [definition.a, definition.b];
 }
 
 function validateProjections(raw: unknown): FaceProjection[] | null {

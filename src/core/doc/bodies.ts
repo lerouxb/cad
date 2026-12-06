@@ -1,3 +1,4 @@
+import { datumPlaneRefs } from "./types";
 import type { BodyPatternFeature, BodyProperties, Doc, ExtrudeFeature, Feature, MirrorBodyFeature, StepImportFeature, MoveBodyFeature, RevolveFeature } from "./types";
 
 /** Presentation resolved for one live or historical output in the timeline. */
@@ -45,7 +46,7 @@ export function supportBodySources(feature: Feature): string[] {
   }
   if (feature.type === "datum") {
     const d = feature.definition;
-    return (d.kind === "offset" ? [d.base] : [d.a, d.b]).flatMap(ref =>
+    return datumPlaneRefs(d).flatMap(ref =>
       ref.kind === "face" ? [ref.ref.source] : []);
   }
   return [];

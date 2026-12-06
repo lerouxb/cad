@@ -4,6 +4,7 @@ import { datumDefinitionFrame, framesClose, stabilizeFrame } from "./support";
 import {
   isDatumPlaneFeature,
   isSketchFeature,
+  datumPlaneRefs, mapDatumPlaneRefs,
   type Doc,
   type PlaneRef,
 } from "./types";
@@ -20,11 +21,7 @@ export function collectDatumFaceRefs(doc: Doc): TopoRef[] {
   for (const feature of doc.features) {
     if (!isDatumPlaneFeature(feature)) continue;
     const definition = feature.definition;
-    if (definition.kind === "offset") add(definition.base);
-    else {
-      add(definition.a);
-      add(definition.b);
-    }
+    datumPlaneRefs(definition).forEach(add);
   }
   return refs;
 }
@@ -37,6 +34,7 @@ export function collectDatumFaceRefs(doc: Doc): TopoRef[] {
 export function refreshDatumFrames(
   doc: Doc,
   faceFrames: ReadonlyMap<string, PlaneFrame>,
+  resolvedPlanes: ReadonlyMap<string, PlaneFrame> = new Map(),
 ): Doc {
   const frames = new Map<string, PlaneFrame>();
   let changed = false;
@@ -54,24 +52,10 @@ export function refreshDatumFrames(
   const features = doc.features.map((feature) => {
     if (isDatumPlaneFeature(feature)) {
       const definition = feature.definition;
-      const nextDefinition =
-        definition.kind === "offset"
-          ? { ...definition, base: updateRef(definition.base) }
-          : {
-              ...definition,
-              a: updateRef(definition.a),
-              b: updateRef(definition.b),
-            };
-      const definitionChanged =
-        definition.kind === "offset" && nextDefinition.kind === "offset"
-          ? nextDefinition.base !== definition.base
-          : definition.kind === "midplane" &&
-            nextDefinition.kind === "midplane" &&
-            (nextDefinition.a !== definition.a ||
-              nextDefinition.b !== definition.b);
-      const frame = datumDefinitionFrame(nextDefinition) ?? feature.frame;
+      const nextDefinition = mapDatumPlaneRefs(definition, updateRef);
+      const frame = datumDefinitionFrame(nextDefinition) ?? resolvedPlanes.get(feature.id) ?? feature.frame;
       frames.set(feature.id, frame);
-      if (!definitionChanged && framesClose(frame, feature.frame)) {
+      if (nextDefinition === definition && framesClose(frame, feature.frame)) {
         return feature;
       }
       changed = true;

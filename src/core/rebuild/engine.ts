@@ -27,6 +27,7 @@ import {
   type SketchFeature,
 } from "../doc/types";
 import {
+  angledPlaneFrame,
   isDefaultSupport,
   midplaneFrame,
   offsetFrame,
@@ -93,7 +94,9 @@ export function rebuildDocument(
     // Only a successful worker boolean consumes geometry. Earlier sketches on
     // the same face remain valid when a later one loses its support.
     const lostBody = consumed.size > 0 && supportBodySources(feature).some(source => consumed.has(source));
-    const cacheKey = featureCacheKey(feature, upstreamKey) + (lostBody ? "|consumed" : "");
+    const hinge = feature.type === "datum" && feature.definition.kind === "angled" ? byId.get(feature.definition.axisId) : undefined;
+    const pendingAxis = hinge?.output?.kind === "datumAxis" && !inputs.axesByBuildKey?.has(hinge.cacheKey);
+    const cacheKey = featureCacheKey(feature, upstreamKey) + (lostBody ? "|consumed" : "") + (pendingAxis ? "|missing-axis" : "");
     const cached = cache.get(cacheKey);
 
     let result: FeatureResult;
@@ -458,6 +461,16 @@ function evaluateDatumPlane(
     };
   }
 
+  if (definition.kind === "angled") {
+    const axis = byId.get(definition.axisId);
+    const endpoints = axis?.output?.kind === "datumAxis" && inputs.axesByBuildKey?.get(axis.cacheKey);
+    const frame = endpoints && angledPlaneFrame(resolve(definition.base), endpoints, definition.angle);
+    if (!frame || lost) return { ...base, status: "error", output: { kind: "datum", frame: feature.frame }, diagnostics: [{
+      severity: "error", code: "support-lost", message: !endpoints ? "Restore the hinge axis or choose another." :
+        lost ? "The starting plane is unavailable." : "Choose a hinge parallel to the starting plane.",
+    }] };
+    return { ...base, status: "ok", output: { kind: "datum", frame }, diagnostics: [] };
+  }
   const a = resolve(definition.a);
   const b = resolve(definition.b);
   if (lost) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  angledPlaneFrame,
   flipFrame,
   frameFromHint,
   isDefaultSupport,
@@ -10,6 +11,17 @@ import {
 import type { PlaneFrame } from "../types";
 
 describe("sketch supports", () => {
+  it("turns the plane around an off-origin hinge with a signed angle", () => {
+    const base = worldPlaneFrame("XY");
+    const hinge = [[5, 2, 3], [5, 8, 3]] as const;
+    const frame = angledPlaneFrame(base, hinge, -90)!;
+    expect(frame.origin).toEqual(hinge[0]);
+    expect(frame.normal[0]).toBeCloseTo(-1);
+    expect(frame.normal[2]).toBeCloseTo(0);
+    expect(frame.xAxis).toEqual([0, 1, 0]);
+    expect(angledPlaneFrame(worldPlaneFrame("XZ"), hinge, 30)).toBeNull();
+  });
+
   it("builds an intuitive frame for a top face", () => {
     expect(
       frameFromHint({
