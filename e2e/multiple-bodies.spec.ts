@@ -324,6 +324,8 @@ testWithExample("rounded-plate")("a move inserted before a fillet carries its fo
 }) => {
   const fillet = page.locator('[data-feature-type="fillet"]');
   await expect(fillet).toHaveAttribute("data-status", "ok");
+  // The warm viewport can still show the preceding example until the worker replies.
+  await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-built-through", (await fillet.getAttribute("data-feature-id"))!);
   const original = await volume(page);
   const part = createExampleDocumentById("rounded-plate");
   const creator = part.features.find((f) => f.type === "extrude" && f.operation === "new")!;
