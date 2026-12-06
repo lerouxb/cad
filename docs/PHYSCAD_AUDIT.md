@@ -2,6 +2,8 @@
 
 6 December 2026 · Compared PhysCAD’s published feature list, user guide and release notes with our app at `dd02ea3`, the [FluidCAD audit](FLUIDCAD_AUDIT.md), the [SolidCraft audit](SOLIDCRAFT_AUDIT.md) and [PLAN.md](PLAN.md) including the SolidCraft additions. This is a review of documented behaviour. Desktop integration and features labelled **Labs** have different prerequisites from an ordinary browser feature. [PhysCAD feature inventory](https://physcad.io/features/list) · [User guide](https://physcad.io/guide/index.html)
 
+**Source coverage.** Reviewed the public website and feature inventory, consulted the English user guide on selected workflows, and checked relevant release-note entries. The tutorial library, demo videos and hands-on desktop testing were outside this pass. The findings describe vendor-documented behaviour and the comparison with our own code and plans.
+
 ## Best candidates to try in our editor
 
 | Candidate | What PhysCAD documents | A small trial in our app |
@@ -12,7 +14,7 @@
 | Clean imported sketch outlines | Vector cleanup joins nearby endpoints and removes tiny or duplicated geometry. | After editable DXF/SVG import lands, open a board outline containing one tiny gap and one doubled arc. Preview the changes at a stated tolerance, then check the hole count and enclosed area before extruding. The SolidCraft addition covers interchange; this covers making the imported outline usable. [Sketch editing](https://physcad.io/features/list) |
 | Play back how a part was built | Build animation walks through features, optionally draws sketch entities in sequence, and can caption steps. | Play the Mitre bishop through its turned profile and diagonal cut, one history step at a time. Preserve the active editor and selection. This is a timeline presentation idea, separate from the M6 hinged-lid motion study and the M8.5 scripted demo runner. [Build animation guide](https://physcad.io/guide/index.html) |
 
-**Suggested order if promoted.** Start with a skipped vent because the cut, pattern and editable example already exist. Try sketch-plane slicing next because it addresses the loss of model context while drawing inside the enclosure. Give recovery history its own storage trial.
+**Suggested order for implementation.** Start with a skipped vent because the cut, pattern and editable example already exist. Try sketch-plane slicing next because it addresses the loss of model context while drawing inside the enclosure. Give recovery history its own storage trial.
 
 ## Further differences worth retaining
 
@@ -30,3 +32,10 @@
 - **Core modelling and exchange.** Sketch constraints, feature history, face supports, holes with head seats, body visibility, patterns and saved sections are already represented in the app. Path patterns, revised STEP sources, standard hardware, a bill of materials, editable sketch exchange and multiple clipping planes are covered by the SolidCraft additions. Compare those existing entries first. [Modelling overview](https://physcad.io/features) · [Our roadmap](PLAN.md)
 - **Code and agents.** PhysCAD’s local MCP, headless operation and undoable agent requests overlap the FluidCAD findings and M8.5’s command, preview and review work. Direct modelling without history is an explicit product decision in our backlog. [Agent and workspace tools](https://physcad.io/features/list) · [FluidCAD audit](FLUIDCAD_AUDIT.md)
 - **Sheet metal and CAM.** PhysCAD goes further into shop-floor workflows, including several setups, machine-specific limits, cycle estimates and posted programs. Our sheet-metal tray trial and deferred M10 already give these areas a place. A future CAM comparison can use the same pocket and fixture across setup, simulation and posting when there is a machine to target. [CAM overview](https://physcad.io/features) · [Our CAM milestone](PLAN.md#m10--cam)
+
+## What the public manual and plugin example add
+
+On 6 December we followed up on selected passages in the v0.9.24 user guide, inspected the plugin guide’s Hello Box source and checked the public tutorial index. The index embeds a YouTube playlist. Individual lessons and demo footage remain unreviewed. We did not inspect the desktop application’s core source or run it.
+
+- **Fast reopening and recovery solve different problems.** The guide describes a preference for keeping built models locally. After an application update it can show the last build while recalculating. Separately, the Document menu offers earlier autosaves. For our populated PCB, useful checks would be time to the first visible model, time until exact picking is ready, and whether an older document revision can be recovered independently. [User guide, Files, import and export](https://physcad.io/guide/index.html)
+- **The plugin example makes the undo contract explicit.** Hello Box validates the size, issues a modelling command and exposes the action through a panel. PhysCAD groups the model changes made by one plugin command into a single undo entry. The guide marks plugins as Labs. Its example can inform our later command design. The tutorial playlist is a separate source for seeing where actions appear in the GUI. [Plugin guide and Hello Box example](https://physcad.io/plugin-guide/index.html) · [Video tutorial index](https://physcad.io/tutorials)
