@@ -36,7 +36,7 @@ export function loopSample(loop: ProfileLoop): Vec2[] {
  */
 export function revolveEndPreview(
   regions: readonly SketchRegion[],
-  axisLocal: { at: Vec2; direction: Vec2 },
+  axisLocal: { at: Vec2; direction: Vec2 } | { endpoints: [Vec3, Vec3] },
   angle: number,
   direction: "ccw" | "cw",
   frame: PlaneFrame | undefined,
@@ -53,8 +53,9 @@ export function revolveEndPreview(
   };
 } | null {
   if (!(angle > 0) || angle >= 360) return null;
-  const origin = sketchToWorld(frame, axisLocal.at);
-  const axis = normalize3(sketchDirectionToWorld(frame, axisLocal.direction));
+  const origin = "at" in axisLocal ? sketchToWorld(frame, axisLocal.at) : axisLocal.endpoints[0];
+  const axis = normalize3("direction" in axisLocal ? sketchDirectionToWorld(frame, axisLocal.direction)
+    : [axisLocal.endpoints[1][0] - origin[0], axisLocal.endpoints[1][1] - origin[1], axisLocal.endpoints[1][2] - origin[2]]);
   const sweep = (angle * Math.PI) / 180 * (direction === "cw" ? -1 : 1);
   const loops: Vec3[][] = [];
   const worldPoints: Vec3[] = [];
@@ -141,6 +142,7 @@ export function resolveRevolveAxis(
       direction: axis.axis === "x" ? [1, 0] : [0, 1],
     };
   }
+  if (axis.kind !== "line") return null;
   sketch = expandLayouts(sketch).sketch;
   const curve = sketch.curves.find(
     (candidate) => candidate.id === axis.curveId && candidate.type === "line",

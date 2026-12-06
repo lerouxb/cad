@@ -15,7 +15,7 @@ import type {
   KernelSplitFeature,
   KernelPatternFeature,
   KernelHoleFeature,
-  RevolveParams,
+  KernelRevolveFeature,
   TopoRef,
 } from "../kernel/protocol";
 import type { regionsFromSketch, SketchRegion } from "../sketch/loops";
@@ -72,7 +72,7 @@ export interface ExtrudeRebuildOutput {
 
 export interface RevolveRebuildOutput {
   kind: "revolve";
-  params: RevolveParams;
+  params: KernelRevolveFeature["params"];
   sketchId: string;
   regionIds: string[];
   auto: boolean;

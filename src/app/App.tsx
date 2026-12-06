@@ -560,6 +560,8 @@ function pointToSegmentDistance(
  */
 function revolveAxisKey(axis: RevolveAxis | null): string {
   if (!axis) return "";
+  if (axis.kind === "edge") return edgeRefKey(axis.edge);
+  if (axis.kind === "datum") return axis.featureId;
   return axis.kind === "line" ? `line:${axis.curveId}` : `ref:${axis.axis}`;
 }
 
@@ -721,6 +723,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const [revolveDraft, setRevolveDraft] = useState<RevolveDraft | null>(null);
   const [revolveBaseline, setRevolveBaseline] =
     useState<RevolveFeature | null>(null);
+  const [axisSource, setAxisSource] = useState<"sketch" | "edge">("sketch");
   const [revolveAxisPicking, setRevolveAxisPicking] = useState(false);
   /** A new draft's model profile pick (DRAFT_VIEW §5). */
   const [draftProfilePicking, setDraftProfilePicking] = useState(false);
@@ -1041,7 +1044,16 @@ export function App({ saved }: { saved: Doc | null }) {
     return visible.length === renderedBodies.length ? mesh : meshForBodies(visible);
   }, [mesh, renderedBodies, doc.features, isolatedBody, locatedBody, previewTargetId, movePreviewId, patternDraft, planeDraft, importDraft]);
   const pickingPlane = planePick?.id === (bodyOperation?.id ?? extrudeDraft?.id ?? (editorOpen ? activeFeatureId : null)) ? planePick : null;
+  const modelAxisPicking = revolveAxisPicking && axisSource === "edge" && !!revolveDraft;
+  const revolvePrefix = revolveDraft ? doc.features.slice(0, revolveDraft.mode === "edit"
+    ? doc.features.findIndex(f => f.id === revolveDraft.featureId)
+    : featureInsertionIndex(doc, revolveDraft.anchorId, [revolveDraft.sketchId])) : [];
   const previewDoc = useMemo(() => {
+    if (modelAxisPicking && revolveDraft) {
+      const index = revolveDraft.mode === "edit" ? doc.features.findIndex(f => f.id === revolveDraft.featureId)
+        : featureInsertionIndex(doc, revolveDraft.anchorId, [revolveDraft.sketchId]);
+      return { ...doc, features: doc.features.slice(0, index) };
+    }
     if (importDraft) return { ...doc, features: [...doc.features, importDraft] };
     if (pickingHoleTarget && holeDraft) {
       const index = buildDoc.features.findIndex(f => f.id === holeDraft.id);
@@ -1070,7 +1082,7 @@ export function App({ saved }: { saved: Doc | null }) {
       }
     }
     return buildDoc;
-  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft, pickingPlane, pickingHoleTarget, holeDraft]);
+  }, [doc, buildDoc, extrudeDraft, revolveDraft, bodyOperation, activeFeatureId, importDraft, pickingPlane, pickingHoleTarget, holeDraft, modelAxisPicking]);
   const transientId = extrudeDraft?.id ?? (revolveDraft?.mode === "new" ? revolveDraft.featureId : null);
   const previewFeatureId = bodyOperation?.id ?? transientId ?? (draftStageOpen ? activeFeature?.id : undefined);
   // Lost support is reported per face ref. Undo, document switches and deleted
@@ -1194,7 +1206,7 @@ export function App({ saved }: { saved: Doc | null }) {
       .filter((region) => wanted.has(region.id));
   }, [rebuild, regions, revolveDraft]);
   const revolveDraftError = useMemo(() => {
-    if (!revolveDraft?.axis || !revolveSketch) return null;
+    if (!revolveDraft?.axis || !revolveSketch || revolveDraft.axis.kind === "edge" || revolveDraft.axis.kind === "datum") return null;
     const axis = resolveRevolveAxis(revolveSketch, revolveDraft.axis);
     if (!axis) return "The revolve axis is not available in this sketch.";
     return revolveProfileError(revolveSelectedRegions, axis);
@@ -1242,15 +1254,19 @@ export function App({ saved }: { saved: Doc | null }) {
       draftOpen && revolveDraft?.axis && revolveSketch
         ? resolveRevolveAxis(revolveSketch, revolveDraft.axis)
         : null;
+    const external = revolveDraft?.axis?.kind === "edge" || revolveDraft?.axis?.kind === "datum";
+    const endpoints = external && workerStatuses.find(s => s.featureId === revolveDraft.featureId &&
+      s.buildKey === rebuild?.features.find(f => f.featureId === revolveDraft.featureId)?.cacheKey + "|preview")?.axis;
+    const previewAxis = draftAxis ?? (endpoints ? { endpoints } : null);
     const revolveEnd =
       revolveDraft &&
-      draftAxis &&
+      previewAxis &&
       revolveSelectedRegions.length > 0 &&
       !draftProfilePicking &&
       !revolveAxisPicking
         ? revolveEndPreview(
             revolveSelectedRegions,
-            draftAxis,
+            previewAxis,
             revolveDraft.angle,
             revolveDraft.direction,
             frame,
@@ -1384,7 +1400,7 @@ export function App({ saved }: { saved: Doc | null }) {
       ...(revolveEnd ? { revolveEnd } : {}),
     };
   }, [
-    mode,
+    mode, workerStatuses, rebuild,
     activeSketchFeature,
     activeFeature,
     activeRegions,
@@ -1433,7 +1449,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const viewport = viewportRef.current;
     if (!viewport) return;
     if (
-      (!draftProfilePicking && !revolveAxisPicking) ||
+      (!draftProfilePicking && (!revolveAxisPicking || modelAxisPicking)) ||
       mode !== "model" ||
       !draftStageOpen
     ) {
@@ -1445,7 +1461,7 @@ export function App({ saved }: { saved: Doc | null }) {
     draftProfilePicking,
     revolveAxisPicking,
     mode,
-    draftStageOpen,
+    draftStageOpen, modelAxisPicking,
     modelSketchOverlay,
   ]);
   /**
@@ -3083,6 +3099,37 @@ export function App({ saved }: { saved: Doc | null }) {
     setTimelineMenu({ ...timelineMenu, bodyOperation: { ...moveDraft, alignment: { ...moveDraft.alignment, [row]: face } } });
     setPlanePick(null);
   };
+  const updateRevolveDraft = (
+    update: (draft: RevolveDraft) => RevolveDraft,
+    mergeKey?: string,
+  ): void => {
+    const currentDraft = revolveDraft;
+    if (!currentDraft) return;
+    const next = update(currentDraft);
+    setRevolveDraft(next);
+    if (next.mode !== "edit" || next.axis === null) return;
+    const current = getState();
+    const doc = updateRevolveFeature(
+      current.doc,
+      next.featureId,
+      (feature) => ({
+        ...feature,
+        regions: next.regions,
+        axis: next.axis!,
+        angle: next.angle,
+        direction: next.direction,
+        operation: next.operation,
+        targetBodyId: next.targetBodyId,
+      }),
+    );
+    if (doc !== current.doc) {
+      commit(
+        { doc, solved: current.solved, solvedFor: current.solvedFor },
+        mergeKey,
+      );
+    }
+  };
+
   const handleBodyPick = (
     pick: BodyPick | null,
     additive: boolean,
@@ -3090,6 +3137,15 @@ export function App({ saved }: { saved: Doc | null }) {
   ): void => {
     // A filtered-out hit is not a background click: keep the selection.
     if (info?.blocked) return;
+    if (modelAxisPicking) {
+      if (pick?.kind === "edge" && pick.edgeRef && pick.bodyId) {
+        const axis: RevolveAxis = { kind: "edge", bodyId: pick.bodyId, edge: pick.edgeRef };
+        updateRevolveDraft(draft => ({ ...draft, axis }));
+        setRevolveAxisPicking(false);
+        setDraftAxisHover(null);
+      }
+      return;
+    }
     if (holeDraft && timelineMenu) {
       if (pickingHoleTarget && pick?.kind === "face" && pick.bodyId) {
         setTimelineMenu({ ...timelineMenu, pickingHoleTarget: false, bodyOperation: { ...holeDraft, targetBodyId: pick.bodyId } });
@@ -4701,37 +4757,6 @@ export function App({ saved }: { saved: Doc | null }) {
     setFitToken((token) => token + 1);
   };
 
-  const updateRevolveDraft = (
-    update: (draft: RevolveDraft) => RevolveDraft,
-    mergeKey?: string,
-  ): void => {
-    const currentDraft = revolveDraft;
-    if (!currentDraft) return;
-    const next = update(currentDraft);
-    setRevolveDraft(next);
-    if (next.mode !== "edit" || next.axis === null) return;
-    const current = getState();
-    const doc = updateRevolveFeature(
-      current.doc,
-      next.featureId,
-      (feature) => ({
-        ...feature,
-        regions: next.regions,
-        axis: next.axis!,
-        angle: next.angle,
-        direction: next.direction,
-        operation: next.operation,
-        targetBodyId: next.targetBodyId,
-      }),
-    );
-    if (doc !== current.doc) {
-      commit(
-        { doc, solved: current.solved, solvedFor: current.solvedFor },
-        mergeKey,
-      );
-    }
-  };
-
   /**
    * A click projected onto the draft sketch plane. Plain toggles the face under
    * the cursor; Shift only adds. An empty area (or a parallel ray) is a no-op so
@@ -5831,8 +5856,8 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [picksToMeasure, exactTargets, activeCacheKey, measurePrefixReady]);
 
   useEffect(() => {
-    viewportRef.current?.setPickFilter(pickingPlane || pickingHoleTarget ? "faces" : supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
-  }, [modelFilter, modelTool, supportOpen, pickingPlane, pickingHoleTarget]);
+    viewportRef.current?.setPickFilter(modelAxisPicking ? "edges" : pickingPlane || pickingHoleTarget ? "faces" : supportOpen ? "support" : modelFilter === "profiles" && modelTool !== "select" ? "all" : modelFilter);
+  }, [modelFilter, modelTool, supportOpen, pickingPlane, pickingHoleTarget, modelAxisPicking]);
 
   useEffect(() => {
     viewportRef.current?.setPickTool(modelTool);
@@ -6350,6 +6375,7 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const beginRevolveAxisPick = (): void => {
+    setAxisSource(revolveDraft?.axis?.kind === "edge" ? "edge" : "sketch");
     setDraftProfilePicking(false);
     setDraftAxisHover(null);
     setRevolveAxisPicking(true);
@@ -9034,6 +9060,13 @@ export function App({ saved }: { saved: Doc | null }) {
                 axis={revolveDraft.axis}
                 axisCandidates={revolveAxisCandidates}
                 axisPicking={revolveAxisPicking}
+                datums={revolvePrefix.filter(f => f.type === "datumAxis" && !f.suppressed)}
+                axisSource={axisSource} onAxisSource={setAxisSource}
+                onDatum={featureId => {
+                  updateRevolveDraft(draft => ({ ...draft, axis: { kind: "datum", featureId } }));
+                  setRevolveAxisPicking(false);
+                  setDraftAxisHover(null);
+                }}
                 angles={revolveDraft.angle}
                 direction={revolveDraft.direction}
                 operation={revolveDraft.operation}

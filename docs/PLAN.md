@@ -932,7 +932,7 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Add datum points for dependent construction planes and paths.
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.
-- [ ] Revolve around a model edge once datum axes are available. Add a 3D axis
+- [x] Revolve around a straight model edge or an earlier datum axis. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.
 - [x] [Fastener hole placement study](../work/fastener-holes.html) with body-first placement on a sectioned enclosure. Select the body in model view, choose Hole, then pick the centres. The preview shows the drilling diameter and depth in the chosen body.

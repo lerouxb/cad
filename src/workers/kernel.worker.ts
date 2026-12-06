@@ -7,7 +7,8 @@ import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/ty
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelDatumAxis, KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import type { KernelRevolveFeature, KernelDatumAxis, KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import { revolveProfileError } from "../core/features/revolve";
 import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
@@ -94,7 +95,7 @@ import {
   type ValidSolid,
 } from "brepjs";
 import { OcctKernel, type ShapeHandle } from "occt-wasm";
-import type { PlaneFrame, Vec3 } from "../core/types";
+import type { PlaneFrame, Vec2, Vec3 } from "../core/types";
 import type {
   FitResult,
   MeshTimings,
@@ -603,6 +604,7 @@ interface PrefixEntry {
   cuts?: PlacedCut[];
   holeStockThickness?: number;
   splitFrame?: PlaneFrame;
+  axis?: [Vec3, Vec3];
   created?: BodyState[];
   consumedSources: ReadonlyMap<string, "combine" | "split">;
   changed: BodyState;
@@ -854,6 +856,18 @@ interface PlacedCut {
 
 type ResolvedPattern = KernelPatternFeature & { rotationDirection?: Vec3 };
 
+function modelEdgeLine(body: BodyState | undefined, ref: EdgeRef, statuses: FeatureBuildStatus[]) {
+  if (!body || ref.faces.some(face => statuses.some(step => step.featureId === bodyCreatorId(face.source) && step.status !== "ok")))
+    throw new Error("The axis source is unavailable. Restore it or reselect a straight edge.");
+  const resolved = resolveEdgeOnSolid(body.solid, body.roles, ref);
+  if ("broken" in resolved) throw new Error("The axis edge is missing or ambiguous. Reselect a straight edge.");
+  try {
+    if (getCurveType(resolved.edge) !== "LINE") throw new Error("The axis needs a straight edge. Reselect its edge.");
+    const start = curvePointAt(resolved.edge, 0), end = curvePointAt(resolved.edge, 1);
+    return [[...start], [...end]] as [Vec3, Vec3];
+  } finally { resolved.edge.delete(); }
+}
+
 function datumAxisLine(id: string, statuses: FeatureBuildStatus[]) {
   const endpoints = statuses.find(step => step.featureId === id && step.status === "ok")?.axis;
   if (!endpoints) throw new Error("The datum axis is unavailable. Restore its edge or choose another axis.");
@@ -1047,13 +1061,34 @@ function importStepBody(id: string, source: string, partKey?: string): BodyState
   }
 }
 
+function resolvedRevolve(params: KernelRevolveFeature["params"], bodies: ReadonlyMap<string, BodyState>, statuses: FeatureBuildStatus[]) {
+  const ref = params.axis;
+  if ("at" in ref) return { params: { ...params, axis: ref } };
+  const endpoints = ref.kind === "edge" ? modelEdgeLine(bodies.get(ref.bodyId), ref.edge, statuses)
+    : statuses.find(step => step.featureId === ref.featureId && step.status === "ok")?.axis;
+  if (!endpoints) throw new Error("The revolve datum axis is unavailable. Re-pick the axis.");
+  const frame = params.frame ?? worldPlaneFrame("XY");
+  const relative = add(endpoints[0], scale(frame.origin, -1));
+  const direction = unit(add(endpoints[1], scale(endpoints[0], -1)));
+  const at: Vec2 = [dot(relative, frame.xAxis), dot(relative, frame.yAxis)];
+  const along: Vec2 = [dot(direction, frame.xAxis), dot(direction, frame.yAxis)];
+  const axis = { at, direction: along };
+  const z = dot(relative, frame.normal), dz = dot(direction, frame.normal);
+  const spatial = Math.abs(z) > 1e-7 || Math.abs(dz) > 1e-7;
+  if (!spatial) {
+    const issue = revolveProfileError(params.regions, axis);
+    if (issue) throw new Error(issue);
+  }
+  return { params: { ...params, axis }, spatial: spatial ? { z, dz } : undefined, endpoints };
+}
+
 function evaluateBody(
   feature: Exclude<KernelFeature, KernelDatumAxis | KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
   rolePrefix?: string,
-): { body: BodyState; diff?: BodyDiff | null } {
+): { body: BodyState; diff?: BodyDiff | null; axis?: [Vec3, Vec3] } {
   const before = bodies.get(id);
   if (feature.kind === "stepImport") return { body: importStepBody(id, feature.source, feature.partKey) };
   if (feature.kind === "mirror") {
@@ -1090,10 +1125,11 @@ function evaluateBody(
     throw new Error("Through-all is only available for a cut extrude.");
   // The prefix owns a Combine tool. Sketch booleans own their temporary tools.
   const existingTool = feature.kind === "combine" ? bodies.get(feature.toolBodyId) : undefined;
+  const turnInput = feature.kind === "revolve" ? resolvedRevolve(feature.params, bodies, statuses) : undefined;
   const tool = feature.kind === "combine" ? existingTool!.solid :
     feature.kind === "extrude"
       ? buildSolid(feature.params, before?.solid ?? null)
-      : buildRevolveSolid(feature.params);
+      : buildRevolveSolid(turnInput!.params, turnInput!.spatial);
   let resultSolid: Solid | undefined;
   let retained: Solid | undefined;
   try {
@@ -1108,14 +1144,14 @@ function evaluateBody(
     if (feature.operation === "new") {
       retained = tool;
       const turn =
-        feature.kind === "revolve" && feature.params.angle === 360
-          ? { params: feature.params, tools: [] }
+        turnInput && !turnInput.spatial && turnInput.params.angle === 360
+          ? { params: turnInput.params, tools: [] }
           : undefined;
       const prism =
         feature.kind === "extrude"
           ? { source: { id: feature.featureId, params: feature.params }, tools: [] }
           : undefined;
-      return { body: { id, solid: tool, roles: toolRoles, turn, prism } };
+      return { body: { id, solid: tool, roles: toolRoles, turn, prism }, axis: turnInput?.endpoints };
     }
     if (!before) throw new Error(`Nothing exists to ${feature.operation}.`);
     const base = before.solid;
@@ -1170,7 +1206,7 @@ function evaluateBody(
             ],
           }
         : undefined;
-    return { body: { id, solid: resultSolid, roles, turn, prism }, diff };
+    return { body: { id, solid: resultSolid, roles, turn, prism }, diff, axis: turnInput?.endpoints };
   } finally {
     if (!existingTool && retained !== tool) tool.delete();
     if (resultSolid && retained !== resultSolid) resultSolid.delete();
@@ -1278,18 +1314,9 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
       const stockReadout: { holeStockThickness?: number } = {};
       try {
         if (feature.kind === "datumAxis") {
-          const body = bodies.get(feature.targetBodyId);
-          if (!body) throw new Error("The axis body is missing. Reselect a straight edge.");
-          if (feature.edge.faces.some(face => statuses.some(step => step.featureId === bodyCreatorId(face.source) && step.status !== "ok")))
-            throw new Error("The axis edge depends on a failed feature. Restore it or reselect a straight edge.");
-          const resolved = resolveEdgeOnSolid(body.solid, body.roles, feature.edge);
-          if ("broken" in resolved) throw new Error("The axis edge is missing or ambiguous. Reselect a straight edge.");
-          try {
-            if (getCurveType(resolved.edge) !== "LINE") throw new Error("The axis needs a straight edge. Reselect its edge.");
-            const start = curvePointAt(resolved.edge, 0), end = curvePointAt(resolved.edge, 1);
-            statuses.push({ featureId: feature.featureId, buildKey: feature.cacheKey, status: "ok", cached: false,
-              elapsedMs: performance.now() - started, axis: [[...start], [...end]] });
-          } finally { resolved.edge.delete(); }
+          const axis = modelEdgeLine(bodies.get(feature.targetBodyId), feature.edge, statuses);
+          statuses.push({ featureId: feature.featureId, buildKey: feature.cacheKey, status: "ok", cached: false,
+            elapsedMs: performance.now() - started, axis });
           continue;
         }
         let entry = cached;
@@ -1298,6 +1325,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
           let splitFrame: PlaneFrame | undefined;
+          let axis: [Vec3, Vec3] | undefined;
           let cuts: PlacedCut[] | undefined;
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
@@ -1336,7 +1364,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             created = buildProfileBodies(feature);
             body = created[0]!;
           } else {
-            ({ body, diff } = evaluateBody(feature, id, bodies, statuses));
+            ({ body, diff, axis } = evaluateBody(feature, id, bodies, statuses));
           }
           if (diff) previewDiff = { id, value: diff };
           const next = new Map(bodies);
@@ -1351,7 +1379,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (feature.kind === "extrude" && feature.operation === "cut" && feature.params.end === "throughAll") {
             cuts = [{ params: feature.params, rolePrefix: "" }];
           }
-          entry = { ...stockReadout, cuts, changed: body, bodies: next, consumedSources, created, splitFrame };
+          entry = { ...stockReadout, cuts, changed: body, bodies: next, consumedSources, created, splitFrame, axis };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
@@ -1364,6 +1392,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           featureId: feature.featureId,
           bodyId: entry.changed.id,
           holeStockThickness: entry.holeStockThickness,
+          ...(entry.axis && { axis: entry.axis }),
           ...(entry.splitFrame && { splitFrame: entry.splitFrame }),
           ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor,
             importedColors: Object.fromEntries((entry.created ?? []).flatMap(b => b.importedColor ? [[b.id, b.importedColor]] : [])) }),
@@ -3536,7 +3565,7 @@ function adoptBlendFaces(
   return next;
 }
 
-function buildRevolveSolid(params: RevolveParams): Solid {
+function buildRevolveSolid(params: RevolveParams, spatial?: { z: number; dz: number }): Solid {
   if (!Number.isFinite(params.angle) || params.angle < 1 || params.angle > 360) {
     throw new Error("Revolve angle must be between 1° and 360°.");
   }
@@ -3550,12 +3579,12 @@ function buildRevolveSolid(params: RevolveParams): Solid {
   const axis: [number, number, number] = [
     params.axis.direction[0],
     params.axis.direction[1],
-    0,
+    spatial?.dz ?? 0,
   ];
   const at: [number, number, number] = [
     params.axis.at[0],
     params.axis.at[1],
-    0,
+    spatial?.z ?? 0,
   ];
 
   return withScope((scope) => {
@@ -3579,6 +3608,7 @@ function buildRevolveSolid(params: RevolveParams): Solid {
     });
     const solid =
       solids.length === 1 ? solids[0]! : scope.track(unwrap(fuseAll(solids)));
+    if (spatial && (!isValid(solid) || unwrap(measureVolume(solid)) <= 1e-8)) throw new Error("This profile does not sweep a valid solid around the selected axis.");
     const local = unwrap(clone(solid));
     if (!params.frame) return local;
     const moved = unwrap(applyMatrix(local, frameMatrix(params.frame)));

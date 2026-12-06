@@ -20,6 +20,7 @@ import {
   type FaceProjection,
   type Feature,
   type PlaneRef,
+  axisDependencies,
   type RevolveAxis,
   type WorldPlane,
 } from "./types";
@@ -81,6 +82,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v53 adds model edges and datum axes as revolve inputs. Sketch-local axes carry over.
   // v52 allows circular patterns to reference an earlier axis; existing patterns keep their world pivot.
   // v51 adds a straight-edge datum axis. Earlier documents need no new fields.
   // v50 stores optional named section views. Older documents have none.
@@ -204,6 +206,7 @@ export function validateDoc(raw: unknown): Doc | null {
         return null;
       }
     }
+    if (feature.type === "revolve" && axisDependencies(feature.axis).some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (feature.type === "pattern" && feature.circular?.datumAxisId && ids.has(feature.circular.datumAxisId) && !before(feature.circular.datumAxisId, feature.id)) return null;
     if (feature.type === "datumAxis" && [feature.targetBodyId, ...feature.edge.faces.map(f => f.source)]
         .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
@@ -625,6 +628,11 @@ function validateFeature(raw: unknown): Feature | null {
 
 function validateRevolveAxis(raw: unknown): RevolveAxis | null {
   if (!isRecord(raw)) return null;
+  if (raw.kind === "datum" && typeof raw.featureId === "string" && raw.featureId) return { kind: "datum", featureId: raw.featureId };
+  if (raw.kind === "edge" && typeof raw.bodyId === "string" && raw.bodyId) {
+    const edge = validateEdgeRef(raw.edge);
+    return edge ? { kind: "edge", bodyId: raw.bodyId, edge } : null;
+  }
   if (raw.kind === "reference") {
     return raw.axis === "x" || raw.axis === "y"
       ? { kind: "reference", axis: raw.axis }

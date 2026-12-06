@@ -36,9 +36,7 @@ straddles the axis is an error (O2).
 
 ## 2. What it is not
 
-- **Not a 3D axis.** The axis must lie in the sketch plane: a sketch line, a
-  construction centreline, or the sketch's X/Y reference. A world axis outside
-  the plane needs a datum axis (M6/M9) and is out of scope.
+- In model view, **Axis → Pick** offers sketch geometry, a straight edge on an earlier body, or a named datum axis. Choosing **Model edge** displays the body before the revolve so its input can be reselected.
 - **Not a sketch circular pattern.** That copies sketch geometry; this makes a
   solid.
 - **Not a sweep or loft.** The profile rotates; it does not follow a path.
@@ -217,7 +215,7 @@ Double-clicking a profile does nothing special.
 - **Join/cut without a base**: worker error like extrude.
 - **Degenerate profile** (zero area/zero radius): error before the worker.
 - **Axis not in the sketch plane**: impossible by construction (candidate set);
-  a future 3D axis is out of scope.
+  the model picker also accepts straight edges and named axes.
 - **No silent fallback**: no automatic X/Y axis, no profile re-target, no
   partial body.
 
@@ -244,7 +242,7 @@ revolve(face, { axis?: Vec3; at?: Vec3; angle?: number })
 | # | Decision | Why |
 | --- | --- | --- |
 | V1 | **Select first, revolve second.** Profile popover has `revolve…`; the chip starts the draft. | Consistent with `SELECTION.md` S1/S6. |
-| V2 | The axis is **in the sketch plane**: a line, construction line, or X/Y reference. | The sketch is 2D; a 3D axis needs a datum axis. |
+| V2 | Choose a sketch line or X/Y reference, a straight model edge, or an earlier named axis. | Edge and datum references follow upstream edits in 3D. |
 | V3 | **No silent axis default**; the primary is disabled until picked. | An axis is a decision, not a guess. |
 | V4 | Profile must be **on one side of the axis or touching**; crossing is an error. | Avoids self-overlap/ambiguous solids. |
 | V5 | Angle is **1–360°**, default 360; direction flip only for partial. | One field, one meaning; no 0° step. |
@@ -266,7 +264,7 @@ revolve(face, { axis?: Vec3; at?: Vec3; angle?: number })
 | O6 | Partial end faces: same material/appearance? | Yes; one body, same appearance. | Proposed |
 | O7 | A profile with a hole and the axis through the hole? | Revolving the material on one side; validate. | Open |
 | O8 | Full 360 seam handling on a touching profile? | Test the kernel; seams are normal, not a failure. | Implemented/tested: the 360° tube e2e covers a profile touching the axis |
-| O9 | Can a revolve axis be a datum axis outside the sketch plane? | Out of scope until datum axes; needs a 3D axis. | Deferred |
+| O9 | Can a revolve axis be a datum axis outside the sketch plane? | Yes. The model picker offers earlier datum axes. | Implemented |
 | O10 | Should the sketch step detail also offer `revolve`, or only the profile popover? | Both. The sketch step opens an empty model profile pick. | Implemented |
 | O11 | What is the step type/name? | `revolve`, `Revolve 1`, output `+`/`→ body`. | Proposed |
 | O12 | Lost axis: reselect only, or also convert to X/Y? | Reselect only; never silently retarget. The row says `lost · line removed` and `pick` reselects; a deleted sketch line cannot be reverted from the form. | Implemented (reselect) |
@@ -301,7 +299,6 @@ Implemented (2026-11-10):
 
 Still open:
 
-- a 3D axis outside the sketch plane (needs datum axes);
 - O7 (revolving a profile with a hole when the axis passes through the hole);
 - O12 `revert`: a lost axis can be re-picked, but the deleted sketch line cannot be
   restored from the form.

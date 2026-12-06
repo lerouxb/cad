@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 52;
+export const CURRENT_SCHEMA_VERSION = 53;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -88,7 +88,14 @@ export interface BodyProperties {
 export type ExtrudeOperation = "new" | "join" | "cut" | "intersect";
 
 /** A revolve is a profile swept around an in-plane sketch axis. */
+export type ModelAxisRef = { kind: "edge"; bodyId: string; edge: EdgeRef } | { kind: "datum"; featureId: string };
+export function axisDependencies(axis: RevolveAxis): string[] {
+  if (axis.kind === "datum") return [axis.featureId];
+  return axis.kind === "edge" ? [axis.bodyId, ...axis.edge.faces.map(face => face.source)] : [];
+}
+
 export type RevolveAxis =
+  | ModelAxisRef
   | { kind: "line"; curveId: string }
   | { kind: "reference"; axis: "x" | "y" };
 

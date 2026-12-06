@@ -4,13 +4,13 @@ import type { SketchRegion } from "../sketch/loops";
 import type { PlaneFrame, ProfileLoop, Vec2 } from "../types";
 
 /** Turn selected sketch regions and a local axis into kernel input. */
-export function revolveParams(
+export function revolveParams<Axis>(
   regions: readonly SketchRegion[],
-  axis: { at: Vec2; direction: Vec2 },
+  axis: Axis,
   angle: number,
   direction: "ccw" | "cw",
   frame?: PlaneFrame,
-): RevolveParams {
+): RevolveParams<Axis> {
   return {
     regions: regions.map(
       (region): ProfileRegion => ({
@@ -30,7 +30,7 @@ export function revolveParams(
  * Return the visible error text when any selected region crosses it.
  */
 export function revolveProfileError(
-  regions: readonly SketchRegion[],
+  regions: readonly ProfileRegion[],
   axis: { at: Vec2; direction: Vec2 },
 ): string | null {
   if (

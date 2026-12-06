@@ -316,9 +316,9 @@ docs/
   top-face offset), `topoRefs` coalesces adjacent same-surface faces for refs, the seam
   edge is not drawn and the face count is the logical one; the B-rep itself is untouched.
   Do not replace the feature with a whole-body `offset`, a shell or a scale.
-- **Revolve v1 is a history step around an in-plane sketch axis.** `docs/showcase/REVOLVE.md`
-  is the contract. Schema v14 `RevolveFeature` stores `sketchId`, regions, an explicit axis
-  (a sketch line id or the X/Y reference), a 1–360° angle, a partial direction and
+- **Revolve is a history step around a selected axis.** `docs/showcase/REVOLVE.md`
+  is the contract. `RevolveFeature` stores `sketchId`, regions, an explicit axis
+  (a sketch line, X/Y reference, straight model edge or datum axis), a 1–360° angle, a partial direction and
   new body/join/cut/intersect. The profile popover's `revolve…` chip starts the draft; the
   form follows PICKS with a profile `pick` / `done` row and an
   `axis · line N · construction · pick` row. Clicking a candidate sketch line or the X/Y
@@ -326,8 +326,7 @@ docs/
   highlighted during the pick. It validates that every region stays on one side of the
   infinite axis or touches it, previews through the worker with the shared boolean diff and
   inserts a re-editable step. A sketch edit that deletes the line is a lost axis
-  (`lost · line removed`), never a retarget; `pick` reselects it. A 3D axis outside the
-  sketch plane is out of scope until datum axes. The source sketch overlay shows the
+  (`lost · line removed`), never a retarget; `pick` reselects it. Resolve model edges and named axes against the preceding body history in the worker. The source sketch overlay shows the
   start profile, and partial revolves show the end-profile ghost and draggable angle arc.
 - The worker protocol is a discriminated union in `core/kernel/protocol.ts`. Both
   sides import the same types.

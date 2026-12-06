@@ -1,4 +1,4 @@
-import type { HoleSeat, BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
+import type { ModelAxisRef, HoleSeat, BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -23,10 +23,11 @@ export interface ExtrudeParams {
 }
 
 /** A profile revolved around an in-plane sketch axis. */
-export interface RevolveParams {
+export type LocalAxis = { at: Vec2; direction: Vec2 };
+export interface RevolveParams<Axis = LocalAxis> {
   regions: ProfileRegion[];
   /** Local sketch-plane coordinates; the axis is infinite in both directions. */
-  axis: { at: Vec2; direction: Vec2 };
+  axis: Axis;
   /** Degrees, 1–360. */
   angle: number;
   direction: "ccw" | "cw";
@@ -220,7 +221,7 @@ export interface KernelExtrudeFeature extends KernelFeatureBase {
 /** A profile revolved around an in-plane sketch axis. */
 export interface KernelRevolveFeature extends KernelFeatureBase {
   kind: "revolve";
-  params: RevolveParams;
+  params: RevolveParams<LocalAxis | ModelAxisRef>;
   operation: KernelOperation;
   targetBodyId?: string;
 }

@@ -39,6 +39,7 @@ import {
   type CombineFeature,
   type OffsetFaceFeature,
   type PlaneRef,
+  axisDependencies,
   type RevolveAxis,
   type RevolveFeature,
   type ShellFeature,
@@ -540,7 +541,7 @@ export function addRevolveFeature(
       doc,
       feature,
       options.afterFeatureId,
-      [sketchId],
+      [sketchId, ...axisDependencies(axis)],
       options.atStart,
     ),
     feature,
@@ -704,6 +705,7 @@ export function deleteFeature(
     for (const feature of doc.features) {
       if (removed.has(feature.id)) continue;
       const dependsOnRemoved =
+        (feature.type === "revolve" && axisDependencies(feature.axis).some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "pattern" && feature.circular?.datumAxisId && removed.has(feature.circular.datumAxisId)) ||
         (feature.type === "datumAxis" && [feature.targetBodyId, ...edgeSourceIds([feature.edge])].some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
@@ -805,6 +807,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "extrude":
       case "revolve":
         sources = feature.operation !== "new" && feature.targetBodyId ? [feature.sketchId, feature.targetBodyId] : [feature.sketchId];
+        if (feature.type === "revolve") sources.push(...axisDependencies(feature.axis));
         if (feature.type === "extrude" && feature.end === "toPlane" && feature.limit) sources.push(...(feature.limit.kind === "datum" ? [feature.limit.featureId] : [feature.limit.bodyId, feature.limit.ref.source]));
         break;
       case "datum": {

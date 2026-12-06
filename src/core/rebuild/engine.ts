@@ -20,6 +20,7 @@ import {
   type FilletFeature,
   type OffsetFaceFeature,
   type PlaneRef,
+  axisDependencies,
   type RevolveAxis,
   type RevolveFeature,
   type ShellFeature,
@@ -710,7 +711,13 @@ function evaluateRevolve(
     }
   }
 
-  const axis = resolveRevolveAxis(expandLayouts(source.output.sketch).sketch, feature.axis);
+  if (axisDependencies(feature.axis).some(id => byId.get(bodyCreatorId(id))?.status !== "ok")) {
+    return { ...base, status: "error", output: null, diagnostics: [{
+      severity: "error", code: "missing-axis", message: "The revolve axis source is unavailable. Restore it or re-pick the axis.",
+    }] };
+  }
+  const axis = feature.axis.kind === "edge" || feature.axis.kind === "datum" ? feature.axis
+    : resolveRevolveAxis(expandLayouts(source.output.sketch).sketch, feature.axis);
   if (!axis) {
     return {
       ...base,
@@ -728,7 +735,7 @@ function evaluateRevolve(
       ],
     };
   }
-  if (axis.lengthSq < 1e-12) {
+  if ("lengthSq" in axis && axis.lengthSq < 1e-12) {
     return {
       ...base,
       status: "error",
@@ -758,10 +765,7 @@ function evaluateRevolve(
       ],
     };
   }
-  const profileError = revolveProfileError(selection.regions, {
-    at: axis.at,
-    direction: axis.direction,
-  });
+  const profileError = "at" in axis && revolveProfileError(selection.regions, axis);
   if (profileError) {
     return {
       ...base,
@@ -791,7 +795,7 @@ function evaluateRevolve(
     kind: "revolve",
     params: revolveParams(
       selection.regions,
-      { at: axis.at, direction: axis.direction },
+      "at" in axis ? { at: axis.at, direction: axis.direction } : axis,
       feature.angle,
       feature.direction,
       source.output.frame,
@@ -816,7 +820,7 @@ interface ResolvedRevolveAxis {
 
 function resolveRevolveAxis(
   sketch: Sketch,
-  axis: RevolveAxis,
+  axis: Exclude<RevolveAxis, { kind: "edge" | "datum" }>,
 ): ResolvedRevolveAxis | null {
   if (axis.kind === "reference") {
     return {

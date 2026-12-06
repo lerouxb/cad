@@ -20,6 +20,10 @@ interface RevolvePopoverProps {
   axis: RevolveAxis | null;
   axisCandidates: readonly SketchCurve[];
   axisPicking: boolean;
+  axisSource: "sketch" | "edge";
+  datums: { id: string; name: string }[];
+  onAxisSource(source: "sketch" | "edge"): void;
+  onDatum(id: string): void;
   /** The stage the form is currently picking on. */
   angles: number;
   direction: "ccw" | "cw";
@@ -63,7 +67,7 @@ export function RevolvePopover({
   profiles,
   axis,
   axisCandidates,
-  axisPicking,
+  axisPicking, axisSource, datums, onAxisSource, onDatum,
   angles,
   direction,
   operation,
@@ -102,11 +106,11 @@ export function RevolvePopover({
         ? axis.axis === "x"
           ? "X axis"
           : "Y axis"
-        : axisLost
+        : axis.kind === "edge" ? "Model edge" : axis.kind === "datum" ? datums.find(d => d.id === axis.featureId)?.name ?? "Missing datum axis" : axisLost
           ? "lost · line removed"
           : lineLabel(axisCandidates[axisIndex]!, axisIndex);
   const hint = axisPicking
-    ? "click a sketch line or the X/Y reference · Esc exits the pick"
+    ? axisSource === "edge" ? "click a straight edge on the model" : "click a sketch line or the X/Y reference · Esc exits the pick"
     : axisLost
       ? "the stored axis line was deleted; pick another axis"
       : profileCount === 0
@@ -137,7 +141,7 @@ export function RevolvePopover({
         testId: "revolve-apply",
         disabled:
           targetRequired || profileCount === 0 ||
-          axis === null ||
+          axis === null || ((axis.kind === "edge" || axis.kind === "datum") && (!previewReady || axisPicking)) ||
           !(angles >= 1 && angles <= 360) ||
           Boolean(error),
       }}
@@ -190,6 +194,16 @@ export function RevolvePopover({
         }}
       />
 
+      {axisPicking && <label className="feature-row"><span className="detail-key">Pick from</span>
+        <select className="detail-select" aria-label="Revolve axis source" value={axisSource} onChange={event => {
+          const value = event.currentTarget.value;
+          if (value === "edge" || value === "sketch") onAxisSource(value);
+          else onDatum(value.slice(6));
+        }}>
+          <option value="sketch">Sketch lines and axes</option><option value="edge">Model edge</option>
+          {datums.map(d => <option value={"datum/" + d.id} key={d.id}>{d.name}</option>)}
+        </select>
+      </label>}
       <AngleField
         label="angle"
         value={angles}
