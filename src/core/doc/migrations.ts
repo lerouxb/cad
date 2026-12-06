@@ -81,6 +81,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v49 lets a pattern of a mirrored cut repeat its original too. Older patterns use only their saved source.
   // v48 adds a reverse distance to blind extrudes. Its absence preserves the previous direction.
   // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
@@ -378,7 +379,8 @@ function validateFeature(raw: unknown): Feature | null {
       typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ axis, pitch, count, circular, secondDirection })) return null;
     const cutFeatureId = raw.cutFeatureId;
     if (cutFeatureId !== undefined && (typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
-    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
+    if (raw.includeOriginalCut !== undefined && (typeof raw.includeOriginalCut !== "boolean" || !cutFeatureId)) return null;
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(raw.includeOriginalCut === true && { includeOriginalCut: true }), ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }

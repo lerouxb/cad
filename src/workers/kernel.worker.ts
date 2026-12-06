@@ -1243,7 +1243,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
   lastPreview?.solid.delete();
   lastPreview = null;
   const statuses: FeatureBuildStatus[] = [];
-  const cutSources = new Map<string, { bodyId: string; cuts: PlacedCut[] }>();
+  const cutSources = new Map<string, { bodyId: string; cuts: PlacedCut[]; originalId?: string }>();
   let bodies: ReadonlyMap<string, BodyState> = new Map();
   const protectedKeys = new Set<string>();
   const temporary: Solid[] = [];
@@ -1278,7 +1278,13 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             const source = cutSources.get(feature.cutFeatureId);
             if (!source || source.bodyId !== id) throw new Error("Restore the source through-all cut on this body before repeating it.");
             const target = bodies.get(id)!;
-            ({ body, cuts } = repeatCuts(feature, source.cuts, target, statuses));
+            let seeds = source.cuts;
+            if (feature.kind === "pattern" && feature.includeOriginalCut) {
+              const original = source.originalId && cutSources.get(source.originalId);
+              if (!original || original.bodyId !== id) throw new Error("Restore the mirrored cut and its original on this body.");
+              seeds = [...seeds, ...original.cuts.map(c => ({ ...c, rolePrefix: "original/" + c.rolePrefix }))];
+            }
+            ({ body, cuts } = repeatCuts(feature, seeds, target, statuses));
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);
@@ -1315,7 +1321,8 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
-        if (entry.cuts) cutSources.set(feature.featureId, { bodyId: entry.changed.id, cuts: entry.cuts });
+        if (entry.cuts) cutSources.set(feature.featureId, { bodyId: entry.changed.id, cuts: entry.cuts,
+          originalId: feature.kind === "mirror" ? feature.cutFeatureId : undefined });
         bodies = entry.bodies;
         consumedSources = entry.consumedSources;
         protectedKeys.add(feature.cacheKey);

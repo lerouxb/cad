@@ -4132,6 +4132,8 @@ export function App({ saved }: { saved: Doc | null }) {
       visible: !feature.hidden, label: `${feature.name} · Point ${index + 1}`,
     })) ?? [];
   }) : [];
+  const patternSource = patternDraft?.cutFeatureId ? findFeature(doc, patternDraft.cutFeatureId) : undefined;
+  const originalCut = patternSource?.type === "mirror" && patternSource.cutFeatureId ? findFeature(doc, patternSource.cutFeatureId) : undefined;
   const beginPattern = (targetBodyId: string, circular = false, cutFeatureId?: string) => {
     if (!timelineMenu) return;
     setMode("model");
@@ -9721,7 +9723,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   error={rebuild?.features.find(f => f.featureId === holeDraft.id)?.diagnostics[0]?.message ?? workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
                   ready={bodyPreviewReady} onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
               ) : patternDraft ? (
-                <BodyPatternControls sourceName={doc.features.find(f => f.id === patternDraft.cutFeatureId)?.name} feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
+                <BodyPatternControls sourceName={patternSource?.name} originalName={originalCut?.name} feature={patternDraft} bodies={combineBodies} ready={bodyPreviewReady}
                   error={workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.message}
                   onChange={bodyOperation => setTimelineMenu({ ...timelineMenu, bodyOperation })}
                   onCancel={closeTimelineMenu} onApply={applyBodyOperation} />
@@ -9845,6 +9847,11 @@ export function App({ saved }: { saved: Doc | null }) {
                         beginPattern(bodyOwners.get(menuFeature.id)!.id, true, menuFeature.id)}>Pattern this cut…</button>
                       <button type="button" className="grid-option" onClick={() =>
                         beginPlaneOperation(bodyOwners.get(menuFeature.id)!.id, "mirror", menuFeature.id)}>Mirror this cut…</button></>
+                    )}
+                    {menuFeature.type === "mirror" && menuFeature.cutFeatureId && !menuFeature.suppressed &&
+                      findFeature(doc, menuFeature.cutFeatureId)?.type === "extrude" && (
+                      <button type="button" className="grid-option" onClick={() =>
+                        beginPattern(menuFeature.targetBodyId, true, menuFeature.id)}>Pattern this cut…</button>
                     )}
                     {menuFeature.type === "pattern" && menuFeature.cutFeatureId && !menuFeature.suppressed && (
                       <button type="button" className="grid-option" onClick={() =>

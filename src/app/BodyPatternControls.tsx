@@ -7,9 +7,10 @@ export function patternTitle(feature?: BodyPatternFeature | null) {
   return `${feature?.circular ? "Circular" : "Linear"} ${feature?.cutFeatureId ? "cut" : "body"} pattern`;
 }
 
-export function BodyPatternControls({ feature, sourceName, bodies, ready, error, onChange, onApply, onCancel }: {
+export function BodyPatternControls({ feature, sourceName, originalName, bodies, ready, error, onChange, onApply, onCancel }: {
   feature: BodyPatternFeature;
   sourceName?: string;
+  originalName?: string;
   bodies: BodyOwner[];
   ready: boolean;
   error?: string;
@@ -27,6 +28,10 @@ export function BodyPatternControls({ feature, sourceName, bodies, ready, error,
     if (valid) onApply();
   }}>
     {feature.cutFeatureId && <div className="feature-row"><span className="detail-key">Source cut</span><span>{sourceName ?? "Missing cut"}</span></div>}
+    {originalName && <label className="feature-row"><span className="detail-key">Also repeat</span>
+      <span><input type="checkbox" checked={!!feature.includeOriginalCut} onChange={event =>
+        onChange({ ...feature, includeOriginalCut: event.currentTarget.checked || undefined })} /> {originalName}</span>
+    </label>}
     <label className="feature-row"><span className="detail-key">Body</span>
       <select className="detail-select" aria-label="Pattern body" disabled={!!feature.cutFeatureId} data-initial-focus value={feature.targetBodyId}
         onChange={event => onChange({ ...feature, targetBodyId: event.target.value })}>
@@ -90,7 +95,7 @@ export function BodyPatternControls({ feature, sourceName, bodies, ready, error,
             onChange({ ...feature, secondDirection: { ...second, pitch: event.currentTarget.valueAsNumber } })} />
       </label>
     </>}
-    <div role="status" className="combine-feedback">{message ?? (ready && feature.cutFeatureId ? `${total} cuts on one body` : ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
+    <div role="status" className="combine-feedback">{message ?? (ready && feature.cutFeatureId ? `${total * (feature.includeOriginalCut ? 2 : 1)} cuts on one body` : ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>
       <button className="text-action is-primary" disabled={!valid}>Apply</button>

@@ -1,3 +1,5 @@
+import { pocketEnclosure } from "../src/core/doc/workshopExamples";
+import { pocketEnclosureVolume } from "../src/core/doc/exampleMetrics";
 import { createDocument, createExtrudeFeature, createSketchFeature } from "../src/core/doc/create";
 import { addCircle, addRectangle, emptySketch } from "../src/core/sketch/create";
 import { expect, meshBounds, openCadFile, testWithExample, volume } from "./support/app";
@@ -36,4 +38,34 @@ testWithExample(null)("a patterned gauge pin keeps its clearance cut after chang
   await app.reload();
   await expect.poll(() => volume(app)).toBeCloseTo(48 + 10 * Math.PI, 1);
   await expect(app.locator('[data-feature-type="combine"]')).toHaveAttribute("data-status", "ok");
+});
+
+testWithExample(null)("repeats a mirrored vent with its original on one lid", async ({ app }) => {
+  const enclosure = pocketEnclosure();
+  enclosure.features = enclosure.features.filter(f => !["lid-vent-row", "lid-vent-mirror", "display-lid"].includes(f.id));
+  await openCadFile(app, { name: "Vent pair.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(enclosure)) });
+  await app.getByRole("button", { name: "Actions for Cut first vent", exact: true }).click();
+  await app.getByRole("button", { name: "Mirror this cut…" }).click();
+  const mirror = app.getByRole("dialog", { name: "Mirror cut" });
+  await mirror.getByLabel("Mirror plane").selectOption("XZ");
+  await mirror.getByRole("button", { name: "Apply" }).click();
+  await app.getByRole("button", { name: "Actions for Mirror cut", exact: true }).click();
+  await app.getByRole("button", { name: "Pattern this cut…" }).click();
+  await app.getByRole("button", { name: "Linear", exact: true }).click();
+  const pattern = app.getByRole("dialog", { name: "Linear cut pattern" });
+  await pattern.getByLabel("Pattern pitch in millimetres").fill("7");
+  await pattern.getByLabel("Instance count including original").fill("5");
+  await expect(pattern.getByRole("status")).toHaveText("5 cuts on one body");
+  const original = pattern.getByRole("checkbox", { name: /Cut first vent/ });
+  await original.check();
+  await expect(pattern.getByRole("status")).toHaveText("10 cuts on one body");
+  await pattern.getByRole("button", { name: "Apply" }).click();
+  const tenVents = pocketEnclosureVolume(62);
+  await expect.poll(() => volume(app)).toBeCloseTo(tenVents, 1);
+  await app.reload();
+  await app.locator('[data-feature-type="pattern"] .step-drawing').click();
+  await expect(original).toBeChecked();
+  await original.uncheck();
+  await pattern.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(() => volume(app)).toBeCloseTo(tenVents + 4 * (8 + Math.PI) * 3, 1);
 });

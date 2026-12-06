@@ -314,6 +314,7 @@ export interface KernelHoleFeature extends KernelFeatureBase {
 
 export interface KernelPatternFeature extends KernelFeatureBase {
   cutFeatureId?: string;
+  includeOriginalCut?: boolean;
   kind: "pattern";
   targetBodyId: string;
   axis: "X" | "Y" | "Z";

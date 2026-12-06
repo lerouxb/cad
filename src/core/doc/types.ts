@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 48;
+export const CURRENT_SCHEMA_VERSION = 49;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -266,8 +266,10 @@ export interface SplitBodyFeature {
 }
 
 export interface BodyPatternFeature {
-  /** Replay the cutting profile of this through-all extrude on its existing target. */
+  /** Through-all cut or its reflected layout on the same target. */
   cutFeatureId?: string;
+  /** When the source is a Mirror cut, also repeat the original in each instance. */
+  includeOriginalCut?: boolean;
   type: "pattern";
   id: string;
   name: string;
