@@ -11,6 +11,7 @@ export interface SelectionInfo {
 type ConstructionState = "none" | "mixed" | "all" | null;
 
 interface SelectionPopoverProps {
+  onCreateDatumPoint?: () => void;
   layoutActions?: React.ReactNode;
   info: readonly SelectionInfo[];
   actions: readonly ConstraintAction[];
@@ -56,7 +57,7 @@ function selectionTitle(info: readonly SelectionInfo[]): string {
  * draggable; the body is click-through so it never steals canvas picks.
  */
 export function SelectionPopover({
-  layoutActions,
+  layoutActions, onCreateDatumPoint,
   info,
   actions,
   construction,
@@ -107,6 +108,7 @@ export function SelectionPopover({
           </div>
         ))}
       </div>
+      {onCreateDatumPoint && <div className="sc-chip-row"><button type="button" className="sc-chip" onClick={onCreateDatumPoint}>Create datum point</button></div>}
       {layoutActions && <div className="sc-chip-row">{layoutActions}</div>}
       {actions.length > 0 ||
       construction !== null ||

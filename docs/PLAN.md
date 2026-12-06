@@ -946,7 +946,7 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Use a cylindrical face to define a rotation axis for a circular pattern or revolve. Follow the bore centre after a diameter edit on Bolt-circle flange and offer repair if the cylinder disappears.
 - [ ] Extrude an open sketch chain as a thin wall. Try a constant-thickness partition in the Pocket enclosure and report corners where the offset intersects itself.
 - [ ] Pattern bodies and supported features along a path. Define spacing and orientation along the curve and preserve instance identities when editing an arc of enclosure clips.
-- [ ] Add datum points for dependent construction planes and paths.
+- [x] Datum points follow a solved sketch point and its support into model space. They have a visibility chip and a source picker for repair.
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Define a datum plane tangent to a cylindrical face at a picked location. Use it for both a sketch and a cutaway, then change the shaft diameter and check that the plane follows the surface.
 - [x] Angle a datum plane from a starting support around an earlier straight-edge datum axis.

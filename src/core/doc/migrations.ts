@@ -83,6 +83,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v55 adds sketch-linked datum points. Earlier documents need no new fields.
   // v54 adds hinged planes. Existing offset and midplane records carry over.
   // v53 adds model edges and datum axes as revolve inputs. Sketch-local axes carry over.
   // v52 allows circular patterns to reference an earlier axis; existing patterns keep their world pivot.
@@ -197,6 +198,7 @@ export function validateDoc(raw: unknown): Doc | null {
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
     if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum" && ids.has(feature.plane.featureId) && !before(feature.plane.featureId, feature.id)) return null;
+    if (feature.type === "datumPoint" && (!before(feature.sketchId, feature.id) || features[indexById.get(feature.sketchId)!]?.type !== "sketch")) return null;
     if (feature.type === "hole" && feature.centres.some(p => !before(p.sketchId, feature.id) || features[indexById.get(p.sketchId)!]?.type !== "sketch")) return null;
     if ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && ids.has(feature.cutFeatureId) && !before(feature.cutFeatureId, feature.id)) return null;
     if ((feature.type === "hole" || feature.type === "move" || feature.type === "mirror" || feature.type === "split" || feature.type === "pattern") && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
@@ -335,6 +337,11 @@ function validateFeature(raw: unknown): Feature | null {
   const properties = readBodyProperties(raw);
   if (!properties) return null;
   const { appearance } = properties;
+  if (raw.type === "datumPoint") {
+    if (typeof raw.sketchId !== "string" || !raw.sketchId || typeof raw.pointId !== "string" || !raw.pointId) return null;
+    return { type: "datumPoint", id, name, sketchId: raw.sketchId, pointId: raw.pointId,
+      ...(raw.hidden === true && { hidden: true }), ...(raw.suppressed === true && { suppressed: true }) };
+  }
   if (raw.type === "datumAxis") {
     const edge = validateEdgeRef(raw.edge);
     if (!edge || typeof raw.targetBodyId !== "string" || !raw.targetBodyId) return null;

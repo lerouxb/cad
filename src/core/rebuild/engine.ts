@@ -28,6 +28,7 @@ import {
 } from "../doc/types";
 import {
   angledPlaneFrame,
+  sketchToWorld,
   isDefaultSupport,
   midplaneFrame,
   offsetFrame,
@@ -188,7 +189,7 @@ function cacheContent(feature: Feature): unknown {
     }
     return geometry;
   }
-  if ((feature.type !== "sketch" && feature.type !== "datumAxis" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
+  if ((feature.type !== "sketch" && feature.type !== "datumAxis" && feature.type !== "datumPoint" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
   const { hidden: _hidden, ...rest } = feature;
   return rest;
 }
@@ -214,6 +215,17 @@ function evaluateFeature(
     }
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
+    }
+    if (feature.type === "datumPoint") {
+      const source = byId.get(feature.sketchId);
+      const sketch = source?.status === "ok" && source.output?.kind === "sketch" ? source.output : null;
+      const point = sketch?.sketch.points.find(p => p.id === feature.pointId);
+      if (!sketch || !point) return { ...base, status: "error", output: null, diagnostics: [{
+        severity: "error", code: "missing-datum-point", message: sketch
+          ? "The sketch point was removed. Select a replacement point."
+          : "Restore the source sketch and its support, or select a replacement point.",
+      }] };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "datumPoint", position: sketchToWorld(sketch.frame, [point.x, point.y]) } };
     }
     if (feature.type === "datumAxis") {
       const { targetBodyId, edge } = feature;
@@ -706,7 +718,7 @@ function evaluateRevolve(
         result.status === "ok" &&
         result.output &&
         result.output.kind !== "sketch" &&
-        result.output.kind !== "datum" && result.output.kind !== "datumAxis",
+        result.output.kind !== "datumPoint" && result.output.kind !== "datum" && result.output.kind !== "datumAxis",
     );
     if (!hasBody && !feature.targetBodyId) {
       return {

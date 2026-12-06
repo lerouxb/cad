@@ -101,6 +101,7 @@ function SketchDrawing({ sketch, frame }: { sketch: Sketch; frame: PlaneFrame })
 
 const plate = "M4 20 39 8 62 14 26 27Z M4 20v5l22 8 36-13v-6 M26 27v6";
 const paths = {
+  datumPoint: "M25 17h12m-6-6v12m-2-8h4v4h-4z",
   datumAxis: "M5 30l6-3m3-2 2-1m3-2L48 7m3-2 2-1m3-2 4-2",
   stepImport: plate,
   mirror: "M5 22l16-9v12z M33 3v30 M61 22l-16-9v12z",

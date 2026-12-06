@@ -262,7 +262,7 @@ export function updateExtrudeRegions(doc: Doc, regions: readonly string[]): Doc 
 /** `Sketch 2`, `Extrude 3`, `Plane 2`, `Fillet 2`, ... */
 export function nextFeatureName(doc: Doc, type: Feature["type"]): string {
   const prefix =
-    type === "datumAxis" ? "Axis" : type === "sketch"
+    type === "datumPoint" ? "Point" : type === "datumAxis" ? "Axis" : type === "sketch"
       ? "Sketch"
       : type === "datum"
         ? "Plane"
@@ -634,7 +634,7 @@ export function setDatumPlaneHidden(
   hidden: boolean,
 ): Doc {
   return updateFeature(doc, featureId, (feature) => {
-    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis") return feature;
+    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis" && feature.type !== "datumPoint") return feature;
     const current = feature.hidden === true;
     if (current === hidden) return feature;
     return hidden
@@ -702,6 +702,7 @@ export function deleteFeature(
       const dependsOnRemoved =
         (feature.type === "revolve" && axisDependencies(feature.axis).some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "pattern" && feature.circular?.datumAxisId && removed.has(feature.circular.datumAxisId)) ||
+        (feature.type === "datumPoint" && removed.has(feature.sketchId)) ||
         (feature.type === "datumAxis" && [feature.targetBodyId, ...edgeSourceIds([feature.edge])].some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
         ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
@@ -808,6 +809,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         sources = datumDependencies(feature.definition);
         break;
       }
+      case "datumPoint":
+        sources = [feature.sketchId];
+        break;
       case "datumAxis":
         sources = [feature.targetBodyId, ...edgeSourceIds([feature.edge])];
         break;
@@ -842,7 +846,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       !hasBase &&
       !feature.suppressed &&
       !isSketchFeature(feature) &&
-      !isDatumPlaneFeature(feature)
+      feature.type !== "datumPoint" && !isDatumPlaneFeature(feature)
     ) {
       return `${feature.name} needs a body first (${firstBody.name}).`;
     }

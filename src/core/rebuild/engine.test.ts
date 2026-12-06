@@ -65,6 +65,19 @@ it("rebuilds the selected bolt-circle cut at its edited angles from solved sourc
   }
 });
 
+it("resolves datum points on their sketch support and reports a removed source until reselected", () => {
+  const part = exampleDoc();
+  const sketch = createSketchFeature(addPoint(emptySketch(), [6, 8]), { support: { kind: "world", plane: "XZ" } });
+  const point = { type: "datumPoint" as const, id: "p", name: "Pivot", sketchId: sketch.id, pointId: sketch.sketch.points[0]!.id };
+  const build = (s: SketchFeature, pointId = point.pointId) => rebuildDocument(
+    { ...part, features: [s, { ...point, pointId, hidden: true }] }, {}, countingDeps().deps).features.at(-1)!;
+  expect(build(sketch).output).toEqual({ kind: "datumPoint", position: [6, 0, 8] });
+  const replacement = { ...sketch, sketch: addPoint(emptySketch(), [3, 5]) };
+  expect(build(replacement).diagnostics[0]?.message).toContain("removed");
+  expect(build(replacement, replacement.sketch.points[0]!.id).output).toMatchObject({ position: [3, 0, 5] });
+  expect(build({ ...sketch, suppressed: true }).output).toBeNull();
+});
+
 it("drives hole centres from upstream points and diagnoses lost or noncoplanar picks", () => {
   const part = exampleDoc();
   const left = createSketchFeature(addPoint(emptySketch(), [8, 4]));

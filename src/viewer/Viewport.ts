@@ -215,6 +215,7 @@ export class Viewport {
   private sectionOverlaps: readonly { bodyId: string; mesh: FitSectionMesh }[] = [];
   private sectionCaps = new THREE.Group();
   private sketch = new THREE.Group();
+  private datumPoints = new THREE.Group();
   private datumAxes = new THREE.Group();
   private datums = new THREE.Group();
   private datumPlanes: ReadonlyArray<DatumPlaneOverlay> = [];
@@ -371,7 +372,7 @@ export class Viewport {
 
     this.scene.add(this.body, this.sectionCaps);
     this.scene.add(this.sketch);
-    this.scene.add(this.datums, this.datumAxes);
+    this.scene.add(this.datums, this.datumAxes, this.datumPoints);
     this.scene.add(this.supportPreviewGroup);
     this.scene.add(this.environment, this.guidesGroup);
     this.scene.add(this.hoverGroup);
@@ -493,6 +494,20 @@ export class Viewport {
       this.frameDraft(overlay?.frame ?? null);
       this.framed = true;
     }
+    this.dirty = true;
+  }
+
+  setDatumPoints(positions: readonly Vec3[]): void {
+    this.clearGroup(this.datumPoints);
+    if (positions.length) {
+      const geometry = new THREE.BufferGeometry().setFromPoints(positions.map(p => new THREE.Vector3(...p)));
+      const material = new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, depthTest: false, depthWrite: false,
+        color: this.theme === "day" ? 0x536e80 : 0xb6cfdd });
+      const marks = new THREE.Points(geometry, material);
+      marks.renderOrder = 5;
+      this.datumPoints.add(marks);
+    }
+    this.canvas.dataset.datumPoints = JSON.stringify(positions);
     this.dirty = true;
   }
 
@@ -1734,6 +1749,7 @@ export class Viewport {
     this.resizeObserver.disconnect();
     this.controls.removeEventListener("change", this.onCameraChange);
     this.controls.dispose();
+    this.clearGroup(this.datumPoints);
     this.clearGroup(this.datumAxes);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
@@ -2648,7 +2664,7 @@ export class Viewport {
       if (child instanceof THREE.Sprite) {
         child.material.map?.dispose();
         child.material.dispose();
-      } else if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+      } else if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Points) {
         child.geometry.dispose();
         if (Array.isArray(child.material)) {
           child.material.forEach((material) => material.dispose());
@@ -3095,7 +3111,7 @@ export class Viewport {
   private clearBody(): void {
     for (const child of [...this.body.children]) {
       this.body.remove(child);
-      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+      if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Points) {
         child.geometry.dispose();
         if (Array.isArray(child.material)) {
           child.material.forEach((material) => material.dispose());

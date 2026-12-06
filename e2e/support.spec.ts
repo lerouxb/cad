@@ -105,6 +105,26 @@ test("creates a sketch on the XZ world plane and joins an extrude", async ({
 });
 
 
+test("creates a named point from a sketch, toggles it and reselects its source", async ({ emptySketch: page }) => {
+  await page.getByTestId("tool-point").click();
+  await clickSketch(page, 10, 5);
+  await clickSketch(page, 15, 20);
+  await page.keyboard.press("Escape");
+  await clickSketch(page, 10, 5);
+  await page.getByRole("button", { name: "Create datum point" }).click();
+  const point = page.locator('[data-feature-type="datumPoint"]').first();
+  const viewport = page.locator("canvas.viewport-canvas");
+  await expect(viewport).toHaveAttribute("data-datum-points", /10,5,0/);
+  await point.getByRole("button", { name: "Hide point" }).click();
+  await expect(viewport).toHaveAttribute("data-datum-points", "[]");
+  await point.getByRole("button", { name: "Show point" }).click();
+  await point.locator(".step-name").click();
+  await page.getByRole("button", { name: /· Point 2$/ }).click();
+  await expect(page.getByLabel("Source sketch point")).toHaveValue("1");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(viewport).toHaveAttribute("data-datum-points", /15,20,0/);
+});
+
 test("creates an offset datum plane and sketches on it", async ({
   app: page,
 }) => {

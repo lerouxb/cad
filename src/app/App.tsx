@@ -337,7 +337,7 @@ function sketchForFeature(doc: Doc, feature: Feature | null): SketchFeature | nu
 /** What a step creates or references, shown as a chip on the step. */
 type TimelineOutput = {
   op: "+" | "→";
-  kind: "sketch" | "plane" | "axis" | "body";
+  kind: "sketch" | "plane" | "point" | "axis" | "body";
   name: string;
 };
 
@@ -351,6 +351,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   if (isSketchFeature(feature)) {
     return { op: "+", kind: "sketch", name: feature.name };
   }
+  if (feature.type === "datumPoint") return { op: "+", kind: "point", name: feature.name };
   if (feature.type === "datumAxis") return { op: "+", kind: "axis", name: feature.name };
   if (isDatumPlaneFeature(feature)) {
     return { op: "+", kind: "plane", name: feature.name };
@@ -878,7 +879,9 @@ export function App({ saved }: { saved: Doc | null }) {
   const [timelineMenu, setTimelineMenu] = useState<{
     anchorId: string | null;
     atStart: boolean;
-    kind: "hole" | "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "mirror" | "pattern" | "appearance";
+    pointSource?: HoleCentre;
+    editPointId?: string;
+    kind: "datumPoint" | "hole" | "repairBody" | "outputs" | "insert" | "actions" | "delete" | "group" | "body" | "move" | "combine" | "split" | "mirror" | "pattern" | "appearance";
     bodyId?: string;
     listScroll?: number;
     appearance?: BodyAppearance;
@@ -3781,7 +3784,7 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const handleToggleDatumVisibility = (feature: Feature): void => {
-    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis") return;
+    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis" && feature.type !== "datumPoint") return;
     const current = getState();
     const next = setDatumPlaneHidden(
       current.doc,
@@ -3914,6 +3917,12 @@ export function App({ saved }: { saved: Doc | null }) {
     // Selecting a step is how you edit it: a sketch opens its canvas, an
     // extrude or datum opens its parameter popover. There is no separate
     // "edit" command.
+    if (feature.type === "datumPoint") {
+      const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(`[data-feature-id="${CSS.escape(feature.id)}"]`);
+      if (trigger) setTimelineMenu({ kind: "datumPoint", editPointId: feature.id, anchorId: feature.id, atStart: false, trigger,
+        pointSource: { sketchId: feature.sketchId, pointId: feature.pointId } });
+      return;
+    }
     if (feature.type === "hole" || feature.type === "mirror" || feature.type === "pattern" || feature.type === "move" || feature.type === "combine" || feature.type === "split") {
       const trigger = timelineTrackRef.current?.querySelector<HTMLElement>(
         `[data-feature-id="${CSS.escape(feature.id)}"]`);
@@ -4207,9 +4216,24 @@ export function App({ saved }: { saved: Doc | null }) {
       type: "hole", id: newId("feat"), name: "Hole", targetBodyId, centres: [], size: "m3-clearance", end: "throughAll", depth: 4,
     } });
   };
-  const holePoints: HolePointOption[] = holeDraft ? bodyOperationPrefix.flatMap(feature => {
+  function saveDatumPoint(source: HoleCentre, afterId: string | null, editId?: string) {
+    const current = getState();
+    const previous = editId ? findFeature(current.doc, editId) : undefined;
+    const point = { ...(previous?.type === "datumPoint" ? previous : {
+      type: "datumPoint" as const, id: newId("feat"), name: nextFeatureName(current.doc, "datumPoint"),
+    }), sketchId: source.sketchId, pointId: source.pointId };
+    const next = editId ? updateFeature(current.doc, editId, () => point)
+      : insertFeature(current.doc, point, afterId, [source.sketchId]);
+    commit({ ...current, doc: next });
+    activateFeature(point, false);
+  }
+  const pointMenu = timelineMenu?.kind === "datumPoint" ? timelineMenu : null;
+  const pointAnchor = pointMenu?.anchorId ? doc.features.findIndex(f => f.id === pointMenu.anchorId) : -1;
+  const pointPrefix = pointMenu && pointAnchor >= 0 ? doc.features.slice(0, pointAnchor + (pointMenu.editPointId ? 0 : 1)) : bodyOperationPrefix;
+  const holePoints: HolePointOption[] = holeDraft || pointMenu ? pointPrefix.flatMap(feature => {
     if (feature.type !== "sketch" || feature.suppressed) return [];
-    const result = rebuild?.sketchById.get(feature.id);
+    const state = featureStates.get(feature.id)?.result;
+    const result = state?.status === "ok" && state.output?.kind === "sketch" ? state.output : null;
     return result?.sketch.points.filter(p => !p.reference).map((p, index) => ({
       sketchId: feature.id, pointId: p.id, position: sketchToWorld(result.frame, [p.x, p.y]),
       visible: !feature.hidden, label: `${feature.name} · Point ${index + 1}`,
@@ -6004,7 +6028,7 @@ export function App({ saved }: { saved: Doc | null }) {
     if (!timelineMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Element | null;
-      if ((holeDraft && target?.closest(".viewport-canvas, .hole-points, .model-navigation, .chip-eye")) || (pickingPlane && target?.closest(".viewport-canvas")) || target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
+      if (((holeDraft || timelineMenu.kind === "datumPoint") && target?.closest(".viewport-canvas, .hole-points, .model-navigation, .chip-eye")) || (pickingPlane && target?.closest(".viewport-canvas")) || target?.closest("[data-insert-menu]") || timelineMenu.trigger.contains(target)) return;
       setTimelineMenu(null);
     };
     window.addEventListener("pointerdown", onPointerDown, true);
@@ -6035,6 +6059,12 @@ export function App({ saved }: { saved: Doc | null }) {
       return axis && state.worker?.buildKey === state.result?.cacheKey ? [axis] : [];
     });
     navigationViewport?.setDatumAxes(axes);
+    const points = buildDoc.features.flatMap(f => {
+      if (f.type !== "datumPoint" || f.hidden || f.suppressed) return [];
+      const output = featureStates.get(f.id)?.result?.output;
+      return output?.kind === "datumPoint" ? [output.position] : [];
+    });
+    navigationViewport?.setDatumPoints(points);
   }, [navigationViewport, buildDoc.features, featureStates, themeSettings.mode]);
 
   useEffect(() => {
@@ -8064,6 +8094,9 @@ export function App({ saved }: { saved: Doc | null }) {
                 }
               }}
             />
+            {navigationViewport && pointMenu && <HolePointPicks viewport={navigationViewport} points={holePoints}
+              centres={pointMenu.pointSource ? [pointMenu.pointSource] : []} linked={linkedHolePoint} onLink={setLinkedHolePoint}
+              onToggle={p => setTimelineMenu({ ...pointMenu, pointSource: { sketchId: p.sketchId, pointId: p.pointId } })} />}
             {navigationViewport && holeDraft && timelineMenu && !pickingHoleTarget && <HolePointPicks
               viewport={navigationViewport} points={holePoints} centres={holeDraft.centres} linked={linkedHolePoint} onLink={setLinkedHolePoint}
               onToggle={point => {
@@ -8645,6 +8678,9 @@ export function App({ saved }: { saved: Doc | null }) {
                 />
               ) : (
                 <SelectionPopover
+                  onCreateDatumPoint={activeFeature?.type === "sketch" && selection.length === 1 &&
+                    sketch.points.some(p => p.id === selection[0] && !p.reference)
+                    ? () => saveDatumPoint({ sketchId: activeFeature.id, pointId: selection[0]! }, activeFeature.id) : undefined}
                   layoutActions={activeFeature?.type === "sketch" && !extrudeDraft && !projectDraft && !constraintSelected &&
                     selection.length > 0 && selection.every(id => sketch.curves.some(c=>c.id === id)) ?
                     (Object.keys(layoutNames) as SketchLayout["kind"][]).map(kind =>
@@ -9386,10 +9422,10 @@ export function App({ saved }: { saved: Doc | null }) {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
-              const kind = feature.type === "datumAxis" ? "axis" : feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
+              const kind = feature.type === "datumPoint" ? "point" : feature.type === "datumAxis" ? "axis" : feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
-              const meta = feature.type === "datumAxis" ? "Straight model edge" : feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.circular?.datumAxisId ? findFeature(doc, feature.circular.datumAxisId)?.name ?? "Missing axis" : feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "datumPoint" ? findFeature(doc, feature.sketchId)?.name ?? "Missing sketch" : feature.type === "datumAxis" ? "Straight model edge" : feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.circular?.datumAxisId ? findFeature(doc, feature.circular.datumAxisId)?.name ?? "Missing axis" : feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9420,7 +9456,7 @@ export function App({ saved }: { saved: Doc | null }) {
                       : feature.suppressed
                         ? " is-suppressed"
                         : "";
-              const hiddenClass = (isDatumPlaneFeature(feature) || isSketchFeature(feature)) && feature.hidden ? " is-hidden" : "";
+              const hiddenClass = (isDatumPlaneFeature(feature) || feature.type === "datumPoint" || feature.type === "datumAxis" || isSketchFeature(feature)) && feature.hidden ? " is-hidden" : "";
               const testId =
                 feature.id === primarySketchId
                   ? "timeline-sketch"
@@ -9442,8 +9478,8 @@ export function App({ saved }: { saved: Doc | null }) {
                 }}>! {missingName}</button>;
               const chips = timelineOutputs(feature, index);
               const renderOutput = (bodyOwner: ReturnType<typeof bodyOwners.get>, consumed = false) => {
-                const eyeOwner = feature.type === "sketch" || feature.type === "datum" || feature.type === "datumAxis" ? feature : bodyOwner;
-                const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum" || eyeOwner?.type === "datumAxis"
+                const eyeOwner = feature.type === "sketch" || feature.type === "datum" || feature.type === "datumAxis" || feature.type === "datumPoint" ? feature : bodyOwner;
+                const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum" || eyeOwner?.type === "datumAxis" || eyeOwner?.type === "datumPoint"
                   ? eyeOwner.hidden : bodyOwner?.bodyHidden;
                 const bodyLabel = bodyOwner?.bodyName ?? (bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name);
                 const op = consumed ? "−" : output.op;
@@ -9512,7 +9548,7 @@ export function App({ saved }: { saved: Doc | null }) {
                         onClick={(event) => {
                           event.stopPropagation();
                           if (eyeOwner.type === "sketch") toggleSketchVisibility(eyeOwner);
-                          else if (eyeOwner.type === "datum" || eyeOwner.type === "datumAxis") handleToggleDatumVisibility(eyeOwner);
+                          else if (eyeOwner.type === "datum" || eyeOwner.type === "datumAxis" || eyeOwner.type === "datumPoint") handleToggleDatumVisibility(eyeOwner);
                           else toggleBodyVisibility(eyeOwner);
                         }}
                         onDoubleClick={(event) => event.stopPropagation()}
@@ -9560,7 +9596,7 @@ export function App({ saved }: { saved: Doc | null }) {
                     data-feature-id={feature.id}
                     data-feature-type={feature.type}
                     data-status={status}
-                    data-hidden={(isDatumPlaneFeature(feature) || isSketchFeature(feature)) && feature.hidden ? "true" : undefined}
+                    data-hidden={(isDatumPlaneFeature(feature) || feature.type === "datumPoint" || feature.type === "datumAxis" || isSketchFeature(feature)) && feature.hidden ? "true" : undefined}
                     title={
                       paused
                         ? "Paused: select this step to build through it"
@@ -9683,12 +9719,12 @@ export function App({ saved }: { saved: Doc | null }) {
             <TimelinePanel
               anchor={timelineMenu.trigger}
               focusKey={timelineMenu.kind}
-              dragTitle={holeDraft ? "Hole" : timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? patternTitle(patternDraft) : planeDraft?.type === "mirror" ? (planeDraft.cutFeatureId ? "Mirror cut" : "Mirror body") : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
+              dragTitle={pointMenu ? "Datum point" : holeDraft ? "Hole" : timelineMenu.kind === "body" ? "Body controls" : timelineMenu.kind === "appearance" ? "Appearance" : patternDraft ? patternTitle(patternDraft) : planeDraft?.type === "mirror" ? (planeDraft.cutFeatureId ? "Mirror cut" : "Mirror body") : planeDraft ? "Split body" : combineDraft ? "Combine" : moveDraft ? `${moveDraft.copy ? "Copy" : "Move"} ${bodyOwners.get(moveDraft.targetBodyId)?.bodyName ?? bodyOwners.get(moveDraft.targetBodyId)?.name ?? "body"}` : undefined}
               label={
                 timelineMenu.kind === "insert"
                   ? "Insert step"
                   : timelineMenu.kind === "repairBody" ? "Repair missing body" : timelineMenu.kind === "outputs" ? "Output bodies" : timelineMenu.kind === "appearance" ? "Body appearance"
-                  : timelineMenu.kind === "hole" ? "Hole" : timelineMenu.kind === "pattern" ? patternTitle(patternDraft) : timelineMenu.kind === "mirror" ? (planeDraft?.type === "mirror" && planeDraft.cutFeatureId ? "Mirror cut" : "Mirror body") : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
+                  : pointMenu ? "Datum point" : timelineMenu.kind === "hole" ? "Hole" : timelineMenu.kind === "pattern" ? patternTitle(patternDraft) : timelineMenu.kind === "mirror" ? (planeDraft?.type === "mirror" && planeDraft.cutFeatureId ? "Mirror cut" : "Mirror body") : timelineMenu.kind === "split" ? "Split body" : timelineMenu.kind === "combine" ? "Combine bodies"
                   : timelineMenu.kind === "move" ? (moveDraft?.copy ? "Copy body" : "Move body")
                   : timelineMenu.kind === "body" ? `Body controls for ${menuBody?.bodyName ?? menuBody?.name ?? "body"}`
                   : timelineMenu.kind === "group" ? "Edit group" : `Actions for ${menuFeature?.name ?? "step"}`
@@ -9846,6 +9882,28 @@ export function App({ saved }: { saved: Doc | null }) {
                   onCancel={closeTimelineMenu}
                   onApply={applyBodyOperation}
                 />
+              ) : pointMenu ? (
+                <form className="body-controls body-feature-form" onSubmit={event => {
+                  event.preventDefault();
+                  const source = holePoints.find(p => pointMenu.pointSource && sameCentre(p, pointMenu.pointSource));
+                  if (source) saveDatumPoint(source, pointMenu.anchorId, pointMenu.editPointId);
+                }}>
+                  <label className="feature-row"><span className="detail-key">Sketch point</span>
+                    <select className="detail-select" aria-label="Source sketch point"
+                      value={holePoints.findIndex(p => pointMenu.pointSource && sameCentre(p, pointMenu.pointSource))}
+                      onChange={event => {
+                        const p = holePoints[Number(event.target.value)];
+                        if (p) setTimelineMenu({ ...pointMenu, pointSource: { sketchId: p.sketchId, pointId: p.pointId } });
+                      }}>
+                      <option value={-1}>{pointMenu.pointSource ? "Lost point · choose replacement…" : "Choose point…"}</option>
+                      {holePoints.map((p, index) => <option key={index} value={index}>{p.label}</option>)}
+                    </select>
+                  </label>
+                  <div className="body-actions">
+                    <button type="button" className="text-action" onClick={closeTimelineMenu}>Cancel</button>
+                    <button className="text-action is-primary" disabled={!holePoints.some(p => pointMenu.pointSource && sameCentre(p, pointMenu.pointSource))}>Apply</button>
+                  </div>
+                </form>
               ) : timelineMenu.kind === "group" ? (
                 <form key={timelineMenu.anchorId} onSubmit={event => {
                   event.preventDefault();
@@ -9888,6 +9946,13 @@ export function App({ saved }: { saved: Doc | null }) {
                     <span>plane</span>
                     <span className="grid-option-note">datum plane</span>
                   </button>
+                  {!timelineMenu.atStart && doc.features.slice(0, menuFeature ? doc.features.indexOf(menuFeature) + 1 : doc.features.length).some(f =>
+                    f.type === "sketch" && !f.suppressed && f.sketch.points.some(p => !p.reference)) &&
+                    <button type="button" className="grid-option" onClick={() => {
+                      if (menuFeature) activateFeature(menuFeature, false);
+                      setMode("model");
+                      setTimelineMenu({ ...timelineMenu, kind: "datumPoint" });
+                    }}>Datum point…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
                     <button type="button" className="grid-option" onClick={() => beginPattern(combineBodies[0]!.id)}>Linear pattern…</button>}
                   {!timelineMenu.atStart && combineBodies.length > 0 &&
