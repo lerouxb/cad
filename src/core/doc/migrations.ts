@@ -81,6 +81,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v52 allows circular patterns to reference an earlier axis; existing patterns keep their world pivot.
   // v51 adds a straight-edge datum axis. Earlier documents need no new fields.
   // v50 stores optional named section views. Older documents have none.
   // v49 lets a pattern of a mirrored cut repeat its original too. Older patterns use only their saved source.
@@ -203,6 +204,7 @@ export function validateDoc(raw: unknown): Doc | null {
         return null;
       }
     }
+    if (feature.type === "pattern" && feature.circular?.datumAxisId && ids.has(feature.circular.datumAxisId) && !before(feature.circular.datumAxisId, feature.id)) return null;
     if (feature.type === "datumAxis" && [feature.targetBodyId, ...feature.edge.faces.map(f => f.source)]
         .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (isDatumPlaneFeature(feature)) {
@@ -388,7 +390,9 @@ function validateFeature(raw: unknown): Feature | null {
     let circular;
     if (raw.circular !== undefined) {
       if (!isRecord(raw.circular) || !isVec3(raw.circular.pivot) || typeof raw.circular.sweep !== "number") return null;
-      circular = { pivot: raw.circular.pivot, sweep: raw.circular.sweep };
+      const { pivot, sweep, datumAxisId } = raw.circular;
+      if (datumAxisId !== undefined && (typeof datumAxisId !== "string" || !datumAxisId)) return null;
+      circular = { pivot, sweep, ...(datumAxisId && { datumAxisId }) };
     }
     let secondDirection: BodyPatternFeature["secondDirection"];
     if (raw.secondDirection !== undefined) {

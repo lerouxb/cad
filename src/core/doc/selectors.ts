@@ -319,6 +319,7 @@ export function featureInsertionIndex(
 export function placeBodyOperation(doc: Doc, feature: HoleFeature | MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
+  if (feature.type === "pattern" && feature.circular?.datumAxisId) inputs.push(feature.circular.datumAxisId);
   if (feature.type === "hole") inputs.push(...feature.centres.map(point => point.sketchId));
   if ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId) inputs.push(feature.cutFeatureId);
   if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
@@ -703,6 +704,7 @@ export function deleteFeature(
     for (const feature of doc.features) {
       if (removed.has(feature.id)) continue;
       const dependsOnRemoved =
+        (feature.type === "pattern" && feature.circular?.datumAxisId && removed.has(feature.circular.datumAxisId)) ||
         (feature.type === "datumAxis" && [feature.targetBodyId, ...edgeSourceIds([feature.edge])].some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
         ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
@@ -794,6 +796,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "pattern":
       case "move":
         sources = [feature.targetBodyId];
+        if (feature.type === "pattern" && feature.circular?.datumAxisId) sources.push(feature.circular.datumAxisId);
         if (feature.type === "pattern" && feature.cutFeatureId) sources.push(feature.cutFeatureId);
         if (feature.type === "move" && feature.alignment) {
           for (const face of [feature.alignment.source, feature.alignment.destination]) if (face) sources.push(face.bodyId, face.ref.source);

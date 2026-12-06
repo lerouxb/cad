@@ -1,4 +1,4 @@
-import { CoordinatesField, WorldAxisField } from "./BodyTransformFields";
+import { CoordinatesField } from "./BodyTransformFields";
 import { AngleField } from "./AngleField";
 import type { BodyPatternFeature } from "../core/doc/types";
 import { patternParameterError, type BodyOwner } from "../core/doc/bodies";
@@ -7,11 +7,12 @@ export function patternTitle(feature?: BodyPatternFeature | null) {
   return `${feature?.circular ? "Circular" : "Linear"} ${feature?.cutFeatureId ? "cut" : "body"} pattern`;
 }
 
-export function BodyPatternControls({ feature, sourceName, originalName, bodies, ready, error, onChange, onApply, onCancel }: {
+export function BodyPatternControls({ feature, sourceName, originalName, bodies, axes, ready, error, onChange, onApply, onCancel }: {
   feature: BodyPatternFeature;
   sourceName?: string;
   originalName?: string;
   bodies: BodyOwner[];
+  axes: { id: string; name: string }[];
   ready: boolean;
   error?: string;
   onChange: (feature: BodyPatternFeature) => void;
@@ -56,7 +57,18 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
         })}
       </div>
     </>}
-    {circular ? <WorldAxisField axis={feature.axis} onChange={axis => onChange({ ...feature, axis })} /> : <label className="feature-row"><span className="detail-key">Direction</span>
+    {circular ? <label className="feature-row"><span className="detail-key">Rotation axis</span>
+      <select className="detail-select" aria-label="Rotation axis" value={circular.datumAxisId ? "datum/" + circular.datumAxisId : feature.axis}
+        onChange={event => {
+          const value = event.currentTarget.value;
+          const datumAxisId = value.startsWith("datum/") ? value.slice(6) : undefined;
+          onChange({ ...feature, axis: datumAxisId ? feature.axis : value as BodyPatternFeature["axis"], circular: { ...circular, datumAxisId } });
+        }}>
+        {["X", "Y", "Z"].map(axis => <option key={axis} value={axis}>World {axis}</option>)}
+        {circular.datumAxisId && !axes.some(a => a.id === circular.datumAxisId) && <option value={"datum/" + circular.datumAxisId}>Missing datum axis</option>}
+        {axes.map(axis => <option key={axis.id} value={"datum/" + axis.id}>{axis.name}</option>)}
+      </select>
+    </label> : <label className="feature-row"><span className="detail-key">Direction</span>
       <select className="detail-select" aria-label="Pattern direction" value={feature.axis}
         onChange={event => onChange({ ...feature, axis: event.target.value as BodyPatternFeature["axis"] })}>
         {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis} disabled={axis === second?.axis}>World {axis}</option>)}
@@ -69,7 +81,7 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
     {circular ? <>
       <AngleField signed label="Sweep" ariaLabel="Pattern sweep" testId="body-pattern-sweep" value={circular.sweep}
         onChange={sweep => onChange({ ...feature, circular: { ...circular, sweep } })} />
-      <CoordinatesField pivot value={circular.pivot} onChange={pivot => onChange({ ...feature, circular: { ...circular, pivot } })} />
+      {!circular.datumAxisId && <CoordinatesField pivot value={circular.pivot} onChange={pivot => onChange({ ...feature, circular: { ...circular, pivot } })} />}
     </> : <label className="feature-row"><span className="detail-key">Pitch (mm)</span>
       <input className="detail-input" type="number" aria-label="Pattern pitch in millimetres" step="any"
         value={Number.isFinite(feature.pitch) ? feature.pitch : ""} onChange={event => onChange({ ...feature, pitch: event.currentTarget.valueAsNumber })} />

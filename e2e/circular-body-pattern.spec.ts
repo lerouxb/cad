@@ -7,12 +7,21 @@ import { expect, meshBounds, openCadFile, testWithExample, volume } from "./supp
 testWithExample(null)("a patterned gauge pin keeps its clearance cut after changing count and sweep", async ({ app }) => {
   const gauge = createDocument(addRectangle(emptySketch(), [-2, 5], [2, 11]), { extrudeId: "plate", height: 2 });
   const section = createSketchFeature(addCircle(emptySketch(), { point: [8, 0] }, 1));
+  gauge.features.push({ type: "datumAxis", id: "spindle", name: "Spindle", targetBodyId: "plate", edge: {
+    kind: "edge", faces: [
+      { kind: "face", source: "plate", role: "right", hint: { entityType: "face", normal: [1, 0, 0] } },
+      { kind: "face", source: "plate", role: "front", hint: { entityType: "face", normal: [0, -1, 0] } },
+    ], hint: { entityType: "edge", midpoint: [2, 5, 1], length: 2 },
+  } });
   gauge.features.push(section, createExtrudeFeature(section.id, { id: "pin", name: "Gauge pin", height: 4 }));
   await openCadFile(app, { name: "Gauge.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(gauge)) });
   await app.getByTestId("feature-pin").locator(".body-trigger").click();
   await app.getByRole("button", { name: "Circular pattern…", exact: true }).click();
   const patternForm = app.getByRole("dialog", { name: "Circular body pattern" });
   await expect.poll(() => meshBounds(app)).toBe("-9,-9,0,9,11,4");
+  await patternForm.getByLabel("Rotation axis").selectOption({ label: "Spindle" });
+  await expect.poll(() => meshBounds(app)).toBe("-5,-2,0,9,12,4");
+  await patternForm.getByLabel("Rotation axis").selectOption("Z");
   await patternForm.getByRole("button", { name: "Apply" }).click();
   const pattern = app.locator('[data-feature-type="pattern"]');
   const id = (await pattern.getAttribute("data-feature-id"))!;
@@ -38,6 +47,17 @@ testWithExample(null)("a patterned gauge pin keeps its clearance cut after chang
   await app.reload();
   await expect.poll(() => volume(app)).toBeCloseTo(48 + 10 * Math.PI, 1);
   await expect(app.locator('[data-feature-type="combine"]')).toHaveAttribute("data-status", "ok");
+  // Move the guide plate while leaving the pin's sketch in place.
+  const plateSketch = gauge.features[0]!;
+  if (plateSketch.type !== "sketch") throw new Error("Missing plate sketch");
+  for (const point of plateSketch.sketch.points) point.x += 1;
+  gauge.features.push({ type: "pattern", id: "bolt-circle", name: "Bolt circle", targetBodyId: "pin",
+    axis: "Z", pitch: 0, count: 4, circular: { datumAxisId: "spindle", pivot: [0,0,0], sweep: 360 } });
+  await openCadFile(app, { name: "Moved spindle.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(gauge)) });
+  await expect.poll(() => meshBounds(app)).toBe("-3,-1,0,9,11,4");
+  gauge.features.find(f => f.id === "spindle")!.suppressed = true;
+  await openCadFile(app, { name: "Lost spindle.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(gauge)) });
+  await expect(app.getByTestId("feature-bolt-circle")).toHaveAttribute("data-status", "error");
 });
 
 testWithExample(null)("repeats a mirrored vent with its original on one lid", async ({ app }) => {
@@ -62,6 +82,8 @@ testWithExample(null)("repeats a mirrored vent with its original on one lid", as
   await pattern.getByRole("button", { name: "Apply" }).click();
   const tenVents = pocketEnclosureVolume(62);
   await expect.poll(() => volume(app)).toBeCloseTo(tenVents, 1);
+  await expect.poll(() => app.evaluate(async () => JSON.parse((await window.readSavedCad())!).features
+    .some((step: { type: string; includeOriginalCut?: boolean }) => step.type === "pattern" && step.includeOriginalCut))).toBe(true);
   await app.reload();
   await app.locator('[data-feature-type="pattern"] .step-drawing').click();
   await expect(original).toBeChecked();

@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 51;
+export const CURRENT_SCHEMA_VERSION = 52;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -276,7 +276,7 @@ export interface BodyPatternFeature {
   targetBodyId: string;
   axis: "X" | "Y" | "Z";
   pitch: number;
-  circular?: { pivot: Vec3; sweep: number };
+  circular?: { pivot: Vec3; sweep: number; datumAxisId?: string };
   secondDirection?: { axis: "X" | "Y" | "Z"; count: number; pitch: number };
   /** Total instances including the source. */
   count: number;

@@ -852,9 +852,25 @@ interface PlacedCut {
   rolePrefix: string;
 }
 
-function patternFrame(feature: KernelPatternFeature, frame: PlaneFrame, index: number): PlaneFrame {
+type ResolvedPattern = KernelPatternFeature & { rotationDirection?: Vec3 };
+
+function datumAxisLine(id: string, statuses: FeatureBuildStatus[]) {
+  const endpoints = statuses.find(step => step.featureId === id && step.status === "ok")?.axis;
+  if (!endpoints) throw new Error("The datum axis is unavailable. Restore its edge or choose another axis.");
+  const [origin, end] = endpoints;
+  return { origin, direction: unit(add(end, scale(origin, -1))) };
+}
+
+function resolvePatternAxis(feature: KernelPatternFeature, statuses: FeatureBuildStatus[]): ResolvedPattern {
+  const circular = feature.circular;
+  if (!circular?.datumAxisId) return feature;
+  const { origin, direction } = datumAxisLine(circular.datumAxisId, statuses);
+  return { ...feature, circular: { ...circular, pivot: origin }, rotationDirection: direction };
+}
+
+function patternFrame(feature: ResolvedPattern, frame: PlaneFrame, index: number): PlaneFrame {
   const axes: Record<BodyRotation["axis"], Vec3> = { X: [1,0,0], Y: [0,1,0], Z: [0,0,1] };
-  const direction = axes[feature.axis];
+  const direction = feature.rotationDirection ?? axes[feature.axis];
   const circular = feature.circular;
   if (!circular) return { ...frame, origin: add(frame.origin, scale(direction, index * feature.pitch)) };
   const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
@@ -872,7 +888,7 @@ function reflectedCutFrame(plane: PlaneFrame, frame: PlaneFrame): PlaneFrame {
     origin: add(plane.origin, reflect(add(frame.origin, scale(plane.origin, -1)))) };
 }
 
-function repeatCuts(feature: KernelPatternFeature | KernelMirrorFeature, sources: PlacedCut[],
+function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: PlacedCut[],
   target: BodyState, statuses: FeatureBuildStatus[]): { body: BodyState; cuts: PlacedCut[] } {
   const isPattern = feature.kind === "pattern";
   const issue = isPattern && patternParameterError(feature);
@@ -907,7 +923,7 @@ function repeatCuts(feature: KernelPatternFeature | KernelMirrorFeature, sources
   }
 }
 
-function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): BodyState[] {
+function buildBodyPattern(feature: ResolvedPattern, source: BodyState): BodyState[] {
   const error = patternParameterError(feature);
   if (error) throw new Error(error);
   const copies: BodyState[] = [];
@@ -917,7 +933,7 @@ function buildBodyPattern(feature: KernelPatternFeature, source: BodyState): Bod
       if (feature.circular) {
         const { pivot, sweep } = feature.circular;
         const intervals = Math.abs(sweep) === 360 ? feature.count : feature.count - 1;
-        const rotation = { axis: feature.axis, pivot, angle: column * sweep / intervals };
+        const rotation = { axis: feature.rotationDirection ?? feature.axis, pivot, angle: column * sweep / intervals };
         copies.push(transformBody(source, { rotation }, feature.featureId, id));
         continue;
       }
@@ -1302,10 +1318,10 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
               if (!original || original.bodyId !== id) throw new Error("Restore the mirrored cut and its original on this body.");
               seeds = [...seeds, ...original.cuts.map(c => ({ ...c, rolePrefix: "original/" + c.rolePrefix }))];
             }
-            ({ body, cuts } = repeatCuts(feature, seeds, target, statuses));
+            ({ body, cuts } = repeatCuts(feature.kind === "pattern" ? resolvePatternAxis(feature, statuses) : feature, seeds, target, statuses));
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
-            created = buildBodyPattern(feature, bodies.get(id)!);
+            created = buildBodyPattern(resolvePatternAxis(feature, statuses), bodies.get(id)!);
             body = created[0]!;
           } else if (feature.kind === "split") {
             if ("frame" in feature.plane) splitFrame = feature.plane.frame;
