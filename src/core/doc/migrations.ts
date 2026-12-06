@@ -97,6 +97,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
   // v60 adds optional extrude start references and signed end offsets. Older
   // records use the sketch plane and zero end offset.
+  // v61 also accepts existing station numbers on circular cut patterns.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -429,7 +430,7 @@ function validateFeature(raw: unknown): Feature | null {
     if (cutFeatureId !== undefined && (typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
     // Before v58 every station was populated. Keep out-of-count omissions for a later count edit.
     const skipped = raw.skippedInstances;
-    if (skipped !== undefined && (secondDirection || circular || !Array.isArray(skipped) ||
+    if (skipped !== undefined && (secondDirection || (circular && !cutFeatureId) || !Array.isArray(skipped) ||
       !skipped.every(i => Number.isInteger(i) && i >= 2 && i <= 256))) return null;
     const skippedInstances = skipped && [...new Set<number>(skipped)].sort((a, b) => a - b);
     if (raw.includeOriginalCut !== undefined && (typeof raw.includeOriginalCut !== "boolean" || !cutFeatureId)) return null;

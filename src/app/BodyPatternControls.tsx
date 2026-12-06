@@ -98,7 +98,7 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
         {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis} disabled={axis === feature.axis}>World {axis}</option>)}
       </select>
     </label>}
-    {!second && !circular && <details className="pattern-omissions">
+    {!second && (!circular || feature.cutFeatureId) && <details className="pattern-omissions">
       <summary>Skip instances{activeSkipped > 0 && ` · ${activeSkipped} skipped`}</summary>
       <div role="group" aria-label={feature.cutFeatureId ? "Skip repeated cuts" : "Skip repeated bodies"}>
         {Array.from({ length: Math.min(256, Math.floor(feature.count)) - 1 }, (_, index) => {

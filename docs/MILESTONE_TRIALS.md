@@ -57,7 +57,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 - Evaluate other feature mirror sources such as blends and ribs.
 - Mirror selected features onto a target body.
-- Extend the single-row Skip instances control to circular patterns of cuts and bodies. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
+- Extend Skip instances from linear patterns and circular cut patterns to circular body patterns. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
 - Extrude an open sketch chain as a thin wall. Try a constant-thickness partition in the Pocket enclosure and report corners where the offset intersects itself.
 - Pattern bodies and supported features along a path. Define spacing and orientation along the curve and preserve instance identities when editing an arc of enclosure clips.
 - Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.

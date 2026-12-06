@@ -42,7 +42,7 @@ Resolve general to-object and first/last intersections against the target body a
 
 | Area | Remaining outcome |
 | --- | --- |
-| Feature patterns and construction | Extend the verified blind-cut and linear pin-row patterns to circular omissions and mirroring dependent details such as the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
+| Feature patterns and construction | Extend station omission to circular body patterns. Mirror dependent details together, including the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
 | Solid modeling | Thin-wall extrudes, ribs, lofts and sweeps, including helical paths. Establish path references before sweeps. Extend split tools and raised or recessed lettering. |
 | Enclosures | Implement the approved lip-and-groove workflow, then study paired snap features. Build editable screw bosses and board supports. |
 | STEP and appearance | Replace an imported revision and repair lost references. Benchmark persistent B-rep caching. Study face painting, directional finishes and colour exchange together before implementation. |

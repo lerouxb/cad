@@ -230,9 +230,19 @@ for (const example of EXAMPLES) {
       await linear.getByRole("button", { name: "Circular", exact: true }).click();
       await form.getByLabel("Rotation axis").selectOption("datum/flange-bore-axis");
       await form.getByLabel("Instance count including original").fill("8");
+      await form.locator("summary").click();
+      const skip = form.getByRole("button", { name: "Skip instance 7" });
+      await skip.click();
+      await form.getByLabel("Instance count including original").fill("6");
+      await expect(skip).toHaveCount(0);
+      await form.getByLabel("Instance count including original").fill("8");
+      await expect(skip).toHaveAttribute("aria-pressed", "true");
+      await form.getByRole("button", { name: "180°", exact: true }).click();
+      await form.getByLabel("Rotation axis").selectOption("Z");
+      await form.getByLabel("Rotation axis").selectOption("datum/flange-bore-axis");
       await form.getByRole("button", { name: "Apply" }).click();
-      const eightHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 11 ** 2 - 8 * radius ** 2);
-      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2), 1);
+      const sevenHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 11 ** 2 - 7 * radius ** 2);
+      await expect.poll(() => volume(page)).toBeCloseTo(sevenHoles(2), 1);
       await page.locator('[data-feature-type="sketch"]').last().locator(".step-drawing").click();
       await page.locator("[data-dimension-id]").filter({ hasText: "⌀" }).dblclick();
       await page.getByTestId("dimension-input").fill("5");
@@ -240,10 +250,10 @@ for (const example of EXAMPLES) {
       await page.getByTestId("finish-sketch").click();
       await page.keyboard.press("Escape");
       await page.locator('[data-feature-type="pattern"] .step-drawing').click();
-      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2.5), 1);
+      await expect.poll(() => volume(page)).toBeCloseTo(sevenHoles(2.5), 1);
       await page.reload();
-      await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2.5), 1);
-      await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "12");
+      await expect.poll(() => volume(page)).toBeCloseTo(sevenHoles(2.5), 1);
+      await expect(page.getByTestId("mesh-stats")).toHaveAttribute("data-faces", "11");
     }
     if (example.id === "drum-pad-sampler") {
       const bank = page.getByTestId("feature-pad-bank");

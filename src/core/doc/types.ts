@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 60;
+export const CURRENT_SCHEMA_VERSION = 61;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -292,11 +292,11 @@ export interface SplitBodyFeature {
 }
 
 export interface BodyPatternFeature {
-  /** Blind or through-all cut or its reflected layout on the same target. */
+  /** Extrude cut or its reflected layout on the same target. */
   cutFeatureId?: string;
   /** When the source is a Mirror cut, also repeat the original in each instance. */
   includeOriginalCut?: boolean;
-  /** One-based stations in a single-row linear pattern. The source occupies station 1. */
+  /** One-based stations in a single-row linear pattern or a circular cut pattern. The source occupies station 1. */
   skippedInstances?: number[];
   type: "pattern";
   id: string;
