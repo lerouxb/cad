@@ -38,6 +38,7 @@ const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   "pocket-enclosure": pocketEnclosureVolume(62),
   "pcb-standoff": Math.PI * ((3.2 ** 2 - 1.7 ** 2) * 8 + 4.5 ** 2 - 3.2 ** 2),
   "captive-nut-plate": 24 * 16 * 5 - 2.5 * (Math.PI * 1.7 ** 2 + Math.sqrt(3) / 2 * 5.6 ** 2),
+  "pogo-row": 28 * 6 * 3 - 6 * Math.PI * 0.65 ** 2 * 3 + 6 * Math.PI * 0.6 ** 2 * 4,
   "nut-pocket-ring": Math.PI * 15 ** 2 * 4 - 4 * (27 * Math.sqrt(3) / 2) * 1.6,
   "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
@@ -103,7 +104,7 @@ for (const example of EXAMPLES) {
       expect(await volume(page)).toBeGreaterThan(0);
     }
     const multiBodyCounts: Partial<Record<typeof example.id, number>> = {
-      "cutaway-indexing-wheel": 6, "drum-pad-sampler": 13, "pocket-enclosure": 3, "gauge-pins": 2,
+      "pogo-row": 7, "cutaway-indexing-wheel": 6, "drum-pad-sampler": 13, "pocket-enclosure": 3, "gauge-pins": 2,
     };
     const bodyCount = multiBodyCounts[example.id] ?? doc.features.filter(feature => !feature.suppressed &&
       (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
@@ -147,6 +148,47 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       await expect.poll(() => volume(page)).toBeCloseTo(expected!, 1);
       await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    }
+    if (example.id === "pogo-row") {
+      await page.getByTestId("file-menu").click();
+      await page.getByTestId("open-export").click();
+      const exporting = page.waitForEvent("download");
+      await page.getByTestId("export-page-step").click();
+      const { OcctKernel } = await import("occt-wasm");
+      using kernel = await OcctKernel.init();
+      const shape = kernel.importStep(readFileSync((await (await exporting).path())!, "utf8"));
+      const solids = kernel.getSubShapes(shape, "solid");
+      try {
+        const [holder, ...pins] = solids.toSorted((a, b) => kernel.getVolume(b) - kernel.getVolume(a));
+        const faces = kernel.getSubShapes(holder!, "face");
+        try {
+          const pinCenters = pins.map(pin => kernel.getBoundingBox(pin));
+          const socketWalls = faces.map(face => kernel.getBoundingBox(face)).filter(b =>
+            Math.abs(b.xmax - b.xmin - 1.3) < 0.001 && Math.abs(b.ymax - b.ymin - 1.3) < 0.001);
+          for (const boxes of [pinCenters, socketWalls]) {
+            expect(boxes.map(b => +((b.xmin + b.xmax) / 2).toFixed(2)).sort((a,b) => a-b))
+              .toEqual([-11.43, -8.89, -6.35, 6.35, 8.89, 11.43]);
+          }
+        } finally { for (const face of faces) kernel.release(face); }
+      } finally { for (const solid of solids) kernel.release(solid); kernel.release(shape); }
+      await page.keyboard.press("Escape");
+      await page.getByTestId("feature-pogo-pins").locator(".step-drawing").click();
+      const pattern = page.getByRole("dialog", { name: "Linear body pattern" });
+      await pattern.locator("summary").click();
+      await pattern.getByRole("button", { name: "Skip instance 2", exact: true }).click();
+      await pattern.getByRole("button", { name: "Apply" }).click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      await expect(page.getByTestId("body-health")).toContainText("6 bodies");
+      await expect(page.getByTestId("feature-pogo-tip")).toHaveAttribute("data-status", "ok");
+      await page.getByTestId("undo").click();
+      await expect(page.getByTestId("body-health")).toContainText("7 bodies");
+      await page.getByTestId("file-menu").click();
+      const saving = page.waitForEvent("download");
+      await page.getByTestId("download-doc").click();
+      await openCadFile(page, { name: "Six pins.cad", mimeType: "application/json",
+        buffer: readFileSync((await (await saving).path())!) });
+      await expect(page.getByTestId("feature-pogo-tip")).toHaveAttribute("data-status", "ok");
+      await expect(page.getByTestId("body-health")).toContainText("7 bodies");
     }
     if (example.id === "nut-pocket-ring") {
       await page.getByTestId("feature-nut-seat").locator(".step-drawing").click();

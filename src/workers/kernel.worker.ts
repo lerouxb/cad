@@ -1384,8 +1384,9 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             ({ body, cuts } = repeatCuts(feature.kind === "pattern" ? resolvePatternAxis(feature, statuses) : feature, seeds, target, statuses));
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
-            created = buildBodyPattern(resolvePatternAxis(feature, statuses), bodies.get(id)!);
-            body = created[0]!;
+            const seed = bodies.get(id)!;
+            created = buildBodyPattern(resolvePatternAxis(feature, statuses), seed);
+            body = created[0] ?? seed;
           } else if (feature.kind === "split") {
             if ("frame" in feature.plane) splitFrame = feature.plane.frame;
             else {

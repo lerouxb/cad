@@ -83,6 +83,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v59 allows the existing station omissions on single-row body patterns. Earlier IDs are unchanged.
   // v57 adds cylindrical face sources. Existing straight-edge axes keep their references.
   // v56 accepts three-point plane definitions. Older plane types carry over.
   // v55 adds sketch-linked datum points. Earlier documents need no new fields.
@@ -426,7 +427,7 @@ function validateFeature(raw: unknown): Feature | null {
     if (cutFeatureId !== undefined && (typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
     // Before v58 every station was populated. Keep out-of-count omissions for a later count edit.
     const skipped = raw.skippedInstances;
-    if (skipped !== undefined && (!cutFeatureId || circular || !Array.isArray(skipped) ||
+    if (skipped !== undefined && (secondDirection || circular || !Array.isArray(skipped) ||
       !skipped.every(i => Number.isInteger(i) && i >= 2 && i <= 256))) return null;
     const skippedInstances = skipped && [...new Set<number>(skipped)].sort((a, b) => a - b);
     if (raw.includeOriginalCut !== undefined && (typeof raw.includeOriginalCut !== "boolean" || !cutFeatureId)) return null;

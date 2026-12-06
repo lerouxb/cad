@@ -99,6 +99,25 @@ export function captiveNutPlate(): Doc {
     features: [{ ...profile, hidden: true }, plate, { ...seat, hidden: true }, { ...pocket, startOffset: 2.5 }] };
 }
 
+export function pogoRow(): Doc {
+  const pitch = 2.54;
+  const halfSpan = 4.5 * pitch;
+  const holder = outline([-14, -3], [[14, -3], [14, 3], [-14, 3]]);
+  const [baseSketch, base] = pad(holder, "XY", "Insulator outline", "Connector body", 3);
+  const [holeSketch, cut] = pad(addCircle(emptySketch(), { point: [-halfSpan, 0] }, 0.65),
+    "XY", "Socket diameter", "Bore first socket", 3, { operation: "cut", end: "throughAll", targetBodyId: base.id });
+  const [pinSketch, pin] = pad(addCircle(emptySketch(), { point: [halfSpan, 0] }, 0.6),
+    "XY", "Pin section", "First pogo pin", 4);
+  const pins: BodyPatternFeature = { type: "pattern", id: "pogo-pins", name: "Six populated pins",
+    targetBodyId: pin.id, axis: "X", pitch: -pitch, count: 10, skippedInstances: [4, 5, 6, 7] };
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-pogo-row", name: "Pogo connector",
+    features: [{ ...baseSketch, hidden: true }, { ...base, bodyName: "Insulator" },
+      { ...holeSketch, hidden: true }, cut, { type: "pattern", id: "pogo-bores", name: "Six sockets",
+        targetBodyId: base.id, cutFeatureId: cut.id, axis: "X", pitch, count: 10, skippedInstances: [4, 5, 6, 7] },
+      { ...pinSketch, hidden: true }, { ...pin, bodyName: "Pogo pin", appearance: { material: "metal", finish: "satin", color: "#b78b41" } },
+      pins, { type: "move", id: "pogo-tip", name: "Raise end pin", targetBodyId: patternInstances(pins).at(-1)!.id, delta: [0, 0, 0.3] }] };
+}
+
 export function nutPocketRing(): Doc {
   const rim = addCircle(emptySketch(), { point: [0, 0] }, 15);
   const [outline, plate] = pad(rim, "XZ", "Insert carrier outline", "Case insert carrier", 4);
