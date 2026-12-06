@@ -4065,6 +4065,7 @@ html[data-theme="night"] .document-menu { color-scheme: dark; }
 .fit-check [role="status"]:empty { display: none; }
 .section-controls { width: min(230px, 85vw); }
 .section-controls input[type="number"] { margin-left: auto; width: 7ch; }
+.section-controls input[aria-label="Section name"] { width: 65%; }
 .section-controls input[type="range"] { width: 100%; }
 .section-controls > div { display: flex; justify-content: space-between; }
 .navigation-panel input {

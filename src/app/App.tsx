@@ -8027,6 +8027,16 @@ export function App({ saved }: { saved: Doc | null }) {
                 datums={datumPlaneFeatures(buildDoc).filter(d => !d.suppressed && featureStates.get(d.id)?.status === "ok").map(d => ({
                   id: d.id, label: d.name, frame: resolvedDatumFrame(d),
                 }))}
+                saved={doc.sections ?? []}
+                onSave={section => {
+                  const current = getState();
+                  const sections = [...(current.doc.sections ?? []).filter(s => s.name !== section.name), section];
+                  commit({ ...current, doc: { ...current.doc, sections } });
+                }}
+                onRemove={name => {
+                  const current = getState();
+                  commit({ ...current, doc: { ...current.doc, sections: current.doc.sections?.filter(s => s.name !== name) } });
+                }}
                 selectedFace={faceSelection.at(-1)?.ref ?? bodyPick?.ref} onClose={() => setSectionOpen(false)} />}
             </ModelNavigation>}
 

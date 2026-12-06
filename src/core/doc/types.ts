@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 49;
+export const CURRENT_SCHEMA_VERSION = 50;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -323,6 +323,14 @@ export type Feature =
   | ShellFeature
   | OffsetFaceFeature;
 
+export interface SavedSection {
+  name: string;
+  planeLabel: string;
+  frame: PlaneFrame;
+  offset: number;
+  flip: boolean;
+}
+
 export interface TimelineGroup {
   id: string;
   name: string;
@@ -339,6 +347,7 @@ export interface Doc {
   name: string;
   features: Feature[];
   groups?: TimelineGroup[];
+  sections?: SavedSection[];
 }
 
 export function isSketchFeature(feature: Feature): feature is SketchFeature {

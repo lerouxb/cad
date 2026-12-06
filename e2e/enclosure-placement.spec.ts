@@ -290,6 +290,8 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
   await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
   await expect(canvas).toHaveAttribute("data-section-bodies", /lid/);
   await expect(canvas).toHaveAttribute("data-section-bodies", /case/);
+  await app.getByLabel("Section name").fill("Screw clearance");
+  await app.getByRole("button", { name: "Save section", exact: true }).click();
   await app.getByLabel("Section plane", { exact: true }).selectOption({ label: "Mounting hole centres" });
   await expect(app.getByLabel("Section offset in millimetres")).toHaveValue("0");
   await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
@@ -340,6 +342,14 @@ testWithExample(null)("fits the real board on four standoffs and retains the swi
   await app.getByRole("button", { name: "Close section" }).click();
   await expect(canvas).toHaveAttribute("data-section-bodies", "[]");
   expect(await historyIds()).toEqual(initialHistory);
+  await app.reload();
+  await app.getByRole("button", { name: "View options" }).click();
+  await app.getByRole("button", { name: "Section view", exact: true }).click();
+  await app.getByLabel("Recall saved section").selectOption("Screw clearance");
+  await expect(app.getByLabel("Section offset in millimetres")).toHaveValue("28.1");
+  await expect(app.getByLabel("Section plane", { exact: true })).toHaveValue("YZ");
+  await expect(canvas).toHaveAttribute("data-section-bodies", /reference/);
+  await expect(canvas).toHaveAttribute("data-section-bodies", /case/);
 
 });
 

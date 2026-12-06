@@ -4,6 +4,9 @@ import { faceRefKey, type BodyStats, type TopoRef } from "../core/kernel/protoco
 import type { PlaneFrame } from "../core/types";
 import type { Viewport } from "../viewer/Viewport";
 
+import type { SavedSection } from "../core/doc/types";
+import { objectNameInput } from "../ui/objectNameInput";
+
 type Source = { id: string; label: string; frame: PlaneFrame };
 
 function limits(frame: PlaneFrame, bounds: BodyStats["bounds"]) {
@@ -14,7 +17,8 @@ function limits(frame: PlaneFrame, bounds: BodyStats["bounds"]) {
   return [Math.floor(Math.min(...values, 0)), Math.ceil(Math.max(...values, 0))] as const;
 }
 
-export function SectionControls({ viewport, bounds, datums, selectedFace, onClose }: {
+export function SectionControls({ viewport, bounds, datums, selectedFace, saved, onSave, onRemove, onClose }: {
+  saved: readonly SavedSection[]; onSave: (section: SavedSection) => void; onRemove: (name: string) => void;
   viewport: Viewport; bounds: BodyStats["bounds"]; datums: Source[]; selectedFace?: TopoRef; onClose: () => void;
 }) {
   const faceFrame = selectedFace?.hint.surfaceType === "PLANE" && frameFromHint(selectedFace.hint);
@@ -24,7 +28,11 @@ export function SectionControls({ viewport, bounds, datums, selectedFace, onClos
   // its source body must not move that plane while inspecting the section.
   const [picked, setPicked] = useState<Source | null>(face);
   const [sourceId, setSourceId] = useState(face?.id ?? "XY");
-  const sources = [...worlds, ...datums, ...(picked ? [{ ...picked, label: face && face.id !== picked.id ? "Previous planar face" : picked.label }] : []), ...(face && face.id !== picked?.id ? [face] : [])];
+  const [snapshot, setSnapshot] = useState<Source | null>(null);
+  const [name, setName] = useState("");
+  const key = name.trim();
+  const existing = saved.some(section => section.name === key);
+  const sources = [...worlds, ...(snapshot ? [snapshot] : []), ...datums, ...(picked ? [{ ...picked, label: face && face.id !== picked.id ? "Previous planar face" : picked.label }] : []), ...(face && face.id !== picked?.id ? [face] : [])];
   const source = sources.find(s => s.id === sourceId);
   const [offset, setOffset] = useState(() => face ? 0 : Number(((bounds[2] + bounds[5]) / 2).toFixed(2)));
   const [flip, setFlip] = useState(false);
@@ -58,6 +66,30 @@ export function SectionControls({ viewport, bounds, datums, selectedFace, onClos
       onChange={e => { if (Number.isFinite(e.target.valueAsNumber)) setOffset(e.target.valueAsNumber); }} /> mm</label>
     <input type="range" aria-label="Slide section plane" min={Math.min(min, offset)} max={Math.max(max, offset)}
       step="0.01" value={offset} onChange={e => setOffset(e.target.valueAsNumber)} />
+    {saved.length > 0 && <label>Recall <select aria-label="Recall saved section" value="" onChange={event => {
+      const section = saved.find(s => s.name === event.target.value);
+      if (!section) return;
+      const world = worlds.find(w => w.id === section.planeLabel && JSON.stringify(w.frame) === JSON.stringify(section.frame));
+      if (world) setSourceId(world.id);
+      else {
+        setSnapshot({ id: "snapshot", label: section.planeLabel, frame: section.frame });
+        setSourceId("snapshot");
+      }
+      setOffset(section.offset);
+      setFlip(section.flip);
+      setName(section.name);
+    }}>
+      <option value="">Saved sections…</option>
+      {saved.map(s => <option key={s.name}>{s.name}</option>)}
+    </select></label>}
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (key && source) onSave({ name: key, planeLabel: source.label, frame: source.frame, offset, flip });
+    }}>
+      <label>Name <input {...objectNameInput} aria-label="Section name" value={name} onChange={e => setName(e.target.value)} /></label>
+      <button type="submit" disabled={!source || !key}>{existing ? "Update section" : "Save section"}</button>
+      {existing && <button type="button" onClick={() => { onRemove(key); setName(""); }}>Remove saved section</button>}
+    </form>
     <div><button aria-pressed={flip} onClick={() => setFlip(!flip)}>Flip side</button>
       <button onClick={onClose}>Close section</button></div>
   </section>;

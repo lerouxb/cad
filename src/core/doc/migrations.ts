@@ -81,6 +81,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v50 stores optional named section views. Older documents have none.
   // v49 lets a pattern of a mirrored cut repeat its original too. Older patterns use only their saved source.
   // v48 adds a reverse distance to blind extrudes. Its absence preserves the previous direction.
   // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
@@ -274,8 +275,21 @@ export function validateDoc(raw: unknown): Doc | null {
       groups.push({ id: group.id, name: group.name, members });
     }
   }
+  const sections: NonNullable<Doc["sections"]> = [];
+  if (raw.sections !== undefined) {
+    if (!Array.isArray(raw.sections)) return null;
+    for (const section of raw.sections) {
+      if (!isRecord(section) || typeof section.name !== "string" || !section.name.trim() ||
+          sections.some(other => other.name === section.name) || typeof section.planeLabel !== "string" ||
+          typeof section.offset !== "number" || !Number.isFinite(section.offset) || typeof section.flip !== "boolean") return null;
+      const frame = validateFrame(section.frame);
+      if (!frame || Math.abs(Math.hypot(...frame.normal) - 1) > 1e-6) return null;
+      sections.push({ name: section.name, planeLabel: section.planeLabel, frame, offset: section.offset, flip: section.flip });
+    }
+  }
   return {
     ...(groups.length ? { groups } : {}),
+    ...(sections.length ? { sections } : {}),
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id,
     name,

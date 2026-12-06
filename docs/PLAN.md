@@ -829,7 +829,8 @@ Sketch annotations, additional offset cases and richer body appearances remain o
       a finish (matte, satin or gloss). Preview changes on the body, cancel to restore
       its look, or apply as one undoable edit. Later joins and cuts keep the appearance.
       [Body appearance study](mockups/08-body.html)
-- [ ] Save named section planes and offsets with the document. Use the exact fit-check intersection to highlight overlapping material on the active slice.
+- [x] Save and recall named section planes, offsets and viewing sides with the document.
+- [ ] Use the exact fit-check intersection to highlight overlapping material on the active slice.
 - [ ] Let users choose material density and calculate mass from exact body volume. Add millimetre/inch entry and display at the UI boundary while keeping model geometry in millimetres.
 - [x] Save the current model view as PNG from the document menu. The image uses the viewport resolution, camera, visible geometry and current appearance. The export journey compares the image with the displayed canvas in both themes.
 
