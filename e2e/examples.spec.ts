@@ -33,6 +33,8 @@ function revolvedVolume(doc: Doc): number {
 
 const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   plate: examplePlateVolume(),
+  "cutaway-indexing-wheel": Math.PI * (0.75 * 5 ** 2 * 14 + (10 ** 2 - 5.2 ** 2) * 2
+    + (20 ** 2 - 5.2 ** 2 - 6 * 2 ** 2) * 4 + 3 * 1.8 ** 2 * 7),
   "pocket-enclosure": pocketEnclosureVolume(62),
   "pcb-standoff": Math.PI * ((3.2 ** 2 - 1.7 ** 2) * 8 + 4.5 ** 2 - 3.2 ** 2),
   "captive-nut-plate": 24 * 16 * 5 - 2.5 * (Math.PI * 1.7 ** 2 + Math.sqrt(3) / 2 * 5.6 ** 2),
@@ -99,11 +101,23 @@ for (const example of EXAMPLES) {
     } else {
       expect(await volume(page)).toBeGreaterThan(0);
     }
-    const bodyCount = example.id === "drum-pad-sampler" ? 13 : example.id === "pocket-enclosure" ? 3 : example.id === "gauge-pins" ? 2 : doc.features.filter(feature => !feature.suppressed &&
+    const multiBodyCounts: Partial<Record<typeof example.id, number>> = {
+      "cutaway-indexing-wheel": 6, "drum-pad-sampler": 13, "pocket-enclosure": 3, "gauge-pins": 2,
+    };
+    const bodyCount = multiBodyCounts[example.id] ?? doc.features.filter(feature => !feature.suppressed &&
       (feature.type === "extrude" || feature.type === "revolve") && feature.operation === "new").length;
     await expect(page.getByTestId("body-health")).toContainText(bodyCount === 1
       ? "1 body · 1 shell · valid B-rep" : `${bodyCount} bodies · ${bodyCount} shells · valid B-rep`);
     await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    if (example.id === "cutaway-indexing-wheel") {
+      await page.getByRole("button", { name: "View options" }).click();
+      await page.getByRole("button", { name: "Section view", exact: true }).click();
+      await page.getByLabel("Recall saved section").selectOption("Dowel and empty bore");
+      const cutBodies = page.locator(".viewport-canvas");
+      for (const id of ["spindle", "washer", "wheel", "pin"]) {
+        await expect(cutBodies).toHaveAttribute("data-section-bodies", new RegExp('"' + id + '"'));
+      }
+    }
     if (example.id === "pcb-standoff") {
       await expect.poll(() => meshBounds(page)).toBe("-4.5,-4.5,-2,4.5,4.5,6");
       await page.locator('[data-feature-type="extrude"]').first().locator(".step-drawing").click();
