@@ -1,3 +1,4 @@
+import { addChamfer, chamferCorner } from "../core/sketch/chamfer";
 import { RebuildTimings } from "./RebuildTimings";
 import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
@@ -746,6 +747,7 @@ export function App({ saved }: { saved: Doc | null }) {
   } | null>(null);
   const dimensionRequestSeq = useRef(0);
   const [filletRadius, setFilletRadius] = useState(5);
+  const [cornerKind, setCornerKind] = useState<"fillet" | "chamfer">("fillet");
   const [filletOpen, setFilletOpen] = useState(false);
   const [filletRadiusBefore, setFilletRadiusBefore] = useState<number | null>(
     null,
@@ -2101,6 +2103,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const shared = [a.a, a.b].find((id) => id === b.a || id === b.b);
     return shared ? { a, b } : null;
   }, [sketch, selectedSet]);
+  const chamfer = filletSelection && chamferCorner(sketch, filletSelection.a, filletSelection.b);
   const filletRadiusMax = useMemo(() => {
     if (!filletSelection) return 10;
     const lengths = [filletSelection.a, filletSelection.b].map((line) => {
@@ -6200,22 +6203,24 @@ export function App({ saved }: { saved: Doc | null }) {
     drawAndCommit(base, next);
   };
 
-  const handleFillet = (): void => {
-    if (!filletSelection) return;
+  const commitSketchCorner = (): boolean => {
+    if (!filletSelection) return false;
     const base = currentSketch();
-    const next = addFillet(
+    const next = cornerKind === "chamfer" ? addChamfer(base, filletSelection.a, filletSelection.b, filletRadius) : addFillet(
       base,
       filletSelection.a.id,
       filletSelection.b.id,
       filletRadius,
     );
-    if (next === base) return;
+    if (next === base || !solveAndCommit(next)) return false;
     setSelection([]);
-    solveAndCommit(next);
+    return true;
   };
 
-  const openFillet = (): void => {
+  const openCorner = (kind: "fillet" | "chamfer"): void => {
+    setCornerKind(kind);
     setFilletRadiusBefore(filletRadius);
+    if (kind === "chamfer" && chamfer) setFilletRadius(Math.min(filletRadius, chamfer.limit / 2));
     setFilletOpen(true);
   };
 
@@ -6226,7 +6231,7 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const applyFillet = (): void => {
-    handleFillet();
+    if (!commitSketchCorner()) return;
     setFilletOpen(false);
     setFilletRadiusBefore(null);
   };
@@ -8568,6 +8573,7 @@ export function App({ saved }: { saved: Doc | null }) {
             {popoverInfo.length > 0 && !revolveDraft && !layoutDraft ? (
               !constraintSelected && filletOpen && filletSelection ? (
                 <FilletPopover
+                  kind={cornerKind} chamferLimit={chamfer?.limit}
                   radius={filletRadius}
                   maxRadius={filletRadiusMax}
                   onRadius={setFilletRadius}
@@ -8595,11 +8601,12 @@ export function App({ saved }: { saved: Doc | null }) {
                     constraintSelected ||
                     selectedInfo.some((info) => info.kind !== "reference")
                   }
+                  onOpenChamfer={!constraintSelected && chamfer ? () => openCorner("chamfer") : undefined}
                   onOpenFillet={
                     constraintSelected
                       ? undefined
                       : filletSelection
-                        ? openFillet
+                        ? () => openCorner("fillet")
                         : undefined
                   }
                   dimension={

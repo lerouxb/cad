@@ -439,3 +439,5 @@ faces show minimum distance. Straight edge pairs and planar face pairs also show
 the acute angle. For two complete circular rims the distance labels are **rim
 clearance** (nearest points) and **centre distance** (spacing). Changing the
 selection replaces its readout. Clearing it dismisses the measurements.
+
+Two straight, non-construction sketch lines sharing a corner offer **Chamfer…**. Enter an equal setback smaller than either edge. The two trimmed edges and their connecting line keep a closed profile. Edit the setback dimension on the sketch.

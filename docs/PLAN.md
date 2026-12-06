@@ -626,6 +626,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 - [x] Make circles and arcs concentric by constraining their centres.
 - [x] Split a sketch line or arc at a picked point. Both pieces share the endpoint and existing profile selections keep their identity.
 - [x] Trim a circle between intersections, retaining the chosen arc and reporting affected dimensions or downstream profiles.
+- [x] Chamfer a sketch corner with an editable equal setback. Two construction legs preserve the original intersection and an ordinary line closes the profile.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 
 - [x] Horizontal and vertical alignment for a pair of sketch points. H shares Y, V shares X, and a downstream Hole follows the pair when dragged.
@@ -1206,7 +1207,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 ### Dropped
 
-Sketch scale · sketch extend · sketch chamfer · arc-length/tangent-distance/
+Sketch scale · sketch extend · arc-length/tangent-distance/
 ordinate dimensions · primitive bodies · silhouette split · replace /
 delete face · boundary fill · stitch/unstitch/simplify · direct modeling without history.
 

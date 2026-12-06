@@ -478,6 +478,33 @@ test("rounds a rectangle corner with a parametric fillet", async ({ app: page })
   const cut = 10 * 10 - Math.PI * 10 * 10 / 4;
   await expect.poll(() => volume(page)).toBeCloseTo((80 * 60 - cut) * 12, -1);
 
+  const roundedVolume = await volume(page);
+  // Cut the opposite corner of the same outline. The existing extrusion must
+  // follow the chamfer, including an edit to its driving setback dimension.
+  await enterSketch(page);
+  await clickSketch(page, 40, 12);
+  await page.keyboard.down("Shift");
+  await clickSketch(page, 20, 30);
+  await page.keyboard.up("Shift");
+  await page.getByRole("button", { name: "Chamfer…" }).click();
+  const setback = page.getByLabel("Chamfer setback", { exact: true }).last();
+  await setback.fill("100");
+  await expect(page.getByTestId("constraint-fillet")).toBeDisabled();
+  await setback.fill("10");
+  await setback.press("Enter");
+  await page.getByTestId("timeline-extrude").click();
+  await expect.poll(() => volume(page)).toBeLessThan(roundedVolume - 500);
+  const chamferedVolume = await volume(page);
+  // Mouse placement and a second solve can move an underconstrained rectangle
+  // slightly. The right-triangle cut should remove approximately 600 mm³.
+  expect(Math.abs(roundedVolume - chamferedVolume - 600)).toBeLessThan(25);
+  await enterSketch(page);
+  await page.locator("[data-dimension-id]").filter({ hasText: /^10(?:\.0)?$/ }).dblclick();
+  await page.getByTestId("dimension-input").fill("8");
+  await page.getByTestId("dimension-input").press("Enter");
+  await page.getByTestId("timeline-extrude").click();
+  await expect(page.getByTestId("timeline-extrude")).toHaveAttribute("data-status", "ok");
+  await expect.poll(() => volume(page)).not.toBeCloseTo(chamferedVolume, -1);
   expect(errors).toEqual([]);
 });
 

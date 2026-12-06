@@ -21,6 +21,7 @@ interface SelectionPopoverProps {
   deletable: boolean;
   /** The source face of the selected projected sketch reference. */
   onSourceFace?: () => void;
+  onOpenChamfer?: () => void;
   onOpenFillet?: () => void;
   dimension?: {
     label: string;
@@ -64,6 +65,7 @@ export function SelectionPopover({
   onDelete,
   deletable,
   onSourceFace,
+  onOpenChamfer,
   onOpenFillet,
   dimension,
   trim,
@@ -157,6 +159,7 @@ export function SelectionPopover({
               fillet
             </button>
           ) : null}
+          {onOpenChamfer && <button className="sc-chip" type="button" onClick={onOpenChamfer}>Chamfer…</button>}
           {dimension ? (
             <button
               className="sc-chip"
