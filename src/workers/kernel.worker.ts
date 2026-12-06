@@ -288,14 +288,22 @@ async function handle(request: KernelRequest): Promise<void> {
             bounds.ymin - box.ymax, box.ymin - bounds.ymax, bounds.zmin - box.zmax, box.zmin - bounds.zmax);
           if (separation <= 1e-6) {
             const common = kernel.common(targetShape, shape);
-            let volume: number;
-            try { volume = Math.abs(kernel.getVolume(common)); }
-            finally { kernel.release(common); }
-            if (!Number.isFinite(volume)) throw new Error("Could not measure the shared volume.");
-            if (volume > 1e-6) {
-              result.findings.push({ bodyId: part.id, kind: "overlap", volume });
-              continue;
-            }
+            try {
+              const volume = Math.abs(kernel.getVolume(common));
+              if (!Number.isFinite(volume)) throw new Error("Could not measure the shared volume.");
+              if (volume > 1e-6) {
+                const overlap: Extract<FitResult["findings"][number], { kind: "overlap" }> = { bodyId: part.id, kind: "overlap", volume };
+                if (request.sectionMeshes) {
+                  try {
+                    const { positions, indices } = kernel.tessellate(common, { linearDeflection: 0.02 });
+                    if (!indices.length) throw new Error("Empty overlap mesh.");
+                    overlap.mesh = { positions, indices };
+                  } catch { overlap.displayError = "Section outline unavailable"; }
+                }
+                result.findings.push(overlap);
+                continue;
+              }
+            } finally { kernel.release(common); }
             const distance = kernel.distanceBetween(targetShape, shape);
             if (!Number.isFinite(distance) || distance < 0) throw new Error("Could not measure the gap.");
             if (distance <= 1e-6) {

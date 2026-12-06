@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { bodyCreatorId } from "../core/doc/bodies";
 import type { FitResult } from "../core/kernel/protocol";
 
+import type { SavedSection } from "../core/doc/types";
+import type { Viewport } from "../viewer/Viewport";
+
 type Choice = { id: string; name: string };
 
-export function FitCheck({ imports, bodies, onCheck, located, clearLocation, onLocate, onClose }: {
+export function FitCheck({ imports, bodies, saved, initialSection, viewport, onCheck, located, clearLocation, onLocate, onClose }: {
+  saved: readonly SavedSection[]; initialSection: string; viewport: Viewport;
   imports: Choice[]; bodies: Choice[]; onCheck(targetId: string, importId: string): Promise<FitResult>;
   located: string | null; clearLocation(): void; onLocate(id: string | null): void; onClose(): void;
 }) {
@@ -13,6 +17,14 @@ export function FitCheck({ imports, bodies, onCheck, located, clearLocation, onL
   const [chosen, setChosen] = useState("");
   const targetId = targets.find(b => b.id === chosen)?.id ?? targets[0]?.id;
   const [result, setResult] = useState<FitResult | null>(null);
+  const [sectionName, setSectionName] = useState(initialSection);
+  const section = saved.find(s => s.name === sectionName);
+  useEffect(() => {
+    const overlaps = (result?.findings ?? []).flatMap(f =>
+      f.kind === "overlap" && f.mesh && (!located || located === f.bodyId) ? [{ bodyId: f.bodyId, mesh: f.mesh }] : []);
+    viewport.setSection(section?.frame.origin ?? null, section?.frame.normal, section?.offset, section?.flip, overlaps);
+  }, [viewport, section, result, located]);
+  useEffect(() => () => viewport.setSection(null), [viewport]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
@@ -60,15 +72,21 @@ export function FitCheck({ imports, bodies, onCheck, located, clearLocation, onL
     <label>Target body <select value={targetId ?? ""} onChange={event => { reset(); setChosen(event.target.value); }}>
       {targets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select></label>
+    {saved.length > 0 && <label>Section <select aria-label="Fit check section" value={sectionName} onChange={event => setSectionName(event.target.value)}>
+      <option value="">Whole model</option>
+      {saved.map(s => <option key={s.name}>{s.name}</option>)}
+    </select></label>}
     <div className="fit-actions"><button disabled={busy || !targetId} onClick={check}>Check fit</button>
       <button onClick={onClose}>Close fit check</button></div>
     <div role="status">{busy ? "Checking solids…" : error || summary}</div>
+    {section && overlaps.length > 0 && <p>Red marks show shared material where it crosses this section.</p>}
     {groups.map(({ label, rows }) => {
       if (!rows.length) return null;
       return <fieldset key={label}><legend>{label}</legend>
         {rows.map(f => <div className="fit-hit" key={f.bodyId}>
           <span>{bodies.find(b => b.id === f.bodyId)?.name ?? f.bodyId}
             {f.kind === "overlap" && ` · ${Number(f.volume.toPrecision(6))} mm³`}
+            {f.kind === "overlap" && section && f.displayError && ` · ${f.displayError}`}
             {f.kind === "failed" && ` · ${f.message}`}</span>
           <button aria-pressed={located === f.bodyId} onClick={() => onLocate(located === f.bodyId ? null : f.bodyId)}>
             {located === f.bodyId ? "Show assembly" : "Locate"}

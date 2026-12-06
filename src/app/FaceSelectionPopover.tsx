@@ -13,6 +13,8 @@ interface FaceSelectionPopoverProps {
   /** One planar face can start a sketch; a face is a support, not a profile. */
   onNewSketch?: () => void;
   canNewSketch?: boolean;
+  onDatum?: () => void;
+  onSection?: () => void;
   onLookAt?: () => void;
   onClear: () => void;
   position: PopoverPosition;
@@ -40,7 +42,7 @@ export function FaceSelectionPopover({
   onOffset,
   onNewSketch,
   canNewSketch = false,
-  onLookAt,
+  onLookAt, onDatum, onSection,
   onClear,
   position,
   onMove,
@@ -81,10 +83,12 @@ export function FaceSelectionPopover({
         <div className="sc-chip-row">
           <span className="tool-kicker">view</span>
           <button className="sc-chip" type="button" onClick={onLookAt}>look at face</button>
+          {onSection && <button className="sc-chip" type="button" onClick={onSection}>Section here</button>}
         </div>
       )}
       <div className="sc-chip-row">
         <span className="tool-kicker">feature</span>
+        {onDatum && <button className="sc-chip" type="button" onClick={onDatum}>Datum plane…</button>}
         {onHole && <button className="sc-chip" type="button" onClick={onHole}>Hole…</button>}
         {onNewSketch && canNewSketch ? (
           <button

@@ -63,5 +63,9 @@ export function wristleEnclosure(source: string, parts: readonly StepPart[]): Do
     offsetFrame(worldPlaneFrame("YZ"), 28.1),
     { id: "mount-plane", name: "Mounting hole centres", hidden: true },
   ));
+  doc.sections = [
+    { name: "Switch surround", planeLabel: "XZ", frame: worldPlaneFrame("XZ"), offset: 38.85, flip: false },
+    { name: "Lid underside", planeLabel: "XY", frame: worldPlaneFrame("XY"), offset: 3.15, flip: true },
+  ];
   return doc;
 }

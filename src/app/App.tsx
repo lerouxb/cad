@@ -944,6 +944,8 @@ export function App({ saved }: { saved: Doc | null }) {
   const clientRef = useRef<KernelClient | null>(null);
   const viewportRef = useRef<Viewport | null>(null);
   const [navigationViewport, setNavigationViewport] = useState<Viewport | null>(null);
+  const [fitSection, setFitSection] = useState("");
+  const [sectionFace, setSectionFace] = useState<TopoRef | null>(null);
   const [fitOpen, setFitOpen] = useState(false);
   const [fitLocation, setFitLocation] = useState<{ id: string; bodies: RenderedBody[] } | null>(null);
   const locatedBody = fitOpen && mode === "model" && fitLocation?.bodies === renderedBodies ? fitLocation.id : null;
@@ -4076,6 +4078,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const openDatumDraft = (
     anchorId: string | null = activeFeatureId,
     atStart = false,
+    base?: Extract<PlaneRef, { kind: "face" }>,
   ): void => {
     dismissEditor();
     setExtrudeDraft(null);
@@ -4085,9 +4088,9 @@ export function App({ saved }: { saved: Doc | null }) {
     setDatumDraft({
       id: null,
       kind: "offset",
-      base: { kind: "world", plane: "XY" },
+      base: base ?? { kind: "world", plane: "XY" },
       second: { kind: "world", plane: "YZ" },
-      distance: 10,
+      distance: base ? 0 : 10,
     });
     setSupportOpen(false);
     setFileMenuOpen(false);
@@ -8067,13 +8070,14 @@ export function App({ saved }: { saved: Doc | null }) {
               }} />}
             {navigationViewport && <ModelNavigation viewport={navigationViewport} optionsOpen={viewOptionsOpen}
               setOptionsOpen={setViewOptionsOpen} sectionOpen={sectionOpen}
-              fitOpen={fitOpen} fitReady={canCheckFit} onFit={fitImports.length ? () => { setSectionOpen(false); setFitLocation(null); setFitOpen(open => !open); } : null}
-              onSection={mesh ? () => { closeFit(); setSectionOpen(open => !open); } : null}>
+              fitOpen={fitOpen} fitReady={canCheckFit} onFit={fitImports.length ? () => { setSectionOpen(false); setFitSection(""); setFitLocation(null); setFitOpen(open => !open); } : null}
+              onSection={mesh ? () => { closeFit(); setSectionFace(null); setSectionOpen(open => !open); } : null}>
               {mode === "model" && fitOpen && canCheckFit && <FitCheck key={doc.id + "/" + activeCacheKey}
+                saved={doc.sections ?? []} initialSection={fitSection} viewport={navigationViewport}
                 imports={fitImports} located={locatedBody} clearLocation={clearFitLocation} onCheck={(target, source) => {
                   const client = clientRef.current;
                   if (!client || !activeCacheKey) throw new Error("The current model is unavailable.");
-                  return client.checkFit(activeCacheKey, target, source);
+                  return client.checkFit(activeCacheKey, target, source, !!doc.sections?.length);
                 }}
                 bodies={renderedBodies.map(b => ({ id: b.id, name: bodyOwners.get(b.id)?.bodyName || bodyOwners.get(b.id)?.name || b.id }))}
                 onLocate={id => {
@@ -8081,7 +8085,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   const body = renderedBodies.find(b => b.id === id);
                   if (body) navigationViewport.revealBounds(body.mesh.stats.bounds);
                 }} onClose={closeFit} />}
-              {mode === "model" && sectionOpen && mesh && <SectionControls viewport={navigationViewport} bounds={mesh.stats.bounds}
+              {mode === "model" && sectionOpen && mesh && <SectionControls key={sectionFace ? faceRefKey(sectionFace) : "section"} viewport={navigationViewport} bounds={mesh.stats.bounds}
                 datums={datumPlaneFeatures(buildDoc).filter(d => !d.suppressed && featureStates.get(d.id)?.status === "ok").map(d => ({
                   id: d.id, label: d.name, frame: resolvedDatumFrame(d),
                 }))}
@@ -8095,7 +8099,8 @@ export function App({ saved }: { saved: Doc | null }) {
                   const current = getState();
                   commit({ ...current, doc: { ...current.doc, sections: current.doc.sections?.filter(s => s.name !== name) } });
                 }}
-                selectedFace={faceSelection.at(-1)?.ref ?? bodyPick?.ref} onClose={() => setSectionOpen(false)} />}
+                onCheckFit={canCheckFit ? name => { setSectionOpen(false); setFitSection(name); setFitLocation(null); setFitOpen(true); } : undefined}
+                selectedFace={sectionFace ?? faceSelection.at(-1)?.ref ?? bodyPick?.ref} onClose={() => setSectionOpen(false)} />}
             </ModelNavigation>}
 
             <div className="model-tools">
@@ -9242,6 +9247,18 @@ export function App({ saved }: { saved: Doc | null }) {
             <FaceSelectionPopover
               faces={selectedFaceRefs}
               measurement={measurement}
+              onSection={selectedPlane ? () => {
+                setSectionFace(selectedFaceRefs[0]!);
+                setFaceSelection([]); setBodyPick(null); setSelectOther(null);
+                viewportRef.current?.clearPick();
+                closeFit(); setSectionOpen(true); setViewOptionsOpen(false);
+              } : undefined}
+              onDatum={selectedPlane ? () => {
+                const ref = selectedFaceRefs[0]!;
+                setBodyPick(faceSelection[0]!);
+                setFaceSelection([]);
+                openDatumDraft(activeFeatureId, false, { kind: "face", ref, frame: selectedPlane });
+              } : undefined}
               onLookAt={selectedPlane ? () => viewportRef.current?.lookAtPlane(selectedPlane) : undefined}
               position={bodyPopoverPosition}
               onMove={setBodyPopoverPosition}

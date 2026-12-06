@@ -443,3 +443,5 @@ selection replaces its readout. Clearing it dismisses the measurements.
 Two straight, non-construction sketch lines sharing a corner offer **Chamfer…**. Enter an equal setback smaller than either edge. The two trimmed edges and their connecting line keep a closed profile. Edit the setback dimension on the sketch.
 
 In model view, a single straight edge offers **Create datum axis**. The resulting step’s eye controls its construction line. To repair or replace the source, choose **Reselect edge…** from the axis step menu, pick a straight edge at that history position and choose **Replace axis edge**.
+
+A single planar face offers **Section here**, **New sketch** and **Datum plane…**. Section here opens an inspection at zero offset. Datum plane starts a reusable offset plane on the selected face at 0 mm.

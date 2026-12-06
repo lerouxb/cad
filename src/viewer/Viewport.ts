@@ -1,3 +1,4 @@
+import type { FitSectionMesh } from "../core/kernel/protocol";
 import { clipPolygon, sectionGeometry } from "./section";
 import { bodyCreatorId } from "../core/doc/bodies";
 import type { BodyAppearance } from "../core/doc/types";
@@ -211,6 +212,7 @@ export class Viewport {
   private controls: OrbitControls;
   private body = new THREE.Group();
   private sectionPlane: THREE.Plane | null = null;
+  private sectionOverlaps: readonly { bodyId: string; mesh: FitSectionMesh }[] = [];
   private sectionCaps = new THREE.Group();
   private sketch = new THREE.Group();
   private datumAxes = new THREE.Group();
@@ -919,8 +921,9 @@ export class Viewport {
     }
   }
 
-  setSection(origin: Vec3 | null, normal?: Vec3, offset = 0, flip = false): void {
+  setSection(origin: Vec3 | null, normal?: Vec3, offset = 0, flip = false, overlaps: typeof this.sectionOverlaps = []): void {
     if (this.disposed) return;
+    this.sectionOverlaps = overlaps;
     this.sectionPlane = null;
     if (origin && normal) {
       const n = new THREE.Vector3(...normal).normalize();
@@ -936,6 +939,7 @@ export class Viewport {
   private rebuildSection(): void {
     this.clearGroup(this.sectionCaps);
     this.canvas.dataset.sectionBodies = "[]";
+    this.canvas.dataset.sectionInterference = "[]";
     if (!this.mesh || !this.sectionPlane) return;
     const sections = sectionGeometry(this.mesh, this.sectionPlane);
     const geometry = (vertices: number[]) => new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
@@ -948,6 +952,20 @@ export class Viewport {
       hatch.raycast = () => {};
       this.sectionCaps.add(cap, hatch);
     }
+    const intersections: string[] = [];
+    for (const { bodyId, mesh } of this.sectionOverlaps) {
+      const section = sectionGeometry(mesh, this.sectionPlane)[0];
+      if (!section) continue;
+      const mark = new THREE.Mesh(geometry(section.fill), new THREE.MeshBasicMaterial({
+        color: this.cutColor(), side: THREE.DoubleSide, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }));
+      mark.raycast = () => {};
+      mark.renderOrder = 3;
+      this.sectionCaps.add(mark);
+      intersections.push(bodyId);
+    }
+    this.canvas.dataset.sectionInterference = JSON.stringify(intersections);
     this.canvas.dataset.sectionBodies = JSON.stringify(sections.map(s => s.id));
   }
 

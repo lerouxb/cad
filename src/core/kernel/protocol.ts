@@ -408,8 +408,9 @@ export interface MeasureResult {
   centerOfMass?: Vec3;
 }
 
+export type FitSectionMesh = Pick<BodyMesh, "positions" | "indices">;
 export type FitFinding =
-  | { bodyId: string; kind: "overlap"; volume: number }
+  | { bodyId: string; kind: "overlap"; volume: number; mesh?: FitSectionMesh; displayError?: string }
   | { bodyId: string; kind: "contact" }
   | { bodyId: string; kind: "failed"; message: string };
 
@@ -426,7 +427,7 @@ export interface MeshTimings {
 }
 
 export type KernelRequest =
-  | { type: "checkFit"; requestId: number; cacheKey: string; targetBodyId: string; importId: string }
+  | { type: "checkFit"; sectionMeshes?: boolean; requestId: number; cacheKey: string; targetBodyId: string; importId: string }
   | { type: "inspectStep"; forRebuild?: boolean; requestId: number; source: string }
   | { type: "releaseStepInspection"; requestId: number }
   | { type: "init" }

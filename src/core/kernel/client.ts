@@ -85,11 +85,11 @@ export class KernelClient {
   private nextFitId = 0;
   private fits = new Map<number, { resolve(result: FitResult): void; reject(error: Error): void }>();
 
-  checkFit(cacheKey: string, targetBodyId: string, importId: string): Promise<FitResult> {
+  checkFit(cacheKey: string, targetBodyId: string, importId: string, sectionMeshes = false): Promise<FitResult> {
     const requestId = ++this.nextFitId;
     return new Promise((resolve, reject) => {
       this.fits.set(requestId, { resolve, reject });
-      this.post({ type: "checkFit", requestId, cacheKey, targetBodyId, importId });
+      this.post({ type: "checkFit", sectionMeshes, requestId, cacheKey, targetBodyId, importId });
     });
   }
 

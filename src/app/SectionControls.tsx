@@ -17,7 +17,8 @@ function limits(frame: PlaneFrame, bounds: BodyStats["bounds"]) {
   return [Math.floor(Math.min(...values, 0)), Math.ceil(Math.max(...values, 0))] as const;
 }
 
-export function SectionControls({ viewport, bounds, datums, selectedFace, saved, onSave, onRemove, onClose }: {
+export function SectionControls({ viewport, bounds, datums, selectedFace, saved, onSave, onRemove, onCheckFit, onClose }: {
+  onCheckFit?: (name: string) => void;
   saved: readonly SavedSection[]; onSave: (section: SavedSection) => void; onRemove: (name: string) => void;
   viewport: Viewport; bounds: BodyStats["bounds"]; datums: Source[]; selectedFace?: TopoRef; onClose: () => void;
 }) {
@@ -48,6 +49,8 @@ export function SectionControls({ viewport, bounds, datums, selectedFace, saved,
     else viewport.setSection(null);
   }, [viewport, x, y, z, nx, ny, nz, offset, flip]);
   useEffect(() => () => viewport.setSection(null), [viewport]);
+  const savedHere = saved.find(s => source && s.name === key && s.offset === offset && s.flip === flip &&
+    JSON.stringify(s.frame) === JSON.stringify(source.frame));
   return <section className="section-controls navigation-panel" aria-label="Section view">
     <strong>Section view</strong>
     <label>Plane <select aria-label="Section plane" value={sourceId} onChange={event => {
@@ -90,6 +93,7 @@ export function SectionControls({ viewport, bounds, datums, selectedFace, saved,
       <button type="submit" disabled={!source || !key}>{existing ? "Update section" : "Save section"}</button>
       {existing && <button type="button" onClick={() => { onRemove(key); setName(""); }}>Remove saved section</button>}
     </form>
+    {savedHere && onCheckFit && <button onClick={() => onCheckFit(savedHere.name)}>Check fit on this section</button>}
     <div><button aria-pressed={flip} onClick={() => setFlip(!flip)}>Flip side</button>
       <button onClick={onClose}>Close section</button></div>
   </section>;

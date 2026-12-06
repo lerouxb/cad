@@ -261,11 +261,16 @@ test("datum planes based on a face follow source body edits", async ({
     .getAttribute("data-ref-role");
   expect(role).toBeTruthy();
 
-  await openInsert(page, "plane");
-  await page.getByTestId("datum-base").selectOption({
-    label: `Face · ${role}`,
-  });
-  await page.getByTestId("datum-distance").fill("0");
+  await page.getByRole("button", { name: "Section here" }).click();
+  await expect(page.getByLabel("Section plane", { exact: true }).locator("option:checked")).toHaveText("Selected planar face");
+  await expect(page.getByLabel("Section offset in millimetres")).toHaveValue("0");
+  await page.getByLabel("Section offset in millimetres").fill("-2");
+  await expect(page.locator(".viewport-canvas")).not.toHaveAttribute("data-section-bodies", "[]");
+  await page.getByRole("button", { name: "Close section" }).click();
+  await pickTopFace(page);
+  await page.getByRole("button", { name: "Datum plane…" }).click();
+  await expect(page.getByTestId("datum-base").locator("option:checked")).toHaveText(`Face · ${role}`);
+  await expect(page.getByTestId("datum-distance")).toHaveValue("0");
   await page.getByTestId("datum-apply").click();
 
   await openInsert(page, "sketch");
