@@ -260,7 +260,7 @@ export function updateExtrudeRegions(doc: Doc, regions: readonly string[]): Doc 
 /** `Sketch 2`, `Extrude 3`, `Plane 2`, `Fillet 2`, ... */
 export function nextFeatureName(doc: Doc, type: Feature["type"]): string {
   const prefix =
-    type === "sketch"
+    type === "datumAxis" ? "Axis" : type === "sketch"
       ? "Sketch"
       : type === "datum"
         ? "Plane"
@@ -283,7 +283,7 @@ export function nextFeatureName(doc: Doc, type: Feature["type"]): string {
  * Insert a feature after the selected history step, but never before any
  * feature it references. Returns the new feature so the caller can activate it.
  */
-function insertFeature(
+export function insertFeature(
   doc: Doc,
   feature: Feature,
   afterFeatureId: string | null | undefined,
@@ -637,7 +637,7 @@ export function setDatumPlaneHidden(
   hidden: boolean,
 ): Doc {
   return updateFeature(doc, featureId, (feature) => {
-    if (!isDatumPlaneFeature(feature)) return feature;
+    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis") return feature;
     const current = feature.hidden === true;
     if (current === hidden) return feature;
     return hidden
@@ -703,6 +703,7 @@ export function deleteFeature(
     for (const feature of doc.features) {
       if (removed.has(feature.id)) continue;
       const dependsOnRemoved =
+        (feature.type === "datumAxis" && [feature.targetBodyId, ...edgeSourceIds([feature.edge])].some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
         ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
         ((isExtrudeFeature(feature) || isRevolveFeature(feature)) &&
@@ -811,6 +812,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
             : [...planeRefDependencies(d.a), ...planeRefDependencies(d.b)];
         break;
       }
+      case "datumAxis":
+        sources = [feature.targetBodyId, ...edgeSourceIds([feature.edge])];
+        break;
       case "chamfer":
       case "fillet":
         sources = edgeSourceIds(feature.edges);

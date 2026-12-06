@@ -213,6 +213,7 @@ export class Viewport {
   private sectionPlane: THREE.Plane | null = null;
   private sectionCaps = new THREE.Group();
   private sketch = new THREE.Group();
+  private datumAxes = new THREE.Group();
   private datums = new THREE.Group();
   private datumPlanes: ReadonlyArray<DatumPlaneOverlay> = [];
   private readonly datumByFeature = new Map<string, DatumPlaneOverlay>();
@@ -368,7 +369,7 @@ export class Viewport {
 
     this.scene.add(this.body, this.sectionCaps);
     this.scene.add(this.sketch);
-    this.scene.add(this.datums);
+    this.scene.add(this.datums, this.datumAxes);
     this.scene.add(this.supportPreviewGroup);
     this.scene.add(this.environment, this.guidesGroup);
     this.scene.add(this.hoverGroup);
@@ -490,6 +491,24 @@ export class Viewport {
       this.frameDraft(overlay?.frame ?? null);
       this.framed = true;
     }
+    this.dirty = true;
+  }
+
+  setDatumAxes(axes: ReadonlyArray<readonly [Vec3, Vec3]>): void {
+    this.clearGroup(this.datumAxes);
+    for (const [a, b] of axes) {
+      const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+      const length = start.distanceTo(end);
+      const extension = end.clone().sub(start).normalize().multiplyScalar(Math.max(5, length * 0.3));
+      const geometry = new THREE.BufferGeometry().setFromPoints([start.sub(extension), end.add(extension)]);
+      const material = new THREE.LineDashedMaterial({ color: this.theme === "day" ? 0x536e80 : 0xb6cfdd,
+        dashSize: Math.max(1, length / 10), gapSize: Math.max(0.5, length / 30), depthTest: false, depthWrite: false });
+      const line = new THREE.Line(geometry, material);
+      line.computeLineDistances();
+      line.renderOrder = 4;
+      this.datumAxes.add(line);
+    }
+    this.canvas.dataset.datumAxes = JSON.stringify(axes);
     this.dirty = true;
   }
 
@@ -1697,6 +1716,7 @@ export class Viewport {
     this.resizeObserver.disconnect();
     this.controls.removeEventListener("change", this.onCameraChange);
     this.controls.dispose();
+    this.clearGroup(this.datumAxes);
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);

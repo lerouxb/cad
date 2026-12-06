@@ -87,6 +87,7 @@ import {
   extrudesForSketch,
   findFeature,
   moveFeature,
+  insertFeature,
   nextFeatureName,
   featureInsertionIndex,
   primaryExtrudeFeature,
@@ -335,7 +336,7 @@ function sketchForFeature(doc: Doc, feature: Feature | null): SketchFeature | nu
 /** What a step creates or references, shown as a chip on the step. */
 type TimelineOutput = {
   op: "+" | "→";
-  kind: "sketch" | "plane" | "body";
+  kind: "sketch" | "plane" | "axis" | "body";
   name: string;
 };
 
@@ -349,6 +350,7 @@ function featureTimelineOutput(feature: Feature): TimelineOutput {
   if (isSketchFeature(feature)) {
     return { op: "+", kind: "sketch", name: feature.name };
   }
+  if (feature.type === "datumAxis") return { op: "+", kind: "axis", name: feature.name };
   if (isDatumPlaneFeature(feature)) {
     return { op: "+", kind: "plane", name: feature.name };
   }
@@ -3719,7 +3721,7 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   const handleToggleDatumVisibility = (feature: Feature): void => {
-    if (!isDatumPlaneFeature(feature)) return;
+    if (!isDatumPlaneFeature(feature) && feature.type !== "datumAxis") return;
     const current = getState();
     const next = setDatumPlaneHidden(
       current.doc,
@@ -4094,6 +4096,21 @@ export function App({ saved }: { saved: Doc | null }) {
   const repairCreator = timelineMenu?.kind === "repairBody" && timelineMenu.bodyId
     ? findFeature(doc, bodyCreatorId(timelineMenu.bodyId)) : undefined;
   const repairSketch = repairCreator && sketchForFeature(doc, repairCreator);
+  function setAxisFromEdge() {
+    const pick = edgeSelection[0];
+    const edge = pick?.edgeRef;
+    const targetBodyId = pick?.bodyId ?? (renderedBodies.length === 1 ? renderedBodies[0]!.id : undefined);
+    if (!edge || !targetBodyId || !measurement?.straightEdge || edgeSelection.length !== 1) return;
+    const current = getState();
+    const replacing = activeFeature?.type === "datumAxis" && !activeFeature.suppressed;
+    const axis = { type: "datumAxis" as const, id: replacing ? activeFeature.id : newId("axis"),
+      name: replacing ? activeFeature.name : nextFeatureName(current.doc, "datumAxis"), edge, targetBodyId };
+    const next = replacing
+      ? updateFeature(current.doc, axis.id, f => ({ ...f, ...axis }))
+      : insertFeature(current.doc, axis, activeFeatureId, [targetBodyId, ...edge.faces.map(f => f.source)]);
+    commit({ ...current, doc: next });
+    activateFeature(axis, false);
+  }
   const selectedBodyId = timelineMenu?.kind === "body" ? menuBody?.id ?? null : null;
   const bodyPreviewKey = bodyOperation && solidFeatures.find(f => f.featureId === bodyOperation.id)?.cacheKey;
   const bodyPreviewIndex = bodyOperation ? previewDoc.features.findIndex(f => f.id === bodyOperation.id) : -1;
@@ -5782,7 +5799,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const targets: MeasureTarget[] = [];
     for (const pick of picksToMeasure) {
       if (pick.kind === "face" && pick.ref) targets.push({ kind: "face", ref: pick.ref });
-      else if (pick.kind === "edge" && pick.edgeRef) targets.push({ kind: "edge", ref: pick.edgeRef });
+      else if (pick.kind === "edge" && pick.edgeRef) targets.push({ kind: "edge", ref: pick.edgeRef, bodyId: pick.bodyId });
       else return null;
     }
     return targets;
@@ -5793,7 +5810,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const creators = new Set(renderedBodies.map(b => bodyCreatorId(b.id)));
     return creators.size > 1 ? buildDoc.features.filter(f => f.type === "stepImport" && !f.suppressed && creators.has(f.id)) : [];
   }, [buildDoc.features, renderedBodies]);
-  const canCheckFit = measurePrefixReady && workerStatuses.at(-1)?.buildKey === activeCacheKey && !!activeCacheKey && !!fitImports.length && !transientId && !bodyOperation && !importDraft;
+  const canCheckFit = measurePrefixReady && workerStatuses.filter(status => findFeature(buildDoc, status.featureId)?.type !== "datumAxis").at(-1)?.buildKey === activeCacheKey && !!activeCacheKey && !!fitImports.length && !transientId && !bodyOperation && !importDraft;
   const currentAnswer = measurePrefixReady && measureAnswer?.picks === picksToMeasure && measureAnswer?.key === activeCacheKey ? measureAnswer : null;
   const measurement = currentAnswer?.result ?? null;
   const measureError = currentAnswer?.error ?? (measureStatus?.status === "error" ? measureStatus.message : kernelError)
@@ -5976,6 +5993,16 @@ export function App({ saved }: { saved: Doc | null }) {
       highlighterColor(themeSettings.highlight, themeSettings.mode).color,
     );
   }, [themeSettings]);
+
+  useEffect(() => {
+    const axes = buildDoc.features.flatMap(f => {
+      if (f.type !== "datumAxis" || f.hidden || f.suppressed) return [];
+      const state = featureStates.get(f.id);
+      const axis = state?.worker?.axis;
+      return axis && state.worker?.buildKey === state.result?.cacheKey ? [axis] : [];
+    });
+    navigationViewport?.setDatumAxes(axes);
+  }, [navigationViewport, buildDoc.features, featureStates, themeSettings.mode]);
 
   useEffect(() => {
     if (!trimNotice) return;
@@ -9120,6 +9147,9 @@ export function App({ saved }: { saved: Doc | null }) {
                 setSelectOther(null);
                 viewportRef.current?.clearPick();
               }}
+              axisAction={measurement?.straightEdge && edgeSelection.length === 1 ? {
+                label: activeFeature?.type === "datumAxis" && !activeFeature.suppressed ? "Replace axis edge" : "Create datum axis", run: setAxisFromEdge,
+              } : undefined}
               onFillet={() => beginBlendDraft("fillet")}
               onChamfer={() => beginBlendDraft("chamfer")}
             />
@@ -9299,10 +9329,10 @@ export function App({ saved }: { saved: Doc | null }) {
               const state = featureStates.get(feature.id);
               const paused = activeFeatureIndex >= 0 && index > activeFeatureIndex;
               const status = paused ? "paused" : (state?.status ?? "pending");
-              const kind = feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
+              const kind = feature.type === "datumAxis" ? "axis" : feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
-              const meta = feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "datumAxis" ? "Straight model edge" : feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9355,8 +9385,8 @@ export function App({ saved }: { saved: Doc | null }) {
                 }}>! {missingName}</button>;
               const chips = timelineOutputs(feature, index);
               const renderOutput = (bodyOwner: ReturnType<typeof bodyOwners.get>, consumed = false) => {
-                const eyeOwner = feature.type === "sketch" || feature.type === "datum" ? feature : bodyOwner;
-                const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum"
+                const eyeOwner = feature.type === "sketch" || feature.type === "datum" || feature.type === "datumAxis" ? feature : bodyOwner;
+                const outputHidden = eyeOwner?.type === "sketch" || eyeOwner?.type === "datum" || eyeOwner?.type === "datumAxis"
                   ? eyeOwner.hidden : bodyOwner?.bodyHidden;
                 const bodyLabel = bodyOwner?.bodyName ?? (bodyOwner && hasMultipleBodyCreators ? bodyOwner.name : output.name);
                 const op = consumed ? "−" : output.op;
@@ -9425,7 +9455,7 @@ export function App({ saved }: { saved: Doc | null }) {
                         onClick={(event) => {
                           event.stopPropagation();
                           if (eyeOwner.type === "sketch") toggleSketchVisibility(eyeOwner);
-                          else if (eyeOwner.type === "datum") handleToggleDatumVisibility(eyeOwner);
+                          else if (eyeOwner.type === "datum" || eyeOwner.type === "datumAxis") handleToggleDatumVisibility(eyeOwner);
                           else toggleBodyVisibility(eyeOwner);
                         }}
                         onDoubleClick={(event) => event.stopPropagation()}
@@ -9819,6 +9849,14 @@ export function App({ saved }: { saved: Doc | null }) {
                 (timelineMenu.kind === "actions" ? (
                   <>
                     <div className="insert-menu-head">{menuFeature.name}</div>
+                    {menuFeature.type === "datumAxis" && !menuFeature.suppressed && (
+                      <button type="button" className="grid-option" onClick={() => {
+                        activateFeature(menuFeature);
+                        setModelTool("select");
+                        setModelFilter("edges");
+                        setHistoryNotice("Pick a straight model edge, then choose Replace axis edge.");
+                      }}>Reselect edge…</button>
+                    )}
                     {menuFeature.type === "extrude" && menuFeature.operation === "cut" && menuFeature.end === "throughAll" && !menuFeature.suppressed && bodyOwners.has(menuFeature.id) && (
                       <><button type="button" className="grid-option" onClick={() =>
                         beginPattern(bodyOwners.get(menuFeature.id)!.id, true, menuFeature.id)}>Pattern this cut…</button>

@@ -133,6 +133,7 @@ export interface FaceGroup {
 }
 
 export interface EdgeGroup {
+  bodyId?: string;
   /** Start and count use line segments (two XYZ vertices per segment). */
   start: number;
   count: number;
@@ -324,7 +325,14 @@ export interface KernelPatternFeature extends KernelFeatureBase {
   count: number;
 }
 
+export interface KernelDatumAxis extends KernelFeatureBase {
+  kind: "datumAxis";
+  targetBodyId: string;
+  edge: EdgeRef;
+}
+
 export type KernelFeature =
+  | KernelDatumAxis
   | KernelHoleFeature
   | KernelPatternFeature
   | KernelMirrorFeature
@@ -340,6 +348,7 @@ export type KernelFeature =
   | KernelOffsetFaceFeature;
 
 export interface FeatureBuildStatus {
+  axis?: [Vec3, Vec3];
   /** Prefix lookup and solid evaluation, before display meshing. */
   elapsedMs: number;
   holeStockThickness?: number;
@@ -373,10 +382,11 @@ export type ExportFormat = "stl" | "step";
 /** A face or edge the measure tool can consume. */
 export type MeasureTarget =
   | { kind: "face"; ref: TopoRef }
-  | { kind: "edge"; ref: EdgeRef };
+  | { kind: "edge"; ref: EdgeRef; bodyId?: string };
 
 /** Exact measurements from the kernel. Absent fields do not apply. */
 export interface MeasureResult {
+  straightEdge?: boolean;
   /** Face area, or the body's surface area, in mm². */
   area?: number;
   /** Face boundary length (all wires), in mm. */

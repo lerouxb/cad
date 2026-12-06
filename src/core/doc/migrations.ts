@@ -81,6 +81,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v51 adds a straight-edge datum axis. Earlier documents need no new fields.
   // v50 stores optional named section views. Older documents have none.
   // v49 lets a pattern of a mirrored cut repeat its original too. Older patterns use only their saved source.
   // v48 adds a reverse distance to blind extrudes. Its absence preserves the previous direction.
@@ -202,6 +203,8 @@ export function validateDoc(raw: unknown): Doc | null {
         return null;
       }
     }
+    if (feature.type === "datumAxis" && [feature.targetBodyId, ...feature.edge.faces.map(f => f.source)]
+        .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (isDatumPlaneFeature(feature)) {
       for (const base of datumDefinitionRefs(feature.definition)) {
         if (base.kind !== "datum") continue;
@@ -323,6 +326,12 @@ function validateFeature(raw: unknown): Feature | null {
   const properties = readBodyProperties(raw);
   if (!properties) return null;
   const { appearance } = properties;
+  if (raw.type === "datumAxis") {
+    const edge = validateEdgeRef(raw.edge);
+    if (!edge || typeof raw.targetBodyId !== "string" || !raw.targetBodyId) return null;
+    return { type: "datumAxis", id, name, edge, targetBodyId: raw.targetBodyId,
+      ...(raw.hidden === true && { hidden: true }), ...(raw.suppressed === true && { suppressed: true }) };
+  }
   if (raw.type === "sketch") {
     const sketch = isSketch(raw.sketch) ? raw.sketch : null;
     if (!sketch) return null;

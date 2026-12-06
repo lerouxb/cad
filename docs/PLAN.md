@@ -927,7 +927,9 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Evaluate other feature mirror sources such as blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.
-- [ ] Datum axes and points, including an axis derived from a straight model edge. Resolve these before implementing dependent revolve, pattern and helix inputs.
+- [x] Create a named datum axis from a straight edge. The worker resolves the edge on its owning body at that point in history. The axis has a visibility chip and a replacement-edge action.
+- [ ] Use an earlier datum axis for circular body and cut patterns, including the axis position as the rotation pivot.
+- [ ] Add datum points for dependent construction planes and paths.
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.
 - [ ] Revolve around a model edge once datum axes are available. Add a 3D axis

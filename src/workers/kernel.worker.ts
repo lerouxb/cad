@@ -7,7 +7,7 @@ import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/ty
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import type { KernelDatumAxis, KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
@@ -324,11 +324,13 @@ async function handle(request: KernelRequest): Promise<void> {
         return;
       }
       try {
+        const only = request.targets.length === 1 ? request.targets[0] : null;
+        const body = only?.kind === "edge" && only.bodyId ? entry.bodies.get(only.bodyId) : undefined;
         reply({
           type: "measured",
           requestId: request.requestId,
           ok: true,
-          result: withPrefixShape(entry, (solid, roles) => measureTargets(solid, roles, request.targets)),
+          result: body ? measureTargets(body.solid, body.roles, request.targets) : withPrefixShape(entry, (solid, roles) => measureTargets(solid, roles, request.targets)),
         });
       } catch (error) {
         reply({
@@ -476,6 +478,7 @@ function measureTargets(
       const edge = edges[0]!;
       const linear = unwrap(measureLinearProps(edge));
       const result: MeasureResult = {
+        straightEdge: getCurveType(edge) === "LINE",
         length: linear.length,
         centerOfMass: linear.centerOfMass,
       };
@@ -639,7 +642,7 @@ function resolveExtrudeLimit(feature: KernelExtrudeFeature, bodies: ReadonlyMap<
   return { ...feature, params: { ...feature.params, startOffset: Math.min(start, end), height: Math.abs(end - start), symmetric: false } };
 }
 
-function targetBodyId(feature: KernelFeature, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlyMap<string, "combine" | "split">): string {
+function targetBodyId(feature: Exclude<KernelFeature, KernelDatumAxis>, bodies: ReadonlyMap<string, BodyState>, consumedSources: ReadonlyMap<string, "combine" | "split">): string {
   if ("targetBodyId" in feature && feature.targetBodyId && consumedSources.has(feature.targetBodyId) &&
       !("operation" in feature && feature.operation === "new")) {
     const split = consumedSources.get(feature.targetBodyId) === "split";
@@ -1029,7 +1032,7 @@ function importStepBody(id: string, source: string, partKey?: string): BodyState
 }
 
 function evaluateBody(
-  feature: Exclude<KernelFeature, KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
+  feature: Exclude<KernelFeature, KernelDatumAxis | KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
@@ -1258,6 +1261,21 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
       const cached = preview || cacheInvalid ? undefined : solidCache.get(feature.cacheKey);
       const stockReadout: { holeStockThickness?: number } = {};
       try {
+        if (feature.kind === "datumAxis") {
+          const body = bodies.get(feature.targetBodyId);
+          if (!body) throw new Error("The axis body is missing. Reselect a straight edge.");
+          if (feature.edge.faces.some(face => statuses.some(step => step.featureId === bodyCreatorId(face.source) && step.status !== "ok")))
+            throw new Error("The axis edge depends on a failed feature. Restore it or reselect a straight edge.");
+          const resolved = resolveEdgeOnSolid(body.solid, body.roles, feature.edge);
+          if ("broken" in resolved) throw new Error("The axis edge is missing or ambiguous. Reselect a straight edge.");
+          try {
+            if (getCurveType(resolved.edge) !== "LINE") throw new Error("The axis needs a straight edge. Reselect its edge.");
+            const start = curvePointAt(resolved.edge, 0), end = curvePointAt(resolved.edge, 1);
+            statuses.push({ featureId: feature.featureId, buildKey: feature.cacheKey, status: "ok", cached: false,
+              elapsedMs: performance.now() - started, axis: [[...start], [...end]] });
+          } finally { resolved.edge.delete(); }
+          continue;
+        }
         let entry = cached;
         if (!entry) {
           if (feature.kind === "extrude" && feature.limit) feature = resolveExtrudeLimit(feature, bodies);
@@ -1344,7 +1362,8 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           lastPreview = { key: feature.cacheKey, solid: entry.created && entry.created.length > 1
             ? compound(entry.created.map(output => output.solid)) : entry.changed.solid };
       } catch (error) {
-        cacheInvalid = true;
+        // An axis only reads its input solid. Keep that solid measurable for edge repair.
+        if (feature.kind !== "datumAxis") cacheInvalid = true;
         statuses.push({
           featureId: feature.featureId,
           status: "error",

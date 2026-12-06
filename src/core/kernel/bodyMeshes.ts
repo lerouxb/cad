@@ -11,7 +11,9 @@ export function meshForBodies(bodies: readonly RenderedBody[]): BodyMesh | null 
     bodyRanges.push({ id, start, count: mesh.indices.length });
     start += mesh.indices.length;
   }
-  if (bodies.length === 1) return { ...first, bodyRanges };
+  if (bodies.length === 1) return {
+    ...first, bodyRanges, edgeGroups: first.edgeGroups.map(group => ({ ...group, bodyId: bodies[0]!.id })),
+  };
   const sizes = bodies.reduce(
     (n, { mesh }) => ({
       positions: n.positions + mesh.positions.length,
@@ -42,7 +44,7 @@ export function meshForBodies(bodies: readonly RenderedBody[]): BodyMesh | null 
   let positions = 0,
     indices = 0,
     edges = 0;
-  for (const { mesh } of bodies) {
+  for (const { mesh, id } of bodies) {
     result.positions.set(mesh.positions, positions);
     result.normals.set(mesh.normals, positions);
     result.edgePositions.set(mesh.edgePositions, edges);
@@ -51,7 +53,7 @@ export function meshForBodies(bodies: readonly RenderedBody[]): BodyMesh | null 
     for (const group of mesh.faceGroups)
       result.faceGroups.push({ ...group, start: indices + group.start });
     for (const group of mesh.edgeGroups)
-      result.edgeGroups.push({ ...group, start: edges / 6 + group.start });
+      result.edgeGroups.push({ ...group, bodyId: id, start: edges / 6 + group.start });
     for (const prop of ["volume", "bodies", "shells", "faces", "edges", "triangles"] as const)
       result.stats[prop] += mesh.stats[prop];
     result.stats.valid &&= mesh.stats.valid;

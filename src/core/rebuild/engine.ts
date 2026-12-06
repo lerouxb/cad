@@ -184,7 +184,7 @@ function cacheContent(feature: Feature): unknown {
     }
     return geometry;
   }
-  if ((feature.type !== "sketch" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
+  if ((feature.type !== "sketch" && feature.type !== "datumAxis" && !isDatumPlaneFeature(feature)) || feature.hidden === undefined) return feature;
   const { hidden: _hidden, ...rest } = feature;
   return rest;
 }
@@ -210,6 +210,15 @@ function evaluateFeature(
     }
     if (isDatumPlaneFeature(feature)) {
       return evaluateDatumPlane(feature, base, byId, inputs);
+    }
+    if (feature.type === "datumAxis") {
+      const { targetBodyId, edge } = feature;
+      const sources = [targetBodyId, ...edge.faces.map(face => face.source)];
+      if (sources.some(id => byId.get(bodyCreatorId(id))?.status !== "ok"))
+        return { ...base, status: "error", output: null, diagnostics: [{
+          severity: "error", code: "missing-axis-source", message: "The axis source is unavailable. Restore it or reselect a straight edge.",
+        }] };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "datumAxis", targetBodyId, edge } };
     }
     if (feature.type === "hole") return { ...base, status: "ok", diagnostics: [], output: resolveHole(feature, byId) };
     if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source, partKey: feature.partKey, partKeys: feature.parts?.map(p => p.key) } };
@@ -683,7 +692,7 @@ function evaluateRevolve(
         result.status === "ok" &&
         result.output &&
         result.output.kind !== "sketch" &&
-        result.output.kind !== "datum",
+        result.output.kind !== "datum" && result.output.kind !== "datumAxis",
     );
     if (!hasBody && !feature.targetBodyId) {
       return {
@@ -1185,7 +1194,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
+    if (feature.output.kind === "datumAxis" || feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

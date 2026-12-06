@@ -1918,6 +1918,7 @@ body {
   border-style: dashed;
 }
 
+.body-dot.is-axis { border: 0; border-top: 1px dashed currentColor; border-radius: 0; height: 0; transform: rotate(-35deg); }
 .body-dot.is-plane {
   transform: rotate(45deg);
 }

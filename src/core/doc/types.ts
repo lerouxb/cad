@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 50;
+export const CURRENT_SCHEMA_VERSION = 51;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -306,7 +306,18 @@ export interface HoleFeature {
   suppressed?: boolean;
 }
 
+export interface DatumAxisFeature {
+  type: "datumAxis";
+  id: string;
+  name: string;
+  targetBodyId: string;
+  edge: EdgeRef;
+  suppressed?: boolean;
+  hidden?: boolean;
+}
+
 export type Feature =
+  | DatumAxisFeature
   | HoleFeature
   | StepImportFeature
   | MirrorBodyFeature

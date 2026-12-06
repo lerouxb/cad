@@ -364,6 +364,41 @@ test("picks faces and edges in the model view", async ({ app: page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("body-pick")).toHaveCount(0);
+  await fitView(page);
+  async function pickTopEdge(z: number) {
+    const point = await modelScreenPoint(page, [0, -20, z]);
+    await page.mouse.click(point.x, point.y);
+  }
+  await pickTopEdge(12);
+  await page.getByRole("button", { name: "Create datum axis" }).click();
+  const axisStep = page.locator('[data-feature-type="datumAxis"]');
+  const axes = () => canvas.evaluate(el => JSON.parse(el.dataset.datumAxes!) as number[][][]);
+  await expect.poll(async () => (await axes())[0]?.map(p => p[2])).toEqual([12, 12]);
+  await axisStep.getByRole("button", { name: "Hide axis" }).click();
+  await expect.poll(axes).toEqual([]);
+  await axisStep.getByRole("button", { name: "Show axis" }).click();
+  await page.getByTestId("timeline-extrude").locator(".step-drawing").click();
+  await page.getByTestId("extrude-height").fill("18");
+  await page.getByTestId("feature-popover-apply").click();
+  await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+  await expect.poll(async () => (await axes())[0]?.map(p => p[2])).toEqual([18, 18]);
+  // A lost input in a reopened file retains the step and can be reselected.
+  const part = await page.evaluate(async () => JSON.parse((await window.readSavedCad())!));
+  part.id = "axis-repair";
+  const axis = part.features.find((f: { type: string }) => f.type === "datumAxis");
+  axis.edge.faces[0].role = "removed-axis-face";
+  axis.edge.faces[0].hint = { entityType: "face", normal: [0.6, 0, 0.8] };
+  await openCadFile(page, { name: "Lost axis.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(part)) });
+  await expect(axisStep).toHaveAttribute("data-status", "error");
+  await page.getByRole("button", { name: "Actions for Axis 1", exact: true }).click();
+  await page.getByRole("button", { name: "Reselect edge…" }).click();
+  await fitView(page);
+  await pickTopEdge(18);
+  await page.getByRole("button", { name: "Replace axis edge" }).click();
+  await expect(axisStep).toHaveAttribute("data-status", "ok");
+  await expect(axisStep).toHaveAttribute("data-feature-id", axis.id);
+  await expect.poll(async () => (await axes())[0]?.map(p => p[2])).toEqual([18, 18]);
+
 });
 
 test("wheel zoom redraws a settled model with the pointer stationary", async ({ app: page }) => {
