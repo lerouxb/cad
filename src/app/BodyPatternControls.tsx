@@ -22,6 +22,8 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
   const circular = feature.circular;
   const second = feature.secondDirection;
   const total = feature.count * (second?.count ?? 1);
+  const skipped = feature.skippedInstances ?? [];
+  const activeSkipped = skipped.filter(i => i <= feature.count).length;
   const message = patternParameterError(feature) ?? error;
   const valid = ready && !message;
   return <form className="body-controls body-feature-form" onSubmit={event => {
@@ -49,7 +51,7 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
           return <button key={layout} type="button" className={`seg-option${active ? " is-active" : ""}`}
             aria-pressed={active} onClick={() => {
               if (active) return;
-              const next: BodyPatternFeature = { ...feature, axis: useCircle ? "Z" : "X",
+              const next: BodyPatternFeature = { ...feature, skippedInstances: undefined, axis: useCircle ? "Z" : "X",
                 circular: useCircle ? { pivot: [0, 0, 0], sweep: 360 } : undefined };
               if (next.name === patternTitle(feature)) next.name = patternTitle(next);
               onChange(next);
@@ -95,6 +97,20 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
         {(["X", "Y", "Z"] as const).map(axis => <option key={axis} value={axis} disabled={axis === feature.axis}>World {axis}</option>)}
       </select>
     </label>}
+    {feature.cutFeatureId && !circular && <details className="pattern-omissions">
+      <summary>Skip instances{activeSkipped > 0 && ` · ${activeSkipped} skipped`}</summary>
+      <div role="group" aria-label="Skip repeated cuts">
+        {Array.from({ length: Math.min(256, Math.floor(feature.count)) - 1 }, (_, index) => {
+          const station = index + 2;
+          const omitted = skipped.includes(station);
+          return <button key={station} type="button" className="small-chip" aria-label={`Skip instance ${station}`}
+            aria-pressed={omitted} onClick={() => {
+              const next = omitted ? skipped.filter(i => i !== station) : [...skipped, station].sort((a, b) => a - b);
+              onChange({ ...feature, skippedInstances: next.length ? next : undefined });
+            }}>{station}</button>;
+        })}
+      </div>
+    </details>}
     {second && <>
       <label className="feature-row"><span className="detail-key">Rows</span>
         <input type="number" className="detail-input" aria-label="Second direction count" min="2" max="256"
@@ -107,7 +123,7 @@ export function BodyPatternControls({ feature, sourceName, originalName, bodies,
             onChange({ ...feature, secondDirection: { ...second, pitch: event.currentTarget.valueAsNumber } })} />
       </label>
     </>}
-    <div role="status" className="combine-feedback">{message ?? (ready && feature.cutFeatureId ? `${total * (feature.includeOriginalCut ? 2 : 1)} cuts on one body` : ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
+    <div role="status" className="combine-feedback">{message ?? (ready && feature.cutFeatureId ? `${(total - activeSkipped) * (feature.includeOriginalCut ? 2 : 1)} cuts on one body` : ready ? `1 original + ${total - 1} ${total === 2 ? "copy" : "copies"}` : "Checking pattern…")}</div>
     <div className="body-actions">
       <button type="button" className="grid-option" onClick={onCancel}>Cancel</button>
       <button className="text-action is-primary" disabled={!valid}>Apply</button>

@@ -317,6 +317,8 @@ export interface KernelHoleFeature extends KernelFeatureBase {
 export interface KernelPatternFeature extends KernelFeatureBase {
   cutFeatureId?: string;
   includeOriginalCut?: boolean;
+  /** One-based stations in a linear cut pattern. The source occupies station 1. */
+  skippedInstances?: number[];
   kind: "pattern";
   targetBodyId: string;
   axis: "X" | "Y" | "Z";

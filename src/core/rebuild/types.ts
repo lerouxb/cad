@@ -113,7 +113,7 @@ export type FeatureOutput =
   | { kind: "datumPoint"; position: Vec3 }
   | ({ kind: "datumAxis"; targetBodyId: string } & DatumAxisSource)
   | Pick<KernelHoleFeature, "kind" | "targetBodyId" | "centres" | "diameter" | "end" | "depth" | "seat">
-  | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular" | "secondDirection" | "cutFeatureId" | "includeOriginalCut">
+  | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular" | "secondDirection" | "cutFeatureId" | "includeOriginalCut" | "skippedInstances">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame" | "cutFeatureId">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "plane">

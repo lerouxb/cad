@@ -309,10 +309,17 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       // Each 3 mm-deep cut is a 4 mm straight section and two semicircular ends.
       const oneVent = (width: number) => 3 * (4 * width + Math.PI * (width / 2) ** 2);
-      const widerVents = countersunkVolume + 10 * oneVent(2) - 10 * oneVent(3);
+      const widerVents = countersunkVolume + 8 * oneVent(2) - 8 * oneVent(3);
       await expect.poll(() => volume(page)).toBeCloseTo(widerVents, 1);
       await page.getByTestId("feature-lid-vent-row").locator(".step-drawing").click();
       const vents = page.getByRole("dialog", { name: "Linear cut pattern" });
+      await vents.locator("summary").click();
+      const fourth = vents.getByRole("button", { name: "Skip instance 4" });
+      await expect(fourth).toHaveAttribute("aria-pressed", "true");
+      await fourth.click();
+      await expect(vents.getByRole("status")).toHaveText("5 cuts on one body");
+      await fourth.click();
+      await expect(vents.getByRole("status")).toHaveText("4 cuts on one body");
       await vents.getByLabel("Pattern pitch in millimetres").fill("30");
       await expect(vents.getByRole("status")).toContainText("Cut instance 3 of 5");
       await expect(vents.getByRole("button", { name: "Apply" })).toBeDisabled();
@@ -321,6 +328,9 @@ for (const example of EXAMPLES) {
       await vents.getByRole("button", { name: "Apply" }).click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       const ventedVolume = widerVents + 2 * oneVent(3);
+      await page.getByTestId("undo").click();
+      await expect.poll(() => volume(page)).toBeCloseTo(widerVents, 1);
+      await page.getByTestId("redo").click();
       await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");

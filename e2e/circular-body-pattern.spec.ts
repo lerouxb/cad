@@ -80,13 +80,26 @@ testWithExample(null)("repeats a mirrored vent with its original on one lid", as
   await original.check();
   await expect(pattern.getByRole("status")).toHaveText("10 cuts on one body");
   await pattern.getByRole("button", { name: "Apply" }).click();
-  const tenVents = pocketEnclosureVolume(62);
+  const tenVents = pocketEnclosureVolume(62, 10);
   await expect.poll(() => volume(app)).toBeCloseTo(tenVents, 1);
   await expect.poll(() => app.evaluate(async () => JSON.parse((await window.readSavedCad())!).features
     .some((step: { type: string; includeOriginalCut?: boolean }) => step.type === "pattern" && step.includeOriginalCut))).toBe(true);
   await app.reload();
   await app.locator('[data-feature-type="pattern"] .step-drawing').click();
   await expect(original).toBeChecked();
+  // Reducing the count can leave only the source pair. Growing it restores the other stations.
+  await pattern.getByLabel("Instance count including original").fill("2");
+  await pattern.locator("summary").click();
+  const skipSecond = pattern.getByRole("button", { name: "Skip instance 2" });
+  await skipSecond.click();
+  await expect(pattern.getByRole("status")).toHaveText("2 cuts on one body");
+  await pattern.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(() => volume(app)).toBeCloseTo(pocketEnclosureVolume(62, 2), 1);
+  await app.locator('[data-feature-type="pattern"] .step-drawing').click();
+  await pattern.getByLabel("Instance count including original").fill("5");
+  await pattern.locator("summary").click();
+  await expect(skipSecond).toHaveAttribute("aria-pressed", "true");
+  await skipSecond.click();
   await original.uncheck();
   await pattern.getByRole("button", { name: "Apply" }).click();
   await expect.poll(() => volume(app)).toBeCloseTo(tenVents + 4 * (8 + Math.PI) * 3, 1);

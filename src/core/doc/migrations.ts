@@ -424,8 +424,13 @@ function validateFeature(raw: unknown): Feature | null {
       typeof pitch !== "number" || typeof count !== "number" || patternParameterError({ axis, pitch, count, circular, secondDirection })) return null;
     const cutFeatureId = raw.cutFeatureId;
     if (cutFeatureId !== undefined && (typeof cutFeatureId !== "string" || !cutFeatureId || secondDirection || Object.keys(outputProperties).length)) return null;
+    // Before v58 every station was populated. Keep out-of-count omissions for a later count edit.
+    const skipped = raw.skippedInstances;
+    if (skipped !== undefined && (!cutFeatureId || circular || !Array.isArray(skipped) ||
+      !skipped.every(i => Number.isInteger(i) && i >= 2 && i <= 256))) return null;
+    const skippedInstances = skipped && [...new Set<number>(skipped)].sort((a, b) => a - b);
     if (raw.includeOriginalCut !== undefined && (typeof raw.includeOriginalCut !== "boolean" || !cutFeatureId)) return null;
-    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(raw.includeOriginalCut === true && { includeOriginalCut: true }), ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
+    return { type: "pattern", id, name, targetBodyId, axis, pitch, count, ...(skippedInstances?.length && { skippedInstances }), ...(raw.includeOriginalCut === true && { includeOriginalCut: true }), ...(cutFeatureId && { cutFeatureId }), ...(circular && { circular }), ...(secondDirection && { secondDirection }),
       ...(raw.suppressed === true && { suppressed: true }),
       ...(Object.keys(outputProperties).length && { outputProperties }) };
   }

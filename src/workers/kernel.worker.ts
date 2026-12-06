@@ -942,6 +942,7 @@ function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: Pla
   let member = 0;
   try {
     for (; index < count; index++) {
+      if (isPattern && feature.skippedInstances?.includes(index + 1)) continue;
       for (const [i, source] of sources.entries()) {
         member = i;
         const frame = source.params.frame ?? worldPlaneFrame("XY");
@@ -955,6 +956,8 @@ function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: Pla
         cuts.push({ params, rolePrefix });
       }
     }
+    // A preview or cache entry owns its shape, even if every copy was skipped.
+    if (previous === target) previous = transformBody(target, { delta: [0, 0, 0] }, feature.featureId);
     return { body: previous, cuts };
   } catch (error) {
     if (previous !== target) previous.solid.delete();

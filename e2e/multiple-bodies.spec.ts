@@ -428,6 +428,7 @@ testWithExample("listening-room")("copy the reading lamp by translation and edit
 });
 
 testWithExample("listening-room")("a linear pattern retains the chosen lamp when its count and pitch change", async ({ app }) => {
+  await expect(app.getByTestId("body-health")).toContainText("4 bodies");
   const start = await volume(app);
   const source = app.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
   await source.click();

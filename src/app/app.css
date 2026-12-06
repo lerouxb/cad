@@ -4350,3 +4350,7 @@ button.body-trigger {
 .timing-panel thead { border-bottom: 1px solid var(--rule); }
 .timing-panel tbody th { font-weight: var(--weight-regular); }
 .timing-panel td { font-family: var(--font-mono); font-size: var(--type-micro); white-space: nowrap; }
+
+.pattern-omissions summary { cursor: pointer; }
+.pattern-omissions [role="group"] { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 6rem; overflow: auto; margin-block: .4rem; }
+.pattern-omissions [aria-pressed="true"] { background: var(--marker-soft); text-decoration: line-through; }

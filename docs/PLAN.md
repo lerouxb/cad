@@ -944,7 +944,8 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Mirror selected features onto a target body.
 - [x] Create a named datum axis from a straight edge. The worker resolves the edge on its owning body at that point in history. The axis has a visibility chip and a replacement-edge action.
 - [x] Use an earlier datum axis for circular body and cut patterns, including the axis position as the rotation pivot.
-- [ ] Skip individual pattern instances. Start by omitting one Pocket enclosure vent for a connector, then cover body patterns. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
+- [x] Skip individual linear cut stations. The Pocket enclosure omits station four for a connector and mirrors the surviving cuts.
+- [ ] Extend skipped stations to circular cut and body patterns. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
 - [x] Use a cylindrical face to define a rotation axis for a circular pattern or revolve. Follow the bore centre after a diameter edit on Bolt-circle flange and offer repair if the cylinder disappears.
 - [ ] Extrude an open sketch chain as a thin wall. Try a constant-thickness partition in the Pocket enclosure and report corners where the offset intersects itself.
 - [ ] Pattern bodies and supported features along a path. Define spacing and orientation along the curve and preserve instance identities when editing an arc of enclosure clips.

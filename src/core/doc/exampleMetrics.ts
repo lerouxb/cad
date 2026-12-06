@@ -84,10 +84,10 @@ export function exampleVerticalEdgeMidpoints(): Array<
   ];
 }
 
-export function pocketEnclosureVolume(width: number) {
+export function pocketEnclosureVolume(width: number, ventCount = 8) {
   const stock = (40 * 13 - (4 - Math.PI) * 9) * width;
   const boardClearance = 0.5 * 32 * 2;
   const fourScrewPairs = 4 * Math.PI * (1.7 ** 2 * 1 + 3.2 ** 2 * 2 + 1.25 ** 2 * 6);
-  const ventSlots = 10 * (2 * 4 + Math.PI) * 3;
+  const ventSlots = ventCount * (2 * 4 + Math.PI) * 3;
   return stock - boardClearance - fourScrewPairs - ventSlots;
 }

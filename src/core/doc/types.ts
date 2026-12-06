@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 57;
+export const CURRENT_SCHEMA_VERSION = 58;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -294,6 +294,8 @@ export interface BodyPatternFeature {
   cutFeatureId?: string;
   /** When the source is a Mirror cut, also repeat the original in each instance. */
   includeOriginalCut?: boolean;
+  /** One-based stations in a linear cut pattern. The source occupies station 1. */
+  skippedInstances?: number[];
   type: "pattern";
   id: string;
   name: string;
