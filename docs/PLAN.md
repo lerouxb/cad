@@ -4,7 +4,7 @@ The [next steps](NEXT_STEPS.md) list the next few tasks in working order. The
 [design audit](DESIGN_AUDIT.md) compares the studies with the app.
 The [Fusion feature inventory](showcase/BACKLOG.md#design-audit--what-the-real-part-uses-2026-11-02)
 records what the Disqo assembly used.
-The [FluidCAD audit](FLUIDCAD_AUDIT.md) records the feature gaps and source links as of 4 December 2026.
+The [FluidCAD audit](FLUIDCAD_AUDIT.md) records the feature gaps and source links as of 4 December 2026. The [SolidCraft audit](SOLIDCRAFT_AUDIT.md) records additional candidates reviewed on 6 December 2026.
 
 Each milestone has one status under its heading. **Complete** means its scoped
 checklist and acceptance criteria are met. **In progress** means some scoped work
