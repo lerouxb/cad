@@ -48,6 +48,20 @@ testWithExample(null)("a standoff follows a datum or the moving board underside"
   await face.selectOption((await replacement.getAttribute("value"))!);
   await app.getByTestId("feature-popover-apply").click();
   await expect.poll(() => volume(app)).toBeCloseTo(444, 1);
+  await post.locator(".step-drawing").click();
+  await app.getByRole("button", { name: "Pick start face" }).click();
+  const start = app.getByLabel("Start face", { exact: true });
+  const startFace = start.getByRole("option", { name: /Z = 11 mm$/ }).first();
+  await start.selectOption((await startFace.getAttribute("value"))!);
+  await app.getByTestId("extrude-start-offset").fill("-2.5");
+  await app.getByTestId("extrude-end-offset").fill("-1.75");
+  await expect.poll(() => volume(app)).toBeCloseTo(403, 1);
+  await app.getByTestId("extrude-end-offset").fill("1.75");
+  await expect.poll(() => volume(app)).toBeCloseTo(417, 1);
+  await app.getByTestId("feature-popover-apply").click();
+  await app.reload();
+  await expect.poll(() => volume(app)).toBeCloseTo(417, 1);
+
 });
 
 testWithExample(null)("opposed faces align with a signed clearance that survives reopening", async ({ app }) => {

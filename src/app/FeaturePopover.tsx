@@ -29,7 +29,8 @@ interface FeaturePopoverProps {
   onDirection: (mode: "one side" | "symmetric" | "two sides") => void;
   onReverseHeight: (value: number) => void;
   targetRow: ReactNode;
-  limitRow: ReactNode;
+  limitRow: (side: "start" | "end") => ReactNode;
+  onEndOffset: (offset: number) => void;
   onOperation: (operation: ExtrudeFeature["operation"]) => void;
   hasBase?: boolean;
   /** A new draft with no body cannot join; an editor keeps join to show loss. */
@@ -77,6 +78,7 @@ export function FeaturePopover({
   onReverseHeight,
   targetRow,
   limitRow,
+  onEndOffset,
   onOperation,
   hasBase = true,
   canJoin = true,
@@ -177,6 +179,7 @@ export function FeaturePopover({
         <ProfileAssistRow assist={profileAssist} testPrefix="extrude" />
       ) : null}
 
+      {feature.end !== "throughAll" && limitRow("start")}
       {feature.end !== "throughAll" && <MeasureField
         label="start offset"
         value={feature.startOffset ?? 0}
@@ -247,7 +250,13 @@ export function FeaturePopover({
           </option>
         </select>
       </label>
-      {feature.end === "toPlane" && limitRow}
+      {feature.end === "toPlane" && <>
+        {limitRow("end")}
+        <MeasureField label="end offset" value={feature.endOffset ?? 0}
+          min={Math.min(-50, feature.endOffset ?? 0)} max={Math.max(50, feature.endOffset ?? 0)}
+          numberStep="any" onChange={onEndOffset} onEnd={onHeightEnd} testId="extrude-end-offset"
+          ariaLabel="End offset in millimetres" sliderAriaLabel="Adjust end offset" />
+      </>}
     </StagePopover>
   );
 }

@@ -631,16 +631,18 @@ function evaluateExtrude(
     });
   }
 
-  let limit: ExtrudeRebuildOutput["limit"];
-  if (feature.end === "toPlane") {
-    const target = feature.limit;
-    if (target?.kind === "face") limit = target;
-    if (target?.kind === "datum") {
-      const datum = byId.get(target.featureId);
-      if (datum?.status === "ok" && datum.output?.kind === "datum") limit = { frame: datum.output.frame };
-    }
-    if (!limit) return { ...base, status: "error", output: null, diagnostics: [{
-      severity: "error", code: "missing-extrude-end", message: "Choose an earlier datum or pick a parallel planar face for the extrude end.",
+  const resolveLimit = (ref: ExtrudeFeature["limit"]): ExtrudeRebuildOutput["limit"] => {
+    if (!ref || ref.kind === "face") return ref;
+    const datum = byId.get(ref.featureId);
+    if (datum?.status === "ok" && datum.output?.kind === "datum") return { frame: datum.output.frame };
+  };
+  const startLimit = feature.end !== "throughAll" ? resolveLimit(feature.startLimit) : undefined;
+  const limit = feature.end === "toPlane" ? resolveLimit(feature.limit) : undefined;
+  const missingStart = feature.end !== "throughAll" && feature.startLimit && !startLimit;
+  if (missingStart || (feature.end === "toPlane" && !limit)) {
+    const row = missingStart ? "start" : "end";
+    return { ...base, status: "error", output: null, diagnostics: [{
+      severity: "error", code: `missing-extrude-${row}`, message: `Choose an earlier datum or pick a parallel planar face for the extrude ${row}.`,
     }] };
   }
   const output: ExtrudeRebuildOutput = {
@@ -651,7 +653,8 @@ function evaluateExtrude(
         regions,
       })),
     }),
-    ...(limit && { limit }),
+    ...(startLimit && { startLimit }),
+    ...(limit && { limit, endOffset: feature.endOffset }),
     params: deps.extrudeParams(selection.regions, feature.height, {
       startOffset: feature.startOffset,
       reverseHeight: feature.reverseHeight,
@@ -1240,7 +1243,8 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
       return [
         {
           kind: "extrude",
-          ...(feature.output.limit && { limit: feature.output.limit }),
+          ...(feature.output.startLimit && { startLimit: feature.output.startLimit }),
+          ...(feature.output.limit && { limit: feature.output.limit, endOffset: feature.output.endOffset }),
           ...(feature.output.outputs && { outputs: feature.output.outputs }),
           featureId: feature.featureId,
           cacheKey: feature.cacheKey,

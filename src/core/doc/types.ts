@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 59;
+export const CURRENT_SCHEMA_VERSION = 60;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -162,6 +162,8 @@ export interface ExtrudeFeature {
   /** Blind uses `height`; throughAll cuts through the current body. */
   end: ExtrudeEnd;
   limit?: ExtrudeLimit;
+  startLimit?: ExtrudeLimit;
+  endOffset?: number;
   suppressed?: boolean;
 }
 

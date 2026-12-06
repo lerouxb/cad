@@ -68,6 +68,8 @@ export interface ExtrudeRebuildOutput {
   symmetric: boolean;
   end: "blind" | "throughAll" | "toPlane";
   limit?: KernelExtrudeFeature["limit"];
+  startLimit?: KernelExtrudeFeature["limit"];
+  endOffset?: number;
 }
 
 export interface RevolveRebuildOutput {

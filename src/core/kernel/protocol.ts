@@ -212,6 +212,8 @@ interface KernelFeatureBase {
 export interface KernelExtrudeFeature extends KernelFeatureBase {
   kind: "extrude";
   limit?: { frame: PlaneFrame } | BodyFaceTarget;
+  startLimit?: { frame: PlaneFrame } | BodyFaceTarget;
+  endOffset?: number;
   params: ExtrudeParams;
   outputs?: { id: string; regions: number[] }[];
   operation: KernelOperation;
@@ -353,6 +355,7 @@ export interface FeatureBuildStatus {
   axis?: [Vec3, Vec3];
   /** Prefix lookup and solid evaluation, before display meshing. */
   elapsedMs: number;
+  extrudeStart?: number;
   holeStockThickness?: number;
   /** sRGB body colour read from the STEP part label. */
   importedColor?: string;

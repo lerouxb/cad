@@ -421,6 +421,8 @@ export function addExtrudeFeature(
     startOffset?: number;
     end?: ExtrudeFeature["end"];
     limit?: ExtrudeFeature["limit"];
+    startLimit?: ExtrudeFeature["limit"];
+    endOffset?: number;
   } = {},
 ): { doc: Doc; feature: ExtrudeFeature } | null {
   if (!sketchFeatureById(doc, sketchId)) return null;
@@ -447,6 +449,8 @@ export function addExtrudeFeature(
     ...(options.startOffset !== undefined && { startOffset: options.startOffset }),
     end: options.end ?? base.end,
     ...(options.limit && { limit: options.limit }),
+    ...(options.startLimit && { startLimit: options.startLimit }),
+    ...(options.endOffset !== undefined && { endOffset: options.endOffset }),
   };
   return {
     doc: insertFeature(doc, feature, null, [sketchId]),
@@ -805,7 +809,11 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "revolve":
         sources = feature.operation !== "new" && feature.targetBodyId ? [feature.sketchId, feature.targetBodyId] : [feature.sketchId];
         if (feature.type === "revolve") sources.push(...axisDependencies(feature.axis));
-        if (feature.type === "extrude" && feature.end === "toPlane" && feature.limit) sources.push(...(feature.limit.kind === "datum" ? [feature.limit.featureId] : [feature.limit.bodyId, feature.limit.ref.source]));
+        if (feature.type === "extrude" && feature.end !== "throughAll") {
+          for (const ref of [feature.startLimit, feature.end === "toPlane" && feature.limit]) {
+            if (ref) sources.push(...(ref.kind === "datum" ? [ref.featureId] : [ref.bodyId, ref.ref.source]));
+          }
+        }
         break;
       case "datum": {
         sources = datumDependencies(feature.definition);

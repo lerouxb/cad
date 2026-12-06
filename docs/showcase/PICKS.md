@@ -310,3 +310,5 @@ A blind extrude can use two independent distances from its start plane. Side 1 f
 Select a sketch point and choose **Create datum point**, or insert a datum point in history and choose its source. Select the datum point step to replace a lost source. Its eye controls the model marker. A hidden point can still drive geometry.
 
 The datum plane editor previews offsets, midplanes, a signed angle around an earlier straight axis, and planes through three named points. Click visible datum markers in sequence or choose a named point in each row. Clicking a chosen marker clears its row. For a three-point plane, the first point is the origin, the second sets positive X and the third chooses the side. All three rows remain editable. Coincident or collinear positions explain why Apply is unavailable.
+
+An Extrude start can use the sketch plane, a parallel datum or a planar face. Up to plane has an independent End target. Both offsets are signed along the sketch normal, including when a picked face points the other way.

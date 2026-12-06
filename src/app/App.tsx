@@ -1,6 +1,7 @@
 import { addChamfer, chamferCorner } from "../core/sketch/chamfer";
 import { RebuildTimings } from "./RebuildTimings";
 import type { BodyFaceTarget } from "../core/doc/types";
+import { ExtrudeReferenceRow } from "./ExtrudeReferenceRow";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
 import { ModelPointPicks } from "./ModelPointPicks";
 import { HoleControls, HolePointPicks, sameCentre, type HolePointOption } from "./HoleControls";
@@ -419,6 +420,12 @@ interface ExtrudeDraft {
   targetBodyId?: string;
   end: ExtrudeFeature["end"];
   limit?: ExtrudeFeature["limit"];
+  startLimit?: ExtrudeFeature["limit"];
+  endOffset?: number;
+}
+
+function usesExtrudeReference(feature: Pick<ExtrudeFeature, "end" | "startLimit">) {
+  return feature.end === "toPlane" || (feature.end === "blind" && !!feature.startLimit);
 }
 
 interface RevolveDraft {
@@ -876,7 +883,7 @@ export function App({ saved }: { saved: Doc | null }) {
         activeFeature?.type === "revolve"));
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportEditId, setSupportEditId] = useState<string | null>(null);
-  const [planePick, setPlanePick] = useState<{ id: string; row: "end" | "source" | "destination" | "split" } | null>(null);
+  const [planePick, setPlanePick] = useState<{ id: string; row: "start" | "end" | "source" | "destination" | "split" } | null>(null);
   const [supportPicking, setSupportPicking] = useState(false);
   const [supportPlane, setSupportPlane] = useState<WorldPlane>("XY");
   const [supportDatumId, setSupportDatumId] = useState<string | null>(null);
@@ -1503,7 +1510,11 @@ export function App({ saved }: { saved: Doc | null }) {
       return null;
     }
     const support = modelSketchOverlay?.frame;
-    const frame = feature.startOffset ? offsetFrame(support ?? worldPlaneFrame("XY"), feature.startOffset) : support;
+    const distance = feature.startLimit
+      ? workerStatuses.find(status => status.featureId === feature.id)?.extrudeStart
+      : feature.startOffset ?? 0;
+    if (distance === undefined) return null;
+    const frame = distance ? offsetFrame(support ?? worldPlaneFrame("XY"), distance) : support;
     const outer = activeRegions[0]!.outer;
     const anchor: Vec2 =
       outer.kind === "circle" ? outer.center : outer.points[0] ?? [0, 0];
@@ -1535,7 +1546,7 @@ export function App({ saved }: { saved: Doc | null }) {
     activeRegions,
     draftProfilePicking,
     revolveAxisPicking,
-    modelSketchOverlay,
+    modelSketchOverlay, workerStatuses,
   ]);
   useEffect(() => {
     viewportRef.current?.setExtrudeHandle(extrudeHandleData);
@@ -3043,9 +3054,11 @@ export function App({ saved }: { saved: Doc | null }) {
    * already collecting, and a plain pick replaces the other set. Mixed sets are
    * not supported yet, so an additive pick of the other kind is ignored.
    */
-  const changeExtrudeLimit = (limit: ExtrudeFeature["limit"]) => {
-    if (extrudeDraft) setExtrudeDraft(draft => draft && ({ ...draft, limit }));
-    else updateActiveExtrude(feature => ({ ...feature, limit }));
+  const changeExtrudeLimit = (side: "start" | "end", limit: ExtrudeFeature["limit"]) => {
+    const key = side === "start" ? "startLimit" : "limit";
+    if (extrudeDraft) setExtrudeDraft(draft => draft && ({ ...draft, [key]: limit }));
+    else updateActiveExtrude(feature => ({ ...feature, [key]: limit }));
+    setPlanePick(null);
   };
   const pickSplitFace = (face: BodyFaceTarget) => {
     if (!timelineMenu || planeDraft?.type !== "split") return;
@@ -3114,10 +3127,10 @@ export function App({ saved }: { saved: Doc | null }) {
     if (pickingPlane && pick?.ref && pick.kind === "face") {
       const ref = pick.ref;
       const owner = renderedBodies.find(b => b.mesh.faceGroups.some(group => group.ref && faceRefKey(group.ref) === faceRefKey(ref)));
-      if (owner && ref.hint.surfaceType === "PLANE" && frameFromHint(ref.hint) && pickingPlane.row === "end") {
-        changeExtrudeLimit({ kind: "face", bodyId: owner.id, ref });
+      if (owner && ref.hint.surfaceType === "PLANE" && frameFromHint(ref.hint) && (pickingPlane.row === "end" || pickingPlane.row === "start")) {
+        changeExtrudeLimit(pickingPlane.row, { kind: "face", bodyId: owner.id, ref });
         setPlanePick(null);
-      } else if (owner && ref.hint.surfaceType === "PLANE" && pickingPlane.row !== "end") {
+      } else if (owner && ref.hint.surfaceType === "PLANE" && pickingPlane.row !== "end" && pickingPlane.row !== "start") {
         if (pickingPlane.row === "split") pickSplitFace({ bodyId: owner.id, ref });
         else pickAlignmentFace(pickingPlane.row, { bodyId: owner.id, ref });
       }
@@ -3659,6 +3672,8 @@ export function App({ saved }: { saved: Doc | null }) {
         targetBodyId: original.targetBodyId,
         end: original.end,
         limit: original.limit,
+        startLimit: original.startLimit,
+        endOffset: original.endOffset,
         symmetric: original.symmetric,
       }),
     );
@@ -3934,7 +3949,7 @@ export function App({ saved }: { saved: Doc | null }) {
       return;
     }
     if (activeFeature?.type === "extrude" || activeFeature?.type === "revolve") {
-      if (targetRequired || joinUnavailable || (activeFeature.type === "extrude" && activeFeature.end === "toPlane" && formStatus?.status !== "ok")) return;
+      if (targetRequired || joinUnavailable || (activeFeature.type === "extrude" && usesExtrudeReference(activeFeature) && formStatus?.status !== "ok")) return;
       setPlanePick(null);
       dismissEditor();
       setCancelToken((token) => token + 1);
@@ -4653,7 +4668,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const draft = extrudeDraft;
     // A profile is the one thing a new extrude cannot infer. Do not create the
     // feature until the user has explicitly chosen at least one region.
-    if (!draft || draft.regions.length === 0 || targetRequired || joinUnavailable || (draft.end === "toPlane" && formStatus?.status !== "ok")) return;
+    if (!draft || draft.regions.length === 0 || targetRequired || joinUnavailable || (usesExtrudeReference(draft) && formStatus?.status !== "ok")) return;
     const current = getState();
     const result = insertDraftExtrude(current.doc, { ...draft, targetBodyId: draft.targetBodyId ?? onlyTarget });
     if (!result) return;
@@ -7645,6 +7660,8 @@ export function App({ saved }: { saved: Doc | null }) {
         symmetric: extrudeDraft.symmetric,
         end: extrudeDraft.end,
         limit: extrudeDraft.limit,
+        startLimit: extrudeDraft.startLimit,
+        endOffset: extrudeDraft.endOffset,
       }
     : null;
   const formExtrude = draftFeature ?? (editorOpen && activeFeature?.type === "extrude" ? activeFeature : null);
@@ -9002,20 +9019,19 @@ export function App({ saved }: { saved: Doc | null }) {
           {formExtrude && (
             <FeaturePopover
               feature={formExtrude}
-              limitRow={<><div className="feature-row">
-                <label className="detail-key" htmlFor="extrude-limit">End target</label>
-                <select id="extrude-limit" className="detail-select" aria-label="Extrude end target"
-                  value={formExtrude.limit?.kind === "datum" ? formExtrude.limit.featureId : ""}
-                  onChange={event => { if (event.target.value) changeExtrudeLimit({ kind: "datum", featureId: event.target.value }); setPlanePick(null); }}>
-                  <option value="">{formExtrude.limit?.kind === "face" ? planeLabel(formExtrude.limit) : "Choose datum or pick face"}</option>
-                  {doc.features.slice(0, extrudeDraft ? doc.features.length : activeFeatureIndex).filter(f => f.type === "datum" && !f.suppressed).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </select>
-                <button className="text-action" type="button" onClick={() => { setDraftProfilePicking(false); setPlanePick(pickingPlane ? null : { id: formExtrude.id, row: "end" }); }}>{pickingPlane ? "Done" : "Pick face"}</button>
-              </div>{pickingPlane?.row === "end" && <PlanarFaceChoices bodies={renderedBodies} label="End face"
-                name={id => bodyOwners.get(id)?.bodyName ?? bodyOwners.get(id)?.name ?? "Body"}
-                onPick={face => { changeExtrudeLimit({ kind: "face", ...face }); setPlanePick(null); }} />}</>}
+              limitRow={side => <ExtrudeReferenceRow side={side} reference={side === "start" ? formExtrude.startLimit : formExtrude.limit}
+                datums={doc.features.slice(0, extrudeDraft ? doc.features.length : activeFeatureIndex).filter(isDatumPlaneFeature).filter(f => !f.suppressed)}
+                bodies={renderedBodies} name={id => bodyOwners.get(id)?.bodyName ?? bodyOwners.get(id)?.name ?? "Body"}
+                picking={pickingPlane?.row === side} onPick={() => {
+                  setDraftProfilePicking(false);
+                  setPlanePick(pickingPlane?.row === side ? null : { id: formExtrude.id, row: side });
+                }} onChange={ref => changeExtrudeLimit(side, ref)} />}
+              onEndOffset={endOffset => {
+                if (extrudeDraft) updateExtrudeDraft(draft => ({ ...draft, endOffset }));
+                else updateActiveExtrude(feature => ({ ...feature, endOffset }), "extrude-end-offset");
+              }}
               targetRow={targetRow}
-              primaryDisabled={targetRequired || joinUnavailable || (formExtrude?.end === "toPlane" && formStatus?.status !== "ok")}
+              primaryDisabled={targetRequired || joinUnavailable || (usesExtrudeReference(formExtrude) && formStatus?.status !== "ok")}
               sketches={sourceSketches}
               profiles={activeRegions}
               position={popoverPosition}

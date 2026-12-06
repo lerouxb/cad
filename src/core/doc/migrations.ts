@@ -95,6 +95,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v49 lets a pattern of a mirrored cut repeat its original too. Older patterns use only their saved source.
   // v48 adds a reverse distance to blind extrudes. Its absence preserves the previous direction.
   // v47 records explicit split-edge ancestry. Earlier sketches have no subdivided edges.
+  // v60 adds optional extrude start references and signed end offsets. Older
+  // records use the sketch plane and zero end offset.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -471,10 +473,10 @@ function validateFeature(raw: unknown): Feature | null {
     if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) {
       return null;
     }
-    const limit = raw.limit;
-    const face = isRecord(limit) && limit.kind === "face" ? validateBodyFace(limit) : null;
-    const datum = isRecord(limit) && limit.kind === "datum" && typeof limit.featureId === "string" ? limit.featureId : null;
-    if (limit !== undefined && !datum && !face) return null;
+    const limit = validateExtrudeLimit(raw.limit);
+    const startLimit = validateExtrudeLimit(raw.startLimit);
+    if ((raw.limit !== undefined && !limit) || (raw.startLimit !== undefined && !startLimit)) return null;
+    if (raw.endOffset !== undefined && (typeof raw.endOffset !== "number" || !Number.isFinite(raw.endOffset))) return null;
     return {
       id,
       type: "extrude",
@@ -494,8 +496,9 @@ function validateFeature(raw: unknown): Feature | null {
       ...(typeof raw.startOffset === "number" && { startOffset: raw.startOffset }),
       operation: isOperation(raw.operation) ? raw.operation : "new",
       symmetric: raw.symmetric === true,
-      ...(datum && { limit: { kind: "datum" as const, featureId: datum } }),
-      ...(face && { limit: { kind: "face" as const, ...face } }),
+      ...(limit && { limit }),
+      ...(startLimit && { startLimit }),
+      ...(typeof raw.endOffset === "number" && { endOffset: raw.endOffset }),
       end: isEnd(raw.end) ? raw.end : "blind",
       ...(raw.suppressed === true ? { suppressed: true } : {}),
     };
@@ -782,6 +785,13 @@ function validateFrame(raw: unknown): PlaneFrame | null {
     xAxis: raw.xAxis,
     yAxis: raw.yAxis,
   };
+}
+
+function validateExtrudeLimit(raw: unknown) {
+  if (!isRecord(raw)) return null;
+  if (raw.kind === "datum" && typeof raw.featureId === "string" && raw.featureId) return { kind: "datum" as const, featureId: raw.featureId };
+  const face = raw.kind === "face" && validateBodyFace(raw);
+  return face ? { kind: "face" as const, ...face } : null;
 }
 
 function validateBodyFace(raw: unknown) {

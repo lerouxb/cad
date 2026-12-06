@@ -610,6 +610,7 @@ interface BodyState {
 
 interface PrefixEntry {
   cuts?: PlacedCut[];
+  extrudeStart?: number;
   holeStockThickness?: number;
   splitFrame?: PlaneFrame;
   axis?: [Vec3, Vec3];
@@ -642,12 +643,16 @@ function currentFacePlane(bodies: ReadonlyMap<string, BodyState>, target: BodyFa
 }
 
 function resolveExtrudeLimit(feature: KernelExtrudeFeature, bodies: ReadonlyMap<string, BodyState>): KernelExtrudeFeature {
-  if (!feature.limit) return feature;
-  const plane = "frame" in feature.limit ? feature.limit.frame : currentFacePlane(bodies, feature.limit);
   const normal = feature.params.frame?.normal ?? [0, 0, 1];
-  if (Math.abs(dot(normal, plane.normal)) < 1 - 1e-7) throw new Error("Choose an end plane parallel to the sketch.");
-  const start = feature.params.startOffset ?? 0;
-  const end = dot(plane.origin, normal) - dot(feature.params.frame?.origin ?? [0, 0, 0], normal);
+  const origin = feature.params.frame?.origin ?? [0, 0, 0];
+  const coordinate = (ref: NonNullable<KernelExtrudeFeature["limit"]>, row: "start" | "end") => {
+    const plane = "frame" in ref ? ref.frame : currentFacePlane(bodies, ref);
+    if (Math.abs(dot(normal, plane.normal)) < 1 - 1e-7) throw new Error(`Choose a ${row} plane parallel to the sketch.`);
+    return dot(plane.origin, normal) - dot(origin, normal);
+  };
+  const start = (feature.startLimit ? coordinate(feature.startLimit, "start") : 0) + (feature.params.startOffset ?? 0);
+  if (!feature.limit) return { ...feature, params: { ...feature.params, startOffset: start } };
+  const end = coordinate(feature.limit, "end") + (feature.endOffset ?? 0);
   if (Math.abs(end - start) < 1e-7) throw new Error("The end plane coincides with the start of the extrusion.");
   return { ...feature, params: { ...feature.params, startOffset: Math.min(start, end), height: Math.abs(end - start), symmetric: false } };
 }
@@ -1356,7 +1361,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
         }
         let entry = cached;
         if (!entry) {
-          if (feature.kind === "extrude" && feature.limit) feature = resolveExtrudeLimit(feature, bodies);
+          if (feature.kind === "extrude" && (feature.limit || feature.startLimit)) feature = resolveExtrudeLimit(feature, bodies);
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
           let splitFrame: PlaneFrame | undefined;
@@ -1415,7 +1420,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           if (feature.kind === "extrude" && feature.operation === "cut" && !feature.limit) {
             cuts = [{ params: feature.params, rolePrefix: "" }];
           }
-          entry = { ...stockReadout, cuts, changed: body, bodies: next, consumedSources, created, splitFrame, axis };
+          entry = { ...stockReadout, extrudeStart: feature.kind === "extrude" && feature.startLimit ? feature.params.startOffset : undefined, cuts, changed: body, bodies: next, consumedSources, created, splitFrame, axis };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
@@ -1427,7 +1432,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
         statuses.push({
           featureId: feature.featureId,
           bodyId: entry.changed.id,
-          holeStockThickness: entry.holeStockThickness,
+          holeStockThickness: entry.holeStockThickness, extrudeStart: entry.extrudeStart,
           ...(entry.axis && { axis: entry.axis }),
           ...(entry.splitFrame && { splitFrame: entry.splitFrame }),
           ...(feature.kind === "stepImport" && { importedColor: entry.changed.importedColor,
