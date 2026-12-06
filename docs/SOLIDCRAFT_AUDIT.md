@@ -32,7 +32,7 @@ For the next enclosure revision, I would try **Replace source…** first. The ex
 
 - **Named dimensions, configurations, editable history, joints and agent access** already have homes in M3, M6, M7, M8 and M8.5. The graphical editor stays first. [Features](https://solidcraft.io/features/) · [Our roadmap](PLAN.md)
 - **Sheet metal** already appears in M8/M9. SolidCraft offers a useful future acceptance part: a flanged tray developed into a flat DXF using the material’s bend rule. **CAM** already has M10. [Sheet metal](https://docs.solidcraft.io/guide/sheet-metal.html) · [Our roadmap](PLAN.md)
-- **Primitive bodies, replace/delete face and boundary fill** appear under our explicit “Dropped” decisions. Their presence elsewhere is a reason to document the difference and leaves the product decision with us. [SolidCraft modelling tools](https://docs.solidcraft.io/guide/features.html) · [Our scope decisions](PLAN.md#dropped)
+- **Primitive bodies, replace/delete face and boundary fill** appear under our explicit “Dropped” decisions. Their presence elsewhere is a reason to document the difference and leaves the product decision with us. [SolidCraft modelling tools](https://docs.solidcraft.io/guide/features.html) · [Our scope decisions](MILESTONE_TRIALS.md#dropped)
 
 ## What the public source and demonstrations add
 

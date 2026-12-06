@@ -70,17 +70,8 @@ These are our decisions or our remaining algorithms, not dependency gaps:
   graph and downstream fillet refs. The supported workflow is to insert the
   offset before the fillet in history, or edit the fillet after it. This needs a
   feature-graph ADR, not an upstream kernel change.
-- **Adjacent non-parallel selected faces.** A move-face set needs a combined
-  vertex solve; independent per-face sweeps are wrong.
-- **Draft view: the remaining model-picker polish and controls.** Model profile
-  picking (row `pick`/`done`, click/box/lasso, toggle/Shift-add,
-  Enter/Escape/Delete, hover, all-region wash, ghosted preview), the overlay
-  references/plane quad, framing/presets, the in-plane model axis pick,
-  candidate hover/emphasis, the infinite axis line, the partial-angle end
-  profile/arc preview and the draggable height arrow have landed; the legacy
-  sketch region panel/`profileMode` is removed. Starting a revolve from a sketch step opens the model profile picker. A 3D axis on a model edge
-  waits for datum axes in [M6](PLAN.md#m6--more-shape). Existing features offer
-  `auto`; new features require an explicit profile.
+- **Mixed offset selections.** Adjacent planar selections have a supported rebuild path. Trimmed blends and mixed surface sets still have limits. [Offset audit](OFFSET_FACE_AUDIT.md)
+- **Draft view.** Revolve accepts an in-plane line, straight model edge or an earlier datum axis. Remaining interaction work belongs in the [draft view contract](showcase/DRAFT_VIEW.md).
 - **Adaptive adjacent slider ceiling and tangent-chain selection helper.** UX
   work, not blocked upstream.
 - **Multi-body, assemblies, patterns, mirrors, drafts, lofts/sweeps, splines,

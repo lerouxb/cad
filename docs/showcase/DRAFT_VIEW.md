@@ -16,8 +16,7 @@
 > click/box/lasso with hover, an all-region wash, a ghosted preview and
 > `all`/`voids`; the axis is a model point pick with hover, candidate emphasis,
 > an infinite line and the partial-angle end-profile/arc preview; the height
-> arrow and the angle-arc knob are draggable. Starting revolve on a sketch step opens the model profile pick. The model-edge axis
-> is tracked in [M6](../PLAN.md#m6--more-shape).
+> arrow and the angle-arc knob are draggable. Starting revolve on a sketch step opens the model profile pick. Revolve also accepts a straight model edge or an earlier named datum axis.
 
 ## The one line
 

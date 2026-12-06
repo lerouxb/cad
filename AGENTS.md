@@ -70,7 +70,7 @@ is an editable sketcher driving an exact solid:
   in sketch mode and a contextual selection popover. No permanent sidebar. The paper/ink
   theme has day/night modes and one highlighter colour (yellow/pink/blue/green), persisted
   in `localStorage`; the static studies in `docs/mockups/` are illustrative and are never
-  imported, while their index/notes prose is the design contract in `docs/PLAN.md`.
+  imported, while their index/notes prose informs the [workspace design contract](docs/WORKSPACE_DESIGN.md).
 - Temporary: existing extrudes with an empty region list still resolve to the largest
   material region (legacy documents); new extrude drafts require an explicit profile.
   Trim supports lines, arcs and circles with two distinct intersections; body
@@ -955,5 +955,5 @@ docs/
 - Add a test with every behaviour change in `core/`. Kernel tests assert numbers
   (volume, bbox, face count), not snapshots.
 - If you change a design decision, update `docs/ARCHITECTURE.md` and add an ADR.
-- Update the checkbox list in `docs/PLAN.md` as tasks land.
+- Remove delivered tasks from `docs/NEXT_STEPS.md` and their open trials from `docs/MILESTONE_TRIALS.md`. Change `docs/PLAN.md` when milestone scope or status changes. Record significant design decisions in an ADR.
 - Ask before adding a dependency over ~100 kB, a second kernel, or a second solver.

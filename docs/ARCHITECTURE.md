@@ -896,3 +896,14 @@ workarounds and the upstream SolveSpace/OCCT work each would need.
 
 Timeline groups store consecutive step IDs alongside the feature list. The history
 cursor and disclosure state belong to the view. See [ADR 0007](decisions/0007-timeline-groups.md).
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| `brepjs` is young and its API may churn | Pin the version; keep the kernel adapter thin; keep `replicad` as the fallback (ADR-0001) |
+| Topological naming edge cases | `TopoRef` + geometric hints from day one; the lost-support surface (reselect/open sketch/revert) is in place; heavy tests around booleans and blends |
+| Rebuild latency | Prefix cache, debounce, one rebuild at a time, generation-based cancellation |
+| OCCT memory leaks | Disposal discipline (`withScope`) and rebuild/eviction stress coverage |
+| WASM bundle size (8 MB + ~21 MB) | Lazy-load both after first paint; gzip/brotli; loading state |
+| GPLv3 obligations | Publish source; include the license and a link to it in the app (an About/help surface is still open) |
