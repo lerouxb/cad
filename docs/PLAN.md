@@ -23,14 +23,14 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 ## M4 — Sketch supports and extrusion limits
 
-**In progress.** Resolve general to-object and first/last intersections against the target body at the relevant history step. Keep a missing intersection repairable. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
+**In progress.** Resolve general to-object and first/last intersections against the target body at the relevant history step. Use the mirrored button side holes and repeated pogo-pin press-fit holes as trials for cuts that stop at an entity. Start with the supported parallel-face limit and keep a missing intersection repairable. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
 
 ## M5 — Refinement features
 
 **In progress.** Close gaps in direct editing, visual inspection and output.
 
 - Sketch refinements include tangent and bisector construction, trace images, constraint-mark collisions and dimension leaders.
-- Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Add drafted extrudes and improve offset limits. [Offset audit](OFFSET_FACE_AUDIT.md)
+- Prove signed planar clearance edits on the battery pocket and oblique gasket perimeter, including the downstream case cut. Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Add drafted extrudes and improve offset limits. [Offset audit](OFFSET_FACE_AUDIT.md)
 - Measure rows and bolt circles, inspect coaxial holes across bodies, and derive mass from volume and density. Support inch entry at the UI boundary.
 - Combine multiple cutting planes in a saved section. Trial print-overhang inspection and configurable PNG export. [Refinement trials](MILESTONE_TRIALS.md#model-refinement)
 
@@ -40,12 +40,12 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 | Area | Remaining outcome |
 | --- | --- |
-| Feature patterns and construction | Skip instances while preserving downstream identity. Extend feature sources, pattern along a path and construct tangent or curve-normal planes. |
+| Feature patterns and construction | Repeat blind cuts and skip matching stations in body and cut patterns while preserving downstream identity. Follow with circular omissions, face-limited cuts and mirroring dependent details such as the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
 | Solid modeling | Thin-wall extrudes, ribs, lofts and sweeps, including helical paths. Establish path references before sweeps. Extend split tools and raised or recessed lettering. |
 | Enclosures | Study a shared lip and groove, then paired snap features. Build editable screw bosses and board supports. |
 | STEP and appearance | Replace an imported revision and repair lost references. Benchmark persistent B-rep caching. Study face painting, directional finishes and colour exchange together before implementation. |
 | Timeline | Finish multi-output selection and recovery. Trial build playback with the original editing state restored on exit. |
-| Components and motion | Study the editing context, then ground a case, fasten a PCB and operate a limited hinge or slider. Move occurrences without rebuilding part geometry while dragging. |
+| Components and motion | Study the editing context. Use the linked Wristle PCB as a placement trial. Rotate and translate the populated board as one unit while preserving its internal placements. Then ground a case, fasten a PCB and operate a limited hinge or slider. Move occurrences without rebuilding part geometry while dragging. |
 | Gears | Start with editable external spur gears. Add internal, helical and bevel forms, followed by meshing gear trains. |
 
 [Shape and body trials](MILESTONE_TRIALS.md#m6--more-shape)
@@ -56,7 +56,7 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 ## M8 — Assemblies, drawings and exchange
 
-**Deferred.** Build on the M6 occurrence and joint model for nested assemblies, rigid groups, captured positions, connectors, motion links, collision and exploded views. Carry identity and appearance through assembly STEP, standard hardware and bills of materials.
+**Deferred.** Build on the M6 occurrence and joint model for nested assemblies, rigid groups, captured positions, connectors, motion links, collision and exploded views. Test internal rigid groups on the Wristle PCB and pose capture on the enclosure assembly. Carry identity and appearance through assembly STEP, standard hardware and bills of materials.
 
 Develop vector and mesh interchange, print layouts, revision comparison, sheet metal and drawing generation as their geometry becomes available. Workshop outcomes include a full-scale drilling sheet and a cabinet cut list with stock layout. [Assembly, drawing and exchange trials](MILESTONE_TRIALS.md#m8--assemblies-and-other-later-work)
 

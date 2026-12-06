@@ -85,4 +85,10 @@ The read-only queries inspected timeline features, model parameters, returned fa
 
 The Pocket enclosure example already exercises a 62 to 64 mm case-width change, rebuild, reopen and export. The exact sketch constraints, extrude starts and ends, and blend edge chains in Disqo remain to be checked. [Example journey](../e2e/examples.spec.ts)
 
-The broader [Fusion comparison](showcase/BACKLOG.md) covers tools absent from this particular part. [Milestones](PLAN.md) tracks current priorities.
+### How the audit informs the roadmap
+
+The first four trials use the blind nut pocket (28), the battery and gasket allowances (47 and 106), the omitted positions in both pogo rows (75 and 78), and the interlocking lid (111). The pogo trial uses through holes to test registration and omission independently of the original press-fit hole’s end condition. The lip-and-groove study explores how a single clearance control could drive the fit between the case and lid. [Execution queue](NEXT_STEPS.md) · [Disqo build trials](DISQO_ENCLOSURE.md)
+
+The longer-term cases are repeating cuts that end at an entity (58–59 and 77–78), mirroring a finished PCB clip (97–101), and positioning the populated board as a unit (84–87). The linked milestones retain those cases as the queue turns over. [Extrusion limits](PLAN.md#m4--sketch-supports-and-extrusion-limits) · [Feature patterns and components](PLAN.md#m6--more-shape) · [Assembly history](PLAN.md#m8--assemblies-drawings-and-exchange)
+
+The broader [Fusion comparison](showcase/BACKLOG.md) covers tools absent from this particular part.
