@@ -105,6 +105,8 @@ Enter belongs to, in order:
 6. idle `select` in sketch mode → finish the sketch, as today;
 7. idle `select` in model mode → no-op.
 
+A single-line feature field submits its dialog’s enabled primary button with the current value. The same action runs from the stage. An open picker takes Enter first as Done. Buttons, links, select menus, inline editors and IME composition retain their own Enter behaviour. Export has separate file actions and requires an explicit format choice.
+
 Enter never navigates the history and never applies a form that is not ready.
 
 ### R3 — Delete deletes the selection, nowhere else

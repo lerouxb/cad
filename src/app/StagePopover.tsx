@@ -151,6 +151,7 @@ export function StagePopover({
             <button
               className="text-action is-primary"
               type="button"
+              data-dialog-primary=""
               onClick={primary.onClick}
               disabled={primary.disabled}
               data-testid={primary.testId}

@@ -7095,16 +7095,32 @@ export function App({ saved }: { saved: Doc | null }) {
             tag === "SELECT" ||
             target.isContentEditable),
       );
+      if (event.key === "Enter" && !event.defaultPrevented && !exportOpen && !fileMenuOpen && !exampleMenuOpen &&
+          !viewOptionsOpen && !target?.closest("button, a, select, textarea, [contenteditable=true]")) {
+        const dialog = target?.closest('[role="dialog"]') ?? (!textField && document.querySelector(
+          timelineMenu ? "[data-insert-menu]" : '.stage-popover:has([data-dialog-primary])',
+        ));
+        if (dialog) {
+          const primary = dialog.querySelector<HTMLButtonElement>("[data-dialog-primary], form button[type=submit], form button:not([type])");
+          if (primary) {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (draftProfilePicking) setDraftProfilePicking(false);
+            else if (revolveAxisPicking) setRevolveAxisPicking(false);
+            else if (supportPicking) setSupportPicking(false);
+            else if (layoutPicking) setLayoutPicking(false);
+            else if (pickingPlane) setPlanePick(null);
+            else if (pickingHoleTarget && timelineMenu) setTimelineMenu({ ...timelineMenu, pickingHoleTarget: false });
+            else primary.click();
+            return;
+          }
+        }
+      }
       if (layoutDraft && !event.defaultPrevented) {
         if (event.key === "Escape") {
           event.preventDefault();
           if (layoutPicking) setLayoutPicking(false);
           else closeLayout();
-          return;
-        }
-        if (event.key === "Enter" && tag !== "BUTTON" && tag !== "SELECT" && tag !== "A") {
-          event.preventDefault();
-          applyLayout();
           return;
         }
         if (!textField && (event.key === "Delete" || event.key === "Backspace")) {
@@ -7278,11 +7294,6 @@ export function App({ saved }: { saved: Doc | null }) {
       if (textField || event.defaultPrevented || (viewOptionsOpen && mode === "model")) return;
       if (event.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
       // Menus own their content; Enter activates a focused menu item natively.
-      if (holeDraft && event.key === "Enter" && !pickingHoleTarget) {
-        event.preventDefault();
-        applyBodyOperation();
-        return;
-      }
       if (timelineMenu || fileMenuOpen || exampleMenuOpen) return;
 
       const meta = event.metaKey || event.ctrlKey;
@@ -7306,74 +7317,7 @@ export function App({ saved }: { saved: Doc | null }) {
         event.preventDefault();
         // M11/M15: the export page and measure have no Enter primary.
         if (measureOpen || exportOpen) return;
-        if (supportOpen) {
-          if (handleNewSketch()) setSupportOpen(false);
-          return;
-        }
-        if (projectDraft) {
-          if (
-            !projectBusy &&
-            projectDraft.faces.length + projectDraft.edges.length > 0
-          ) {
-            applyProjectDraft();
-          }
-          return;
-        }
-        if (filletOpen) {
-          if (filletSelection) applyFillet();
-          return;
-        }
-        if (blendDraft) {
-          if (blendDraft.edges.length > 0 && blendDraft.value > 0) {
-            applyBlendDraft();
-          }
-          return;
-        }
-        if (shellDraft) {
-          if (shellDraft.faces.length > 0 && shellDraft.thickness > 0) {
-            applyShellDraft();
-          }
-          return;
-        }
-        if (offsetDraft) {
-          if (
-            offsetDraft.faces.length > 0 &&
-            offsetDraft.distance !== 0 &&
-            !offsetPreviewError
-          ) {
-            applyOffsetDraft();
-          }
-          return;
-        }
-        if (revolveAxisPicking) {
-          // Enter is `done` while picking, not apply.
-          setRevolveAxisPicking(false);
-          return;
-        }
-        if (
-          draftProfilePicking &&
-          (revolveDraft !== null || extrudeDraft !== null)
-        ) {
-          // Enter is `done` while picking, not apply.
-          setDraftProfilePicking(false);
-          return;
-        }
-        if (revolveDraft) {
-          if (!previewError) commitRevolveDraft();
-          return;
-        }
-        if (extrudeDraft) {
-          commitExtrudeDraft();
-          return;
-        }
-        if (editorOpen) {
-          finishActiveMode();
-          return;
-        }
-        if (datumDraft) {
-          commitDatumDraft();
-          return;
-        }
+        // A feature dialog handles its own visible primary above.
         if (mode === "sketch") {
           // A rect/circle/arc/marquee/target owns Enter as a visible no-op.
           if (sketchGesture) return;

@@ -25,6 +25,8 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
   await expect(page.getByTestId("revolve-axis")).toContainText("pick one");
   await expect(page.getByTestId("revolve-apply")).toBeDisabled();
 
+  await page.getByTestId("revolve-angle").press("Enter");
+  await expect(page.getByTestId("revolve-apply")).toBeDisabled();
   const draft = page.locator("[data-preview-id]");
   await expect(draft).toContainText("Revolve 1");
   const draftId = await draft.getAttribute("data-preview-id");
@@ -41,9 +43,10 @@ test("revolves a rectangle around Y into a tube", async ({ app: page }) => {
 
   await page.getByTestId("revolve-angle-180").click();
   await expect.poll(() => volume(page)).toBeCloseTo(full / 2, -1);
-  await page.getByTestId("revolve-angle-360").click();
+  await page.getByTestId("revolve-angle").fill("360");
   await expect.poll(() => volume(page)).toBeCloseTo(full, -1);
-  await applyFeaturePreview(page, "revolve-apply");
+  await expect(page.getByTestId("revolve-apply")).toBeEnabled();
+  await page.getByTestId("revolve-angle").press("Enter");
   const step = page.locator('[data-feature-type="revolve"]');
   await expect(step).toHaveAttribute("data-feature-id", draftId!);
   await expect(draft).toHaveCount(0);
