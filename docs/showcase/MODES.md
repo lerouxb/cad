@@ -485,6 +485,8 @@ Locate temporarily shows the named component alone. Show assembly or Close fit c
 
 **Mirror this cut** opens from a through-all cut’s step menu. It uses the Mirror plane editor, locks the target to the source body and disables Apply when the reflected cutter misses.
 
+Finishing a sketch returns to model view. Closed regions are selectable profiles. Selecting one opens its actions. A new Extrude enters history only when its preview is confirmed.
+
 **Polygon** takes a side count, centre and corner. The second click commits one closed outline. Escape cancels the unfinished polygon. Its construction circle’s diameter controls the size.
 
 The elapsed time in the model status line opens a read-only rebuild table for the current history prefix. Enter on the trigger toggles the table. Escape dismisses it and preserves the selection and editor. Clicking elsewhere dismisses it and performs the usual action there.

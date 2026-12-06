@@ -142,7 +142,7 @@ import {
   type SketchFeature,
   type WorldPlane,
 } from "../core/doc/types";
-import { extrudeOutputGroups, extrudeParams, selectExtrudeRegions } from "../core/features/extrude";
+import { extrudeOutputGroups, selectExtrudeRegions } from "../core/features/extrude";
 import { revolveProfileError } from "../core/features/revolve";
 import { replacePickedInput } from "./pickRecovery";
 import { KernelClient } from "../core/kernel/client";
@@ -730,7 +730,6 @@ export function App({ saved }: { saved: Doc | null }) {
     null,
   );
   const [datumDraft, setDatumDraft] = useState<DatumPlaneDraft | null>(null);
-  const extrudeHeight = activeExtrude?.height ?? 12;
   const storedRegionIds = revolveDraft
     ? revolveDraft.regions
     : extrudeDraft
@@ -1150,27 +1149,13 @@ export function App({ saved }: { saved: Doc | null }) {
     : null;
   const regions = activeSketchBuild?.regions ?? localRegions;
   const regionSelection = useMemo(() => {
-    if (revolveDraft) {
-      const wanted = new Set(canonicalRegionIds(regions, revolveDraft.regions));
-      const selected = regions.filter((region) => wanted.has(region.id));
-      return {
-        ids: selected.map((region) => region.id),
-        regions: selected,
-        auto: false,
-        stale: false,
-      };
+    if (!storedRegionIds) return { ids: [], regions: [] };
+    if (revolveDraft || extrudeDraft) {
+      const wanted = new Set(canonicalRegionIds(regions, storedRegionIds));
+      const selected = regions.filter(region => wanted.has(region.id));
+      return { ids: selected.map(region => region.id), regions: selected };
     }
-    if (extrudeDraft) {
-      const wanted = new Set(extrudeDraft.regions);
-      const selected = regions.filter((region) => wanted.has(region.id));
-      return {
-        ids: selected.map((region) => region.id),
-        regions: selected,
-        auto: false,
-        stale: false,
-      };
-    }
-    return selectExtrudeRegions(regions, storedRegionIds ?? []);
+    return selectExtrudeRegions(regions, storedRegionIds);
   }, [regions, storedRegionIds, extrudeDraft, revolveDraft]);
   const activeRegionIds = regionSelection.ids;
   const activeRegions = regionSelection.regions;
@@ -1525,18 +1510,6 @@ export function App({ saved }: { saved: Doc | null }) {
     () => regions.some((region) => region.kind === "void"),
     [regions],
   );
-  const fallbackParams = useMemo(
-    () =>
-      activeExtrude && activeRegions.length > 0
-        ? extrudeParams(activeRegions, extrudeHeight, {
-            startOffset: activeExtrude.startOffset,
-            reverseHeight: activeExtrude.reverseHeight,
-            symmetric: activeExtrude.symmetric,
-            end: activeExtrude.end === "toPlane" ? "blind" : activeExtrude.end,
-          })
-        : null,
-    [activeExtrude, activeRegions, extrudeHeight],
-  );
   const selectedEdgeRefs = useMemo(
     () =>
       edgeSelection
@@ -1607,25 +1580,7 @@ export function App({ saved }: { saved: Doc | null }) {
     return Math.max(1, Math.round(shortest * 0.5 * 10) / 10);
   }, [mesh]);
   const solidFeatures = useMemo<KernelFeature[]>(() => {
-    let features: KernelFeature[];
-    if (rebuild) {
-      features = extractKernelFeatures(rebuild);
-    } else if (fallbackParams && activeExtrude) {
-      const operation = activeExtrude.operation;
-      features = [
-        {
-          kind: "extrude",
-          featureId: activeExtrude.id,
-          cacheKey: `fallback-${stableHash(
-            canonicalJson({ params: fallbackParams, operation }),
-          )}`,
-          params: fallbackParams,
-          operation,
-        },
-      ];
-    } else {
-      features = [];
-    }
+    let features = rebuild ? extractKernelFeatures(rebuild) : [];
     // Preview a new fillet/chamfer through the kernel without writing it to
     // the document. The draft sits after the rendered prefix, exactly where
     // apply will insert it.
@@ -1722,8 +1677,6 @@ export function App({ saved }: { saved: Doc | null }) {
     return features;
   }, [
     rebuild,
-    fallbackParams,
-    activeExtrude,
     blendDraft,
     shellDraft,
     offsetDraft,
@@ -1750,68 +1703,7 @@ export function App({ saved }: { saved: Doc | null }) {
     return null;
   }, [rebuild, transientId, bodyOperation]);
 
-  /**
-   * The model-stage empty state. It is only meaningful when the model stage is
-   * idle: an open sketch, support picker, insert menu or feature editor is the
-   * user actively fixing the missing solid, so the callout would sit behind
-   * their work. The copy distinguishes an empty document from a failed feature.
-   */
-  const noSolidMessage = useMemo(() => {
-    if (kernelState === "loading" || kernelError) return null;
-    if (mode !== "model" || sketchGesture) return null;
-    if (solidFeatures.length > 0) return null;
-    if (
-      supportOpen ||
-      datumDraft !== null ||
-      editorOpen ||
-      extrudeDraft !== null ||
-      revolveDraft !== null ||
-      blendDraft !== null ||
-      shellDraft !== null ||
-      offsetDraft !== null ||
-      projectDraft !== null ||
-      timelineMenu !== null ||
-      exportOpen ||
-      measureOpen
-    ) {
-      return null;
-    }
-    if (doc.features.length === 0) {
-      return {
-        title: "No solid",
-        body: "Start with a sketch: draw a closed loop to create the first solid.",
-      };
-    }
-    const hasError = rebuild?.features.some(
-      (feature) => feature.status === "error",
-    );
-    return {
-      title: "No solid",
-      body: hasError
-        ? "Draw a closed loop, select a region, or fix the feature errors in the history."
-        : "Draw a closed loop or select a region to create a solid.",
-    };
-  }, [
-    blendDraft,
-    datumDraft,
-    doc.features.length,
-    editorOpen,
-    exportOpen,
-    extrudeDraft,
-    timelineMenu,
-    kernelError,
-    kernelState,
-    measureOpen,
-    mode,
-    offsetDraft,
-    projectDraft,
-    rebuild,
-    revolveDraft,
-    shellDraft,
-    sketchGesture,
-    solidFeatures.length,
-    supportOpen,
-  ]);
+
 
   // While editing a sketch on a world or datum plane there is no supporting
   // face to project. Show the body that exists at this step as faint projected
@@ -7932,6 +7824,19 @@ export function App({ saved }: { saved: Doc | null }) {
     viewportRef.current?.setVisibleSketches(visibleSketches, modelSelectionActive);
   }, [visibleSketches, modelSelectionActive]);
   const modelSource = buildDoc.features.find(f => f.id === modelProfileSource);
+  const modelHint = (() => {
+    if (!modelSelectionActive || sketchGesture || editorOpen || timelineMenu || profileSelection.length ||
+        kernelState !== "ready" || kernelError || !rebuild || solidFeatures.length) return null;
+    if (!doc.features.length) return { title: "Empty document", body: "Start with a sketch using the + in the timeline." };
+    if (rebuild.features.some(f => f.status === "error")) {
+      return { title: "Feature needs attention", body: "Select the marked step in the timeline to see what went wrong." };
+    }
+    if (visibleSketches.some(sketch => sketch.fills.length)) {
+      return { title: "Sketch profiles", body: "Select a profile to see its actions." };
+    }
+    if (visibleSketches.length) return { title: "Sketch", body: "Select the sketch in the timeline to edit it." };
+    return { title: "No solid", body: "There are no solid bodies at this point in the timeline." };
+  })();
   const selectedProfile = modelProfileSource ? rebuild?.sketchById.get(modelProfileSource) : undefined;
   const modelRegions = selectedProfile?.regions ?? [];
   const chosenModelRegions = modelRegions.filter(region => profileSelection.includes(region.id));
@@ -8358,13 +8263,13 @@ export function App({ saved }: { saved: Doc | null }) {
               </div>
             ) : null}
 
-            {noSolidMessage ? (
+            {modelHint ? (
               <div
                 className="viewport-message subtle"
                 data-testid="no-solid-message"
               >
-                <strong>{noSolidMessage.title}</strong>
-                <span>{noSolidMessage.body}</span>
+                <strong>{modelHint.title}</strong>
+                <span>{modelHint.body}</span>
               </div>
             ) : null}
 

@@ -771,6 +771,8 @@ describe("document schema", () => {
 describe("document migrations", () => {
   it("migrates a legacy single-sketch payload", () => {
     const model = createDemoModel();
+    const drawing = migrateDoc({ sketch: model.sketch });
+    expect(drawing?.features.map(f => f.type)).toEqual(["sketch"]);
     const migrated = migrateDoc({
       sketch: model.sketch,
       height: 25,

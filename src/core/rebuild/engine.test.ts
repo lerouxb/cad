@@ -46,7 +46,7 @@ function solved(sketch: Sketch): SolveOutcome {
 }
 
 it("rebuilds the selected bolt-circle cut at its edited angles from solved source geometry", () => {
-  const plate = createDocument(addRectangle(emptySketch(), [-25,-25], [25,25]));
+  const plate = createDocument(addRectangle(emptySketch(), [-25,-25], [25,25]), { height: 12 });
   const source = addCircle(emptySketch(), {point:[12,0]}, 1);
   const pattern: SketchLayout = {id:"holes",kind:"circular",source:[source.curves[0]!.id],center:"origin",count:4,angle:360,rotate:true};
   const holes = createSketchFeature(withLayout(source,pattern));

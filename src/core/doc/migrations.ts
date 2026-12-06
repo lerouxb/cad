@@ -150,7 +150,7 @@ function migrateLegacy(raw: UnknownRecord): Doc | null {
   const height =
     typeof raw.height === "number" && Number.isFinite(raw.height)
       ? raw.height
-      : 12;
+      : undefined;
   const name = typeof raw.name === "string" && raw.name.trim() ? raw.name : "Untitled";
   return createDocument(sketch, { name, height });
 }

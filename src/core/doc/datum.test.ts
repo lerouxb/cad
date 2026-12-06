@@ -32,6 +32,7 @@ function docWithFaceDatum() {
     id: "doc",
     sketchId: "sketch-1",
     extrudeId: "extrude-1",
+    height: 12,
   });
   const definition = {
     kind: "offset" as const,

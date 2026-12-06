@@ -788,25 +788,32 @@ test("the global clear resets the whole file to an empty document", async ({
 });
 
 
-test("the no-solid callout returns after a sketch-only history", async ({
-  app: page,
+test("a finished hexagon stays a sketch until its profile is explicitly extruded", async ({
+  emptySketch: page,
 }) => {
-  const errors = collectErrors(page);
-  await page.getByTestId("clear-document").click();
-  await page.getByTestId("insert-gap-start").click();
-  await page.getByTestId("insert-sketch").click();
-  await page.getByTestId("new-sketch").click();
+  await page.getByTestId("tool-polygon").click();
+  await page.getByLabel("Polygon sides").selectOption("6");
+  await clickSketch(page, 0, 0);
+  await clickSketch(page, 12, 0);
+  await expect(page.locator("[data-region-id]")).toHaveCount(1);
   await page.getByTestId("finish-sketch").click();
 
-  await expect(page.getByTestId("no-solid-message")).toBeVisible();
-  await expect(page.getByTestId("no-solid-message")).toContainText(
-    "Draw a closed loop or select a region",
-  );
-  // Selecting the sketch opens the sketch stage, where the model callout is
-  // not rendered at all.
-  await page.getByTestId("timeline-sketch").click();
-  await expect(page.getByTestId("no-solid-message")).toHaveCount(0);
-  expect(errors).toEqual([]);
+  const hint = page.getByTestId("no-solid-message");
+  await expect(hint).toContainText("Select a profile to see its actions.");
+  await expect(page.getByTestId("mesh-stats")).toHaveCount(0);
+  await expect(page.locator("[data-feature-type=extrude]")).toHaveCount(0);
+
+  const inside = await modelScreenPoint(page, [2, 1, 0]);
+  await page.mouse.click(inside.x, inside.y);
+  await expect(page.getByTestId("profile-popover")).toBeVisible();
+  await expect(hint).toBeHidden();
+  await expect(page.getByTestId("extrude-draft-popover")).toBeHidden();
+  await expect(page.locator("[data-feature-type=extrude]")).toHaveCount(0);
+
+  await page.getByTestId("profile-extrude").click();
+  await applyFeaturePreview(page, "extrude-apply");
+  await expect(page.locator("[data-feature-type=extrude]")).toHaveCount(1);
+  await expect.poll(() => volume(page)).toBeCloseTo(1.5 * Math.sqrt(3) * 12 ** 2 * 12, 0);
 });
 
 

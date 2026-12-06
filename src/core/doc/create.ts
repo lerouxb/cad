@@ -164,18 +164,9 @@ export function createOffsetFaceFeature(
   };
 }
 
-/**
- * A new part with one sketch and one extrude. This is deliberately the same
- * two-step shape the spike had; history grows from here.
- */
-/** A new local part: one empty sketch and no extrude yet. */
+/** A new local part starts with an empty sketch. */
 export function createBlankDocument(name = "Untitled"): Doc {
-  return {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    id: newId("doc"),
-    name,
-    features: [createSketchFeature(emptySketch(), { name: "Sketch 1" })],
-  };
+  return createDocument(emptySketch(), { name });
 }
 
 /** An independent local copy: new document id, same immutable features. */
@@ -192,15 +183,17 @@ export function createDocument(
     ...(options.sketchId ? { id: options.sketchId } : {}),
     ...(options.support ? { support: options.support } : {}),
   });
-  const extrudeFeature = createExtrudeFeature(sketchFeature.id, {
-    name: "Extrude 1",
-    height: options.height,
-    ...(options.extrudeId ? { id: options.extrudeId } : {}),
-  });
+  const features: Doc["features"] = [sketchFeature];
+  if (options.height !== undefined) {
+    features.push(createExtrudeFeature(sketchFeature.id, {
+      height: options.height,
+      id: options.extrudeId,
+    }));
+  }
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id: options.id ?? newId("doc"),
     name: options.name ?? "Untitled",
-    features: [sketchFeature, extrudeFeature],
+    features,
   };
 }

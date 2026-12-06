@@ -1572,7 +1572,7 @@ test("a line from an off-axis circle centre reuses the centre and constrains its
   await openCadFile(page, {
     name: "Circle.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
   });
-  await expect(page.locator(".timeline-item")).toHaveCount(2);
+  await expect(page.locator(".timeline-item")).toHaveCount(1);
   await enterSketch(page);
   await page.getByTestId("tool-line").click();
   await clickSketch(page, x + 0.1, y + 0.1);
