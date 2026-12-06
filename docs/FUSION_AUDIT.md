@@ -74,7 +74,7 @@ Fourteen of the fifteen top-level occurrences have identity placement. The excep
 | ---: | --- |
 | 84 | Component Insert brings in `wristle-pcb:1`. The timeline also shows local component occurrence entries, including `case:1`, `pcb:1`, `buttons:1`, `pogo-pins:1` and `gasket:1`. The six visible occurrence entries include both kinds. |
 | 85 | `Rigid Group 1` contains the linked board occurrence and 91 descendants (92 occurrences in total). The group contains no enclosure occurrence. Fusion reports zero joints and zero as-built joints in the root assembly tree. None of the 15 top-level occurrences is grounded. |
-| 86–87 | Two capture-position entries, `Position3` then `Position4`. The saved occurrence transform above is observed after both. Their individual changes require reading the assembly on each side of the captures. |
+| 86–87 | Two capture-position entries, `Position3` then `Position4`. The saved occurrence transform above is observed after both. Their individual transforms are recorded in the [historical inspection](#earlier-findings-resolved-by-rollback). |
 | 112 | `Move2` targets the **lid body** inside `case`. Its free-move matrix specifies +1 mm along Y with no rotation. It is after the saved marker and does not contribute to the observed pose. |
 
 The closest assembly trial is a populated board that keeps its internal placements while the whole board is rotated and positioned inside the enclosure. The PCB's internal rigid group and the case-to-board transform are separate requirements. The Wristle trial imports 152 placed solids, identifies two interferences and verifies the relief cuts. [Enclosure trials](DISQO_ENCLOSURE.md) · [Assembly roadmap](PLAN.md#m8--assemblies-drawings-and-exchange)
@@ -87,7 +87,7 @@ Of 51 component feature records, 49 exposed both a start and a first extent. **2
 
 | Fusion feature | Start | End |
 | --- | --- | --- |
-| Cut space for display (14) | Profile plane offset +2.5 mm | Lid face, −1.75 mm |
+| Cut space for display (14) | Profile plane offset +2.5 mm | Face reported as lid at marker 93, −1.75 mm. At the historical boundary the body was named `body`. |
 | Add lid standoffs (26) | Body face, −1.3 mm | To entity, zero offset. Fusion did not return this target at the observed marker. |
 | Nut-insert-space (27) | Body face, −2.5 mm | Distance −1.6 mm |
 | Side button poky bits (41) | PCB body face, +0.8 mm | Symmetric distance setting 0.45 mm |
@@ -114,7 +114,57 @@ Applying the same check to the other extrude fields found two exceptions worth k
 
 Operations were readable for 49 records (20 cut, 15 join and 14 new body). Participant bodies were readable for four records and required rollback for 47. Profile counts describe the returned inputs. Exact loop membership and the historical identity of missing targets need further inspection. The follow-up queried native properties read-only, with marker 93 and the existing unsaved state preserved. It did not open the graphical Edit Feature dialogs.
 
-Good next families for this method are sketch constraints and projections, blend chains and corner options, and construction-plane definitions.
+### Historical input inspection
+
+A later pass visited the features in **Disqo / rounded-square, revision 48** with write-enabled Fusion MCP. The document started at marker 111 with its modified flag clear. We rolled immediately before operations to read their inputs and immediately after sketches to read their geometry. Expanding collapsed groups exposed additional entries, including the screw-cross sketch and strap edge round. Feature names below are stable across these reads. Numbered references use the original group layout.
+
+#### Sketch constraints and projections
+
+Across the expanded timeline Fusion returned **15 sketches**, including the trailing `Sketch67` beyond the saved marker. They contained 151 symmetry constraints, 86 coincidences, 34 perpendiculars, 22 horizontals, 19 midpoints, 16 verticals, 12 parallels, ten tangencies, six concentric constraints, three collinear constraints, two equalities, two offsets, one polygon and one rectangular pattern. Fusion reported 70 driving dimensions and two reference dimensions. The two references were a linear dimension in `main` and an offset dimension in `buttons`.
+
+| Workflow | What the actual inputs reveal | Comparison with this app |
+| --- | --- | --- |
+| Space parallel lines | Of 33 offset dimensions, we inspected the participants of 31 in the first 12 sketches. All 31 measured one **line to another line**. Eight were in `main` and ten in `pcb-parts`. | Selecting two lines currently offers an angle. A point-to-line dimension can give the same distance once the lines are parallel. [Dimension selection](../src/core/sketch/dimensions.ts) |
+| Locate round details | All ten tangencies join a **full circle and a line**. Seven belong to `screw-holes`, two to `strap-holes`, and one to `buttons`. The same three sketches use symmetry between pairs of circles about a line. | Our tangent constraint takes an arc and a line sharing an endpoint. Symmetry accepts points or lines. Circle centres plus equal radii can express a symmetric pair. [Solver](../src/core/sketch/solver.ts) · [Selection rules](../src/core/sketch/constraints.ts) |
+| Reuse earlier sketches | Of the 77 linked or reference curves in `pcb-outline`, 54 referred to a PCB face, four to body edges and **19 to earlier sketch curves**. The latter were 13 lines, four arcs and two circles across four sketches. Two points in `strap-holes` resolved to body vertices. Other reference points lacked readable sources. | Project stores face or edge references. A line from another sketch, including construction geometry without a matching solid edge, needs its own reference. Our open curved-edge paths are sampled. [Projection records](../src/core/doc/types.ts) · [Projection geometry](../src/core/sketch/projection.ts) |
+| Repeat or offset geometry | The battery/speaker sketch has a 10 × 1 rectangular pattern at 2.54 mm pitch. The gasket offsets eight lines by −0.75 mm. The strap offsets two fitted splines by −0.5 mm to produce two control-point splines. | Sketch patterns and closed-loop offsets cover the first two kinds of input. The spline-backed strap still depends on editable spline geometry. [Watch strap sketch](#watch-strap-sketch) |
+
+#### Fillets and chamfers
+
+The expanded history contains **seven constant-radius fillets**. Each has one set, tangent continuity and tangent chaining enabled. The corner solution is split between rolling ball (glass, PCB and pogo pin) and setback (screw head, button cap, strap and case clip). A stored corner setting alone does not establish a visible difference on a single circular edge.
+
+| Fillet | Radius | Selection returned immediately before the feature |
+| --- | ---: | --- |
+| Round off the glass edges | 0.25 mm | Empty selection returned. Original picks remain unknown. |
+| Round the inner corners of the PCB | 0.5 mm | Six straight edges. |
+| Fillet the screw head top / button cap fillet | 0.25 / 0.5 mm | One circular edge each. |
+| Pogo pin fillets | 0.5 mm | Two circular edges. |
+| Strap edge round | 0.25 mm | **Two planar faces** supplied to the edge set. |
+| Fillet7, after the clip mirror | 0.25 mm | Twelve straight edges of the case body. |
+
+All **seven chamfers** used one equal-distance set and tangent chaining. The 6 mm case corner chamfer selected four straight edges. The following 2.5 mm edge chamfer selected sixteen. The other five used 0.3–1.5 mm. Our forms support the observed sizes and explicit edge lists. Selecting a face’s boundary and selecting a tangent chain are actionable picking gaps. Setback corner equivalence still needs a geometry comparison on a corner where three edges meet. [Blend feature inputs](../src/core/doc/types.ts)
+
+#### Construction planes, shell and split
+
+| Plane | Historical definition | How it was used |
+| --- | --- | --- |
+| Plane7 | Offset **−2.5 mm from a profile** in `screw-holes`. | Supports `center-cut`. Our datum can offset a face, world plane or earlier datum. Picking a sketch profile as the source would preserve this dependency. |
+| Plane8 | Midplane. Both original operands remained unreadable at the feature boundary. | The feature type alone cannot establish which faces defined it. |
+| Plane9 | Offset **+3.5 mm from XZ**. | Splits the case body to make the lid, with Extend splitting tool enabled. This is a world-plane offset followed by a plane split in our app. |
+| Plane10 | Midplane between **two planar faces on the lid**. | Our midplane definition already accepts two face references. |
+
+The most consequential difference for the enclosure is **Shell before Split Body**. Fusion shelled the whole case body inward by **2.5 mm**, with sharp offsets, tangent chaining enabled and no outside thickness. Its input collection contained the body itself. The case stayed closed until Plane9 split it. Our shell requires at least one opening face, so splitting an open tray would produce different lid geometry. [Plane and shell definitions](../src/core/doc/types.ts) · [Shell rebuild](../src/core/rebuild/engine.ts)
+
+A kernel trial with the installed `occt-wasm` 5.22.2 exercised the missing sequence. A 60 × 40 × 16 mm box with a 6 mm edge chamfer accepted a −2.5 mm inward offset. Subtracting it produced a valid closed wall with two shells. Splitting 3.5 mm above mid-height produced two valid single-shell halves, 6,889.571 and 10,160.570 mm³. Their volumes summed to the closed wall’s volume. The app still needs a whole-body input, persistent history and an edit/reopen trial.
+
+#### Earlier findings resolved by rollback
+
+- **Offsets.** The expanded timeline returned 12 operations. The glass tolerance selected one cylinder, the battery four planes, the LRA three and the extra display tolerance six. The collapsed nut group contributed a twelfth operation, −0.1 mm on six planar nut faces. The earlier table counts faces that survived to marker 111.
+- **Extrudes and Combine.** The historical display recess ended on a planar face named under `body` at −1.75 mm. The standoff start and end both resolved to planar faces on `body`. Across 51 extrudes, 35 participant lists returned one body and 16 were empty. Six of seven Combines returned a tool, including the gasket body at step 109. The glass cut’s tool list remained empty.
+- **Mirrors and patterns.** Step 59 picks the side-hole **extrude feature**. Step 67 picks **two bodies**. The PCB clip mirror (101) takes **four features together**, two extrudes, a chamfer and an offset. The pogo press-fit pattern picks the cut feature, while the pin pattern picks the finished body. The second-button mirror (66) still returned an empty input list.
+- **Placement.** The PCB was at identity immediately before the rigid group. Position3 put its origin at **(85.4893, 2.9800, −81.3623) mm** and reoriented it. Position4 kept that orientation and moved it to **(42.7313, 2.9800, −44.6313) mm**. These were the only changed top-level occurrence transforms in the sampled matrices.
+
+A separate read after the last inspection verified revision 48, **marker 111** and all 14 original group display states. Fusion marked the document modified during navigation. The scripts made no geometry edits and did not save.
 
 ### Watch strap sketch
 
@@ -122,9 +172,9 @@ The root sketch `strap` contains four non-construction cubic control-point splin
 
 ### Evidence boundary
 
-The read-only queries inspected timeline features, model parameters, returned faces, pattern elements, occurrence transforms and rigid-group members. Fusion requires its timeline immediately before a feature to expose its original input selections. Its enforced read-only context blocked that navigation, and the native importer rejected a temporary standalone archive because this design has an external PCB reference. The saved marker stayed at 111 and the original document remained unmodified. Exact original face picks, mirror picker families and per-capture pose changes remain open for historical inspection on an independent copy. No enclosure geometry was rebuilt for this audit.
+The read-only queries inspected timeline features, model parameters, returned faces, pattern elements, occurrence transforms and rigid-group members. Fusion requires its timeline immediately before a feature to expose its original input selections. Its enforced read-only context blocked that navigation, and the native importer rejected a temporary standalone archive because this design has an external PCB reference. The saved marker stayed at 111 and the original document remained unmodified. The subsequent [historical inspection](#historical-input-inspection) recovered original operands and capture poses by navigating the timeline with write access. No enclosure geometry was rebuilt for this audit.
 
-The Pocket enclosure example already exercises a 62 to 64 mm case-width change, rebuild, reopen and export. The exact sketch constraints, extrude starts and ends, and blend edge chains in Disqo remain to be checked. [Example journey](../e2e/examples.spec.ts)
+The Pocket enclosure example already exercises a 62 to 64 mm case-width change, rebuild, reopen and export. The historical input comparisons identify where that example still differs from the original, particularly its shell sequence and references between sketches. Shape equivalence after upstream edits still needs replay in this app. [Example journey](../e2e/examples.spec.ts)
 
 ### How the audit informs the roadmap
 
