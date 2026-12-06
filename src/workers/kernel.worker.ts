@@ -876,9 +876,28 @@ function modelEdgeLine(body: BodyState | undefined, ref: EdgeRef, statuses: Feat
   } finally { resolved.edge.delete(); }
 }
 
+/** Resolve only the recorded role on its owning body. A diameter edit may change
+ * the radius, while removing a bore must never retarget the outer cylinder. */
+function cylinderAxisLine(body: BodyState | undefined, ref: TopoRef): [Vec3, Vec3] {
+  const hashes = body?.roles.get(ref.source)?.get(ref.role);
+  if (body && hashes?.length) {
+    const faces = getFaces(body.solid);
+    const matches = faces.filter(face => hashes.includes(getHashCode(face)) && faceGeomType(face) === "CYLINDRE");
+    const face = matches.length === 1 ? matches[0] : undefined;
+    if (face && (ref.hint.radialSign === undefined || cylinderHint(face).radialSign === ref.hint.radialSign)) {
+      const axis = faceAxis(face);
+      if (axis) {
+        const [lo, hi] = faceAxialExtent(face, axis);
+        if (hi - lo > 1e-8) return [add(axis.origin, scale(axis.direction, lo)), add(axis.origin, scale(axis.direction, hi))];
+      }
+    }
+  }
+  throw new Error("The cylindrical axis face is missing or ambiguous. Reselect a cylindrical face.");
+}
+
 function datumAxisLine(id: string, statuses: FeatureBuildStatus[]) {
   const endpoints = statuses.find(step => step.featureId === id && step.status === "ok")?.axis;
-  if (!endpoints) throw new Error("The datum axis is unavailable. Restore its edge or choose another axis.");
+  if (!endpoints) throw new Error("The datum axis is unavailable. Restore its source or choose another axis.");
   const [origin, end] = endpoints;
   return { origin, direction: unit(add(end, scale(origin, -1))) };
 }
@@ -1322,7 +1341,8 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
       const stockReadout: { holeStockThickness?: number } = {};
       try {
         if (feature.kind === "datumAxis") {
-          const axis = modelEdgeLine(bodies.get(feature.targetBodyId), feature.edge, statuses);
+          const body = bodies.get(feature.targetBodyId);
+          const axis = feature.face ? cylinderAxisLine(body, feature.face) : modelEdgeLine(body, feature.edge, statuses);
           statuses.push({ featureId: feature.featureId, buildKey: feature.cacheKey, status: "ok", cached: false,
             elapsedMs: performance.now() - started, axis });
           continue;

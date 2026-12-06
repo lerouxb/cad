@@ -6,7 +6,7 @@ import type { EdgeRef, EdgeHint, TopoRef } from "../kernel/protocol";
 import { createDocument } from "./create";
 import {
   type BodyPatternFeature,
-  CURRENT_SCHEMA_VERSION,
+  CURRENT_SCHEMA_VERSION, datumAxisDependencies,
   isDatumPlaneFeature,
   isExtrudeFeature,
   isRevolveFeature,
@@ -83,6 +83,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v57 adds cylindrical face sources. Existing straight-edge axes keep their references.
   // v56 accepts three-point plane definitions. Older plane types carry over.
   // v55 adds sketch-linked datum points. Earlier documents need no new fields.
   // v54 adds hinged planes. Existing offset and midplane records carry over.
@@ -213,7 +214,7 @@ export function validateDoc(raw: unknown): Doc | null {
     }
     if (feature.type === "revolve" && axisDependencies(feature.axis).some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (feature.type === "pattern" && feature.circular?.datumAxisId && ids.has(feature.circular.datumAxisId) && !before(feature.circular.datumAxisId, feature.id)) return null;
-    if (feature.type === "datumAxis" && [feature.targetBodyId, ...feature.edge.faces.map(f => f.source)]
+    if (feature.type === "datumAxis" && datumAxisDependencies(feature)
         .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (isDatumPlaneFeature(feature)) {
       const def = feature.definition;
@@ -345,9 +346,10 @@ function validateFeature(raw: unknown): Feature | null {
       ...(raw.hidden === true && { hidden: true }), ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "datumAxis") {
-    const edge = validateEdgeRef(raw.edge);
-    if (!edge || typeof raw.targetBodyId !== "string" || !raw.targetBodyId) return null;
-    return { type: "datumAxis", id, name, edge, targetBodyId: raw.targetBodyId,
+    if (typeof raw.targetBodyId !== "string" || !raw.targetBodyId || (raw.face !== undefined && raw.edge !== undefined)) return null;
+    const source = raw.face === undefined ? validateEdgeRef(raw.edge) : validateTopoRef(raw.face);
+    if (!source || (source.kind === "face" && source.hint.surfaceType !== "CYLINDRE")) return null;
+    return { type: "datumAxis", id, name, ...(source.kind === "face" ? { face: source } : { edge: source }), targetBodyId: raw.targetBodyId,
       ...(raw.hidden === true && { hidden: true }), ...(raw.suppressed === true && { suppressed: true }) };
   }
   if (raw.type === "sketch") {

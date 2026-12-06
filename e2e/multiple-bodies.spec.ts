@@ -350,6 +350,7 @@ testWithExample("rounded-plate")("a move inserted before a fillet carries its fo
 testWithExample("listening-room")("copy the reading lamp by translation and edit its independent output", async ({ app }) => {
   const source = app.getByRole("button", { name: "Body controls for Reading lamp", exact: true });
   const lampId = await source.getAttribute("data-body-trigger");
+  await expect(app.getByTestId("body-health")).toContainText("4 bodies");
   const start = await volume(app);
   const canvas = app.locator("canvas.viewport-canvas");
   const visibleIds = async (): Promise<string[]> => JSON.parse((await canvas.getAttribute("data-visible-bodies"))!);

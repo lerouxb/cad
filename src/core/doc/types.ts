@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 56;
+export const CURRENT_SCHEMA_VERSION = 57;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -340,15 +340,20 @@ export interface DatumPointFeature {
   suppressed?: boolean;
 }
 
-export interface DatumAxisFeature {
+export type DatumAxisSource = { edge: EdgeRef; face?: never } | { face: TopoRef; edge?: never };
+
+export function datumAxisDependencies(axis: DatumAxisSource & { targetBodyId: string }): string[] {
+  return [axis.targetBodyId, ...(axis.face ? [axis.face.source] : axis.edge.faces.map(f => f.source))];
+}
+
+export type DatumAxisFeature = DatumAxisSource & {
   type: "datumAxis";
   id: string;
   name: string;
   targetBodyId: string;
-  edge: EdgeRef;
   suppressed?: boolean;
   hidden?: boolean;
-}
+};
 
 export type Feature =
   | DatumPointFeature

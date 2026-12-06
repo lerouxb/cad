@@ -106,9 +106,13 @@ export function boltCircleFlange(): Doc {
   const [section, cut] = pad(bore, "XY", "Bolt hole diameter", "Drill one hole", 5,
     { operation: "cut", targetBodyId: plate.id, end: "throughAll" });
   return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-bolt-circle-flange", name: "Bolt-circle flange",
-    features: [{ ...outline, hidden: true }, { ...plate, bodyName: "Flange" }, { ...section, hidden: true }, cut,
+    features: [{ ...outline, hidden: true }, { ...plate, bodyName: "Flange" },
+      { type: "datumAxis", id: "flange-bore-axis", name: "Bore centreline", targetBodyId: plate.id, hidden: true,
+        face: { kind: "face", source: plate.id, role: "extrude:face_1",
+          hint: { entityType: "face", surfaceType: "CYLINDRE", radialSign: -1, radius: 12, centroid: [0, 0, 2.5] } } },
+      { ...section, hidden: true }, cut,
       { type: "pattern", id: "bolt-circle", name: "Bolt circle", cutFeatureId: cut.id, targetBodyId: plate.id,
-        axis: "Z", pitch: 0, count: 6, circular: { pivot: [0, 0, 0], sweep: 360 } }] };
+        axis: "Z", pitch: 0, count: 6, circular: { datumAxisId: "flange-bore-axis", pivot: [0, 0, 0], sweep: 360 } }] };
 }
 
 export function drumPadSampler(): Doc {

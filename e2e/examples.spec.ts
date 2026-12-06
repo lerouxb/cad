@@ -149,6 +149,16 @@ for (const example of EXAMPLES) {
     }
     if (example.id === "bolt-circle-flange") {
       const pattern = page.getByTestId("feature-bolt-circle");
+      const axis = page.getByTestId("feature-flange-bore-axis");
+      await expect(axis).toHaveAttribute("data-status", "ok");
+      await page.locator('[data-feature-type="sketch"]').first().locator(".step-drawing").click();
+      await page.locator("[data-dimension-id]").filter({ hasText: "24" }).dblclick();
+      await page.getByTestId("dimension-input").fill("22");
+      await page.getByTestId("dimension-input").press("Enter");
+      await pattern.locator(".step-drawing").click();
+      await expect(page.getByLabel("Rotation axis")).toHaveValue("datum/flange-bore-axis");
+      await expect.poll(() => volume(page)).toBeCloseTo(5 * Math.PI * (30 ** 2 - 11 ** 2 - 6 * 2 ** 2), 1);
+      await page.keyboard.press("Escape");
       await expect(pattern.locator(".body-chip")).toHaveCount(1);
       await page.getByRole("button", { name: "Actions for Bolt circle", exact: true }).click();
       await page.getByTestId("feature-delete").click();
@@ -161,9 +171,10 @@ for (const example of EXAMPLES) {
       await expect(linear.getByLabel("Pattern pitch in millimetres")).toBeVisible();
       await expect(linear.getByLabel("Pattern body")).toBeDisabled();
       await linear.getByRole("button", { name: "Circular", exact: true }).click();
+      await form.getByLabel("Rotation axis").selectOption("datum/flange-bore-axis");
       await form.getByLabel("Instance count including original").fill("8");
       await form.getByRole("button", { name: "Apply" }).click();
-      const eightHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 12 ** 2 - 8 * radius ** 2);
+      const eightHoles = (radius: number) => 5 * Math.PI * (30 ** 2 - 11 ** 2 - 8 * radius ** 2);
       await expect.poll(() => volume(page)).toBeCloseTo(eightHoles(2), 1);
       await page.locator('[data-feature-type="sketch"]').last().locator(".step-drawing").click();
       await page.locator("[data-dimension-id]").filter({ hasText: "⌀" }).dblclick();

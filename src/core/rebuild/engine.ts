@@ -3,7 +3,7 @@ import { patternParameterError } from "../doc/bodies";
 import { expandLayouts } from "../sketch/layout";
 import { bodyCreatorId, profileBodyId, supportBodySources } from "../doc/bodies";
 import {
-  isChamferFeature,
+  datumAxisDependencies, isChamferFeature,
   isDatumPlaneFeature,
   isExtrudeFeature,
   isFilletFeature,
@@ -228,13 +228,13 @@ function evaluateFeature(
       return { ...base, status: "ok", diagnostics: [], output: { kind: "datumPoint", position: sketchToWorld(sketch.frame, [point.x, point.y]) } };
     }
     if (feature.type === "datumAxis") {
-      const { targetBodyId, edge } = feature;
-      const sources = [targetBodyId, ...edge.faces.map(face => face.source)];
+      const { targetBodyId } = feature;
+      const sources = datumAxisDependencies(feature);
       if (sources.some(id => byId.get(bodyCreatorId(id))?.status !== "ok"))
         return { ...base, status: "error", output: null, diagnostics: [{
-          severity: "error", code: "missing-axis-source", message: "The axis source is unavailable. Restore it or reselect a straight edge.",
+          severity: "error", code: "missing-axis-source", message: "The axis source is unavailable. Restore it or choose a replacement axis source.",
         }] };
-      return { ...base, status: "ok", diagnostics: [], output: { kind: "datumAxis", targetBodyId, edge } };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "datumAxis", targetBodyId, ...(feature.face ? { face: feature.face } : { edge: feature.edge }) } };
     }
     if (feature.type === "hole") return { ...base, status: "ok", diagnostics: [], output: resolveHole(feature, byId) };
     if (feature.type === "stepImport") return { ...base, status: "ok", diagnostics: [], output: { kind: "stepImport", source: feature.source, partKey: feature.partKey, partKeys: feature.parts?.map(p => p.key) } };

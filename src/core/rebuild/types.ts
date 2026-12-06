@@ -1,5 +1,5 @@
 import type {
-  Doc,
+  DatumAxisSource, Doc,
   ExtrudeOperation,
   Feature,
   RevolveAxis,
@@ -111,7 +111,7 @@ export interface OffsetFaceRebuildOutput {
 
 export type FeatureOutput =
   | { kind: "datumPoint"; position: Vec3 }
-  | { kind: "datumAxis"; targetBodyId: string; edge: EdgeRef }
+  | ({ kind: "datumAxis"; targetBodyId: string } & DatumAxisSource)
   | Pick<KernelHoleFeature, "kind" | "targetBodyId" | "centres" | "diameter" | "end" | "depth" | "seat">
   | Pick<KernelPatternFeature, "kind" | "targetBodyId" | "axis" | "pitch" | "count" | "circular" | "secondDirection" | "cutFeatureId" | "includeOriginalCut">
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">

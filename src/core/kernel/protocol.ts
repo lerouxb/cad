@@ -1,4 +1,4 @@
-import type { ModelAxisRef, HoleSeat, BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
+import type { DatumAxisSource, ModelAxisRef, HoleSeat, BodyPatternFeature, BodyFaceTarget, BodyRotation, FaceAlignment } from "../doc/types";
 import type { PlaneFrame, ProfileLoop, Vec2, Vec3 } from "../types";
 
 export type { ProfileLoop };
@@ -326,11 +326,10 @@ export interface KernelPatternFeature extends KernelFeatureBase {
   count: number;
 }
 
-export interface KernelDatumAxis extends KernelFeatureBase {
+export type KernelDatumAxis = KernelFeatureBase & DatumAxisSource & {
   kind: "datumAxis";
   targetBodyId: string;
-  edge: EdgeRef;
-}
+};
 
 export type KernelFeature =
   | KernelDatumAxis

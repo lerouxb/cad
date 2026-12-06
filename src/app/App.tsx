@@ -122,7 +122,7 @@ import {
   isRevolveFeature,
   isShellFeature,
   isSketchFeature,
-  type DatumPlaneDefinition,
+  datumAxisDependencies, type DatumAxisSource, type DatumPlaneDefinition,
   type DatumPlaneFeature,
   type Doc,
   type EdgeBlendFeature,
@@ -4171,18 +4171,16 @@ export function App({ saved }: { saved: Doc | null }) {
   const repairCreator = timelineMenu?.kind === "repairBody" && timelineMenu.bodyId
     ? findFeature(doc, bodyCreatorId(timelineMenu.bodyId)) : undefined;
   const repairSketch = repairCreator && sketchForFeature(doc, repairCreator);
-  function setAxisFromEdge() {
-    const pick = edgeSelection[0];
-    const edge = pick?.edgeRef;
-    const targetBodyId = pick?.bodyId ?? (renderedBodies.length === 1 ? renderedBodies[0]!.id : undefined);
-    if (!edge || !targetBodyId || !measurement?.straightEdge || edgeSelection.length !== 1) return;
+  const replacingAxis = activeFeature?.type === "datumAxis" && !activeFeature.suppressed;
+  function saveDatumAxis(source: DatumAxisSource, bodyId?: string) {
+    const targetBodyId = bodyId ?? (renderedBodies.length === 1 ? renderedBodies[0]!.id : undefined);
+    if (!targetBodyId) return;
     const current = getState();
-    const replacing = activeFeature?.type === "datumAxis" && !activeFeature.suppressed;
-    const axis = { type: "datumAxis" as const, id: replacing ? activeFeature.id : newId("axis"),
-      name: replacing ? activeFeature.name : nextFeatureName(current.doc, "datumAxis"), edge, targetBodyId };
-    const next = replacing
-      ? updateFeature(current.doc, axis.id, f => ({ ...f, ...axis }))
-      : insertFeature(current.doc, axis, activeFeatureId, [targetBodyId, ...edge.faces.map(f => f.source)]);
+    const axis = { type: "datumAxis" as const, id: replacingAxis ? activeFeature.id : newId("axis"),
+      name: replacingAxis ? activeFeature.name : nextFeatureName(current.doc, "datumAxis"),
+      ...(replacingAxis && activeFeature.hidden && { hidden: true }), ...source, targetBodyId };
+    const next = replacingAxis ? updateFeature(current.doc, axis.id, () => axis)
+      : insertFeature(current.doc, axis, activeFeatureId, datumAxisDependencies(axis));
     commit({ ...current, doc: next });
     activateFeature(axis, false);
   }
@@ -9247,7 +9245,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 viewportRef.current?.clearPick();
               }}
               axisAction={measurement?.straightEdge && edgeSelection.length === 1 ? {
-                label: activeFeature?.type === "datumAxis" && !activeFeature.suppressed ? "Replace axis edge" : "Create datum axis", run: setAxisFromEdge,
+                label: replacingAxis ? "Replace axis edge" : "Create datum axis", run: () => { const pick = edgeSelection[0]; if (pick?.edgeRef) saveDatumAxis({ edge: pick.edgeRef }, pick.bodyId); },
               } : undefined}
               onFillet={() => beginBlendDraft("fillet")}
               onChamfer={() => beginBlendDraft("chamfer")}
@@ -9307,6 +9305,10 @@ export function App({ saved }: { saved: Doc | null }) {
             !datumDraft ? (
             <FaceSelectionPopover
               faces={selectedFaceRefs}
+              axisAction={selectedFaceRefs.length === 1 && selectedFaceRefs[0]?.hint.surfaceType === "CYLINDRE" ? {
+                label: replacingAxis ? "Replace axis face" : "Create datum axis",
+                run: () => saveDatumAxis({ face: selectedFaceRefs[0]! }, faceSelection[0]?.bodyId),
+              } : undefined}
               measurement={measurement}
               onSection={selectedPlane ? () => {
                 setSectionFace(selectedFaceRefs[0]!);
@@ -9443,7 +9445,7 @@ export function App({ saved }: { saved: Doc | null }) {
               const kind = feature.type === "datumPoint" ? "point" : feature.type === "datumAxis" ? "axis" : feature.type === "stepImport" ? "STEP" : feature.type === "datum" ? "plane" : feature.type === "move" && feature.copy ? "copy" : feature.type;
               const plane = feature.type === "split" || feature.type === "mirror" ? feature.plane : undefined;
               const planeName = plane?.kind === "datum" ? findFeature(doc, plane.featureId)?.name ?? "missing plane" : plane?.kind === "face" ? "Model face" : plane?.plane;
-              const meta = feature.type === "datumPoint" ? findFeature(doc, feature.sketchId)?.name ?? "Missing sketch" : feature.type === "datumAxis" ? "Straight model edge" : feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.circular?.datumAxisId ? findFeature(doc, feature.circular.datumAxisId)?.name ?? "Missing axis" : feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
+              const meta = feature.type === "datumPoint" ? findFeature(doc, feature.sketchId)?.name ?? "Missing sketch" : feature.type === "datumAxis" ? (feature.face ? "Cylindrical model face" : "Straight model edge") : feature.type === "hole" ? `Ø ${formatLength(holeDiameter(feature.size))} mm · ${feature.end === "blind" ? formatLength(feature.depth) + " mm deep" : "through all"} · ${feature.centres.length}×` : feature.type === "stepImport" ? feature.filename : feature.type === "mirror" ? `${planeName} · ${feature.cutFeatureId ? "cut" : "keep original"}` : feature.type === "move" && feature.alignment ? `align · ${formatLength(feature.alignment.clearance)} mm` : feature.type === "move" && feature.rotation ? `${formatLength(feature.rotation.angle)}° · ${feature.rotation.axis}` : feature.type === "pattern" && feature.secondDirection ? `${feature.count} × ${feature.secondDirection.count} · ${feature.axis}/${feature.secondDirection.axis}` : feature.type === "pattern" ? `${feature.count} × ${feature.circular ? formatLength(feature.circular.sweep) + "°" : formatLength(feature.pitch) + " mm"} · ${feature.circular?.datumAxisId ? findFeature(doc, feature.circular.datumAxisId)?.name ?? "Missing axis" : feature.axis}` : feature.type === "split" ? `${planeName} · keep both` : feature.type === "combine" ? `${feature.operation} · ${feature.keepTool ? "keep tool" : "consume"}` : feature.type === "move" ? `Δ ${feature.delta.map(formatLength).join(", ")} mm` : isSketchFeature(feature)
                 ? `${supportLabel(feature.support)} · ${sketchGeometryLabel(feature.sketch)}`
                 : isDatumPlaneFeature(feature)
                   ? datumDefinitionLabel(feature.definition)
@@ -9993,9 +9995,9 @@ export function App({ saved }: { saved: Doc | null }) {
                       <button type="button" className="grid-option" onClick={() => {
                         activateFeature(menuFeature);
                         setModelTool("select");
-                        setModelFilter("edges");
-                        setHistoryNotice("Pick a straight model edge, then choose Replace axis edge.");
-                      }}>Reselect edge…</button>
+                        setModelFilter(menuFeature.face ? "faces" : "edges");
+                        setHistoryNotice(menuFeature.face ? "Pick a cylindrical face, then choose Replace axis face." : "Pick a straight model edge, then choose Replace axis edge.");
+                      }}>{menuFeature.face ? "Reselect face…" : "Reselect edge…"}</button>
                     )}
                     {menuFeature.type === "extrude" && menuFeature.operation === "cut" && menuFeature.end === "throughAll" && !menuFeature.suppressed && bodyOwners.has(menuFeature.id) && (
                       <><button type="button" className="grid-option" onClick={() =>

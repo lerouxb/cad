@@ -27,7 +27,7 @@ import {
   isSketchFeature,
   type ChamferFeature,
   datumPlaneRefs, mapDatumPlaneRefs,
-  type DatumPlaneDefinition,
+  datumAxisDependencies, type DatumPlaneDefinition,
   type DatumPlaneFeature,
   type Doc,
   type EdgeBlendFeature,
@@ -703,7 +703,7 @@ export function deleteFeature(
         (feature.type === "revolve" && axisDependencies(feature.axis).some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "pattern" && feature.circular?.datumAxisId && removed.has(feature.circular.datumAxisId)) ||
         (feature.type === "datumPoint" && removed.has(feature.sketchId)) ||
-        (feature.type === "datumAxis" && [feature.targetBodyId, ...edgeSourceIds([feature.edge])].some(id => removed.has(bodyCreatorId(id)))) ||
+        (feature.type === "datumAxis" && datumAxisDependencies(feature).some(id => removed.has(bodyCreatorId(id)))) ||
         (feature.type === "hole" && feature.centres.some(point => removed.has(point.sketchId))) ||
         ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
         ((isExtrudeFeature(feature) || isRevolveFeature(feature)) &&
@@ -815,7 +815,7 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         sources = [feature.sketchId];
         break;
       case "datumAxis":
-        sources = [feature.targetBodyId, ...edgeSourceIds([feature.edge])];
+        sources = datumAxisDependencies(feature);
         break;
       case "chamfer":
       case "fillet":
