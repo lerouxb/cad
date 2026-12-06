@@ -269,6 +269,7 @@ Notes:
 | M3 | Face set (`face-selection-popover`) | — | `clear` faces, close | `clear` | `nav` · `clear` | — |
 | M4 | Extrude editor `[popover]` | apply / close | cancel (revert), close | cancel (revert) | `nav` · cancel (revert) D5 | — |
 | M5 | New datum draft `[popover]` | apply if the frame resolves | cancel | cancel | `nav` · cancel | — |
+| MP | Datum point source picker | apply a resolved point | cancel | pick a visible sketch point or orbit | cancel and navigate | — |
 | M6 | Datum editor `[popover]` | apply / close | cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |
 | M7 | New fillet / chamfer draft `[popover]` | apply if ≥ 1 edge | cancel (current) | cancel; the canvas is the pick surface | `nav` · cancel | — |
 | M8 | Fillet / chamfer editor `[popover]` | apply if all edges resolve and the blend builds | exit an armed edge replacement first, otherwise cancel (revert) | cancel (revert) | `nav` · cancel (revert) D5 | — |

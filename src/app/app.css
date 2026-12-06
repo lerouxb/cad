@@ -1918,6 +1918,7 @@ body {
   border-style: dashed;
 }
 
+.feature-row .datum-plane-kinds { display: grid; grid-template-columns: repeat(2, 1fr); }
 .body-dot.is-point { background: currentColor; width: 5px; height: 5px; }
 .body-dot.is-axis { border: 0; border-top: 1px dashed currentColor; border-radius: 0; height: 0; transform: rotate(-35deg); }
 .body-dot.is-plane {

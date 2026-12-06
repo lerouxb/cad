@@ -97,6 +97,19 @@ export function midplaneFrame(
   };
 }
 
+/** Pick order fixes the origin, positive X direction and side of the plane. */
+export function threePointPlane(points: readonly (Vec3 | undefined)[]): { frame: PlaneFrame; error?: undefined } | { frame: null; error: string } {
+  const [a, b, c] = points;
+  if (!a || !b || !c) return { frame: null, error: "Choose three available datum points in order." };
+  const ab = subtract(b, a), ac = subtract(c, a);
+  const xAxis = normalize(ab), towardThird = normalize(ac);
+  if (!xAxis || !towardThird || length(subtract(c, b)) < 1e-9)
+    return { frame: null, error: "Two points coincide. Choose three different positions." };
+  const normal = normalize(cross(xAxis, towardThird));
+  if (!normal) return { frame: null, error: "The points are collinear. Choose a third point off the line." };
+  return { frame: { origin: a, xAxis, normal, yAxis: cross(normal, xAxis) } };
+}
+
 /** Rotate the starting orientation about the directed hinge. The new plane contains the hinge. */
 export function angledPlaneFrame(base: PlaneFrame, endpoints: readonly [Vec3, Vec3], angle: number): PlaneFrame | null {
   const axis = normalize(subtract(endpoints[1], endpoints[0]));
@@ -119,6 +132,7 @@ export function datumDefinitionFrame(
       ? offsetFrame(supportFrame(definition.base), definition.distance)
       : null;
   }
+  if (definition.kind === "threePoints") return null;
   if (definition.kind === "angled") return axis ? angledPlaneFrame(supportFrame(definition.base), axis, definition.angle) : null;
   return midplaneFrame(
     supportFrame(definition.a),

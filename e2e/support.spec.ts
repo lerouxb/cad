@@ -19,7 +19,7 @@ import {
   fitView,
 } from "./support/model";
 import {
-  openInsert,
+  clickGapAfterActive, openInsert,
   sketchOnPickedFace,
   sketchBossOnPickedFace,
 } from "./support/workflow";
@@ -105,10 +105,11 @@ test("creates a sketch on the XZ world plane and joins an extrude", async ({
 });
 
 
-test("creates a named point from a sketch, toggles it and reselects its source", async ({ emptySketch: page }) => {
+test("repairs a sketch-linked datum point and constructs a plane through three picked points", async ({ emptySketch: page }) => {
   await page.getByTestId("tool-point").click();
   await clickSketch(page, 10, 5);
   await clickSketch(page, 15, 20);
+  await clickSketch(page, -10, 5);
   await page.keyboard.press("Escape");
   await clickSketch(page, 10, 5);
   await page.getByRole("button", { name: "Create datum point" }).click();
@@ -123,6 +124,23 @@ test("creates a named point from a sketch, toggles it and reselects its source",
   await expect(page.getByLabel("Source sketch point")).toHaveValue("1");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(viewport).toHaveAttribute("data-datum-points", /15,20,0/);
+  for (const index of [1, 3]) {
+    await clickGapAfterActive(page);
+    await page.getByRole("button", { name: "Datum point…" }).click();
+    await page.getByLabel("Source sketch point").selectOption({ index });
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+  }
+  await openInsert(page, "plane");
+  await page.getByTestId("datum-kind-threePoints").click();
+  await page.getByRole("button", { name: "Point 1", exact: true }).click();
+  await page.getByRole("button", { name: "Point 2", exact: true }).click();
+  await page.getByLabel("Datum point 3", { exact: true }).selectOption({ index: 2 });
+  await expect(page.getByTestId("datum-draft-popover")).toContainText("Two points coincide");
+  await expect(page.getByTestId("datum-apply")).toBeDisabled();
+  await page.getByLabel("Datum point 3", { exact: true }).selectOption({ index: 3 });
+  await expect(viewport).toHaveAttribute("data-support-preview", "on");
+  await page.getByTestId("datum-apply").click();
+  await expect(activeStepMeta(page)).toContainText("through 3 points");
 });
 
 test("creates an offset datum plane and sketches on it", async ({

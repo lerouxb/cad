@@ -2,6 +2,7 @@ import { addChamfer, chamferCorner } from "../core/sketch/chamfer";
 import { RebuildTimings } from "./RebuildTimings";
 import type { BodyFaceTarget } from "../core/doc/types";
 import { planeLabel, PlanarFaceChoices } from "./PlanarFaceChoices";
+import { ModelPointPicks } from "./ModelPointPicks";
 import { HoleControls, HolePointPicks, sameCentre, type HolePointOption } from "./HoleControls";
 import { holeDiameter } from "../core/features/hole";
 import { BodyPatternControls, patternTitle } from "./BodyPatternControls";
@@ -43,7 +44,7 @@ import {
   refreshDatumFrames,
 } from "../core/doc/datum";
 import {
-  datumDefinitionFrame,
+  datumDefinitionFrame, threePointPlane,
   flipFrame,
   frameFromHint,
   frameFromNormalAndOrigin,
@@ -313,6 +314,7 @@ function sketchGeometryLabel(sketch: Sketch): string {
 }
 
 function datumDefinitionLabel(definition: DatumPlaneDefinition): string {
+  if (definition.kind === "threePoints") return "through 3 points";
   if (definition.kind === "angled") return `${definition.angle}° about axis`;
   return definition.kind === "offset"
     ? `offset ${definition.distance} mm`
@@ -4068,7 +4070,8 @@ export function App({ saved }: { saved: Doc | null }) {
       id: feature.id,
       name: feature.name,
       kind: definition.kind,
-      base: definition.kind === "midplane" ? definition.a : definition.base,
+      base: definition.kind === "midplane" ? definition.a : definition.kind === "threePoints" ? { kind: "world", plane: "XY" } : definition.base,
+      pointIds: definition.kind === "threePoints" ? definition.pointIds : ["", "", ""],
       axisId: definition.kind === "angled" ? definition.axisId : "",
       angle: definition.kind === "angled" ? definition.angle : 45,
       second:
@@ -4103,7 +4106,7 @@ export function App({ saved }: { saved: Doc | null }) {
       kind: "offset",
       base: base ?? { kind: "world", plane: "XY" },
       second: { kind: "world", plane: "YZ" },
-      distance: base ? 0 : 10, axisId: "", angle: 45,
+      distance: base ? 0 : 10, axisId: "", angle: 45, pointIds: ["", "", ""],
     });
     setSupportOpen(false);
     setFileMenuOpen(false);
@@ -4419,7 +4422,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const commitDatumDraft = (): void => {
     if (!datumDraft) return;
     const definition = draftPlaneDefinition(datumDraft);
-    const frame = getDatumCandidateFrame();
+    const frame = supportPreviewFrame ? structuredClone(supportPreviewFrame) : null;
     if (!frame) {
       setHistoryNotice(
         datumDraft.kind === "midplane"
@@ -7793,11 +7796,13 @@ export function App({ saved }: { saved: Doc | null }) {
     const body = renderedBodies.find(b => bodyCreatorId(b.id) === importStatus.featureId);
     if (body) viewportRef.current?.revealBounds(body.mesh.stats.bounds);
   }, [importStatus, renderedBodies]);
-  function getDatumCandidateFrame() {
-    if (!datumDraft) return null;
-    const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
-    return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
-  }
+  const pointPlane = useMemo(() => {
+    if (datumDraft?.kind !== "threePoints") return null;
+    return threePointPlane(datumDraft.pointIds.map(id => {
+      const output = featureStates.get(id)?.result?.output;
+      return output?.kind === "datumPoint" ? output.position : undefined;
+    }));
+  }, [datumDraft, featureStates]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
   const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
     if (planeDraft) {
@@ -7808,6 +7813,7 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
+      if (pointPlane) return pointPlane.frame;
       const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
       return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
     }
@@ -7827,7 +7833,7 @@ export function App({ saved }: { saved: Doc | null }) {
     rebuild,
     workerStatuses,
     bodyPreviewKey,
-    supportPreviewActive, featureStates, axesByBuildKey,
+    supportPreviewActive, featureStates, axesByBuildKey, pointPlane,
     supportOpen,
     datumDraft,
     supportFace,
@@ -7904,21 +7910,22 @@ export function App({ saved }: { saved: Doc | null }) {
   const canFrameSelection = modelSelectionActive && (framePicks.length > 0 ||
     (modelSource?.type === "sketch" && !modelSource.hidden && chosenModelRegions.length > 0));
 
-  const datumDraftOptions = useMemo(() => {
-    // A new plane is inserted at the cursor, so only earlier datums exist for
-    // it to use as a base. Editing one keeps its own position.
-    const limit = datumDraft?.id
-      ? doc.features.findIndex((feature) => feature.id === datumDraft.id)
-      : activeFeatureIndex + 1;
-    return datumSupportOptions.filter((option) => {
-      const ref = option.ref;
-      if (ref.kind !== "datum") return true;
-      const index = doc.features.findIndex(
-        (feature) => feature.id === ref.featureId,
-      );
-      return index >= 0 && index < limit;
-    });
-  }, [datumSupportOptions, datumDraft, doc.features, activeFeatureIndex]);
+  const datumPrefixEnd = datumDraft?.id ? doc.features.findIndex(f => f.id === datumDraft.id)
+    : creationAtStart ? 0 : creationAnchorId ? doc.features.findIndex(f => f.id === creationAnchorId) + 1 : doc.features.length;
+  const datumPrefix = datumDraft ? doc.features.slice(0, datumPrefixEnd) : [];
+  function setPlanePoint(index: number, id: string) {
+    if (!datumDraft) return;
+    const pointIds: [string, string, string] = [...datumDraft.pointIds];
+    pointIds[index] = id;
+    setDatumDraft({ ...datumDraft, pointIds });
+  }
+  const pickableDatums = datumDraft?.kind === "threePoints" ? datumPrefix.flatMap(f => {
+    if (f.type !== "datumPoint" || f.hidden || f.suppressed) return [];
+    const output = featureStates.get(f.id)?.result?.output;
+    return output?.kind === "datumPoint" ? [{ id: f.id, position: output.position, label: f.name }] : [];
+  }) : [];
+  const datumDraftOptions = datumSupportOptions.filter(({ ref }) => ref.kind !== "datum" ||
+    datumPrefix.some(feature => feature.id === ref.featureId && !feature.suppressed));
 
   return (
     <div className="app">
@@ -8007,7 +8014,7 @@ export function App({ saved }: { saved: Doc | null }) {
             if (target.closest(".stage-popover")) return;
             if (target.closest(".tool-line")) return;
             if (target.closest(".tool-options")) return;
-            if (target.closest(".model-tools, .model-navigation, .body-pick button")) return;
+            if (target.closest(".model-tools, .model-navigation, .body-pick button, .hole-point")) return;
             if (target.closest(".select-other")) return;
             if (target.closest(".stage-foot")) return;
             const canvas = Boolean(target.closest(".viewport-canvas"));
@@ -8094,6 +8101,14 @@ export function App({ saved }: { saved: Doc | null }) {
                 }
               }}
             />
+            {navigationViewport && datumDraft?.kind === "threePoints" && <ModelPointPicks viewport={navigationViewport}
+              points={pickableDatums} getKey={p => p.id} selected={p => datumDraft.pointIds.includes(p.id)}
+              onPick={p => {
+                const existing = datumDraft.pointIds.indexOf(p.id);
+                const empty = datumDraft.pointIds.indexOf("");
+                if (existing >= 0) setPlanePoint(existing, "");
+                else if (empty >= 0) setPlanePoint(empty, p.id);
+              }} />}
             {navigationViewport && pointMenu && <HolePointPicks viewport={navigationViewport} points={holePoints}
               centres={pointMenu.pointSource ? [pointMenu.pointSource] : []} linked={linkedHolePoint} onLink={setLinkedHolePoint}
               onToggle={p => setTimelineMenu({ ...pointMenu, pointSource: { sketchId: p.sketchId, pointId: p.pointId } })} />}
@@ -8989,8 +9004,11 @@ export function App({ saved }: { saved: Doc | null }) {
             <DatumPlanePopover
               draft={datumDraft}
               options={datumDraftOptions}
-              valid={datumDraft.kind !== "angled" || !!supportPreviewFrame}
-              axes={doc.features.slice(0, datumDraft.id ? doc.features.findIndex(f => f.id === datumDraft.id) : creationAtStart ? 0 : creationAnchorId ? doc.features.findIndex(f => f.id === creationAnchorId) + 1 : doc.features.length).filter(f => f.type === "datumAxis" && !f.suppressed)}
+              valid={!!supportPreviewFrame}
+              points={datumPrefix.filter(f => f.type === "datumPoint" && !f.suppressed)}
+              pointHint={pointPlane?.error}
+              onPoint={setPlanePoint}
+              axes={datumPrefix.filter(f => f.type === "datumAxis" && !f.suppressed)}
               onAxis={axisId => setDatumDraft({ ...datumDraft, axisId })}
               onAngle={angle => setDatumDraft({ ...datumDraft, angle })}
               position={popoverPosition}

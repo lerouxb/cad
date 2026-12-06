@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { HoleCentre, HoleFeature, HoleSeat } from "../core/doc/types";
 import { holePresets, holeDiameter, seatDepth } from "../core/features/hole";
 import type { Vec3 } from "../core/types";
 import { MeasureField } from "./MeasureField";
+import { ModelPointPicks } from "./ModelPointPicks";
 import type { Viewport } from "../viewer/Viewport";
 
 export interface HolePointOption extends HoleCentre {
@@ -19,27 +20,9 @@ export function HolePointPicks({ viewport, points, centres, onToggle, linked, on
   viewport: Viewport; points: HolePointOption[]; centres: HoleCentre[];
   onToggle: (point: HoleCentre) => void; linked?: HoleCentre; onLink: (point?: HoleCentre) => void;
 }) {
-  const layer = useRef<HTMLDivElement>(null);
-  const candidates = points.filter(point => point.visible);
-  useLayoutEffect(() => {
-    const root = layer.current!;
-    viewport.listenToProjection(() => {
-      const rect = root.getBoundingClientRect();
-      candidates.forEach((point, index) => {
-        const button = root.children[index] as HTMLButtonElement;
-        const screen = viewport.projectToCanvas(point.position, rect);
-        button.hidden = !screen;
-        if (screen) button.style.transform = `translate(${screen.x}px,${screen.y}px) translate(-50%,-50%)`;
-      });
-    });
-    return () => viewport.listenToProjection();
-  }, [viewport, candidates]);
-  return <div className="hole-points" ref={layer}>{candidates.map(p =>
-    <button className="hole-point" key={JSON.stringify([p.sketchId,p.pointId])}
-      type="button" aria-label={p.label} title={p.label} data-linked={linked && sameCentre(linked,p)}
-      onPointerEnter={() => onLink(p)} onPointerLeave={() => onLink()} onFocus={() => onLink(p)} onBlur={() => onLink()}
-      aria-pressed={centres.some(c => sameCentre(c,p))} onClick={() => onToggle(p)} />
-  )}</div>;
+  return <ModelPointPicks viewport={viewport} points={points.filter(p => p.visible)}
+    getKey={p => JSON.stringify([p.sketchId, p.pointId])} selected={p => centres.some(c => sameCentre(c, p))}
+    linked={p => !!linked && sameCentre(linked, p)} onLink={onLink} onPick={onToggle} />;
 }
 
 const presetText = (key: keyof typeof holePresets) => `${holePresets[key].label} · Ø ${holePresets[key].diameter} mm`;

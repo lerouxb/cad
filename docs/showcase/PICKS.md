@@ -304,3 +304,9 @@ The Hole editor uses **Editable section** from the [head seat study](../../work/
 The through-all cut step’s **Pattern this cut…** action carries its source and target into the editor. Linear layout uses a world direction and signed pitch. Circular layout uses an axis, pivot and sweep. Count includes the original. On a mirrored cut, **Also repeat** adds the named original to each instance. Leaving it unchecked repeats the reflection alone. If an instance misses, its number appears in the editor and Apply stays disabled.
 
 A blind extrude can use two independent distances from its start plane. Side 1 follows the sketch normal and Side 2 points back. Each has a field and a draggable tip in both preview and edit. Symmetric uses a single total distance centred on the start plane.
+
+### Construction points and planes
+
+Select a sketch point and choose **Create datum point**, or insert a datum point in history and choose its source. Select the datum point step to replace a lost source. Its eye controls the model marker. A hidden point can still drive geometry.
+
+The datum plane editor previews offsets, midplanes, a signed angle around an earlier straight axis, and planes through three named points. Click visible datum markers in sequence or choose a named point in each row. Clicking a chosen marker clears its row. For a three-point plane, the first point is the origin, the second sets positive X and the third chooses the side. All three rows remain editable. Coincident or collinear positions explain why Apply is unavailable.

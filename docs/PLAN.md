@@ -12,7 +12,9 @@ has shipped. **Planned** means the scope is defined and implementation is ahead.
 **Deferred** means there is no delivery commitment. Checkboxes track individual
 deliverables. Later extensions belong under the milestone that will deliver them.
 
-## Can I build the Disqo enclosure here? (2026-12-02)
+## Can I build the Disqo enclosure here?
+
+Fusion inventory from 2 December 2026. App coverage updated 6 December 2026.
 
 Start with the case and lid as two editable bodies in one document. The original
 read-only audit counted 113 timeline steps, 14 sketches and 17 components in
@@ -21,11 +23,11 @@ not replayed its geometry, dimensions, selections or individual feature options.
 
 | What the Fusion audit found | What works today |
 | --- | --- |
-| 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles, face sketches, offset planes and midplanes, and body-targeted extrude booleans. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. Extrude can also stop at a parallel face or datum. General to-object, to-next and taper remain open. |
+| 14 sketches, about 38 extrudes, 4 construction planes | Constrained profiles and face sketches drive body-targeted extrudes. Construction planes support offsets, midplanes, signed angles about a hinge and three linked datum points. Blind, symmetric, start-offset and through-all cut cover common enclosure operations. Extrude can also stop at a parallel face or datum. General to-object, to-next and taper remain open. |
 | 6 chamfers, 5 fillets, 1 shell, 6 Combines, 1 Split Body, 10 timeline groups | Constant-size blends, open-face Shell, Keep tool / Consume, world-, datum- and face-plane splits, and named collapsible groups are implemented. A kept solid can cut a clearance pocket and stay in the document. |
 | 11 Offset Faces for glass, PCB, gasket and battery clearances | Planar walls, complete cylinders and supported line/arc walls can be adjusted. Trimmed blends and mixed face sets can still fail. The [offset audit](OFFSET_FACE_AUDIT.md) passed 623 of 742 signed example offsets at ±0.25 mm. The clearance gauges reproduce four fit types with measured gaps of 0.15–0.50 mm. The original eleven edits still need the Disqo dimensions. |
-| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat along a line, in a two-direction grid or around an axis. Move can align two planar faces with a signed clearance. Feature-level repetition remains open. The inventory does not identify the inputs to those seven mirrors and patterns. |
-| 6 component inserts, 1 rigid group, 2 position captures | A placed solid from a STEP assembly can be imported as a body, positioned and used as a kept clearance tool. Several chosen solids can share one import step and retain independent body controls. Rigid relationships and saved assembly poses need M8. |
+| 4 mirrors, 2 rectangular patterns, 1 circular pattern, 1 free Move | Sketch mirror and both sketch patterns work. Move / Copy supports translation and rotation around a world axis through a pivot. Bodies can mirror across a world or named datum plane and repeat along a line, in a two-direction grid or around an axis. Move can align two planar faces with a signed clearance. Through-all extrude cuts support linear and circular patterns and mirroring, including a mirrored pattern or a patterned mirror. Other feature families remain open. The inventory does not identify the inputs to those seven mirrors and patterns. |
+| 6 component inserts, 1 rigid group, 2 position captures | A placed solid from a STEP assembly can be imported as a body, positioned and used as a kept clearance tool. Several chosen solids can share one import step and retain independent body controls. M6 covers the first grounded and fastened components. Nested assemblies and linked mechanisms follow in M8. |
 
 **Pocket enclosure** in the Example menu exercises the case-and-lid portion of the audit. The imported controller PCB sets the seam at its top face and serves as the cutting tool for the case pocket and two lid recesses. A 0.5 mm offset clears one end wall, and two handed keys register the lid. Four screw centres drive M3 through clearances in the lid and 6 mm blind tap drills in the case. Both parts share the Enclosure width step. The browser trial widened it from 62 to 64 mm, reopened the editable file and exported three valid solids, including the visible controller board.
 
@@ -497,7 +499,7 @@ with face sketches.
 ### Datum planes
 
 - [x] `DatumPlaneFeature` in the document (a history step, no body):
-      `offset(base: PlaneRef, distance)` and `midplane(a: PlaneRef, b: PlaneRef)`.
+      offset from one support, midplane between two parallel supports, signed angle about a datum axis, or a plane through three ordered datum points.
       Distance is a number until M7 expressions.
 - [x] Resolve offset: origin = base origin + base normal × distance; keep the base frame's
       axes. `base` can be a world plane, a face, or another datum plane (chains).
@@ -613,7 +615,7 @@ with face sketches.
       face. A base-height edit keeps the flipped frame stable.
 - [x] **Resolve/preview slice landed:** `resolveRef` exact + geometric fallback on the
       source prefix, and the support picker previews the chosen plane while dimming the
-      body. Through-3-point planes depend on M6 datum points.
+      body. See M6 for planes through linked datum points.
 
 **Acceptance criterion** — sketch on an offset plane in empty space; sketch on a midplane between two
 faces; change the offset or the base plate height and every dependent sketch/feature
@@ -950,7 +952,7 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Define a datum plane tangent to a cylindrical face at a picked location. Use it for both a sketch and a cutaway, then change the shaft diameter and check that the plane follows the surface.
 - [x] Angle a datum plane from a starting support around an earlier straight-edge datum axis.
-- [ ] Construct a plane through three datum points.
+- [x] Construct a plane through three earlier datum points. Pick order sets the origin, X axis and normal. Coincident or collinear inputs diagnose the plane and its dependent sketch.
 - [x] Revolve around a straight model edge or an earlier datum axis. Add a 3D axis
       candidate to the model picker and surface lost-axis and invalid-profile errors
       in the form.

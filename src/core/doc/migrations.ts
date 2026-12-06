@@ -83,6 +83,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v44 also allows horizontal/vertical constraints between two points. Existing line constraints keep their shape.
   // v45 accepts a single linear direction for a through-all cut pattern. Older patterns retain their layout.
   // v46 adds an optional source cut to Mirror. Earlier mirrors still create a body.
+  // v56 accepts three-point plane definitions. Older plane types carry over.
   // v55 adds sketch-linked datum points. Earlier documents need no new fields.
   // v54 adds hinged planes. Existing offset and midplane records carry over.
   // v53 adds model edges and datum axes as revolve inputs. Sketch-local axes carry over.
@@ -216,6 +217,7 @@ export function validateDoc(raw: unknown): Doc | null {
         .some(id => ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (isDatumPlaneFeature(feature)) {
       const def = feature.definition;
+      if (def.kind === "threePoints" && def.pointIds.some(id => !before(id, feature.id) || features[indexById.get(id)!]?.type !== "datumPoint")) return null;
       if (def.kind === "angled" && (!before(def.axisId, feature.id) || features[indexById.get(def.axisId)!]?.type !== "datumAxis")) return null;
       for (const base of datumPlaneRefs(feature.definition)) {
         if (base.kind !== "datum") continue;
@@ -666,6 +668,11 @@ function validateDatumDefinition(
       return null;
     }
     return { kind: "offset", base, distance: raw.distance };
+  }
+  if (raw.kind === "threePoints") {
+    const ids = raw.pointIds;
+    if (!Array.isArray(ids) || ids.length !== 3 || !ids.every(id => typeof id === "string" && id)) return null;
+    return { kind: "threePoints", pointIds: [ids[0], ids[1], ids[2]] };
   }
   if (raw.kind === "angled") {
     const base = validateSupport(raw.base);

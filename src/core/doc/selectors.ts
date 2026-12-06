@@ -744,12 +744,14 @@ export function datumBaseFeatureIds(
 ): string[] {
   const ids = datumPlaneRefs(definition).flatMap(ref => ref.kind === "datum" ? [ref.featureId] : []);
   if (definition.kind === "angled") ids.push(definition.axisId);
+  if (definition.kind === "threePoints") ids.push(...definition.pointIds);
   return ids;
 }
 
 function datumDependencies(definition: DatumPlaneDefinition): string[] {
   const ids = datumPlaneRefs(definition).flatMap(planeRefDependencies);
   if (definition.kind === "angled") ids.push(definition.axisId);
+  if (definition.kind === "threePoints") ids.push(...definition.pointIds);
   return ids;
 }
 

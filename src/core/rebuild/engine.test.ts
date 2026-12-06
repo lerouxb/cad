@@ -16,7 +16,8 @@ import {
   updateExtrudeRegions,
   updatePrimarySketch,
 } from "../doc/selectors";
-import { datumDefinitionFrame } from "../doc/support";
+import { migrateDoc } from "../doc/migrations";
+import { datumDefinitionFrame, worldPlaneFrame } from "../doc/support";
 import { faceRefKey } from "../doc/datum";
 import { extrudeParams } from "../features/extrude";
 import { addCircle, addPoint, addRectangle, emptySketch } from "../sketch/create";
@@ -63,6 +64,28 @@ it("rebuilds the selected bolt-circle cut at its edited angles from solved sourc
     const positions=last.params.regions.map(r=>r.outer.kind === "circle" ? r.outer.center.map(v=>Number(v.toFixed(5)) || 0) : []);
     expect(positions).toContainEqual(angle === 360 ? [0,-12] : [6,10.3923]);
   }
+});
+
+it("rebuilds a supported sketch through three ordered points, including loss and recovery", () => {
+  const part = exampleDoc();
+  const sketch = createSketchFeature(addPoint(addPoint(addPoint(emptySketch(), [0, 0]), [5, 0]), [2, 4]));
+  const datums = sketch.sketch.points.map((p, index) => ({ type: "datumPoint" as const, id: "p" + index, name: "Point " + index,
+    sketchId: sketch.id, pointId: p.id }));
+  const plane = { type: "datum" as const, id: "plane", name: "Fixture plane", frame: worldPlaneFrame("XY"),
+    definition: { kind: "threePoints" as const, pointIds: ["p0", "p1", "p2"] as [string, string, string] } };
+  const supported = createSketchFeature(emptySketch(), { support: { kind: "datum", featureId: plane.id, label: plane.name, frame: plane.frame } });
+  const doc = { ...part, features: [sketch, ...datums, plane, supported] };
+  expect(migrateDoc(JSON.parse(JSON.stringify(doc)))?.features.map(f => f.id)).toEqual(doc.features.map(f => f.id));
+  const run = (coords: [number, number][]) => {
+    const source = { ...sketch, sketch: { ...sketch.sketch, points: sketch.sketch.points.map((p, i) => ({ ...p, x: coords[i]![0], y: coords[i]![1] })) } };
+    return rebuildDocument({ ...doc, features: [source, ...datums, plane, supported] }, {}, countingDeps().deps).features;
+  };
+  const moved = run([[1, 2], [6, 2], [3, -2]]);
+  expect(moved.at(-1)?.output).toMatchObject({ kind: "sketch", frame: { origin: [1,2,0], normal: [0,0,-1] } });
+  expect(run([[0,0], [1,0], [1,0]]).at(-2)?.diagnostics[0]?.message).toContain("coincide");
+  const invalid = run([[0,0], [1,0], [2,0]]);
+  expect(invalid.at(-2)?.diagnostics[0]?.message).toContain("collinear");
+  expect(invalid.at(-1)?.status).toBe("error");
 });
 
 it("resolves datum points on their sketch support and reports a removed source until reselected", () => {

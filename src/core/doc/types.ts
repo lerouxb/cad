@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 55;
+export const CURRENT_SCHEMA_VERSION = 56;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -30,14 +30,17 @@ export type PlaneRef =
 /** How a datum plane is derived from existing supports. */
 export type DatumPlaneDefinition =
   | { kind: "offset"; base: PlaneRef; distance: number }
+  | { kind: "threePoints"; pointIds: [string, string, string] }
   | { kind: "angled"; base: PlaneRef; axisId: string; angle: number }
   | { kind: "midplane"; a: PlaneRef; b: PlaneRef };
 
 export function datumPlaneRefs(definition: DatumPlaneDefinition): PlaneRef[] {
+  if (definition.kind === "threePoints") return [];
   return definition.kind === "midplane" ? [definition.a, definition.b] : [definition.base];
 }
 
 export function mapDatumPlaneRefs(definition: DatumPlaneDefinition, update: (ref: PlaneRef) => PlaneRef): DatumPlaneDefinition {
+  if (definition.kind === "threePoints") return definition;
   if (definition.kind === "midplane") {
     const a = update(definition.a), b = update(definition.b);
     return a === definition.a && b === definition.b ? definition : { ...definition, a, b };

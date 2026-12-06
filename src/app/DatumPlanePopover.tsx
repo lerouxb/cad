@@ -8,6 +8,7 @@ export interface DatumPlaneDraft {
   id: string | null;
   name?: string;
   kind: DatumPlaneDefinition["kind"];
+  pointIds: [string, string, string];
   axisId: string;
   angle: number;
   base: PlaneRef;
@@ -22,6 +23,7 @@ export interface DatumSupportOption {
 }
 
 export function draftPlaneDefinition(draft: DatumPlaneDraft): DatumPlaneDefinition {
+  if (draft.kind === "threePoints") return { kind: "threePoints", pointIds: draft.pointIds };
   if (draft.kind === "angled") return { kind: "angled", base: draft.base, axisId: draft.axisId, angle: draft.angle };
   if (draft.kind === "midplane") return { kind: "midplane", a: draft.base, b: draft.second };
   return { kind: "offset", base: draft.base, distance: draft.distance };
@@ -29,6 +31,9 @@ export function draftPlaneDefinition(draft: DatumPlaneDraft): DatumPlaneDefiniti
 
 interface DatumPlanePopoverProps {
   axes: readonly { id: string; name: string }[];
+  points: readonly { id: string; name: string }[];
+  pointHint?: string;
+  onPoint: (index: number, id: string) => void;
   valid: boolean;
   onAxis: (id: string) => void;
   onAngle: (angle: number) => void;
@@ -61,7 +66,7 @@ function optionLabel(options: readonly DatumSupportOption[], ref: PlaneRef): str
  */
 export function DatumPlanePopover({
   draft,
-  options, axes, valid, onAxis, onAngle,
+  options, axes, points, pointHint, onPoint, valid, onAxis, onAngle,
   position,
   onMove,
   onCancel,
@@ -84,8 +89,14 @@ export function DatumPlanePopover({
   const summary =
     draft.kind === "offset"
       ? `${draft.distance} mm · from ${optionLabel(options, base)}`
+      : draft.kind === "threePoints" ? draft.pointIds.map(id => points.find(p => p.id === id)?.name ?? "…").join(" → ")
       : draft.kind === "angled" ? `${draft.angle}° · ${axes.find(a => a.id === draft.axisId)?.name ?? "choose a hinge"}`
       : `${optionLabel(options, base)} / ${optionLabel(options, second)}`;
+
+  let hint = "Datum planes follow their supports.";
+  if (draft.kind === "threePoints") hint = pointHint ?? "The first point sets the origin, the second sets X, and the third sets the side.";
+  if (draft.kind === "angled" && !valid) hint = "Choose an earlier datum axis parallel to the starting plane.";
+  if (draft.kind === "midplane" && !valid) hint = "Choose two parallel supports.";
 
   return (
     <StagePopover
@@ -94,7 +105,7 @@ export function DatumPlanePopover({
       testId={editing ? "datum-popover" : "datum-draft-popover"}
       position={position}
       onMove={onMove}
-      hint={draft.kind === "angled" && !valid ? "Choose an earlier datum axis parallel to the starting plane." : "datum planes stay parametric to their base"}
+      hint={hint}
       summary={summary}
       cancel={{
         label: "cancel",
@@ -105,13 +116,13 @@ export function DatumPlanePopover({
         label: editing ? "apply" : "plane",
         onClick: onApply,
         testId: editing ? "datum-popover-apply" : "datum-apply",
-        disabled: !valid || !baseKey || (draft.kind === "midplane" && !secondKey),
+        disabled: !valid || (draft.kind !== "threePoints" && !baseKey) || (draft.kind === "midplane" && !secondKey),
       }}
     >
       <div className="feature-row">
         <span className="detail-key">type</span>
-        <span className="seg" role="group" aria-label="Datum plane type">
-          {(["offset", "midplane", "angled"] as const).map((kind) => (
+        <span className="seg datum-plane-kinds" role="group" aria-label="Datum plane type">
+          {(["offset", "midplane", "angled", "threePoints"] as const).map((kind) => (
             <button
               key={kind}
               className={draft.kind === kind ? "is-selected" : undefined}
@@ -120,59 +131,32 @@ export function DatumPlanePopover({
               aria-pressed={draft.kind === kind}
               data-testid={`datum-kind-${kind}`}
             >
-              {kind}
+              {kind === "threePoints" ? "3 points" : kind}
             </button>
           ))}
         </span>
       </div>
 
-      <label className="feature-row">
-        <span className="detail-key">
-          {draft.kind === "midplane" ? "first" : "base"}
-        </span>
-        <select
-          className="detail-select"
-          value={baseKey}
-          onChange={(event) => onBase(event.target.value)}
-          aria-label="Datum plane base"
-          data-testid="datum-base"
-        >
-          {options.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {draft.kind === "offset" ? (
-        <MeasureField
-          label="distance"
-          value={draft.distance}
-          min={-100}
-          max={100}
-          onChange={onDistance}
-          testId="datum-distance"
-          sliderTestId="datum-distance-slider"
-          ariaLabel="Datum plane offset in millimetres"
-        />
-      ) : draft.kind === "angled" ? <>
-        <label className="feature-row"><span className="detail-key">hinge</span>
-          <select className="detail-select" aria-label="Hinge axis" value={draft.axisId} onChange={event => onAxis(event.target.value)}>
-            <option value="">Choose axis…</option>
-            {axes.map(axis => <option key={axis.id} value={axis.id}>{axis.name}</option>)}
+      {draft.kind === "threePoints" ? draft.pointIds.map((id, index) => (
+        <label className="feature-row" key={index}><span className="detail-key">Point {index + 1}</span>
+          <select className="detail-select" aria-label={`Datum point ${index + 1}`} value={id}
+            onChange={event => onPoint(index, event.target.value)}>
+            <option value="">Choose point…</option>
+            {id && !points.some(point => point.id === id) && <option value={id}>Unavailable point · choose replacement…</option>}
+            {points.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}
           </select>
         </label>
-        <AngleField signed label="angle" ariaLabel="Plane angle" testId="datum-angle" value={draft.angle} onChange={onAngle} />
-      </> : (
+      )) : <>
         <label className="feature-row">
-          <span className="detail-key">second</span>
+          <span className="detail-key">
+            {draft.kind === "midplane" ? "first" : "base"}
+          </span>
           <select
             className="detail-select"
-            value={secondKey}
-            onChange={(event) => onSecond(event.target.value)}
-            aria-label="Datum plane second base"
-            data-testid="datum-second"
+            value={baseKey}
+            onChange={(event) => onBase(event.target.value)}
+            aria-label="Datum plane base"
+            data-testid="datum-base"
           >
             {options.map((option) => (
               <option key={option.key} value={option.key}>
@@ -181,7 +165,45 @@ export function DatumPlanePopover({
             ))}
           </select>
         </label>
-      )}
+
+        {draft.kind === "offset" ? (
+          <MeasureField
+            label="distance"
+            value={draft.distance}
+            min={-100}
+            max={100}
+            onChange={onDistance}
+            testId="datum-distance"
+            sliderTestId="datum-distance-slider"
+            ariaLabel="Datum plane offset in millimetres"
+          />
+        ) : draft.kind === "angled" ? <>
+          <label className="feature-row"><span className="detail-key">hinge</span>
+            <select className="detail-select" aria-label="Hinge axis" value={draft.axisId} onChange={event => onAxis(event.target.value)}>
+              <option value="">Choose axis…</option>
+              {axes.map(axis => <option key={axis.id} value={axis.id}>{axis.name}</option>)}
+            </select>
+          </label>
+          <AngleField signed label="angle" ariaLabel="Plane angle" testId="datum-angle" value={draft.angle} onChange={onAngle} />
+        </> : (
+          <label className="feature-row">
+            <span className="detail-key">second</span>
+            <select
+              className="detail-select"
+              value={secondKey}
+              onChange={(event) => onSecond(event.target.value)}
+              aria-label="Datum plane second base"
+              data-testid="datum-second"
+            >
+              {options.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </>}
     </StagePopover>
   );
 }

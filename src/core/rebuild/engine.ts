@@ -27,7 +27,7 @@ import {
   type SketchFeature,
 } from "../doc/types";
 import {
-  angledPlaneFrame,
+  angledPlaneFrame, threePointPlane,
   sketchToWorld,
   isDefaultSupport,
   midplaneFrame,
@@ -473,6 +473,16 @@ function evaluateDatumPlane(
     };
   }
 
+  if (definition.kind === "threePoints") {
+    const points = definition.pointIds.map(id => {
+      const point = byId.get(id)?.output;
+      return point?.kind === "datumPoint" ? point.position : undefined;
+    });
+    const { frame, error } = threePointPlane(points);
+    if (!frame) return { ...base, status: "error", output: { kind: "datum", frame: feature.frame },
+      diagnostics: [{ severity: "error", code: "invalid-datum-points", message: error }] };
+    return { ...base, status: "ok", output: { kind: "datum", frame }, diagnostics: [] };
+  }
   if (definition.kind === "angled") {
     const axis = byId.get(definition.axisId);
     const endpoints = axis?.output?.kind === "datumAxis" && inputs.axesByBuildKey?.get(axis.cacheKey);
