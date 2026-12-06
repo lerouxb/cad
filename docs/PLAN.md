@@ -32,7 +32,7 @@ Resolve general to-object and first/last intersections against the target body a
 **In progress.** Close gaps in direct editing, visual inspection and output.
 
 - Sketch refinements include tangent and bisector construction, trace images, constraint-mark collisions and dimension leaders.
-- Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Add drafted extrudes and improve offset limits. [Offset audit](OFFSET_FACE_AUDIT.md)
+- Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Compare rolling-ball and setback fillet corners on the Disqo clip. Add drafted extrudes and improve offset limits. [Refinement trials](MILESTONE_TRIALS.md#model-refinement) · [Offset audit](OFFSET_FACE_AUDIT.md)
 - Measure rows and bolt circles, inspect coaxial holes across bodies, and derive mass from volume and density. Support inch entry at the UI boundary.
 - Combine multiple cutting planes in a saved section. Trial print-overhang inspection and configurable PNG export. [Refinement trials](MILESTONE_TRIALS.md#model-refinement)
 
@@ -44,7 +44,7 @@ Resolve general to-object and first/last intersections against the target body a
 | --- | --- |
 | Feature patterns and construction | Extend the verified blind-cut and linear pin-row patterns to circular omissions, face-limited cuts and mirroring dependent details such as the PCB clip’s joins, chamfer and offset. Add path patterns and tangent or curve-normal planes. |
 | Solid modeling | Thin-wall extrudes, ribs, lofts and sweeps, including helical paths. Establish path references before sweeps. Extend split tools and raised or recessed lettering. |
-| Enclosures | Study a shared lip and groove, then paired snap features. Build editable screw bosses and board supports. |
+| Enclosures | Implement the approved lip-and-groove workflow, then study paired snap features. Build editable screw bosses and board supports. |
 | STEP and appearance | Replace an imported revision and repair lost references. Benchmark persistent B-rep caching. Study face painting, directional finishes and colour exchange together before implementation. |
 | Timeline | Finish multi-output selection and recovery. Trial build playback with the original editing state restored on exit. |
 | Components and motion | Study the editing context. Use the linked Wristle PCB as a placement trial. Rotate and translate the populated board as one unit while preserving its internal placements. Then ground a case, fasten a PCB and operate a limited hinge or slider. Move occurrences without rebuilding part geometry while dragging. |

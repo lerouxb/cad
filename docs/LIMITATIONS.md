@@ -17,10 +17,10 @@ or an ADR.
 
 | ID | Dependency | Blocked capability | Current workaround | Upstream opportunity |
 | --- | --- | --- | --- | --- |
-| U1 | `occt-wasm` / `brepjs` | Local face offset / face replacement on a solid | Planar sweep, ruled loft for slanted planar neighbours, cylindrical sector; unsupported cases are visible errors | Expose a per-face/local offset or face-replacement operation; a high-level `offsetFaces(solid, faces, distance)` |
-| U3 | `slvs` | Tangency between two arcs/circles (only arc↔line and cubic↔line are available) | Offer tangent only where the shared-endpoint arc↔line case is valid | Generic tangent constraint that does not require a shared endpoint |
+| U1 | `occt-wasm` / `brepjs` | Local face offset / face replacement on a solid | Planar sweep, ruled loft for slanted planar neighbours, cylindrical sector; unsupported cases are visible errors | Expose per-face offsets on an owning solid, e.g. `offsetFaces(solid, faces, distance)` |
+| U3 | `slvs` 3.3.0 | No dedicated circle–line constraint in the installed binding | A helper contact point and radius line solve the full-circle case. Shared-endpoint arc–arc has a native primitive. | Native circle–line support merged upstream. [SolveSpace #1492](https://github.com/solvespace/solvespace/issues/1492) · [PR #1828](https://github.com/solvespace/solvespace/pull/1828) |
 | U4 | `slvs` | Collinear primitive | One document `collinear` constraint maps to `parallel` + point-on-line | Native collinear constraint (or an exact helper) |
-| U5 | `slvs` | Robust handling of invalid constraint arguments | The adapter validates types and re-instantiates the module; bad arguments still abort the WASM instance | Return an error instead of `Platform::FatalError`; keep the instance usable |
+| U5 | `slvs` | Robust handling of invalid constraint arguments | The adapter validates types and re-instantiates the module; bad arguments still abort the WASM instance | Return an error and keep the instance usable. [SolveSpace #1766, open](https://github.com/solvespace/solvespace/issues/1766) |
 | U6 | `slvs` | Conic/ellipse constraints | Ellipses/conics are out of scope for the sketch UI | Conic entity + constraints if the solver adds them |
 | U7 | `three.js` | `LineBasicMaterial.linewidth` is ignored by WebGL | Use `Line2`/`LineSegments2` for thick screen-space marks | No upstream need; recorded so nobody tries linewidth again |
 
@@ -34,33 +34,23 @@ Both operate on all faces of the input solid. In `brepjs@20.28.5`,
 A local edit also needs the owning solid so it can trim the neighbouring faces.
 
 This blocks a general **move this face and rebuild its neighbours** operation,
-including cone/sphere/torus/B-spline faces, tangent top-edge fillets and
-tangent-capped partial cylinders. The shipped workaround is deliberately narrow:
+on arbitrary trimmed surfaces, tangent top-edge fillets and tangent-capped partial cylinders. Some complete curved faces can be rebuilt from their generating feature. The app supports:
 
 - planar/prismatic sweep when the sweep preserves the neighbours;
 - a ruled loft for convex planar faces with slanted planar neighbours;
 - full/partial cylindrical sectors with planar radial caps;
 - blind cylinders with planar caps;
+- complete faces of a full revolve by editing its line/arc section and replaying supported extrusion tools;
 - a side wall of an extruded line/arc outline, including sketch rounds, with later extrude cuts and joins replayed.
 
-**Upstream asks:** a local face offset (OCCT `BRepOffset` face selection or an
-equivalent), or a face-replacement/sewing API that lets the caller rebuild the
-neighbourhood. A brepjs-level `offsetFaces(solid, faces, distance)` would make
-the app-side code much smaller.
+The installed binding already exposes `sew` and `sewAndSolidify`. Sewing the six existing faces of a 20 × 25 × 30 mm box produced a valid 15,000 mm³ solid. Sewing consumes boundaries that already fit. A general local-offset operation also has to extend and retrim the neighbouring faces. Native OCCT already exposes `BRepOffset_MakeOffset::SetOffsetOnFace`. The installed WASM binding lacks the corresponding selected-face entry point. Whether the native operation succeeds on a particular set of neighbours still needs a geometry trial. [Native OCCT declaration](https://github.com/Open-Cascade-SAS/OCCT/blob/master/src/ModelingAlgorithms/TKOffset/BRepOffset/BRepOffset_MakeOffset.hxx) On 6 December 2026 neither the occt-wasm nor brepjs tracker had an open issue for that operation. OCCT has a related open report for invalid geometry when offsetting a filleted shape. [OCCT #1706](https://github.com/Open-Cascade-SAS/OCCT/issues/1706)
 
 ### U3/U4/U5 — slvs gaps
 
-- Tangency is only exposed for an arc↔line (or cubic↔line) pair sharing an
-  endpoint. Arc↔arc tangency has no primitive, so the UI cannot offer it.
-- There is no collinear primitive. The app maps one document constraint to
-  `parallel` + point-on-line, which is exact but adds two handles that must map
-  back to one id.
-- Invalid arguments can abort the WASM instance via `Platform::FatalError`
-  (uncatchable). The adapter validates entity types and can re-instantiate, but
-  an error return would be safer.
-
-**Upstream asks:** a generic tangent constraint, a native collinear constraint,
-and recoverable argument errors.
+- **Shared-endpoint arc tangency works in 3.3.0.** Two arcs joined at (5, 0) solved with `C_CURVE_CURVE_TANGENT`. Adding the constraint removed one degree of freedom and brought the two centres into line with the contact. Our selection, adapter and drag rules still need to expose it.
+- **Full-circle to line tangency can ship on 3.3.0.** A solver-only contact point on both the line and circle, with the contact radius perpendicular to the line, solved with centre-to-line distances of 5 and 8 mm for those respective radii. The upstream native constraint has since merged. Its constant is absent from both the runtime exports and declarations of our installed package. [SolveSpace #1492, closed](https://github.com/solvespace/solvespace/issues/1492) · [PR #1828, merged](https://github.com/solvespace/solvespace/pull/1828)
+- **Collinearity** already works through parallelism plus point-on-line. The installed binding has no dedicated collinear primitive. No matching open SolveSpace request was found.
+- **Recoverable argument errors** remain an upstream request. The app validates arguments before they reach WASM. The upstream report covers the native library terminating its host on invalid input. [SolveSpace #1766, open](https://github.com/solvespace/solvespace/issues/1766)
 
 ## Not upstream
 
@@ -80,5 +70,5 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 ## Mining this list
 
 When picking an upstream contribution, prefer an entry with a minimal
-reproduction and a clear API shape. U1 covers local face offset. U3–U5 cover smaller solver improvements.
+reproduction and a clear API shape. U1 covers local face offset. U5 has an open solver report. U3 tracks a merged upstream improvement and a tested local construction.
 U2 was resolved upstream. [Merge ownership and regression coverage](decisions/0006-offset-faces.md).

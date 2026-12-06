@@ -387,7 +387,7 @@ docs/
   endpoints so the clicked through-point lies on that sweep; there is no `clockwise`
   flag. The solver's arc entity enforces equal radius, and the drag projection adds the
   same first-order row. Arc radii are derived from centre + start, not stored on the curve.
-- **`slvs` tangency is only arc↔line sharing an endpoint** (and cubic↔line). Use
+- **The app’s current tangent chip accepts an arc and line sharing an endpoint.** The installed solver also supports shared-endpoint arc–arc tangency via `C_CURVE_CURVE_TANGENT`. See [solver trials](docs/LIMITATIONS.md#u3u4u5--slvs-gaps). For the arc–line case use
   `addConstraint(C_ARC_LINE_TANGENT, …, arc, line, …, other)` — `s.tangent()` aborts the
   WASM instance when its endpoint-equality check fails. `other` is true when the shared
   endpoint is `arc.end`. A tangent-arc creation therefore has to start on a line

@@ -147,8 +147,7 @@ changes on hover/selection.
 
 | Constraint | Why not now | Mark if it lands |
 | --- | --- | --- |
-| **Concentric** | not in `ConstraintType`; two equal-radius circles already give a weak version | concentric rings at the shared centre |
-| **Tangent, arc–arc / circle–circle** | `slvs` tangency is only arc↔line sharing an endpoint | a diamond at the contact, same as line–arc |
+| **Tangent, arc–arc / circle–circle** | Shared-endpoint arc–arc has a verified solver path. Both cases still need app selection and drag behaviour. [Solver trials](../LIMITATIONS.md#u3u4u5--slvs-gaps) | a diamond at the contact, same as line–arc |
 | **Symmetric about a point** | the solver form is points/lines about a line | a connector through the centre point with a dot |
 | **Fix a line/curve** | `fix` is a point constraint | pin at the midpoint, plus a “fixed” tag |
 | **Equal arcs** | `equal` is offered for two lines or two circles, not arcs | the same radial tick |
@@ -436,7 +435,7 @@ are still proposed.
 | Q10 | Are constraints shown on construction geometry? | Same marks, quietly; construction is already dashed. | Proposed |
 | Q11 | Are constraints shown on projected/reference geometry? | Yes, but a constraint that cannot move the reference is still a normal mark. A dimension of only fixed/projected geometry is a reference dimension; a free point measured against it can still drive. | **Done** (2026-11-08) |
 | Q12 | Do filters hide or merely gate picks? | Gate picks only. | Proposed |
-| Q13 | Do we add concentric / arc–arc tangent / symmetric about a point / fix a line? | Not in v1; add with the same grammar when the solver supports them. | Deferred |
+| Q13 | Do we add concentric / arc–arc tangent / symmetric about a point / fix a line? | Concentric shipped using centre coincidence. Arc–arc at a shared endpoint is supported by the installed solver. The other UI and drag interactions remain open. | Partly implemented |
 | Q14 | Do dimension labels avoid collisions automatically? | No; draggable with staggered defaults. | Deferred |
 | Q15 | Should the reference dimension readout use parentheses or a `REF` tag? | Parentheses + italic. | Proposed |
 | Q16 | What is the angle editor unit? | `°` via `editor.unit`; implemented — verify the angle path. | **Done** |
