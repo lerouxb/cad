@@ -4,7 +4,7 @@ The [next steps](NEXT_STEPS.md) list the next few tasks in working order. The
 [design audit](DESIGN_AUDIT.md) compares the studies with the app.
 The [Fusion feature inventory](showcase/BACKLOG.md#design-audit--what-the-real-part-uses-2026-11-02)
 records what the Disqo assembly used.
-The [FluidCAD audit](FLUIDCAD_AUDIT.md) records the feature gaps and source links as of 4 December 2026. The [SolidCraft audit](SOLIDCRAFT_AUDIT.md) records additional candidates reviewed on 6 December 2026.
+The [FluidCAD audit](FLUIDCAD_AUDIT.md) records the feature gaps and source links as of 4 December 2026. The [SolidCraft audit](SOLIDCRAFT_AUDIT.md) motivated the enclosure, inspection and exchange work below. The [PhysCAD audit](PHYSCAD_AUDIT.md) records further candidates for review.
 
 Each milestone has one status under its heading. **Complete** means its scoped
 checklist and acceptance criteria are met. **In progress** means some scoped work
@@ -627,6 +627,7 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 - [x] Split a sketch line or arc at a picked point. Both pieces share the endpoint and existing profile selections keep their identity.
 - [x] Trim a circle between intersections, retaining the chosen arc and reporting affected dimensions or downstream profiles.
 - [x] Chamfer a sketch corner with an editable equal setback. Two construction legs preserve the original intersection and an ordinary line closes the profile.
+- [ ] Construct common tangents between two round curves, tangents through an external point and angle bisectors between lines. Preview the available solutions before picking a side. Drag the inputs to verify the chosen construction stays constrained.
 - [ ] Add a reference image on the sketch plane for tracing, with placement, scale and visibility. Keep it outside profile extraction.
 
 - [x] Horizontal and vertical alignment for a pair of sketch points. H shares Y, V shares X, and a downstream Hole follows the pair when dragged.
@@ -804,6 +805,8 @@ Sketch annotations, additional offset cases and richer body appearances remain o
       history step. Two straight edges or planar faces also show the angle. Two
       complete circular rims show rim clearance and centre distance separately.
       Clearing or replacing a selection clears or replaces its measurements.
+- [ ] Measure selected hole rims as a row or bolt circle, including on an imported body. Show successive centre spacings for a row or pitch-circle diameter and angular gaps for a circle. Check a missing station on the six-hole flange.
+- [ ] Inspect hole stacks across touching bodies. List each coaxial bore's diameter, total grip length and unpaired holes. Check four lid screws against their posts, including a counterbore and a deliberately displaced hole.
 - [x] Shell recovery marks unresolved opening faces in their rows, supports reselecting
       a replacement on the model and restores the original inputs on Cancel.
 - [x] Repair lost fillet/chamfer edges individually on the input body.
@@ -833,6 +836,8 @@ Sketch annotations, additional offset cases and richer body appearances remain o
 - [x] Save and recall named section planes, offsets and viewing sides with the document.
 - [ ] Use the exact fit-check intersection to highlight overlapping material on the active slice.
 - [ ] Let users choose material density and calculate mass from exact body volume. Add millimetre/inch entry and display at the UI boundary while keeping model geometry in millimetres.
+- [ ] Combine clipping planes in a saved section. Cut away a quarter of the case to expose a switch while preserving the other three quarters. Verify the section reopens and solid exports retain the whole body.
+- [ ] Preview print overhangs for a chosen build direction and limiting angle using the display mesh. Exclude bed contact and check that flipping a recessed lid changes which faces are flagged.
 - [x] Save the current model view as PNG from the document menu. The image uses the viewport resolution, camera, visible geometry and current appearance. The export journey compares the image with the displayed canvas in both themes.
 
 **Acceptance criterion** — you can fillet the four vertical edges of a plate, then change the plate
@@ -929,6 +934,9 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [ ] Mirror selected features onto a target body.
 - [x] Create a named datum axis from a straight edge. The worker resolves the edge on its owning body at that point in history. The axis has a visibility chip and a replacement-edge action.
 - [x] Use an earlier datum axis for circular body and cut patterns, including the axis position as the rotation pivot.
+- [ ] Use a cylindrical face to define a rotation axis for a circular pattern or revolve. Follow the bore centre after a diameter edit on Bolt-circle flange and offer repair if the cylinder disappears.
+- [ ] Extrude an open sketch chain as a thin wall. Try a constant-thickness partition in the Pocket enclosure and report corners where the offset intersects itself.
+- [ ] Pattern bodies and supported features along a path. Define spacing and orientation along the curve and preserve instance identities when editing an arc of enclosure clips.
 - [ ] Add datum points for dependent construction planes and paths.
 - [ ] Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
 - [ ] Through-three-point and angled datum planes once datum points and axes are available.
@@ -952,6 +960,12 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [x] **Rotate bodies.** Move and Copy take a signed angle and world X, Y or Z axis through a specified XYZ pivot.
 - [x] **Align planar faces.** Move or copy a body so its selected face opposes a stationary face at a signed clearance. Upstream changes rebuild the placement.
 
+### Enclosure features
+
+- [ ] Study a paired lip and groove on the Pocket enclosure seam. Pick the case and lid, edit one clearance, then section the result and check both bodies after a width change.
+- [ ] Add a paired snap hook and catch. Build on the paired-body workflow and verify that the two features stay registered after changing the seam.
+- [ ] Add screw bosses with a pilot hole, optional ribs and root fillets, and support pads for a board. Trial editable, material-specific defaults for wall thickness, draft and clearance on two enclosures.
+
 ### STEP import and appearances
 
 - [x] Store each editable document once in IndexedDB. A tab restores its own active ID. Revision-checked transactions protect concurrent edits and deletions. Exercise migration, quota failure and switching between imported boards with the Wristle fixture.
@@ -961,6 +975,7 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [x] Import several selected parts as independent body outputs of one step. Keep names, placements and colours, derive stable output IDs, and check a downstream clearance cut after reopening.
 - [x] [Profile the populated Wristle PCB and its 10-solid fixture](TESTING.md#populated-pcb-import-benchmark) on example open and saved-document reload.
 - [x] Cache display meshes and picking references for unchanged imported assembly parts across a reload. See the [Wristle measurements](TESTING.md#saved-assembly-display-cache).
+- [ ] **Replace the source of a STEP import.** Pick revision B of the Wristle board, including one moved switch and one removed part. Preserve matched output IDs and dependent cuts, identify lost references, retain the previous geometry on a failed import and make replacement undoable.
 - [ ] Trial a persistent imported B-rep cache if STEP reading and exact solid preparation remain a bottleneck. Compare against the display-cache baseline and keep the embedded STEP as the portable source.
 
 ### Face painting and surface appearance
@@ -1043,6 +1058,8 @@ reorder, anchored insertion and group management.
 - [ ] Cycle detection with a clear error
 - [ ] Use a named parameter across several features, starting with enclosure width and lid clearance. Add named configurations that override parameter values on the same history. Check that editing a shared feature fixes both the compact and wide case. M8 can then supply parameter overrides per inserted occurrence.
 
+- [ ] Import and export a parameter table as CSV or JSON once expressions and units round-trip. Preview name, unit and expression errors before applying a revised enclosure-size table as one edit.
+
 ## M8 — Assemblies and other later work
 
 **Status** — Deferred
@@ -1066,11 +1083,19 @@ Extend the [M6 component and motion workflow](#components-and-motion-in-the-grap
 - [ ] Expose named faces, axes and connector frames on a reusable part. Let an occurrence override the part's parameters and let another part reference its exposed geometry. Diagnose circular dependencies.
 - [ ] Export the occurrence tree and placements to assembly STEP once we have stable occurrence IDs. Check repeated instances, names and colours on reimport.
 
+- [ ] Place sized standard hardware as reusable components. Store part number and revision on the definition. Export a flat or nested bill of materials to CSV with occurrence quantities and purchased assemblies. Check one lid, four screws and one populated PCB.
+- [ ] After density and occurrence placement are available, report inertia and principal axes for a component or assembly. Verify a repeated part at two known offsets against a hand calculation.
+
 ### Linked assembly motion
 
 - [ ] **Solve linked mechanisms.** Add cylindrical, planar and tangent mates, gear ratios and copies that retarget their mates. Use two coupled gears and a cam follower to evaluate solver support for dragging, playback and conflicting constraints. Reuse fit inspection to locate interference at a chosen pose.
 
 ### Other M8 work
+
+- [ ] Import DXF and SVG outlines as editable sketch curves and export sketch lines, arcs and circles as native DXF entities. Round-trip a board outline at known dimensions, including its mounting-hole diameters.
+- [ ] Support mesh exchange for printing and viewing. Trial 3MF and glTF mesh-body import plus coloured 3MF and GLB export. Check dimensions on a printable part and placements and appearance on the room example.
+- [ ] Compare an imported revision and an edited body at a chosen tolerance. Show where the surfaces deviate and report which differences have an exact volume. Try a revised lid with mostly coincident faces.
+- [ ] Exercise sheet-metal rules with a flanged tray. Specify thickness and bend allowance, unfold it and check the flat dimensions and bend lines in DXF.
 
 - [ ] Produce orthographic SVG and DXF views, including optional hidden and tangent edges. Check projection and physical scale on a dimensioned part before adding batch drawing export.
 
@@ -1206,6 +1231,9 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
   boundary, picked body faces and picked body edges (the `include 3D`/intersect/
   project-to-surface suite remains here).
 - Assemblies and joints (M8).
+
+- Evaluate zebra stripes, curvature and draft-angle inspection on a blended or moulded part. Test what surface derivatives the installed kernel exposes before scheduling implementation.
+- Evaluate editable FreeCAD interchange on a small supported feature history. Compare the rebuilt shape with the source and offer a named geometry fallback when a feature cannot be translated. Assess reader dependencies here.
 
 ### Dropped
 
