@@ -23,7 +23,9 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 ## M4 — Sketch supports and extrusion limits
 
-**In progress.** Resolve general to-object and first/last intersections against the target body at the relevant history step. Use the mirrored button side holes and repeated pogo-pin press-fit holes as trials for cuts that stop at an entity. Start with the supported parallel-face limit and keep a missing intersection repairable. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
+**In progress.** Give Extrude independent start and end face or datum picks with signed offsets, starting with planes parallel to the sketch. Exercise a distance on one side and a face limit on the other with the Disqo button shaft. [Native extrusion settings](FUSION_AUDIT.md#extrude-dialog-settings)
+
+Resolve general to-object and first/last intersections against the target body at the relevant history step. Use the mirrored button side holes and repeated pogo-pin press-fit holes as trials for cuts that stop at an entity. Start with the supported parallel-face limit and keep a missing intersection repairable. Settle whether an unconfirmed sketch support needs a temporary timeline row. [Support trials](MILESTONE_TRIALS.md#sketches-on-faces)
 
 ## M5 — Refinement features
 

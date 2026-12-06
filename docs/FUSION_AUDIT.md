@@ -79,6 +79,43 @@ Fourteen of the fifteen top-level occurrences have identity placement. The excep
 
 The closest assembly trial is a populated board that keeps its internal placements while the whole board is rotated and positioned inside the enclosure. The PCB's internal rigid group and the case-to-board transform are separate requirements. The Wristle trial imports 152 placed solids, identifies two interferences and verifies the relief cuts. [Enclosure trials](DISQO_ENCLOSURE.md) · [Assembly roadmap](PLAN.md#m8--assemblies-drawings-and-exchange)
 
+### Extrude dialog settings
+
+A follow-up read of the open revision 48 document inspected the definitions behind the **Start**, **Side 1** and **Side 2** fields on each component’s extrudes. At the end of this read Fusion reported marker 93 and unsaved changes. This is a separate observation from the saved-marker inspection above. The query did not move the marker or save the document.
+
+Of 51 component feature records, 49 exposed both a start and a first extent. **23 started from an entity**, including eight with nonzero offsets. Another 22 started on the profile plane and four on an offset plane. Ten first extents ended at an entity, 33 used distance and six were symmetric. One feature also used a to-entity second side. Component records can include linked features, so these counts do not measure unique timeline commands.
+
+| Fusion feature | Start | End |
+| --- | --- | --- |
+| Cut space for display (14) | Profile plane offset +2.5 mm | Lid face, −1.75 mm |
+| Add lid standoffs (26) | Body face, −1.3 mm | To entity, zero offset. Fusion did not return this target at the observed marker. |
+| Nut-insert-space (27) | Body face, −2.5 mm | Distance −1.6 mm |
+| Side button poky bits (41) | PCB body face, +0.8 mm | Symmetric distance setting 0.45 mm |
+| Main button shaft (61) | Profile plane | Side 1 distance 1.5 mm. Side 2 to a body face, +0.8 mm. |
+| Battery body | Body face, `-(1 mm + 4.3 mm)` | Distance −4.3 mm |
+
+The Nut pocket ring trial proves that the blind depth repeats. To reproduce the original feature, its start must also follow a separately picked face. The display recess and button shaft give signed end-offset tests in both directions. [Extrusion limits](PLAN.md#m4--sketch-supports-and-extrusion-limits)
+
+### Combine options
+
+At marker 93, the case component exposed seven Combine records. All seven used **Cut**, retained their tool bodies and had **New component** off. Five refused to return target or tools without rolling back. The interlocking-lid cut returned target `body` and tool `lid`. The gasket cut returned target `body` and an empty tool collection, so its original tool remains unverified. Marker and modification state were identical before and after the read. The six Combines in the older inventory and seven component records in this read have different scopes.
+
+### How to audit another feature family
+
+1. **Start with the editor fields.** List the choices a user can set, including controls revealed by a mode or a second side. For an extrude, inspect start reference and offset, each side’s extent, target, offset and taper, then operation and participating bodies. Check the installed Fusion API for the corresponding properties. Use a representative Edit Feature dialog to reconcile labels and conditional fields when its inspection is available.
+2. **Read every instance, including defaults.** Record revision, marker, component, feature name, mode, expressions with units, evaluated values and referenced entities. Distinguish zero, absent on this mode, empty collection, and access denied. Distinguish component records from unique commands on the timeline.
+3. **Group combinations and inspect exceptions.** A frequency count finds common workflows. A rare combination can still define a requirement, such as the button shaft with a different extent on each side. Follow references to the source face or body when possible. Keep unresolved picks explicit.
+4. **Try the edit in our app.** Move a reference, reverse an offset and reopen the model. Record separately whether we can produce the shape, express the original design intent, and preserve it after editing. Only a passing trial establishes the last claim.
+
+Applying the same check to the other extrude fields found two exceptions worth keeping as trials:
+
+- In the screws component, `cut out screw cross` cuts five sketch profiles with **−15° taper**. Of the 49 readable first-side taper values, the other 48 were zero. The button shaft’s second-side taper was zero.
+- In the case component, `Extrude47` takes a **B-rep face directly as its profile**. Across the 51 records, 19 returned a single sketch profile, 27 returned multiple sketch profiles, one returned a face and four profile queries were unreadable. The case-body extrude returned 24 sketch profiles.
+
+Operations were readable for 49 records (20 cut, 15 join and 14 new body). Participant bodies were readable for four records and required rollback for 47. Profile counts describe the returned inputs. Exact loop membership and the historical identity of missing targets need further inspection. The follow-up queried native properties read-only, with marker 93 and the existing unsaved state preserved. It did not open the graphical Edit Feature dialogs.
+
+Good next families for this method are sketch constraints and projections, blend chains and corner options, and construction-plane definitions.
+
 ### Watch strap sketch
 
 The root sketch `strap` contains four non-construction cubic control-point splines (52, 49, 43 and 46 control points in Fusion’s evaluated curves). Two construction fit-point splines have seven and eight fit points. The separate `strap-holes` sketch contains five lines and two circles. Today the sketcher supports the mounting geometry. Reproducing the editable strap outline requires multi-span splines. A single cubic Bézier segment is only the first implementation trial. [Sketch curve roadmap](MILESTONE_TRIALS.md#m9--limitations-and-deferred-work)
