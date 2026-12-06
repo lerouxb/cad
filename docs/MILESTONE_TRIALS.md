@@ -30,13 +30,15 @@ Use the section for the milestone being worked on. Each entry describes an outst
       through-line/leader choice, witness-line gaps, label collision defaults, and the
       0° angle behaviour.
 
+- Support signed one-sided blind extrude distances in create, edit and replay. Trial the Disqo nut pocket (−1.6 mm) and the battery body (−4.3 mm). Keep thicknesses and radii positive where their geometry requires it. [Signed fields](FUSION_AUDIT.md#signed-fields-and-arithmetic)
+
 ### Model refinement
 
 - Extrude taper angle — drafted side walls without a separate Draft feature
 - **Offset tangent-chain selection** — expand the face pick and retain the
       current offset validation.
 - **General curved face offsets.** Extend to trimmed curved patches, tangent
-      chains, mixed surface selections and B-spline faces. Replay Disqo’s −0.2 mm glass clearance on its cylindrical wall and the −0.15 mm gasket clearance on eight planar faces. Record which neighbours fail to trim, if any. Use a failing part to scope a local-offset binding. [Historical inputs](FUSION_AUDIT.md#earlier-findings-resolved-by-rollback) · [Kernel limits](LIMITATIONS.md#u1--no-local-face-offset)
+      chains, mixed surface selections and B-spline faces. Replay Disqo’s −0.2 mm glass clearance on its cylindrical wall and the −0.15 mm gasket clearance on eight planar faces. Record which neighbours fail to trim, if any. Retest these cases when the selected-face binding is available. [Binding request #600](https://github.com/andymai/occt-wasm/issues/600) [Historical inputs](FUSION_AUDIT.md#earlier-findings-resolved-by-rollback) · [Kernel limits](LIMITATIONS.md#u1--no-local-face-offset)
 - **Fillet corner shape.** Compare the installed kernel’s result with Fusion’s rolling-ball and setback settings on the same three-edge corner at 0.25 mm, then replay the case clip. Compare sections through the corner and tangency along each adjoining face. The current binding accepts edges and radii but exposes no corner-mode selector. A three-edge corner on a 20 × 25 × 30 mm block built one valid solid at R0.25 with the installed kernel. Compare the corner with the Fusion reference before proposing a binding change. No matching open issue was found in the occt-wasm or brepjs tracker. [Disqo fillets](FUSION_AUDIT.md#fillets-and-chamfers)
 - **Direct blend rebuild during offset** — revisit with a feature-graph ADR.
       The supported workflow is to insert the offset before the fillet in history.
@@ -111,6 +113,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 ## M7 — Parameters
 
+- Allow typed arithmetic directly in sketch and feature fields. Trial `-(1 mm + 4.3 mm)`, `buttonDiameter / 4` and a chained parameter reference. Keep the expression on edit and reopen, show its evaluated value, and report unknown names or incompatible units. [Fusion expressions](FUSION_AUDIT.md#signed-fields-and-arithmetic)
 - **Design study before implementation.** Use sample enclosure values to compare a floating palette with a docked panel. Try a visibly labeled **Parameters** control within one click of both sketch and model view. Both layouts show the same editable names, values or expressions, and units. Try leaving it open while orbiting, selecting a face or editing a sketch. Compare placements on a small viewport before choosing its permanent home.
 - In the Pocket enclosure, change `caseWidth` while watching both halves rebuild. Then tune `lidClearance` with the seam in section. Keep the table open, preserve the camera and focus, and make each committed value change one undo step. Rename a variable and verify that its expressions still resolve.
 - Implement named parameters with units, expression evaluation in dependency order, and expression editing in dimension fields.

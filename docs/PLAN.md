@@ -54,7 +54,7 @@ Resolve general to-object and first/last intersections against the target body a
 
 ## M7 — Parameters
 
-**Planned.** Named parameters, units and expressions drive multiple features. Study a one-click Parameters panel that can stay open while modeling, so changing a value and seeing its effect are part of the same interaction. Track references through renaming, diagnose cycles and expose where each value is used. Prove compact and wide enclosure configurations on one history before parameter overrides on assembly occurrences. [Parameter trials](MILESTONE_TRIALS.md#m7--parameters)
+**Planned.** Dimension and feature fields accept inline arithmetic with units and named parameters shared across features. Study a one-click Parameters panel that can stay open while modeling, so changing a value and seeing its effect are part of the same interaction. Track references through renaming, diagnose cycles and expose where each value is used. Prove compact and wide enclosure configurations on one history before parameter overrides on assembly occurrences. [Parameter trials](MILESTONE_TRIALS.md#m7--parameters)
 
 ## M8 — Assemblies, drawings and exchange
 

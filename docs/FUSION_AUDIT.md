@@ -96,6 +96,23 @@ Of 51 component feature records, 49 exposed both a start and a first extent. **2
 
 The Nut pocket ring trial proves that the blind depth repeats. To reproduce the original feature, its start must also follow a separately picked face. The display recess and button shaft give signed end-offset tests in both directions. [Extrusion limits](PLAN.md#m4--sketch-supports-and-extrusion-limits)
 
+### Signed fields and arithmetic
+
+Fusion returned 48 negative evaluated parameters out of 283 at marker 111. The twelve signed Offset Faces selections are detailed above. The other negative fields are listed here using the expressions as stored in the design.
+
+| Fusion field | Negative values in revision 48 |
+| --- | --- |
+| Extrude distance / datum offset | Plane7 (`-2.5 mm`), display body (`-0.75 mm`), strap pin main cavity (`-6 mm`), cut bottom wall for pins, parts & cable space (`-1 mm`), cut top wall for symmetry (`-1 mm`), cut space for pcb to rest (`-1 mm`), nut-insert-space (`-1.6 mm`), cut excess space above pin cavity wall for display cable (`-1.3 mm`), cut a tiny bit of extra space for the display cable (`-0.2 mm`), form interlocking lid (`-1 mm`), cut space for screw heads & washers (`-1 mm`), Extrude47 (`-0.3 mm`), nut body (`-1.2 mm`), pcb body (`-0.8 mm`), esp32 pcb antenna (`-0.8 mm`), esp32 module (`-2.4 mm`), lcd connector (`-1 mm`), side button bodies (`-1.6 mm`), battery body (`-4.3 mm`), screw body length (`-7.5 mm`), cut out screw cross (`-1 mm`), button space for gaskets (`-1.5 mm`). |
+| Extrude start offset | add lid standoffs (`-1.3 mm`), nut-insert-space (`-2.5 mm`), pcb body (`-0.5 mm`), battery body (`-( 1 mm + 4.3 mm )`), LRA body (`-1 mm`), speaker body (`-1 mm`), button space for gaskets (`-0.3 mm`), pogo pin base shaft (`-0.2 mm`). |
+| Extrude end offset | cut space for display (`-1.75 mm`). |
+| Extrude taper | cut out screw cross (`-15 deg`). |
+| Move rotation | Move1 (`-42.0 deg`). |
+| Pattern spacing | more pogo pins (`-2.54 mm`). |
+| Sketch offset | strap (`-0.5 mm`). |
+| Sketch offset | gasket (`-0.75 mm`). |
+
+The `buttons` sketch uses `d1198 / 4`. Other dimensions refer directly to earlier parameters, including `d24 = d27` and the chain `d1230 = d958 = d957`. The battery extrude uses unary negation and unit-bearing addition. Numeric inputs in the app currently persist evaluated numbers. The editable expression and its parameter dependencies belong to the [parameter milestone](PLAN.md#m7--parameters).
+
 ### Combine options
 
 At marker 93, the case component exposed seven Combine records. All seven used **Cut**, retained their tool bodies and had **New component** off. Five refused to return target or tools without rolling back. The interlocking-lid cut returned target `body` and tool `lid`. The gasket cut returned target `body` and an empty tool collection, so its original tool remains unverified. Marker and modification state were identical before and after the read. The six Combines in the older inventory and seven component records in this read have different scopes.
