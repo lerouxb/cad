@@ -279,7 +279,7 @@ function blindHoleDocument(): Doc {
 }
 
 export const WORKSHOP_PARTS: readonly ExampleDefinition[] = [
-  { id: "pocket-enclosure", label: "Pocket enclosure", description: "A fitted PCB pocket with recessed M3 screws and a patterned row of lid vents", create: pocketEnclosure },
+  { id: "pocket-enclosure", label: "Pocket enclosure", description: "A fitted PCB pocket with recessed M3 screws and two mirrored rows of lid vents", create: pocketEnclosure },
   { id: "drum-pad-sampler", label: "Drum pad sampler", description: "A two-direction body pattern with twelve pads and one lifted accent key", create: drumPadSampler },
   { id: "cathedral-radio", label: "Cathedral radio", description: "Arched cabinet, organ-pipe grille and twin tuning knobs", create: cathedralRadio },
   { id: "cantilever-chair", label: "Cantilever chair", description: "A bent ribbon curls from the floor into the seat and backrest", create: cantileverChair },

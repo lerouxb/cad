@@ -9846,6 +9846,10 @@ export function App({ saved }: { saved: Doc | null }) {
                       <button type="button" className="grid-option" onClick={() =>
                         beginPlaneOperation(bodyOwners.get(menuFeature.id)!.id, "mirror", menuFeature.id)}>Mirror this cut…</button></>
                     )}
+                    {menuFeature.type === "pattern" && menuFeature.cutFeatureId && !menuFeature.suppressed && (
+                      <button type="button" className="grid-option" onClick={() =>
+                        beginPlaneOperation(menuFeature.targetBodyId, "mirror", menuFeature.id)}>Mirror this cut pattern…</button>
+                    )}
                     {menuFeature.type === "sketch" && !menuFeature.suppressed && (
                       <button type="button" className="grid-option" data-testid="change-sketch-support"
                         onClick={() => editSketchSupport(menuFeature)}>change support…</button>

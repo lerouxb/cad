@@ -920,7 +920,8 @@ Split Body supports plane-based splits. Through-all extrude cuts support linear 
 - [x] Pattern a through-all extrude cut around a world axis on the same target body. The Bolt-circle flange example drives every instance from one editable hole diameter. The cut step’s menu starts the pattern.
 - [x] Pattern a through-all extrude cut along a world axis with signed pitch. The Pocket enclosure lid repeats one rounded vent and reports the first instance that misses the target.
 - [x] Mirror a through-all cut on its original target across a world or named datum plane.
-- [ ] Mirror a patterned through-all cut, including its seed. Pattern an original cut and its mirrored partner as a pair on the same body. Both layouts should follow edits to their sources.
+- [x] Mirror a patterned through-all cut, including its seed. The two vent rows in Pocket enclosure follow changes to the pitch, count and source slot.
+- [ ] Pattern an original cut and its mirrored partner as a pair on the same body.
 - [ ] Evaluate other feature mirror sources such as blends and ribs.
 - [x] Mirror Body across a world or earlier datum plane. The reflected copy has its own body ID and follows edits to the source and plane.
 - [ ] Mirror selected features onto a target body.

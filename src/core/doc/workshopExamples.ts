@@ -574,6 +574,8 @@ export function pocketEnclosure(): Doc {
       { ...ventSketch, hidden: true }, { ...vent, id: "lid-vent-cut" },
       { id: "lid-vent-row", type: "pattern", name: "Lid vent row", cutFeatureId: "lid-vent-cut",
         targetBodyId: lid, axis: "X", pitch: 7, count: 5 },
+      { id: "lid-vent-mirror", type: "mirror", name: "Opposite vent row", cutFeatureId: "lid-vent-row",
+        targetBodyId: lid, plane: { kind: "world", plane: "XZ" } },
       { id: "display-lid", type: "move", name: "Set lid beside case", targetBodyId: lid, delta: [0,48,0] },
     ],
     groups: [{ id: "lid-keys", name: "Lid registration", members: [

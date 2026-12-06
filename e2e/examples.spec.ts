@@ -256,8 +256,11 @@ for (const example of EXAMPLES) {
       const coneSeats = Math.PI * sinkDepth * (head**2 + head*shank - 2*shank**2) / 3;
       const countersunkVolume = widenedVolume + 4*(Math.PI*(head**2-shank**2)*2 - coneSeats);
       await expect.poll(() => volume(page)).toBeCloseTo(countersunkVolume, 1);
-      await page.getByRole("button", { name: "Actions for Cut first vent", exact: true }).click();
-      await page.getByRole("button", { name: "Mirror this cut…" }).click();
+      await page.getByRole("button", { name: "Actions for Opposite vent row", exact: true }).click();
+      await page.getByTestId("feature-delete").click();
+      await page.getByTestId("confirm-step-delete").click();
+      await page.getByRole("button", { name: "Actions for Lid vent row", exact: true }).click();
+      await page.getByRole("button", { name: "Mirror this cut pattern…" }).click();
       const mirror = page.getByRole("dialog", { name: "Mirror cut", exact: true });
       await mirror.getByLabel("Mirror plane").selectOption("XY");
       await expect(mirror.getByRole("status")).toContainText("does not intersect");
@@ -273,7 +276,7 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       // Each 3 mm-deep cut is a 4 mm straight section and two semicircular ends.
       const oneVent = (width: number) => 3 * (4 * width + Math.PI * (width / 2) ** 2);
-      const widerVents = countersunkVolume + 5 * oneVent(2) - 6 * oneVent(3);
+      const widerVents = countersunkVolume + 10 * oneVent(2) - 10 * oneVent(3);
       await expect.poll(() => volume(page)).toBeCloseTo(widerVents, 1);
       await page.getByTestId("feature-lid-vent-row").locator(".step-drawing").click();
       const vents = page.getByRole("dialog", { name: "Linear cut pattern" });
@@ -281,10 +284,10 @@ for (const example of EXAMPLES) {
       await expect(vents.getByRole("status")).toContainText("Cut instance 3 of 5");
       await expect(vents.getByRole("button", { name: "Apply" })).toBeDisabled();
       await vents.getByLabel("Pattern pitch in millimetres").fill("6");
-      await vents.getByLabel("Instance count including original").fill("6");
+      await vents.getByLabel("Instance count including original").fill("4");
       await vents.getByRole("button", { name: "Apply" }).click();
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
-      const ventedVolume = widerVents - oneVent(3);
+      const ventedVolume = widerVents + 2 * oneVent(3);
       await expect.poll(() => volume(page)).toBeCloseTo(ventedVolume, 1);
       await page.getByTestId("file-menu").click();
       const downloading = page.waitForEvent("download");

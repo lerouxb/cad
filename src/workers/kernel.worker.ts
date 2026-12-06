@@ -7,7 +7,7 @@ import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/ty
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelHoleFeature, KernelExtrudeFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import type { KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
   OcctWasmAdapter,
@@ -597,6 +597,7 @@ interface BodyState {
 }
 
 interface PrefixEntry {
+  cuts?: PlacedCut[];
   holeStockThickness?: number;
   splitFrame?: PlaneFrame;
   created?: BodyState[];
@@ -843,37 +844,63 @@ function buildHoles(feature: KernelHoleFeature, target: BodyState, statuses: Fea
   }
 }
 
-function buildCutPattern(feature: KernelPatternFeature, source: KernelExtrudeFeature, target: BodyState, statuses: FeatureBuildStatus[]): BodyState {
-  const circular = feature.circular;
-  const issue = patternParameterError(feature);
-  if (issue) throw new Error(issue);
+interface PlacedCut {
+  params: ExtrudeParams;
+  rolePrefix: string;
+}
+
+function patternFrame(feature: KernelPatternFeature, frame: PlaneFrame, index: number): PlaneFrame {
   const axes: Record<BodyRotation["axis"], Vec3> = { X: [1,0,0], Y: [0,1,0], Z: [0,0,1] };
   const direction = axes[feature.axis];
-  const frame = source.params.frame ?? worldPlaneFrame("XY");
-  function instanceFrame(index: number) {
-    if (!circular) return { ...frame, origin: add(frame.origin, scale(direction, index * feature.pitch)) };
-    const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
-    const angle = index * circular.sweep * Math.PI / (180 * intervals);
-    const turn = (vector: Vec3) => rotateAboutAxis(vector, [0, 0, 0], direction, angle);
-    return {
-      origin: rotateAboutAxis(frame.origin, circular.pivot, direction, angle),
-      normal: turn(frame.normal), xAxis: turn(frame.xAxis), yAxis: turn(frame.yAxis),
-    };
-  }
+  const circular = feature.circular;
+  if (!circular) return { ...frame, origin: add(frame.origin, scale(direction, index * feature.pitch)) };
+  const intervals = Math.abs(circular.sweep) === 360 ? feature.count : feature.count - 1;
+  const angle = index * circular.sweep * Math.PI / (180 * intervals);
+  const turn = (vector: Vec3) => rotateAboutAxis(vector, [0, 0, 0], direction, angle);
+  return { origin: rotateAboutAxis(frame.origin, circular.pivot, direction, angle),
+    normal: turn(frame.normal), xAxis: turn(frame.xAxis), yAxis: turn(frame.yAxis) };
+}
+
+function reflectedCutFrame(plane: PlaneFrame, frame: PlaneFrame): PlaneFrame {
+  const reflect = (v: Vec3) => add(v, scale(plane.normal, -2 * dot(v, plane.normal)));
+  const xAxis = reflect(frame.xAxis), yAxis = reflect(frame.yAxis);
+  // A through-all cutter spans both directions. Keep its local frame right-handed.
+  return { xAxis, yAxis, normal: crossVector(xAxis, yAxis),
+    origin: add(plane.origin, reflect(add(frame.origin, scale(plane.origin, -1)))) };
+}
+
+function repeatCuts(feature: KernelPatternFeature | KernelMirrorFeature, sources: PlacedCut[],
+  target: BodyState, statuses: FeatureBuildStatus[]): { body: BodyState; cuts: PlacedCut[] } {
+  const isPattern = feature.kind === "pattern";
+  const issue = isPattern && patternParameterError(feature);
+  if (issue) throw new Error(issue);
+  const count = isPattern ? feature.count : 1;
+  // A pattern's seed is already in the target but belongs to its layout when mirrored later.
+  const cuts = isPattern ? [...sources] : [];
   let previous = target;
-  let i = 1;
+  let index = isPattern ? 1 : 0;
+  let member = 0;
   try {
-    for (; i < feature.count; i++) {
-      const params = { ...source.params, frame: instanceFrame(i) };
-      const replay = { ...source, params, preview: false, featureId: feature.featureId };
-      const { body } = evaluateBody(replay, target.id, new Map([[target.id, previous]]), statuses, `instance-${i + 1}/`);
-      if (previous !== target) previous.solid.delete();
-      previous = body;
+    for (; index < count; index++) {
+      for (const [i, source] of sources.entries()) {
+        member = i;
+        const frame = source.params.frame ?? worldPlaneFrame("XY");
+        const params = { ...source.params, frame: isPattern ? patternFrame(feature, frame, index) : reflectedCutFrame(feature.frame, frame) };
+        const rolePrefix = isPattern ? `instance-${index + 1}/${source.rolePrefix}` : source.rolePrefix;
+        const replay: KernelExtrudeFeature = { kind: "extrude", operation: "cut", params,
+          featureId: feature.featureId, cacheKey: feature.cacheKey, targetBodyId: target.id };
+        const { body } = evaluateBody(replay, target.id, new Map([[target.id, previous]]), statuses, rolePrefix);
+        if (previous !== target) previous.solid.delete();
+        previous = body;
+        cuts.push({ params, rolePrefix });
+      }
     }
-    return previous;
+    return { body: previous, cuts };
   } catch (error) {
     if (previous !== target) previous.solid.delete();
-    throw new Error(`Cut instance ${i + 1} of ${feature.count}: ${errorMessage(error)}`, { cause: error });
+    const label = isPattern ? `Cut instance ${index + 1} of ${count}` : "Mirrored cut";
+    const which = sources.length > 1 ? ` · cut ${member + 1} of ${sources.length}` : "";
+    throw new Error(`${label}${which}: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -1216,6 +1243,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
   lastPreview?.solid.delete();
   lastPreview = null;
   const statuses: FeatureBuildStatus[] = [];
+  const cutSources = new Map<string, { bodyId: string; cuts: PlacedCut[] }>();
   let bodies: ReadonlyMap<string, BodyState> = new Map();
   const protectedKeys = new Set<string>();
   const temporary: Solid[] = [];
@@ -1236,6 +1264,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           const id = targetBodyId(feature, bodies, consumedSources);
           let created: BodyState[] | undefined;
           let splitFrame: PlaneFrame | undefined;
+          let cuts: PlacedCut[] | undefined;
           let body: BodyState;
           let diff: BodyDiff | null | undefined;
           if (feature.kind === "stepImport" && feature.partKeys) {
@@ -1246,25 +1275,10 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             body = buildHoles(feature, target, statuses, stockReadout);
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if ((feature.kind === "pattern" || feature.kind === "mirror") && feature.cutFeatureId) {
-            const sourceId = feature.cutFeatureId;
-            const source = features.find(f => f.featureId === sourceId);
-            const status = statuses.find(s => s.featureId === sourceId);
-            if (source?.kind !== "extrude" || source.operation !== "cut" || source.params.end !== "throughAll" ||
-                status?.status !== "ok" || status.bodyId !== id)
-              throw new Error("Restore the source through-all cut on this body before repeating it.");
+            const source = cutSources.get(feature.cutFeatureId);
+            if (!source || source.bodyId !== id) throw new Error("Restore the source through-all cut on this body before repeating it.");
             const target = bodies.get(id)!;
-            if (feature.kind === "mirror") {
-              const plane = feature.frame;
-              const frame = source.params.frame ?? worldPlaneFrame("XY");
-              const reflect = (v: Vec3) => add(v, scale(plane.normal, -2 * dot(v, plane.normal)));
-              const xAxis = reflect(frame.xAxis), yAxis = reflect(frame.yAxis);
-              // A through-all cut spans the stock in both directions. Rebuild its
-              // right-handed frame from the reflected in-plane axes.
-              const reflected = { xAxis, yAxis, normal: crossVector(xAxis, yAxis),
-                origin: add(plane.origin, reflect(add(frame.origin, scale(plane.origin, -1)))) };
-              const replay = { ...source, params: { ...source.params, frame: reflected }, preview: false, featureId: feature.featureId };
-              body = evaluateBody(replay, id, bodies, statuses).body;
-            } else body = buildCutPattern(feature, source, target, statuses);
+            ({ body, cuts } = repeatCuts(feature, source.cuts, target, statuses));
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if (feature.kind === "pattern") {
             created = buildBodyPattern(feature, bodies.get(id)!);
@@ -1294,10 +1308,14 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             consumedSources = consumed;
             next.delete(tool.id);
           }
-          entry = { ...stockReadout, changed: body, bodies: next, consumedSources, created, splitFrame };
+          if (feature.kind === "extrude" && feature.operation === "cut" && feature.params.end === "throughAll") {
+            cuts = [{ params: feature.params, rolePrefix: "" }];
+          }
+          entry = { ...stockReadout, cuts, changed: body, bodies: next, consumedSources, created, splitFrame };
           if (preview || cacheInvalid) temporary.push(...(created ?? [body]).map(output => output.solid));
           else solidCache.set(feature.cacheKey, entry);
         }
+        if (entry.cuts) cutSources.set(feature.featureId, { bodyId: entry.changed.id, cuts: entry.cuts });
         bodies = entry.bodies;
         consumedSources = entry.consumedSources;
         protectedKeys.add(feature.cacheKey);
