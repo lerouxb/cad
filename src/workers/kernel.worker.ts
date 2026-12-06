@@ -1,3 +1,4 @@
+import { measureBoltCircle, type CircularRim } from "../core/kernel/boltCircle";
 import { seatDepth } from "../core/features/hole";
 import { displayTolerance, openDisplayCache, type ImportDisplayCache } from "./importDisplayCache";
 import { rotateAboutAxis } from "../core/rotation";
@@ -457,7 +458,7 @@ function measureTargets(
   const faces: Face3D[] = [];
   const edges: Edge[] = [];
   try {
-    for (const target of targets.slice(0, 2)) {
+    for (const target of targets) {
       if (target.kind === "face") {
         const resolved = resolveFaceOnSolid(solid, roles, target.ref);
         if ("broken" in resolved) {
@@ -510,6 +511,17 @@ function measureTargets(
         perimeter,
         centerOfMass: surface.centerOfMass,
       };
+    }
+
+    if (targets.length > 2) {
+      const rims: CircularRim[] = [];
+      for (const edge of edges) {
+        const center = circularRimCenter(edge);
+        if (!center) return {};
+        const radial = (t: number) => add(curvePointAt(edge, t), scale(center, -1));
+        rims.push({ center, normal: unit(crossVector(radial(0), radial(0.25))) });
+      }
+      return faces.length ? {} : { boltCircle: measureBoltCircle(rims) };
     }
 
     // Two targets: exact minimum distance, plus an angle when it is meaningful.
@@ -4022,7 +4034,11 @@ function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyM
       );
     }
     const count = edgePositions.length / 6 - start;
-    if (count > 0) edgeGroups.push({ start, count, edgeId, ref });
+    if (count > 0) {
+      const closed = count > 2 && Math.hypot(points[first]! - points[end - 3]!,
+        points[first + 1]! - points[end - 2]!, points[first + 2]! - points[end - 1]!) < 1e-6;
+      edgeGroups.push({ start, count, edgeId, ref, closed });
+    }
   }
   const segments = new Float32Array(edgePositions);
   record("edgeMs");

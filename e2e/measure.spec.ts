@@ -142,3 +142,26 @@ testWithExample("locating-plate")("selecting the two mounting holes distinguishe
   await expect(value("Angle")).toHaveCount(0);
   await expect(app.getByTestId("start-fillet")).toBeVisible();
 });
+
+testWithExample("bolt-circle-flange")("five top rims measure the bolt circle and the unselected station", async ({ app }) => {
+  await fitView(app);
+  await app.getByRole("button", { name: "XY", exact: true }).click();
+  await waitForCameraSettled(app);
+  await app.getByTestId("model-filter-edges").click();
+  const diameter = app.locator('[data-measurement="Pitch-circle diameter"] .mono');
+  const gaps = app.locator('[data-measurement="Angular gaps"] .mono');
+  for (const mode of ["selection", "measure"]) {
+    if (mode === "measure") await app.getByTestId("model-tool-measure").click();
+    for (let station = 0; station < 5; station++) {
+      const angle = 2 * Math.PI * station / 6;
+      const point = await modelScreenPoint(app, [24 * Math.cos(angle), 24 * Math.sin(angle), 5]);
+      if (mode === "selection" && station > 0) await app.keyboard.down("Shift");
+      await app.mouse.click(point.x, point.y);
+      await app.keyboard.up("Shift");
+    }
+    await expect(diameter).toHaveText("44 mm");
+    await expect(gaps).toContainText("120°");
+    await expect(gaps).toHaveText(/^(?:(?:60|120)° · ){4}(?:60|120)°$/);
+    await app.keyboard.press("Escape");
+  }
+});

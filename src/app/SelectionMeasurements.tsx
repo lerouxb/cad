@@ -1,8 +1,18 @@
 import type { MeasureResult } from "../core/kernel/protocol";
 import { formatLength } from "../core/format";
 
+export function BoltCircleReadout({ circle }: { circle: NonNullable<MeasureResult["boltCircle"]> }) {
+  return <>
+    <div className="selection-item" data-measurement="Pitch-circle diameter"><span>Pitch-circle diameter</span>
+      <span className="mono">{formatLength(circle.diameter)} mm</span></div>
+    <div className="selection-item" data-measurement="Angular gaps"><span>Angular gaps</span>
+      <span className="mono">{circle.gaps.map(gap => Number(gap.toFixed(1)) + "°").join(" · ")}</span></div>
+  </>;
+}
+
 export function SelectionMeasurements({ result }: { result: MeasureResult | null }) {
   if (!result) return null;
+  if (result.boltCircle) return <BoltCircleReadout circle={result.boltCircle} />;
   const rows = [
     ["Perimeter", result.perimeter, " mm"],
     ["Radius", result.radius, " mm"],

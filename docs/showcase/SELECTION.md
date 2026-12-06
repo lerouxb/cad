@@ -445,3 +445,5 @@ Two straight, non-construction sketch lines sharing a corner offer **Chamfer…*
 In model view, a single straight edge offers **Create datum axis**. The resulting step’s eye controls its construction line. To repair or replace the source, choose **Reselect edge…** from the axis step menu, pick a straight edge at that history position and choose **Replace axis edge**.
 
 A single planar face offers **Section here**, **New sketch** and **Datum plane…**. Section here opens an inspection at zero offset. Datum plane starts a reusable offset plane on the selected face at 0 mm.
+
+Selecting three or more complete circular rims with coplanar centres on a common circle shows the pitch-circle diameter and each angular gap around the circle. The Measure tool accepts the same set. A skipped station appears as a larger gap.

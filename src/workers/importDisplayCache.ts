@@ -25,7 +25,7 @@ function openDatabase(): Promise<IDBDatabase> {
 export async function openDisplayCache(feature: KernelStepImportFeature) {
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(feature.source));
-    const key = JSON.stringify([1, project.dependencies["occt-wasm"], project.dependencies.brepjs, displayTolerance, Array.from(new Uint8Array(digest)), feature.featureId, feature.partKeys]);
+    const key = JSON.stringify([2, project.dependencies["occt-wasm"], project.dependencies.brepjs, displayTolerance, Array.from(new Uint8Array(digest)), feature.featureId, feature.partKeys]);
     const db = await openDatabase();
     try {
       const entry = await new Promise<Entry | undefined>((resolve, reject) => {
@@ -74,7 +74,7 @@ export class ImportDisplayCache {
     const { positions, indices, normals, edgePositions, stats } = mesh;
     this.meshes.set(id, { positions, indices, normals, edgePositions, stats,
       faceGroups: mesh.faceGroups.map(({ start, count, ref }) => ({ start, count, ref })),
-      edgeGroups: mesh.edgeGroups.map(({ start, count, ref }) => ({ start, count, ref })),
+      edgeGroups: mesh.edgeGroups.map(({ start, count, ref, closed }) => ({ start, count, ref, closed })),
     });
   }
 

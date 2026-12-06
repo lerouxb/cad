@@ -9,6 +9,7 @@ import { edgeRefKey } from "../core/kernel/protocol";
 
 /** Ephemeral body selection. Never persisted in the document. */
 export interface BodyPick {
+  closed?: boolean;
   kind: "face" | "edge" | "datum" | "profile";
   bodyId?: string;
   sketchId?: string;
@@ -110,6 +111,7 @@ export function edgePick(group: EdgeGroup): BodyPick {
     // A role key survives a rebuild; the hash-based edgeId does not.
     id: group.ref ? `edge-${edgeRefKey(group.ref)}` : `edge-${group.edgeId}`,
     edgeId: group.edgeId,
+    ...(group.closed && { closed: true }),
     bodyId: group.bodyId,
     ...(group.ref ? { edgeRef: group.ref } : {}),
   };

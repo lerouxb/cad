@@ -3171,7 +3171,7 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     if (measureOpen) {
       // Measure mode consumes face/edge picks; clicking a target toggles it
-      // and a third target replaces the oldest.
+      // and three or more closed edges can define a bolt circle.
       setSelectOther(null);
       if (!pick) return;
       if (!(pick.kind === "face" && pick.ref) && !(pick.kind === "edge" && pick.edgeRef)) {
@@ -3186,7 +3186,7 @@ export function App({ saved }: { saved: Doc | null }) {
           ? measureTargets.filter(
               (target) => measureTargetKey(target) !== key,
             )
-          : [...measureTargets, pick].slice(-2),
+          : pick.closed && measureTargets.every(target => target.closed) ? [...measureTargets, pick] : [...measureTargets, pick].slice(-2),
       );
       setBodyPick(null);
       return;
@@ -5813,7 +5813,7 @@ export function App({ saved }: { saved: Doc | null }) {
   }, [measureOpen, measureTargets]);
 
   const selectionPicks = edgeSelection.length ? edgeSelection : faceSelection;
-  const implicitMeasure = mode === "model" && selectionPicks.length > 0 && selectionPicks.length <= 2 &&
+  const implicitMeasure = mode === "model" && selectionPicks.length > 0 && (selectionPicks.length <= 2 || selectionPicks.every(pick => pick.closed)) &&
     !draftStageOpen && !supportOpen && !projectDraft && !blendDraft && !offsetDraft && !shellDraft && !bodyOperation;
   const picksToMeasure = measureOpen ? measureTargets : implicitMeasure ? selectionPicks : null;
   const exactTargets = useMemo(() => {

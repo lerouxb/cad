@@ -44,7 +44,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
       The supported workflow is to insert the offset before the fillet in history.
 - Offset's adaptive slider ceiling from the shortest **adjacent** dimension (the
       current ceiling is the body's shortest dimension).
-- Measure selected hole rims as a row or bolt circle, including on an imported body. Show successive centre spacings for a row or pitch-circle diameter and angular gaps for a circle. Check a missing station on the six-hole flange.
+- Extend circular-rim measurement to rows, reporting successive centre spacings. Trial the row and bolt-circle readouts on an imported part. The six-hole flange covers pitch-circle diameter and the angular gap left by a missing station.
 - Inspect hole stacks across touching bodies. List each coaxial bore's diameter, total grip length and unpaired holes. Check four lid screws against their posts, including a counterbore and a deliberately displaced hole.
 - Let users choose material density and calculate mass from exact body volume. Add millimetre/inch entry and display at the UI boundary while keeping model geometry in millimetres.
 - Combine clipping planes in a saved section. Cut away a quarter of the case to expose a switch while preserving the other three quarters. Verify the section reopens and solid exports retain the whole body.

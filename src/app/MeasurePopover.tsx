@@ -1,3 +1,4 @@
+import { BoltCircleReadout } from "./SelectionMeasurements";
 import type { MeasureResult } from "../core/kernel/protocol";
 import { formatLength } from "../core/format";
 import type { BodyPick } from "../viewer/Viewport";
@@ -76,7 +77,7 @@ export function MeasurePopover({
       }}
       position={position}
       onMove={onMove}
-      hint="click a face or edge; up to two. Click a picked one again to remove it."
+      hint="Pick two targets for distance, or three or more circular rims for a bolt circle. Click again to remove."
       summary={summary}
       destructive={{
         label: "clear",
@@ -103,6 +104,7 @@ export function MeasurePopover({
         </div>
       ) : null}
 
+      {result?.boltCircle && <BoltCircleReadout circle={result.boltCircle} />}
       {has(result?.volume) ? (
         <div className="feature-row">
           <span className="detail-key">volume</span>

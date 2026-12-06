@@ -134,6 +134,7 @@ export interface FaceGroup {
 }
 
 export interface EdgeGroup {
+  closed?: boolean;
   bodyId?: string;
   /** Start and count use line segments (two XYZ vertices per segment). */
   start: number;
@@ -391,6 +392,7 @@ export type MeasureTarget =
 
 /** Exact measurements from the kernel. Absent fields do not apply. */
 export interface MeasureResult {
+  boltCircle?: { diameter: number; gaps: number[] };
   straightEdge?: boolean;
   /** Face area, or the body's surface area, in mm². */
   area?: number;

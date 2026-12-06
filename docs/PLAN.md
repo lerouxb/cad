@@ -33,7 +33,7 @@ Resolve general to-object and first/last intersections against the target body a
 
 - Sketch refinements include tangent and bisector construction, trace images, constraint-mark collisions and dimension leaders.
 - Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Compare rolling-ball and setback fillet corners on the Disqo clip. Add drafted extrudes and improve offset limits. [Refinement trials](MILESTONE_TRIALS.md#model-refinement) · [Offset audit](OFFSET_FACE_AUDIT.md)
-- Measure rows and bolt circles, inspect coaxial holes across bodies, and derive mass from volume and density. Support inch entry at the UI boundary.
+- Measure rows of holes, inspect coaxial holes across bodies, and derive mass from volume and density. Support inch entry at the UI boundary.
 - Combine multiple cutting planes in a saved section. Trial print-overhang inspection and configurable PNG export. [Refinement trials](MILESTONE_TRIALS.md#model-refinement)
 
 ## M6 — More shape
