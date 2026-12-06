@@ -1,0 +1,149 @@
+<div id="joint-bench">
+<style>
+#joint-bench{color-scheme:light dark;--paper:light-dark(#fff,#212326);--ink:light-dark(#202225,#ebedef);--muted:light-dark(#51565b,#bbc0c4);--rule:light-dark(#acb2b5,#64696c);--wash:light-dark(#bde8d1,#355842);--case:light-dark(#a6bacf,#687c92);--lid:light-dark(#dfd8c6,#928b7a);color:var(--ink);background:var(--paper);font:500 14px/1.35 "Instrument Sans",system-ui,sans-serif;border:1px solid var(--rule)}
+#joint-bench [hidden]{display:none!important}
+#joint-bench header,#joint-bench footer,#joint-bench .tools,#joint-bench .status{padding:10px 15px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#joint-bench header{border-bottom:2px solid var(--ink);justify-content:space-between}
+#joint-bench h3,#joint-bench h4{margin:0;font:650 21px/1.2 "Barlow Condensed","Arial Narrow",sans-serif}
+#joint-bench small,#joint-bench .dim{color:var(--muted);font:12px/1.4 ui-monospace,monospace}
+#joint-bench button,#joint-bench select,#joint-bench input{background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:0;padding:5px 8px;font:inherit;max-width:100%}
+#joint-bench button:enabled:hover,#joint-bench [aria-pressed=true]{background:var(--wash)}
+#joint-bench button:disabled{opacity:.42}
+#joint-bench .bench{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.85fr);align-items:center;min-height:320px;gap:10px;padding:8px 14px 14px}
+#joint-bench .scene{min-width:0}#joint-bench svg{width:100%;display:block}
+#joint-bench .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#joint-bench .inspector{border:1px solid var(--ink);border-top:3px solid var(--ink);padding:14px;background:var(--paper);box-shadow:3px 3px 0 color-mix(in srgb,var(--ink) 12%,transparent)}
+#joint-bench .inspector h4{margin:3px 0 12px}
+#joint-bench .row{margin:8px 0;display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px}
+#joint-bench .row select{width:100%}
+#joint-bench input[type=number]{width:6em}
+#joint-bench .actions{display:flex;justify-content:space-between;border-top:1px solid var(--rule);padding-top:10px;margin-top:12px}
+#joint-bench .primary{border:0;border-bottom:3px solid #42bb87;font-weight:650}
+#joint-bench .status{border-block:1px solid var(--rule);font:12px/1.4 ui-monospace,monospace}
+#joint-bench footer{align-items:flex-start}#joint-bench footer span,#joint-bench footer button{display:grid;gap:2px}
+#joint-bench .face{stroke:var(--ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
+#joint-bench .hot{stroke:var(--ink);stroke-width:2;fill:var(--wash)}
+#joint-bench .possible:hover{stroke:#27a571;stroke-width:4}
+#joint-bench .unavailable{opacity:.48}
+@media(max-width:620px){#joint-bench .bench{grid-template-columns:1fr}#joint-bench .scene{max-width:440px;width:100%;justify-self:center}#joint-bench .inspector{max-width:400px;width:100%;box-sizing:border-box;justify-self:center}}
+</style>
+<header><h3>Pocket enclosure<small>.cad</small></h3><span>Model</span></header>
+<div class="tools"><small>VIEW</small><button data-view="faces" aria-pressed="true">Mating faces</button><button data-view="section" aria-pressed="false">Section A–A</button><label>Width <select data-width><option>62</option><option>64</option></select> mm</label></div>
+<div class="bench"><div class="scene">
+<svg data-stage viewBox="0 0 420 258" role="img" aria-label="Case and lid with their mating faces exposed; controller PCB alongside"></svg>
+<div class="keys" aria-label="Select model face"><button data-hit="case">Case rim</button><button data-hit="lid">Lid underside</button><button data-hit="pcb">PCB top</button></div>
+</div><div class="inspector">
+<div data-start><small>MODEL SELECTION</small><h4 data-selection>Select a mating face</h4><p data-help>Pick the flat rim that will carry the raised lip.</p><button class="primary" data-launch disabled>Lip and groove…</button></div>
+<form data-form hidden><small>PAIRED FEATURE</small><h4>Lip and groove</h4>
+<label class="row">Lip face <select data-input="lip" aria-label="Lip face"></select></label>
+<label class="row">Groove face <select data-input="mate" aria-label="Groove face"></select></label>
+<button type="button" data-swap>Swap lip and groove</button>
+<div class="row"><small>PATH</small><span>Outer rim loop</span></div>
+<label class="row">Flank gap <span><input aria-label="Flank clearance in millimetres" data-gap type="number" step="0.05" min="0.05" max="0.6"> mm</span></label>
+<p class="dim" data-detail></p><div class="actions"><button type="button" data-cancel>Cancel</button><button class="primary" data-apply>Apply</button></div></form>
+</div></div><div class="status" role="status"></div>
+<footer><span><small>01 · EXTRUDE</small>Enclosure width</span>→<span><small>02 · IMPORT</small>Controller PCB</span>→<span><small>03 · SPLIT</small>Case and lid</span><button data-step hidden></button></footer>
+<script>
+(()=>{
+ const root=document.getElementById("joint-bench"), q=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)];
+ const names={case:"Case rim",lid:"Lid underside",pcb:"PCB top"};
+ let picked="", draft=null, saved=null, view="faces", active="mate", note="";
+ const stage=q("[data-stage]");
+ const points=(a)=>a.map(p=>p.join(",")).join(" ");
+ function tray(id,x,y,depth,spread){
+   const project=(u,v,z)=>[x+u+v*.54,y+v*.43-z+u*.14];
+   const loop=(w,h,z)=>[[-w+5,-h], [w-5,-h],[w,-h+5],[w,h-5],[w-5,h],[-w+5,h],[-w,h-5],[-w,-h+5]].map(([u,v])=>project(u,v,z));
+   const w=62+spread,h=39, top=loop(w,h,0), inner=loop(w-6,h-6,0);
+   const css=id==="case"?"var(--case)":"var(--lid)";
+   const selected=draft ? [draft.lip,draft.mate].includes(id) : picked===id;
+   const path=a=>"M"+points(a)+"Z";
+   const perimeter=top.map((p,i)=>{const n=top[(i+1)%top.length];return '<polygon class="face" fill="'+css+'" points="'+points([p,n,[n[0],n[1]+depth],[p[0],p[1]+depth]])+'"/>'}).join("");
+   const holes=[[-w+14,-h+13],[w-14,-h+13],[w-14,h-13],[-w+14,h-13]].map(([u,v])=>{const [cx,cy]=project(u,v,0);return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="3" ry="1.7" fill="var(--paper)" class="face"/>'}).join("");
+   return '<g>'+perimeter+'<path class="face" fill="'+css+'" d="'+path(top)+'"/><path class="face" fill="var(--paper)" d="'+path(inner)+'"/><path data-face="'+id+'" class="face possible '+(selected?'hot':'')+'" fill="'+css+'" fill-rule="evenodd" d="'+path(top)+path(inner)+'"/>'+holes+
+     (id==='lid'?[-16,0,16].map(u=>{const [cx,cy]=project(u,0,0);return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="2.4" ry="7" transform="rotate(-38 '+cx+' '+cy+')" class="face" fill="'+css+'"/>'}).join(''):'')+
+     '<text x="'+x+'" y="'+(y+depth+51)+'" text-anchor="middle" fill="currentColor">'+names[id]+'</text></g>';
+ }
+ function drawing(){
+  const cfg=draft||saved, complete=cfg&&cfg.lip&&cfg.mate, width=Number(q("[data-width]").value);
+  if(view==="faces"){
+    stage.setAttribute("aria-label","Mating faces exposed side by side for picking. The lid is shown underside up.");
+    stage.innerHTML=tray("case",103,83,27,width-62)+tray("lid",298,83,10,width-62)+
+    '<g data-face="pcb" class="'+(draft?'unavailable':'')+'"><path class="face" fill="#709b7c" d="M142 184l72 10 20 17-74-10z"/><path class="face" fill="var(--paper)" d="M165 189l23 3 8 6-24-3z"/><text x="192" y="238" text-anchor="middle" fill="currentColor">Controller PCB</text></g>';
+  } else {
+    stage.setAttribute("aria-label","Section A–A of the assembled case and lid");
+    const l=48-(width-62)*3,r=420-l,g=complete?Math.max(.05,Math.min(.6,Number(cfg.gap)||.25))*18:0;
+    function profile(top,role){
+      const base=top?70:166,inside=top?84:153,meet=117;
+      const isLip=complete&&cfg.lip===role, isGroove=complete&&!isLip, sign=top?1:-1;
+      const dx=isGroove?g:0,depth=isLip?18:isGroove?-19.8:0;
+      const side=(a,k)=>[[a,meet],[a+k*(12-dx),meet],[a+k*(12-dx),meet+sign*depth],[a+k*(30+dx),meet+sign*depth],[a+k*(30+dx),meet],[a+k*42,meet],[a+k*42,inside]];
+      const a=side(l,1),b=side(r,-1).reverse();
+      return '<polygon class="face" data-face="'+role+'" points="'+points([[l,base],...a,...b,[r,base]])+'" fill="'+(role==="case"?'var(--case)':'var(--lid)')+'"/>';
+    }
+    stage.innerHTML=profile(false,'case')+profile(true,'lid')+'<text x="210" y="48" text-anchor="middle" fill="currentColor">A–A · '+width+' mm</text>'+
+      (complete?'<path d="M'+(l+30+g/2)+' 108l26-45h23" fill="none" stroke="currentColor"/><text x="'+(l+83)+'" y="66" fill="currentColor">'+Number(cfg.gap).toFixed(2)+' mm</text>':'')+
+      '<text x="210" y="203" text-anchor="middle" fill="currentColor">Case below · Lid above</text>';
+  }
+ }
+ function render(){
+  q("[data-start]").hidden=!!draft;q("[data-form]").hidden=!draft;
+  q("[data-selection]").textContent=picked?names[picked]:"Select a mating face";
+  q("[data-help]").textContent=picked==="pcb"?"The board has no mating rim here.":picked?"Use this face’s outer loop as the seam path.":"Pick the flat rim that will carry the raised lip.";
+  q("[data-launch]").disabled=!picked||picked==="pcb"||!!saved;
+  if(draft){
+    for(const select of all("[data-input]")){
+      const role=select.dataset.input;
+      select.innerHTML='<option value="">Pick a mating face…</option>'+Object.entries(names).map(([id,name])=>{
+        const why=id==="pcb"?"no matching rim":role==="mate"&&id===draft.lip?"lip body":"";
+        return '<option value="'+id+'" '+(why?"disabled":"")+'>'+name+(why?" · "+why:"")+'</option>';
+      }).join("");
+      select.value=draft[role];
+    }
+    q("[data-gap]").value=draft.gap;
+    const valid=q("[data-gap]").value!==""&&q("[data-gap]").checkValidity();
+    q("[data-apply]").disabled=!draft.lip||!draft.mate||!valid;
+    q("[data-swap]").disabled=!draft.mate;
+    q("[data-detail]").textContent=valid?"1.00 mm lip · "+(1+2*Number(draft.gap)).toFixed(2)+" mm groove · 0.10 mm top clearance":"Enter a clearance from 0.05 to 0.60 mm.";
+  }
+  for(const key of all("[data-hit]")){key.disabled=!!draft&&(key.dataset.hit==="pcb"||(active==="mate"&&key.dataset.hit===draft.lip));}
+  for(const v of all("[data-view]"))v.setAttribute("aria-pressed",String(v.dataset.view===view));
+  const step=q("[data-step]");step.hidden=!saved&&!draft;step.disabled=!!draft;
+  step.textContent=draft?"04 · Lip and groove (preview)":"04 · Lip and groove";
+  q(".status").textContent=note||(draft?(draft.mate?"Preview · two bodies":"Pick the opposing planar face for the groove."):(saved?"Lip and groove · select the timeline step to edit":"Select a face in the model"));
+  drawing();
+ }
+ function choose(id,role){
+    note="";
+    if(!draft){picked=id;render();remember();return;}
+    if(!id){draft[role]="";if(role==="lip")draft.mate="";render();return;}
+    if(id==="pcb"||(role==="mate"&&id===draft.lip)){note=id==="pcb"?"The PCB has no matching enclosure rim.":"Choose a face on the other body.";render();return;}
+    if(role==="lip"&&draft.mate===id)draft.mate="";
+    draft[role]=id;active="mate";if(draft.lip&&draft.mate)view="section";render();remember();
+ }
+ root.addEventListener("click",e=>{
+  const target=e.target.closest("[data-view],[data-hit],[data-face],[data-launch],[data-cancel],[data-swap],[data-step]");
+  if(!target)return;
+  if(target.dataset.view){view=target.dataset.view;render();return;}
+  if(target.dataset.hit||target.dataset.face){choose(target.dataset.hit||target.dataset.face,active);return;}
+  note="";
+  if(target.hasAttribute("data-launch")){draft={lip:picked,mate:"",gap:"0.25"};active="mate";view="faces";}
+  if(target.hasAttribute("data-step")&&saved){draft={...saved};view="section";}
+  if(target.hasAttribute("data-swap")&&draft){[draft.lip,draft.mate]=[draft.mate,draft.lip];}
+  if(target.hasAttribute("data-cancel")){draft=null;view=saved?"section":"faces";}
+  render();remember();
+ });
+ q("[data-form]").onsubmit=e=>{e.preventDefault();if(!draft||q("[data-apply]").disabled)return;saved={...draft};draft=null;picked="";view="section";render();remember();};
+ for(const select of all("[data-input]")){select.onfocus=()=>{active=select.dataset.input;for(const key of all("[data-hit]"))key.disabled=key.dataset.hit==="pcb"||(active==="mate"&&key.dataset.hit===draft.lip);};select.onchange=()=>{choose(select.value,select.dataset.input);remember()};}
+ q("[data-width]").onchange=()=>{render();remember()};
+ q("[data-gap]").oninput=e=>{draft.gap=e.target.value;render()};
+ q("[data-gap]").onchange=()=>remember();
+ function remember(){window.openai?.setWidgetState?.({modelContent:{saved,draft,picked,view,width:q("[data-width]").value}})?.catch(()=>{});}
+ function restore(store){const s=store?.modelContent;if(s){
+   const valid=c=>c&&["case","lid"].includes(c.lip)&&["","case","lid"].includes(c.mate)&&(!c.mate||c.mate!==c.lip)&&Number(c.gap)>=.05&&Number(c.gap)<=.6;
+   saved=valid(s.saved)&&s.saved.mate?{...s.saved}:null;draft=valid(s.draft)?{...s.draft}:null;
+   picked=Object.hasOwn(names,s.picked)?s.picked:"";view=s.view==="section"?"section":"faces";q("[data-width]").value=s.width==="64"?"64":"62";
+ }render();}
+ restore(window.openai?.widgetState);window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+})();
+</script>
+</div>

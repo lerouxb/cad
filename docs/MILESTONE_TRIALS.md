@@ -66,7 +66,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 ### Enclosure features
 
-- Review the [paired seam study](../work/enclosure-seam.html) on the Pocket enclosure. Compare the section in the stage with an editable enlarged section in the form. After choosing the interaction, implement one shared clearance per flank and verify both bodies after a width change.
+- Review the [paired seam study](../work/enclosure-seam.html) on the Pocket enclosure. The [selection workflow study](../work/enclosure-seam-workflow.html) starts from a planar mating rim and requires an explicit pick on a second body. Try changing roles, sectioning the seam and reopening the single paired feature. Compare the section in the stage with an editable enlarged section in the form. After choosing the interaction, implement one shared clearance per flank and verify both bodies after a width change.
 - Add a paired snap hook and catch. Build on the paired-body workflow and verify that the two features stay registered after changing the seam.
 - Add screw bosses with a pilot hole, optional ribs and root fillets, and support pads for a board. Trial editable, material-specific defaults for wall thickness, draft and clearance on two enclosures.
 
