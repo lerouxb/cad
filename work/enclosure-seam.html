@@ -1,0 +1,106 @@
+<div id="enclosure-seam">
+<style>
+#enclosure-seam .seam-app{color-scheme:light dark;--paper:light-dark(#fff,#202224);--ink:light-dark(#202124,#eee);--faint:light-dark(#64676a,#b4b7b9);--rule:light-dark(#c2c5c6,#55595c);--wash:light-dark(#c7eddf,#315746);font:500 14px/1.35 "Instrument Sans",Arial,sans-serif;background:var(--paper);color:var(--ink);border:1px solid var(--rule);padding:16px}
+#enclosure-seam header,#enclosure-seam footer,#enclosure-seam .seam-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#enclosure-seam header{border-bottom:2px solid var(--ink);padding-bottom:10px}
+#enclosure-seam h3{margin:0;font:650 22px/1.2 "Barlow Condensed","Arial Narrow",sans-serif}
+#enclosure-seam .seam-tools{margin:12px 0}
+#enclosure-seam .seam-app button,#enclosure-seam .seam-app select,#enclosure-seam .seam-app input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);padding:5px 8px;max-width:100%;border-radius:0}
+#enclosure-seam .seam-app button[aria-pressed=true]{background:var(--wash);border-color:var(--ink)}
+#enclosure-seam .seam-view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:16px;min-height:180px}
+#enclosure-seam .seam-view svg{display:block;width:100%;height:auto;color:var(--ink)}
+#enclosure-seam .seam-form{border:1px solid var(--rule);border-top:3px solid var(--ink);padding:12px;display:grid;gap:10px;background:var(--paper)}
+#enclosure-seam .seam-form label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#enclosure-seam .seam-form input{width:5.5em}
+#enclosure-seam .seam-app small{font:500 11px/1.4 ui-monospace,monospace;color:var(--faint);letter-spacing:.04em}
+#enclosure-seam .seam-form output{font:500 12px/1.4 ui-monospace,monospace}
+#enclosure-seam .seam-detail{position:relative}#enclosure-seam .seam-detail label{position:absolute;right:0;top:8%;background:var(--paper);font:500 12px ui-monospace,monospace}#enclosure-seam .seam-detail input{width:4.7em}
+#enclosure-seam footer{border-top:1px solid var(--rule);margin-top:16px;padding-top:10px;justify-content:flex-start}
+#enclosure-seam .seam-view figure{margin:0;text-align:center}
+@media(max-width:500px){#enclosure-seam .seam-view{grid-template-columns:1fr}#enclosure-seam .seam-view figure{max-width:310px;justify-self:center;width:100%}}
+</style>
+<div class="viz-carousel viz-dotted-background" aria-label="Enclosure seam editors">
+<section data-variant="Section at the seam"><div class="seam-app" data-layout="stage"></div></section>
+<section data-variant="Editable section" hidden><div class="seam-app" data-layout="field"></div></section>
+</div>
+<template>
+<header><h3>Pocket enclosure</h3><small>MODEL / SECTION A–A</small></header>
+<div class="seam-tools"><label>Case width <select data-width><option value="62">62 mm</option><option value="64">64 mm</option></select></label><button data-toggle type="button" aria-pressed="true">Section A–A</button></div>
+<div class="seam-view"><figure><svg class="seam-drawing" viewBox="0 0 300 180" role="img"></svg><small class="seam-caption"></small></figure>
+<div class="seam-form"><h3>Lip and groove</h3>
+<label>Lip on <select data-body><option>Case</option><option>Lid</option></select></label><div>Groove in <strong data-mate></strong></div>
+<div class="seam-detail"></div><label>Flank clearance (mm) <input data-gap type="number" value="0.25" min="0.05" max="0.60" step="0.05"></label>
+<output aria-live="polite"></output></div></div>
+<footer><small>HISTORY</small><span>Case and lid</span><span aria-hidden="true">→</span><strong>Lip and groove</strong></footer>
+</template>
+<script>
+(() => {
+  const root = document.getElementById("enclosure-seam");
+  const apps = [...root.querySelectorAll(".seam-app")];
+  const stroke = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"';
+  const num = n => Number(n).toFixed(2);
+  function slice(gap, flip, zoom){
+    const l=115-gap*40, r=155+gap*40;
+    const lip='<path d="M58 148 V94 H115 V63 H155 V94 H225 V148 Z" fill="var(--wash)" '+stroke+'/>';
+    const groove='<path d="M58 42 H225 V94 H'+r+' V59 H'+l+' V94 H58 Z" fill="var(--paper)" '+stroke+'/>';
+    return '<g transform="'+(flip?'translate(0 185) scale(1 -1)':'translate(0 0)')+'">'+lip+groove+'</g>'+
+      (zoom ? '<path d="M'+r+' 76 h18 l12 -17 h16" fill="none" '+stroke+'/>' : '');
+  }
+  function assembly(width,gap,invert){
+    const l=41-(width-62)*1.6, r=300-l, g=gap*12;
+    const floor='M'+l+' 135V86h9V68h12v18h9v37H'+(r-30)+'V86h9V68h12v18h9v49Z';
+    const lid='M'+l+' 49H'+r+'V86H'+(r-9+g)+'V66.8H'+(r-21-g)+'V86H'+(r-30)+'V62H'+(l+30)+'V86H'+(l+21+g)+'V66.8H'+(l+9-g)+'V86H'+l+'Z';
+    return '<g transform="'+(invert?'translate(0 184) scale(1 -1)':'translate(0 0)')+'"><path d="'+floor+'" fill="var(--wash)" '+stroke+'/>'+
+      '<path d="'+lid+'" fill="var(--paper)" '+stroke+'/></g>';
+  }
+  function plan(w){
+    const half=w*1.65, left=150-half, right=150+half;
+    return '<rect x="'+left+'" y="30" width="'+(2*half)+'" height="112" rx="14" fill="var(--wash)" '+stroke+'/>'+
+      '<rect x="'+(left+7)+'" y="37" width="'+(2*half-14)+'" height="98" rx="10" fill="var(--paper)" '+stroke+'/>'+
+      [left+17,right-17].flatMap(x=>[50,122].map(y=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="none" '+stroke+'/>')).join('')+
+      '<path d="M22 84 H278" stroke="var(--faint)" stroke-dasharray="6 4" fill="none"/>';
+  }
+  const renders = apps.map(app=>{
+    app.append(root.querySelector("template").content.cloneNode(true));
+    const gap=app.querySelector("[data-gap]"), width=app.querySelector("[data-width]"), body=app.querySelector("[data-body]");
+    const toggle=app.querySelector("[data-toggle]"), drawing=app.querySelector(".seam-drawing"), field=app.dataset.layout==="field";
+    const detail=app.querySelector(".seam-detail");
+    if(field) detail.innerHTML='<svg viewBox="45 38 195 117" role="img" aria-label="Detail of the clearance between the lip and groove" style="width:100%;height:100px"></svg>';
+    else detail.hidden=true;
+    if(field) {
+      const editable = gap.closest("label");
+      editable.firstChild.textContent="";
+      gap.setAttribute("aria-label","Flank clearance in millimetres");
+      editable.append(" mm"); detail.append(editable);
+    }
+    function render(){
+      const g=gap.valueAsNumber, valid=Number.isFinite(g)&&g>=0.05&&g<=0.6;
+      gap.setAttribute("aria-invalid",String(!valid));
+      const inCase=body.value==="Case", w=Number(width.value), section=toggle.getAttribute("aria-pressed")==="true";
+      const headroom=0.1, lipWidth=1;
+      app.querySelector("[data-mate]").textContent=inCase?"Lid":"Case";
+      if(!valid){app.querySelector("output").textContent="Enter 0.05–0.60 mm.";return;}
+      const detailSvg=slice(g,!inCase,true);
+      if(field) detail.firstElementChild.innerHTML=detailSvg;
+      drawing.innerHTML=section ? assembly(w,g,!inCase) : plan(w);
+      drawing.setAttribute("aria-label",section?"Cross section through both enclosure walls":"Plan view showing section line A–A");
+      app.querySelector(".seam-caption").textContent=(section?"SECTION A–A":"SEAM IN PLAN")+" · "+w+" mm";
+      app.querySelector("output").textContent="Groove "+num(lipWidth+2*g)+" mm wide · "+num(headroom)+" mm top clearance";
+    }
+    const state=()=>({gap:gap.value,width:width.value,body:body.value,section:toggle.getAttribute("aria-pressed")==="true"});
+    function restore(s){
+      if(s){if([62,64].includes(Number(s.width)))width.value=s.width;if(["Case","Lid"].includes(s.body))body.value=s.body;
+        if(Number(s.gap)>=0.05&&Number(s.gap)<=0.6)gap.value=s.gap;if(typeof s.section==="boolean")toggle.setAttribute("aria-pressed",String(s.section));}
+      render();
+    }
+    const save=()=>window.openai?.setWidgetState?.({modelContent:{seams:renders.map(x=>x.state())}})?.catch(()=>{});
+    app.addEventListener("input",render);app.addEventListener("change",()=>{render();save()});
+    toggle.addEventListener("click",()=>{toggle.setAttribute("aria-pressed",String(toggle.getAttribute("aria-pressed")!=="true"));render();save()});
+    return {state,restore};
+  });
+  const restore=s=>renders.forEach((v,i)=>v.restore(s?.modelContent?.seams?.[i]));
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+})();
+</script>
+</div>

@@ -54,7 +54,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 - Evaluate other feature mirror sources such as blends and ribs.
 - Mirror selected features onto a target body.
-- Extend skipped stations to circular cut and body patterns. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
+- Extend the single-row Skip instances control to circular patterns of cuts and bodies. Preserve surviving instance IDs across count edits, undo and reopening, and diagnose downstream references to a skipped body. Evaluate every-nth exclusions once single skips work.
 - Extrude an open sketch chain as a thin wall. Try a constant-thickness partition in the Pocket enclosure and report corners where the offset intersects itself.
 - Pattern bodies and supported features along a path. Define spacing and orientation along the curve and preserve instance identities when editing an arc of enclosure clips.
 - Construct a plane normal to a curve at a chosen point using its local tangent. Use it as the support for a sweep profile.
@@ -66,7 +66,7 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 ### Enclosure features
 
-- Study a paired lip and groove on the Pocket enclosure seam. Pick the case and lid, edit one clearance, then section the result and check both bodies after a width change.
+- Review the [paired seam study](../work/enclosure-seam.html) on the Pocket enclosure. Compare the section in the stage with an editable enlarged section in the form. After choosing the interaction, implement one shared clearance per flank and verify both bodies after a width change.
 - Add a paired snap hook and catch. Build on the paired-body workflow and verify that the two features stay registered after changing the seam.
 - Add screw bosses with a pilot hole, optional ribs and root fillets, and support pads for a board. Trial editable, material-specific defaults for wall thickness, draft and clearance on two enclosures.
 
