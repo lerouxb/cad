@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { addCircle, addPolyline, addRectangle, emptySketch } from "./create";
+import { addCircle, addPolyline, addRectangle, addRegularPolygon, addSlot, emptySketch } from "./create";
 import { createDemoModel } from "./demo";
-import { findLoops, profileFromSketch } from "./loops";
+import { canonicalRegionIds, findLoops, profileFromSketch, regionsFromSketch, regionAtPoint } from "./loops";
 import type { Sketch } from "./types";
 
 describe("loop extraction", () => {
+  it("a hexagon and its internal slot split into four independent faces", () => {
+    const radius = 11.8, halfHeight = Math.sqrt(3) * radius / 2;
+    const hex = addRegularPolygon(emptySketch(), { point: [0, 0] }, { point: [radius, 0] }, 6);
+    const slot = addSlot(hex, { point: [0,-4.5] }, { point: [0,5.3] }, 4);
+    const cut = addPolyline(slot, [{ point: [0, -halfHeight] }, { point: [0, halfHeight] }], false);
+    const regions = regionsFromSketch(cut);
+    expect(regions).toHaveLength(4);
+    const picks = [-6, -1, 1, 6].map(x => regionAtPoint(regions, [x, 0])!);
+    expect(new Set(picks.map(r => r.id)).size).toBe(4);
+    const formerlyNested = picks.filter(r => r.adjacentHoleId);
+    expect(formerlyNested.length).toBeGreaterThan(0);
+    for (const face of formerlyNested) expect(canonicalRegionIds(regions, [face.adjacentHoleId!])).toEqual([face.id]);
+    const slotHalf = 2 * 9.8 + 2 * Math.PI;
+    const outerHalf = 0.75 * Math.sqrt(3) * radius ** 2 - slotHalf;
+    for (const [i, region] of picks.entries()) expect(region.area).toBeCloseTo(i === 0 || i === 3 ? outerHalf : slotHalf, 1);
+  });
+
   it("finds a rectangle drawn by the rectangle tool", () => {
     const sketch = addRectangle(emptySketch(), [0, 0], [60, 40]);
     const loops = findLoops(sketch);

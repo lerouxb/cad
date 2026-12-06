@@ -1,7 +1,7 @@
 import { createDocument } from "../src/core/doc/create";
-import { addCircle, emptySketch } from "../src/core/sketch/create";
+import { addCircle, addPolyline, addRegularPolygon, addSlot, emptySketch } from "../src/core/sketch/create";
 import { expect } from "@playwright/test";
-import { openCadFile, readyFeatureApply, test } from "./support/app";
+import { applyFeaturePreview, openCadFile, readyFeatureApply, test, testWithExample } from "./support/app";
 import {
   volume,
   collectErrors,
@@ -18,6 +18,26 @@ import {
 } from "./support/sketch";
 import { waitForCameraSettled } from "./support/model";
 
+
+testWithExample(null)("selects only the outside half of a slotted hexagon", async ({ app: page }) => {
+  const radius = 11.8, edgeY = radius * Math.sqrt(3) / 2;
+  const hex = addRegularPolygon(emptySketch(), { point: [0, 0] }, { point: [radius, 0] }, 6);
+  const slot = addSlot(hex, { point: [0, -4.5] }, { point: [0, 5.3] }, 4);
+  const sketch = addPolyline(slot, [{ point: [0, -edgeY] }, { point: [0, edgeY] }], false);
+  await openCadFile(page, { name: "Slot section.cad", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(createDocument(sketch))) });
+  await enterSketch(page);
+  await expect(page.locator("[data-region-id]")).toHaveCount(4);
+  await page.getByTestId("zoom-select").selectOption("100");
+  await clickSketch(page, 6, 3);
+  const selected = page.locator('[data-region-id][fill-opacity="0.55"]');
+  await expect(selected).toHaveCount(1);
+  expect(await selected.evaluate((path: SVGGeometryElement) => path.isPointInFill(new DOMPoint(1, 0)))).toBe(false);
+  await page.getByTestId("profile-extrude").click();
+  await applyFeaturePreview(page, "extrude-apply");
+  const area = 0.75 * Math.sqrt(3) * radius ** 2 - (2 * 9.8 + 2 * Math.PI);
+  await expect.poll(() => volume(page)).toBeCloseTo(area * 12, 1);
+});
 
 test("the sketch filter row limits what select can pick", async ({
   app: page,

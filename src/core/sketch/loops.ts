@@ -61,6 +61,8 @@ export interface SketchProfile {
 export interface SketchRegion {
   id: string;
   legacyId?: string;
+  /** Former profile ID when an adjacent face was counted as a hole. */
+  adjacentHoleId?: string;
   outer: ProfileLoop;
   holes: ProfileLoop[];
   /** The line/arc loop, when the outer boundary is not a circle. */
@@ -130,22 +132,28 @@ export function profileFromSketch(sketch: Sketch): SketchProfile | null {
 
   const holeCandidates = candidates
     .filter((candidate) => candidate !== winner)
-    .filter((candidate) => regionInside(candidate.outer, winner.outer))
+    .filter((candidate) => !shareBoundary(candidate, winner) && regionInside(candidate.outer, winner.outer))
     .sort((a, b) => b.area - a.area);
 
   // Only one level of nesting in the legacy helper; the app uses regions.
-  const holes: ProfileLoop[] = [];
+  const holes: Candidate[] = [];
   for (const candidate of holeCandidates) {
-    if (holes.some((hole) => regionInside(candidate.outer, hole))) continue;
-    holes.push(candidate.outer);
+    if (holes.some((hole) => !shareBoundary(candidate, hole) && regionInside(candidate.outer, hole.outer))) continue;
+    holes.push(candidate);
   }
 
   return {
     outer: winner.outer,
-    holes,
+    holes: holes.map(hole => hole.outer),
     loop: winner.loop,
     ...(winner.circleId ? { outerCircleId: winner.circleId } : {}),
   };
+}
+
+/** Faces on opposite sides of the same arrangement edge cannot contain one another. */
+function shareBoundary(a: Candidate, b: Candidate): boolean {
+  const edges = b.loop?.curves;
+  return !!edges && !!a.loop?.curves.some(id => edges.includes(id));
 }
 
 interface RegionCandidate {
@@ -224,19 +232,24 @@ export function regionsFromSketch(source: Sketch, expanded = expandLayouts(sourc
   }
 
   candidates.sort((a, b) => b.area - a.area);
+  const formerParents: (number | null)[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i]!;
     let parent: number | null = null;
     let parentArea = Infinity;
+    let formerParent: number | null = null;
     for (let j = 0; j < candidates.length; j++) {
       const container = candidates[j];
       if (!container || i === j) continue;
       if (container.area <= candidate.area + 1e-9) continue;
       if (container.area >= parentArea) continue;
       if (!regionInside(candidate.outer, container.outer)) continue;
+      if (formerParent === null || container.area < candidates[formerParent]!.area) formerParent = j;
+      if (shareBoundary(candidate, container)) continue;
       parent = j;
       parentArea = container.area;
     }
+    formerParents.push(formerParent);
     candidate.parent = parent;
     candidate.depth = parent === null ? 0 : candidates[parent]!.depth + 1;
   }
@@ -247,6 +260,7 @@ export function regionsFromSketch(source: Sketch, expanded = expandLayouts(sourc
     if (offsetId) return [offsetId];
     return aliases.size ? [...new Set(candidate.curves.map(id => aliases.get(id) ?? id))] : candidate.curves;
   }
+  const nestingChanged = candidates.some((c, i) => c.parent !== formerParents[i]);
   const regions: SketchRegion[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i]!;
@@ -260,7 +274,11 @@ export function regionsFromSketch(source: Sketch, expanded = expandLayouts(sourc
     const legacyIds = curveIds.some(id => arrangement.legacyPieceIds.has(id))
       ? curveIds.map(id => arrangement.legacyPieceIds.get(id) ?? id).sort()
       : null;
+    const formerChildren = nestingChanged ? candidates.filter((_, j) => formerParents[j] === i) : children;
+    const formerBoundary = formerChildren.length !== children.length || formerChildren.some((c, j) => c !== children[j])
+      ? [...boundaryIds(candidate), ...formerChildren.flatMap(boundaryIds)].sort() : null;
     regions.push({
+      ...(formerBoundary && { adjacentHoleId: `reg-${hashKey(formerBoundary.join("|"))}` }),
       ...(legacyIds ? { legacyId: `reg-${hashKey(legacyIds.join("|"))}` } : {}),
       id: `reg-${hashKey(curveIds.join("|"))}`,
       outer: candidate.outer,
@@ -511,6 +529,10 @@ export function pointInPolygon(point: Vec2, polygon: readonly Vec2[]): boolean {
 
 /** Translate known historical hashes, leaving genuinely missing inputs for diagnostics. */
 export function canonicalRegionIds(regions: readonly SketchRegion[], ids: readonly string[]): string[] {
-  const aliases = new Map(regions.filter(region => region.legacyId).map(region => [region.legacyId, region.id]));
+  const aliases = new Map<string, string>();
+  for (const region of regions) {
+    if (region.legacyId) aliases.set(region.legacyId, region.id);
+    if (region.adjacentHoleId) aliases.set(region.adjacentHoleId, region.id);
+  }
   return ids.map(id => aliases.get(id) ?? id);
 }
