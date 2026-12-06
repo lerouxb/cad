@@ -15,6 +15,7 @@ import { PlaneBodyControls } from "./PlaneBodyControls";
 import { CombineControls } from "./CombineControls";
 import { objectNameInput } from "../ui/objectNameInput";
 import { importedBodyId, type BodyOwner, patternInstances, patternParameterError, copyOutputId, splitOutputId, bodyCreatorId, createsBody, profileBodyId, supportBodySources, updateBodyProperties } from "../core/doc/bodies";
+import { sketchBodyReference } from "../viewer/sketchBodyReference";
 import { meshForBodies } from "../core/kernel/bodyMeshes";
 import type { RenderedBody } from "../core/kernel/protocol";
 import { AppearanceControls, BodyControls, MoveBodyControls } from "./BodyControls";
@@ -749,6 +750,11 @@ export function App({ saved }: { saved: Doc | null }) {
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => loadTheme());
   const palette = useMemo(() => sketchPalette(themeSettings), [themeSettings]);
   const [mode, setMode] = useState<"model" | "sketch">("model");
+  const sketchContext = mode === "sketch" && activeFeature?.type === "sketch"
+    ? JSON.stringify([doc.id, activeFeature.id]) : null;
+  const [slicedSketch, setSlicedSketch] = useState<string | null>(null);
+  if (slicedSketch !== null && slicedSketch !== sketchContext) setSlicedSketch(null);
+  const sketchSliced = sketchContext !== null && slicedSketch === sketchContext;
   const [tool, setTool] = useState<SketchTool>("select");
   const [dimensionRequest, setDimensionRequest] = useState<{
     target: DimensionTarget;
@@ -1734,70 +1740,13 @@ export function App({ saved }: { saved: Doc | null }) {
 
 
 
-  // While editing a sketch on a world or datum plane there is no supporting
-  // face to project. Show the body that exists at this step as faint projected
-  // edges, so the sketch has a spatial reference. Face sketches already get
-  // the supporting boundary through their live projection.
-  const bodyReferenceEdges = useMemo<
-    Array<[number, number, number, number]>
-  >(() => {
-    if (
-      mode !== "sketch" ||
-      activeFeature?.type !== "sketch" ||
-      !activeSketchFeature ||
-      !mesh ||
-      solidFeatures.length === 0 ||
-      activeSketchFeature.support.kind === "face"
-    ) {
-      return [];
-    }
-    const frame =
-      activeSketchBuild?.frame ??
-      (isDefaultSupport(activeSketchFeature.support)
-        ? undefined
-        : supportFrame(activeSketchFeature.support));
-    const origin = frame?.origin ?? [0, 0, 0];
-    const xAxis = frame?.xAxis ?? [1, 0, 0];
-    const yAxis = frame?.yAxis ?? [0, 1, 0];
-    const positions = visibleMesh?.edgePositions;
-    if (!positions) return [];
-    const edges: Array<[number, number, number, number]> = [];
-    const project = (
-      x: number,
-      y: number,
-      z: number,
-    ): [number, number] => {
-      const dx = x - origin[0];
-      const dy = y - origin[1];
-      const dz = z - origin[2];
-      return [
-        dx * xAxis[0] + dy * xAxis[1] + dz * xAxis[2],
-        dx * yAxis[0] + dy * yAxis[1] + dz * yAxis[2],
-      ];
-    };
-    for (let index = 0; index + 5 < positions.length; index += 6) {
-      const a = project(
-        positions[index]!,
-        positions[index + 1]!,
-        positions[index + 2]!,
-      );
-      const b = project(
-        positions[index + 3]!,
-        positions[index + 4]!,
-        positions[index + 5]!,
-      );
-      edges.push([a[0], a[1], b[0], b[1]]);
-    }
-    return edges;
-  }, [
-    mode,
-    activeFeature,
-    activeSketchFeature,
-    activeSketchBuild,
-    mesh,
-    visibleMesh,
-    solidFeatures,
-  ]);
+  const canSliceSketch = !!sketchContext && !!visibleMesh?.indices.length && solidFeatures.length > 0;
+  const bodyReference = useMemo(() => {
+    if (!canSliceSketch || !visibleMesh || !activeSketchFeature ||
+      (activeSketchFeature.support.kind === "face" && !sketchSliced)) return undefined;
+    const frame = activeSketchBuild?.frame ?? supportFrame(activeSketchFeature.support);
+    return sketchBodyReference(visibleMesh, frame ?? worldPlaneFrame("XY"), sketchSliced);
+  }, [canSliceSketch, visibleMesh, activeSketchFeature, activeSketchBuild, sketchSliced]);
   const rebuildDiagnostics = useMemo(
     () =>
       rebuild?.features
@@ -8568,7 +8517,8 @@ export function App({ saved }: { saved: Doc | null }) {
                   tone={tone}
                   palette={palette}
                   regions={regions}
-                  bodyReference={bodyReferenceEdges}
+                  bodyReference={bodyReference?.edges}
+                  sectionReference={bodyReference?.section}
                   selectedRegions={selectedRegions}
                   regionsSelectable={
                     !revolveAxisPicking && tool === "select"
@@ -8873,6 +8823,12 @@ export function App({ saved }: { saved: Doc | null }) {
                 </>
               ) : (
                 <>
+                  {canSliceSketch && <button type="button" className={`text-action${sketchSliced ? " is-primary" : ""}`}
+                    aria-label="Slice at sketch plane" aria-pressed={sketchSliced}
+                    title="Clip visible bodies at this sketch plane"
+                    onClick={() => setSlicedSketch(sketchSliced ? null : sketchContext)}>
+                    Slice
+                  </button>}
                   <label className="grid-control">
                     <span className="stage-meta">grid</span>
                     <input

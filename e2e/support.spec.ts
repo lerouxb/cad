@@ -185,11 +185,21 @@ test("creates an offset datum plane and sketches on it", async ({
     .poll(() => page.locator("[data-body-reference]").count())
     .toBeGreaterThan(0);
 
+  const slice = page.getByRole("button", { name: "Slice at sketch plane" });
+  await expect(slice).toHaveAttribute("aria-pressed", "false");
+  await slice.click();
+  await expect(page.locator("[data-sketch-section]")).toHaveAttribute("pointer-events", "none");
+  await expect(page.locator("[data-sketch-section]")).toHaveAttribute("d", /M.+L/);
+
   // Plane-local (10, 10) is world (10, 10); the plane sits at z = 10.
   await page.getByTestId("tool-circle").click();
   await clickSketch(page, 10, 10);
   await clickSketch(page, 15, 10);
   await page.keyboard.press("Escape");
+  await page.getByTestId("finish-sketch").click();
+  await expect(page.locator("[data-sketch-section]")).toHaveCount(0);
+  await page.locator('[data-feature-type="sketch"]').filter({ hasText: "Datum · Plane 2" }).locator(".step-drawing").click();
+  await expect(slice).toHaveAttribute("aria-pressed", "false");
   await page.getByTestId("finish-sketch").click();
   await page.getByTestId("new-extrude").click();
   await clickSketch(page, 10, 10);

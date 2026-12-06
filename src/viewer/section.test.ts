@@ -1,3 +1,5 @@
+import { sketchBodyReference } from "./sketchBodyReference";
+import type { PlaneFrame } from "../core/types";
 import { expect, it } from "vitest";
 import { ExtrudeGeometry, Path, Plane, Shape, Vector3 } from "three";
 import { sectionGeometry } from "./section";
@@ -27,4 +29,13 @@ it("hatches a cut through the material while leaving the through-hole open on ei
       expect(Math.max(Math.abs(a.x), Math.abs(a.y))).toBeGreaterThanOrEqual(2 - 1e-6);
     }
   }
+});
+
+it("clips sketch references in the support frame and keeps projection unchanged with Slice off", () => {
+  const mesh = { positions: new Float32Array(), indices: new Uint32Array(),
+    edgePositions: new Float32Array([0,2,1, 4,6,1, 3,1,0, 3,9,0, 1,3,7, 1,4,8]) };
+  // Looking along world X, local sketch X and Y are world Y and Z.
+  const frame: PlaneFrame = { origin: [2,0,0], normal: [1,0,0], xAxis: [0,1,0], yAxis: [0,0,1] };
+  expect(sketchBodyReference(mesh, frame, true).edges).toEqual([[2,1,4,1], [3,7,4,8]]);
+  expect(sketchBodyReference(mesh, frame, false).edges).toEqual([[2,1,6,1], [1,0,9,0], [3,7,4,8]]);
 });

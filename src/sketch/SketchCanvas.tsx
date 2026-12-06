@@ -102,6 +102,7 @@ export interface SketchCanvasProps {
   regions: SketchRegion[];
   /** Projected body edges in sketch coordinates: [x1, y1, x2, y2]. */
   bodyReference?: ReadonlyArray<readonly [number, number, number, number]>;
+  sectionReference?: string;
   /** The regions currently used by the (single) extrude. */
   selectedRegions: ReadonlySet<string>;
   /** Profile mode gives region fills priority over points/curves. */
@@ -206,6 +207,7 @@ export function SketchCanvas({
   palette,
   regions,
   bodyReference = [],
+  sectionReference,
   selectedRegions,
   regionsSelectable = true,
   onSelectRegion,
@@ -2218,6 +2220,9 @@ export function SketchCanvas({
         );
       })}
 
+      {sectionReference && <path data-sketch-section="" d={sectionReference} aria-hidden="true"
+        fill="none" stroke={palette.reference} strokeOpacity={0.65} strokeWidth={0.8}
+        vectorEffect="non-scaling-stroke" pointerEvents="none" />}
       {bodyReference.length > 0 ? (
         <g className="body-reference" aria-hidden="true" pointerEvents="none">
           {bodyReference.map(([x1, y1, x2, y2], index) => (
