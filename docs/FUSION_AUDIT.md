@@ -79,6 +79,10 @@ Fourteen of the fifteen top-level occurrences have identity placement. The excep
 
 The closest assembly trial is a populated board that keeps its internal placements while the whole board is rotated and positioned inside the enclosure. The PCB's internal rigid group and the case-to-board transform are separate requirements. The Wristle trial imports 152 placed solids, identifies two interferences and verifies the relief cuts. [Enclosure trials](DISQO_ENCLOSURE.md) · [Assembly roadmap](PLAN.md#m8--assemblies-drawings-and-exchange)
 
+### Watch strap sketch
+
+The root sketch `strap` contains four non-construction cubic control-point splines (52, 49, 43 and 46 control points in Fusion’s evaluated curves). Two construction fit-point splines have seven and eight fit points. The separate `strap-holes` sketch contains five lines and two circles. Today the sketcher supports the mounting geometry. Reproducing the editable strap outline requires multi-span splines. A single cubic Bézier segment is only the first implementation trial. [Sketch curve roadmap](MILESTONE_TRIALS.md#m9--limitations-and-deferred-work)
+
 ### Evidence boundary
 
 The read-only queries inspected timeline features, model parameters, returned faces, pattern elements, occurrence transforms and rigid-group members. Fusion requires its timeline immediately before a feature to expose its original input selections. Its enforced read-only context blocked that navigation, and the native importer rejected a temporary standalone archive because this design has an external PCB reference. The saved marker stayed at 111 and the original document remained unmodified. Exact original face picks, mirror picker families and per-capture pose changes remain open for historical inspection on an independent copy. No enclosure geometry was rebuilt for this audit.

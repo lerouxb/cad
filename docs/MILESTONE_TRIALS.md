@@ -110,9 +110,9 @@ Use the section for the milestone being worked on. Each entry describes an outst
 
 ## M7 — Parameters
 
-- Named parameters with units; `Expr` evaluation + dependency ordering
-- Expression editing on every dimension field
-- Parameter table UI, rename with reference updates
+- **Design study before implementation.** Use sample enclosure values to compare a floating palette with a docked panel. Try a visibly labeled **Parameters** control within one click of both sketch and model view. Both layouts show the same editable names, values or expressions, and units. Try leaving it open while orbiting, selecting a face or editing a sketch. Compare placements on a small viewport before choosing its permanent home.
+- In the Pocket enclosure, change `caseWidth` while watching both halves rebuild. Then tune `lidClearance` with the seam in section. Keep the table open, preserve the camera and focus, and make each committed value change one undo step. Rename a variable and verify that its expressions still resolve.
+- Implement named parameters with units, expression evaluation in dependency order, and expression editing in dimension fields.
 - Show which dimensions and features use a parameter and jump to each from the table. Promote an existing dimension to a named parameter and use it to drive the case and lid.
 - Cycle detection with a clear error
 - Use a named parameter across several features, starting with enclosure width and lid clearance. Add named configurations that override parameter values on the same history. Check that editing a shared feature fixes both the compact and wide case. M8 can then supply parameter overrides per inserted occurrence.
@@ -269,6 +269,7 @@ real part needs it, with numeric tests and an ADR for any change to a design dec
 
 - Ellipses, parabolic/hyperbolic arcs, general conics and general B-splines/NURBS. The
   solver has no entity for these; approximate with lines/arcs until promoted.
+- Use Disqo’s watch strap to test multi-span cubic control-point curves, construction fit-point guides and closed-profile extraction after editing a control point. [Native sketch inventory](FUSION_AUDIT.md#watch-strap-sketch)
 - Trial cubic Bézier first using the installed solver's `E_CUBIC` and an exact profile-to-kernel path. Follow with through-point splines and editable ellipses once their constraint and profile representations are supported. Verify round-to-round tangency with the installed solver and drag projection; defer unsupported combinations until the necessary binding is available.
 - Free 3D sketch entities and 3D constraints; the document and solver are 2D-plane.
 - Sketch text needs font outlines that form valid profiles with holes. Start with straight labels for cuts and extrudes, then fit text along a path. M5 can ship tracing images independently.
