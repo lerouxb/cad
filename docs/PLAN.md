@@ -51,6 +51,10 @@ then sketches on faces, then more features.
 
 Finish the core graphical editor first. Judge it on real work: designing an enclosure, exporting a part for 3D printing, mocking up a woodworking joint, and arranging furniture in a room. Bring component placement and simple motion into that work while the interaction design is still open. Use the installed solver and kernel first, and test uncertain bindings on a small part before scheduling an upgrade.
 
+Disqo and the Wristle PCB give us real geometry for checking fit and rebuilds. Keep ideas that earn their place on other projects too, such as a drilling sheet someone can take to the workshop or a machining setup they can reuse on a second part.
+
+When studying an operation, revisit the linked competitor examples for the picks, defaults, preview and recovery they show. Record a particularly instructive screenshot, tutorial step or test alongside the design question it answers, then try the gesture in our own sketch, stage and timeline. The clamp tutorial’s history pick for a mirrored cut is one such example. [FluidCAD study references](FLUIDCAD_AUDIT.md#what-the-public-source-and-tutorials-add) · [SolidCraft study references](SOLIDCRAFT_AUDIT.md#what-the-public-source-and-demonstrations-add) · [PhysCAD study references](PHYSCAD_AUDIT.md#what-the-public-manual-and-plugin-example-add)
+
 File and code editing implementation starts after all core GUI features are in place. An earlier source-editor mockup is optional. A native iPad trial comes after the browser app has proved itself on real projects. CAM can wait for an actual CNC use case.
 
 ## Design contract (from the studies; the prose is final)
@@ -1112,7 +1116,7 @@ Extend the [M6 component and motion workflow](#components-and-motion-in-the-grap
 - [ ] Exercise sheet-metal rules with a flanged tray. Specify thickness and bend allowance, unfold it and check the flat dimensions and bend lines in DXF.
 
 - [ ] Produce orthographic SVG and DXF views, including optional hidden and tangent edges. Check projection and physical scale on a dimensioned part before adding batch drawing export.
-- [ ] Turn model views into a dimensioned printable sheet. Lay out a woodworking drilling template with hole centres, diameter and depth callouts, scale and a title block. Check dimensions on a 1:1 PDF print.
+- [ ] **Automatic drawing generation.** Generate a first sheet from a selected part with aligned standard views, scale, a populated title block and hole callouts derived from the model. Let the user move views, choose dimensions and add notes. Try a shelf side with two rows of shelf-pin holes. Change the hole spacing, regenerate the sheet and check that callouts follow the holes, manual notes survive and the 1:1 PDF still works as a drilling template. [Drawing workflow reference](PHYSCAD_AUDIT.md)
 
 - [ ] Extend the shipped sketch, datum and individual body eyes to constraints, construction,
       dimensions and opacity. Individual bodies already support temporary isolation. Design the remaining controls
@@ -1278,6 +1282,7 @@ After the graphical browser app is proven in regular use, trial a native iPadOS 
 Revisit when there is a CNC machine or a specific machining project to design for. The current priorities are printable parts, woodworking mockups, and room and furniture layouts.
 
 - [ ] **Manufacturing setup.** Select the finished body or assembly occurrence, define stock, work origin, tool axis and units, then choose a cutter and clearances. Reference the design by stable IDs and mark affected operations stale after an upstream edit.
+- [ ] **Assisted CAM setup.** Once a manual setup works, study which choices can be proposed from a selected face and stock dimensions, and which belong in a reusable machine or shop preset. Try two sizes of a cabinet hinge jig. Inspect the proposed stock, origin, orientation and clearance against the clamps, edit one value, then carry the accepted setup into toolpath simulation. [Multi-setup reference](PHYSCAD_AUDIT.md#where-there-is-already-a-plan)
 - [ ] **First 2.5D milling operation.** Use a flat enclosure blank with one closed pocket. Generate depth passes and cutter-centre paths for a flat end mill. Verify pocket depth, wall allowance, cutter reach and clear retracts against the stock. Add contours and drilling once the pocket works.
 - [ ] **Simulation before machine output.** Preview cutting and rapid moves, simulate remaining stock, and flag gouges or fixture collisions. Evaluate available offset/path libraries against the pocket fixture before choosing CAM dependencies.
 - [ ] **Postprocessing.** Start with one documented three-axis controller dialect. Export G-code with explicit units and work coordinates, and compare the posted motions to the simulated toolpath. Additional machines and operations follow a verified first post.
