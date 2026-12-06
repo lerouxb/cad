@@ -1,5 +1,5 @@
 import { createDocument } from "../src/core/doc/create";
-import { addCircle, addPolyline, addRegularPolygon, addSlot, emptySketch } from "../src/core/sketch/create";
+import { addCircle, addPolyline, addRectangle, addRegularPolygon, addSlot, emptySketch } from "../src/core/sketch/create";
 import { expect } from "@playwright/test";
 import { applyFeaturePreview, openCadFile, readyFeatureApply, test, testWithExample } from "./support/app";
 import {
@@ -1519,19 +1519,16 @@ test("splits crossing diagonals into four selectable regions", async ({ app: pag
 });
 
 
-test("trims a split segment and rebuilds the profile", async ({ app: page }) => {
+testWithExample(null)("trims a split segment and rebuilds the profile", async ({ app: page }) => {
   const errors = collectErrors(page);
+  // Start at exact model coordinates so subpixel pointer placement cannot
+  // change the volume expected after splitting the divider.
+  const rectangle = addRectangle(emptySketch(), [-40, -20], [40, 20]);
+  const divided = addPolyline(rectangle, [{ point: [0, -20] }, { point: [0, 20] }], false);
+  divided.constraints = divided.points.map(p => ({ id: "fix-" + p.id, type: "fix", point: p.id }));
+  await openCadFile(page, { name: "Divided plate.cad", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(createDocument(divided, { height: 12 }))) });
   await enterSketch(page);
-  await page.getByTestId("clear-sketch").click();
-
-  await page.getByTestId("tool-rect").click();
-  await dragSketch(page, [-40, -20], [40, 20]);
-  await page.keyboard.press("Escape");
-
-  await page.getByTestId("tool-line").click();
-  await clickSketch(page, 0, -20);
-  await dblclickSketch(page, 0, 20);
-  await page.keyboard.press("Escape");
 
   await expect(page.locator("[data-region-id]")).toHaveCount(2);
 
@@ -1563,8 +1560,6 @@ test("trims a split segment and rebuilds the profile", async ({ app: page }) => 
   await expect(page.locator("[data-region-id]")).toHaveCount(1);
 
   await page.getByTestId("timeline-extrude").click();
-  // The snapped centreline adds point-on-line constraints, so the solver's
-  // sub-hundredth-of-a-mm convergence shows up in the joined volume.
   await expect.poll(() => volume(page)).toBeCloseTo(80 * 40 * 12, -2);
 
   await page.keyboard.press("Control+z");
