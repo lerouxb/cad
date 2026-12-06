@@ -488,7 +488,7 @@ Locate temporarily shows the named component alone. Show assembly or Close fit c
 | --- | --- | --- | --- | --- |
 | Activate the focused control | Close the fit panel | Normal model selection | Inspect the chosen prefix | Normal selection rules |
 
-**Mirror this cut** opens from a through-all cut’s step menu. It uses the Mirror plane editor, locks the target to the source body and disables Apply when the reflected cutter misses. **Mirror this cut pattern…** on a through-all cut pattern reflects the whole layout, including its seed.
+**Mirror this cut** opens from a blind or through-all cut’s step menu. It uses the Mirror plane editor, locks the target to the source body and disables Apply when the reflected cutter misses. **Mirror this cut pattern…** on a supported cut pattern reflects the whole layout, including its seed.
 
 Finishing a sketch returns to model view. Closed regions are selectable profiles. Selecting one opens its actions. A new Extrude enters history only when its preview is confirmed.
 

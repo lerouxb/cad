@@ -9955,7 +9955,7 @@ export function App({ saved }: { saved: Doc | null }) {
                         setHistoryNotice(menuFeature.face ? "Pick a cylindrical face, then choose Replace axis face." : "Pick a straight model edge, then choose Replace axis edge.");
                       }}>{menuFeature.face ? "Reselect face…" : "Reselect edge…"}</button>
                     )}
-                    {menuFeature.type === "extrude" && menuFeature.operation === "cut" && menuFeature.end === "throughAll" && !menuFeature.suppressed && bodyOwners.has(menuFeature.id) && (
+                    {menuFeature.type === "extrude" && menuFeature.operation === "cut" && menuFeature.end !== "toPlane" && !menuFeature.suppressed && bodyOwners.has(menuFeature.id) && (
                       <><button type="button" className="grid-option" onClick={() =>
                         beginPattern(bodyOwners.get(menuFeature.id)!.id, true, menuFeature.id)}>Pattern this cut…</button>
                       <button type="button" className="grid-option" onClick={() =>

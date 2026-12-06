@@ -290,7 +290,7 @@ export interface SplitBodyFeature {
 }
 
 export interface BodyPatternFeature {
-  /** Through-all cut or its reflected layout on the same target. */
+  /** Blind or through-all cut or its reflected layout on the same target. */
   cutFeatureId?: string;
   /** When the source is a Mirror cut, also repeat the original in each instance. */
   includeOriginalCut?: boolean;

@@ -99,6 +99,18 @@ export function captiveNutPlate(): Doc {
     features: [{ ...profile, hidden: true }, plate, { ...seat, hidden: true }, { ...pocket, startOffset: 2.5 }] };
 }
 
+export function nutPocketRing(): Doc {
+  const rim = addCircle(emptySketch(), { point: [0, 0] }, 15);
+  const [outline, plate] = pad(rim, "XZ", "Insert carrier outline", "Case insert carrier", 4);
+  const hex = addRegularPolygon(emptySketch(), { point: [9, 0] }, { point: [12, 0] }, 6);
+  const [profile, seed] = pad(hex, "XZ", "Nut outline", "Seat one nut", 1.6,
+    { operation: "cut", targetBodyId: plate.id });
+  return { schemaVersion: CURRENT_SCHEMA_VERSION, id: "doc-nut-pocket-ring", name: "Nut pocket ring",
+    features: [{ ...outline, hidden: true }, plate, { ...profile, hidden: true }, { ...seed, id: "nut-seat" },
+      { type: "pattern", id: "nut-stations", name: "Four captive nuts", cutFeatureId: "nut-seat",
+        targetBodyId: plate.id, axis: "Y", pitch: 0, count: 4, circular: { pivot: [0, 0, 0], sweep: 360 } }] };
+}
+
 export function boltCircleFlange(): Doc {
   const ring = addCircle(addCircle(emptySketch(), { point: [0, 0] }, 30), { point: [0, 0] }, 12);
   const [outline, plate] = pad(ring, "XY", "Annular blank", "Flange", 5);

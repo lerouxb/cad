@@ -301,7 +301,7 @@ Extrude’s **End target** accepts an earlier datum or a planar face parallel to
 
 The Hole editor uses **Editable section** from the [head seat study](../../work/hole-head-seats.html). None keeps the ordinary Size row. A counterbore puts head diameter and depth above the section. A countersink substitutes included angle for depth. Both place the existing shank size picker below the drawing. Each dimension appears once. Apply requires a seat shallower than the first continuous material interval at every centre and shallower than a blind shank.
 
-The through-all cut step’s **Pattern this cut…** action carries its source and target into the editor. Linear layout uses a world direction and signed pitch. Circular layout uses an axis, pivot and sweep. Count includes the original. On a mirrored cut, **Also repeat** adds the named original to each instance. Leaving it unchecked repeats the reflection alone. If an instance misses, its number appears in the editor and Apply stays disabled.
+The blind or through-all cut step’s **Pattern this cut…** action carries its source and target into the editor. Linear layout uses a world direction and signed pitch. Circular layout uses an axis, pivot and sweep. Count includes the original. On a mirrored cut, **Also repeat** adds the named original to each instance. Leaving it unchecked repeats the reflection alone. If an instance misses, its number appears in the editor and Apply stays disabled.
 
 A blind extrude can use two independent distances from its start plane. Side 1 follows the sketch normal and Side 2 points back. Each has a field and a draggable tip in both preview and edit. Symmetric uses a single total distance centred on the start plane.
 

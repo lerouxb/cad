@@ -924,7 +924,7 @@ function patternFrame(feature: ResolvedPattern, frame: PlaneFrame, index: number
 function reflectedCutFrame(plane: PlaneFrame, frame: PlaneFrame): PlaneFrame {
   const reflect = (v: Vec3) => add(v, scale(plane.normal, -2 * dot(v, plane.normal)));
   const xAxis = reflect(frame.xAxis), yAxis = reflect(frame.yAxis);
-  // A through-all cutter spans both directions. Keep its local frame right-handed.
+  // The reflected in-plane axes reverse handedness. Their cross product reverses local Z.
   return { xAxis, yAxis, normal: crossVector(xAxis, yAxis),
     origin: add(plane.origin, reflect(add(frame.origin, scale(plane.origin, -1)))) };
 }
@@ -947,6 +947,10 @@ function repeatCuts(feature: ResolvedPattern | KernelMirrorFeature, sources: Pla
         member = i;
         const frame = source.params.frame ?? worldPlaneFrame("XY");
         const params = { ...source.params, frame: isPattern ? patternFrame(feature, frame, index) : reflectedCutFrame(feature.frame, frame) };
+        if (!isPattern && params.end !== "throughAll") {
+          // Map the whole blind interval onto the reversed local Z axis.
+          params.startOffset = -(params.startOffset ?? 0) - (params.symmetric ? 0 : params.height);
+        }
         const rolePrefix = isPattern ? `instance-${index + 1}/${source.rolePrefix}` : source.rolePrefix;
         const replay: KernelExtrudeFeature = { kind: "extrude", operation: "cut", params,
           featureId: feature.featureId, cacheKey: feature.cacheKey, targetBodyId: target.id };
@@ -1369,7 +1373,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             if (feature.preview) diff = buildOffsetDiff(target.solid, body.solid);
           } else if ((feature.kind === "pattern" || feature.kind === "mirror") && feature.cutFeatureId) {
             const source = cutSources.get(feature.cutFeatureId);
-            if (!source || source.bodyId !== id) throw new Error("Restore the source through-all cut on this body before repeating it.");
+            if (!source || source.bodyId !== id) throw new Error("Restore a blind or through-all source cut on this body before repeating it.");
             const target = bodies.get(id)!;
             let seeds = source.cuts;
             if (feature.kind === "pattern" && feature.includeOriginalCut) {
@@ -1407,7 +1411,7 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
             consumedSources = consumed;
             next.delete(tool.id);
           }
-          if (feature.kind === "extrude" && feature.operation === "cut" && feature.params.end === "throughAll") {
+          if (feature.kind === "extrude" && feature.operation === "cut" && !feature.limit) {
             cuts = [{ params: feature.params, rolePrefix: "" }];
           }
           entry = { ...stockReadout, cuts, changed: body, bodies: next, consumedSources, created, splitFrame, axis };

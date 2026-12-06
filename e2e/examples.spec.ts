@@ -38,6 +38,7 @@ const EXPECTED_VOLUME: Partial<Record<string, number>> = {
   "pocket-enclosure": pocketEnclosureVolume(62),
   "pcb-standoff": Math.PI * ((3.2 ** 2 - 1.7 ** 2) * 8 + 4.5 ** 2 - 3.2 ** 2),
   "captive-nut-plate": 24 * 16 * 5 - 2.5 * (Math.PI * 1.7 ** 2 + Math.sqrt(3) / 2 * 5.6 ** 2),
+  "nut-pocket-ring": Math.PI * 15 ** 2 * 4 - 4 * (27 * Math.sqrt(3) / 2) * 1.6,
   "bolt-circle-flange": 5 * Math.PI * (30 ** 2 - 12 ** 2 - 6 * 2 ** 2),
   "drum-pad-sampler": (76 * 56 - 4 * (3 * 3 / 2)) * 5 + 12 * (14 * 14 - (4 - Math.PI) * 2 ** 2) * 4,
   "watercolour-palette": (64 * 44 + Math.PI * (22 ** 2 - 7 ** 2)) * 10
@@ -146,6 +147,20 @@ for (const example of EXAMPLES) {
       await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
       await expect.poll(() => volume(page)).toBeCloseTo(expected!, 1);
       await expect(page.locator('.timeline-item[data-status="error"]')).toHaveCount(0);
+    }
+    if (example.id === "nut-pocket-ring") {
+      await page.getByTestId("feature-nut-seat").locator(".step-drawing").click();
+      await page.getByTestId("extrude-height").fill("2.4");
+      await page.getByTestId("feature-popover-apply").click();
+      await page.locator(".timeline-track").click({ position: { x: 4, y: 3 } });
+      const deeperVolume = Math.PI * 15 ** 2 * 4 - 4 * (27 * Math.sqrt(3) / 2) * 2.4;
+      await expect.poll(() => volume(page)).toBeCloseTo(deeperVolume, 0);
+      await page.getByTestId("file-menu").click();
+      const downloading = page.waitForEvent("download");
+      await page.getByTestId("download-doc").click();
+      const buffer = readFileSync((await (await downloading).path())!);
+      await openCadFile(page, { name: "Deeper nut pockets.cad", mimeType: "application/json", buffer });
+      await expect.poll(() => volume(page)).toBeCloseTo(deeperVolume, 0);
     }
     if (example.id === "bolt-circle-flange") {
       const pattern = page.getByTestId("feature-bolt-circle");

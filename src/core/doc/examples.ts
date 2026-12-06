@@ -21,7 +21,7 @@ import { createExampleDocument } from "./example";
 import type { Doc } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
-import { pcbStandoff, captiveNutPlate, boltCircleFlange, drumPadSampler, pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
+import { pcbStandoff, captiveNutPlate, nutPocketRing, boltCircleFlange, drumPadSampler, pocketEnclosure, watercolourPalette, rotaryDial, butterflyWindingKey, bishop, cantileverChair, cathedralRadio, flywheel, listeningRoom, locatingPlate, gaugePins, punchAndDie } from "./workshopExamples";
 
 export type ExampleId =
   | "cutaway-indexing-wheel"
@@ -29,6 +29,7 @@ export type ExampleId =
   | "pocket-enclosure"
   | "pcb-standoff"
   | "captive-nut-plate"
+  | "nut-pocket-ring"
   | "bolt-circle-flange"
   | "drum-pad-sampler"
   | "watercolour-palette"
@@ -306,6 +307,7 @@ export const GEOMETRY_STUDIES: readonly ExampleDefinition[] = [
   { id: "cutaway-indexing-wheel", label: "Cutaway indexing wheel", description: "Turn a washer on a spindle edge, then use its datum axis for a wheel, six bores and three dowels", create: indexingWheel },
   { id: "pcb-standoff", label: "PCB standoff", description: "An M3 sleeve extending 6 mm above and 2 mm below its board plane", create: pcbStandoff },
   { id: "captive-nut-plate", label: "Captive nut plate", description: "An M3 clearance bore and a hexagonal nut pocket", create: captiveNutPlate },
+  { id: "nut-pocket-ring", label: "Nut pocket ring", description: "Four blind hexagonal seats driven by one pocket around the Y axis", create: nutPocketRing },
   { id: "bolt-circle-flange", label: "Bolt-circle flange", description: "Six bolt holes driven by one through cut and a circular feature pattern", create: boltCircleFlange },
   { id: "enclosure-clearances", label: "Enclosure clearance gauges", description: "PCB, glass, gasket and battery pocket allowances", create: clearanceGauges },
   {
