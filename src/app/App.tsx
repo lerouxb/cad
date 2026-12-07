@@ -1,3 +1,4 @@
+import { ModelToolbar, SketchToolbar, type SketchSelectionFilter } from "./StageToolbars";
 import { datumPlaneRefs } from "../core/doc/types";
 import { linkLabel, parallelSketchPlanes, projectLinkedCurve } from "../core/sketch/linkedCurve";
 import type { SketchCurveLink } from "../core/doc/types";
@@ -473,9 +474,6 @@ interface BlendDraft {
   /** Where a new feature is inserted; null appends at the end. */
   anchorId: string | null;
 }
-
-/** What the sketch cursor may pick. One filter at a time, from the tool row. */
-type SketchSelectionFilter = "all" | "points" | "curves" | "dimensions";
 
 /** Default size: a fraction of the shortest selected edge, clamped to sane mm. */
 function defaultBlendValue(
@@ -8269,126 +8267,21 @@ export function App({ saved }: { saved: Doc | null }) {
                 selectedFace={sectionFace ?? faceSelection.at(-1)?.ref ?? bodyPick?.ref} onClose={() => setSectionOpen(false)} />}
             </ModelNavigation>}
 
-            <div className="model-tools">
-              {isolatedBody && <button className="grid-option" onClick={() => setIsolatedBody(null)}>End isolation</button>}
-              <div className="tool-line" role="toolbar" aria-label="Model tools">
-                <span className="tool-kicker">tools</span>
-                <ToolButton
-                  label="select"
-                  shortcut="v"
-                  active={modelTool === "select" && !measureOpen}
-                  // Switching tools never touches the selection: a box can be
-                  // refined by a Shift-click (even without switching), and the
-                  // old clear-on-select lost the whole set.
-                  onClick={() => {
-                    if (!draftProfilePicking && !revolveAxisPicking) {
-                      cancelOpenOperationRef.current();
-                    }
-                    endMeasure();
-                    setModelTool("select");
-                    setSelectOther(null);
-                  }}
-                  testId="model-tool-select"
-                  disabled={
-                    draftStageOpen &&
-                    !draftProfilePicking &&
-                    !revolveAxisPicking
-                  }
-                  title={
-                    draftStageOpen &&
-                    !draftProfilePicking &&
-                    !revolveAxisPicking
-                      ? "The draft preview owns the canvas; enter the profile/axis pick or cancel the form"
-                      : undefined
-                  }
-                />
-                <ToolButton
-                  label="box"
-                  shortcut="b"
-                  active={modelTool === "box"}
-                  onClick={() => {
-                    if (!draftProfilePicking) cancelOpenOperationRef.current();
-                    endMeasure();
-                    setModelTool("box");
-                  }}
-                  testId="model-tool-box"
-                  disabled={draftStageOpen && !draftProfilePicking}
-                  title={
-                    draftStageOpen && !draftProfilePicking
-                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
-                      : undefined
-                  }
-                />
-                <ToolButton
-                  label="lasso"
-                  shortcut="g"
-                  active={modelTool === "lasso"}
-                  onClick={() => {
-                    if (!draftProfilePicking) cancelOpenOperationRef.current();
-                    endMeasure();
-                    setModelTool("lasso");
-                  }}
-                  testId="model-tool-lasso"
-                  disabled={draftStageOpen && !draftProfilePicking}
-                  title={
-                    draftStageOpen && !draftProfilePicking
-                      ? "The draft preview owns the canvas; enter the profile pick or cancel the form"
-                      : undefined
-                  }
-                />
-                <ToolButton
-                  label="measure"
-                  shortcut="m"
-                  active={measureOpen}
-                  onClick={toggleMeasure}
-                  testId="model-tool-measure"
-                  disabled={draftStageOpen}
-                  title={
-                    draftStageOpen
-                      ? "The draft preview owns the canvas; cancel the form to measure"
-                      : undefined
-                  }
-                />
-                {draftStageOpen ? (
-                  <span className="tool-note">
-                    {revolveAxisPicking
-                      ? "axis · pick a line"
-                      : draftProfilePicking
-                        ? "profiles · click a region"
-                        : "preview · orbit to inspect"}
-                  </span>
-                ) : null}
-                {draftProfilePicking || revolveAxisPicking ? (
-                  <button
-                    className="text-action"
-                    type="button"
-                    onClick={exitDraftPointPick}
-                    data-testid="draft-profile-done"
-                  >
-                    done
-                  </button>
-                ) : null}
-              </div>
-              <ToolOptionsRow
-                kicker="filter"
-                options={modelSelectionActive && modelTool === "select" ? ["all", "edges", "faces", "profiles"] : ["all", "edges", "faces"]}
-                value={supportOpen || (modelFilter === "profiles" && modelTool !== "select") ? "all" : modelFilter}
-                onChange={(value) => {
-                  setModelFilter(value as ModelPickFilter);
-                  setSelectOther(null);
-                }}
-                note={supportOpen ? "sketch support" : selectionFilterNote(modelFilter)}
-                testPrefix="model-filter"
-                disabled={
-                  supportOpen ||
-                  draftStageOpen ||
-                  blendDraft !== null ||
-                  shellDraft !== null ||
-                  offsetDraft !== null ||
-                  projectDraft !== null
-                }
-              />
-            </div>
+            <ModelToolbar
+              tool={modelTool} filter={modelFilter} measuring={measureOpen}
+              draftOpen={draftStageOpen} pickingProfiles={draftProfilePicking} pickingAxis={revolveAxisPicking}
+              pickingSupport={supportOpen} selecting={modelSelectionActive}
+              filterLocked={!!(blendDraft || shellDraft || offsetDraft || projectDraft)}
+              onEndIsolation={isolatedBody ? () => setIsolatedBody(null) : undefined}
+              onMeasure={toggleMeasure} onDonePicking={exitDraftPointPick}
+              onTool={next => {
+                if (!draftProfilePicking && !(next === "select" && revolveAxisPicking)) cancelOpenOperationRef.current();
+                endMeasure();
+                setModelTool(next);
+                if (next === "select") setSelectOther(null);
+              }}
+              onFilter={next => { setModelFilter(next); setSelectOther(null); }}
+            />
 
             {selectOther &&
             selectOther.candidates.length > 1 &&
@@ -8488,191 +8381,16 @@ export function App({ saved }: { saved: Doc | null }) {
 
           <div className={`sketch-layer${mode === "sketch" ? "" : " is-hidden"}`}>
             <div className="sketch-stage">
-              <div className="tool-line" role="toolbar" aria-label="Sketch tools">
-                <span className="tool-kicker">tools</span>
-                <ToolButton
-                  label="select"
-                  shortcut="v"
-                  active={tool === "select"}
-                  onClick={() => changeTool("select")}
-                  testId="tool-select"
-                />
-                <ToolButton
-                  label="box"
-                  shortcut="b"
-                  active={tool === "box"}
-                  onClick={() => changeTool("box")}
-                  testId="tool-box"
-                />
-                <ToolButton
-                  label="lasso"
-                  shortcut="g"
-                  active={tool === "lasso"}
-                  onClick={() => changeTool("lasso")}
-                  testId="tool-lasso"
-                />
-                <span className="tool-separator" />
-                <ToolButton
-                  label="line"
-                  shortcut="l"
-                  active={tool === "line"}
-                  onClick={() => changeTool("line")}
-                  testId="tool-line"
-                />
-                <ToolButton
-                  label="point"
-                  shortcut="p"
-                  active={tool === "point"}
-                  onClick={() => changeTool("point")}
-                  testId="tool-point"
-                />
-                <ToolButton
-                  label="rect"
-                  shortcut="r"
-                  active={tool === "rect"}
-                  onClick={() => changeTool("rect")}
-                  testId="tool-rect"
-                />
-                <ToolButton label="polygon" active={tool === "polygon"}
-                  onClick={() => changeTool("polygon")} testId="tool-polygon" />
-                <ToolButton label="slot" active={tool === "slot"}
-                  onClick={() => changeTool("slot")} testId="tool-slot" />
-                <ToolButton
-                  label="circle"
-                  shortcut="c"
-                  active={tool === "circle"}
-                  onClick={() => changeTool("circle")}
-                  testId="tool-circle"
-                />
-                <ToolButton
-                  label="arc"
-                  shortcut="a"
-                  active={tool === "arc"}
-                  onClick={() => changeTool("arc")}
-                  testId="tool-arc"
-                />
-                <span className="tool-separator" />
-                <ToolButton
-                  label="project"
-                  active={projectDraft !== null}
-                  onClick={beginProjectDraft}
-                  testId="tool-project"
-                />
-                <span className="tool-separator" />
-                <button
-                  className="text-action is-quiet"
-                  type="button"
-                  onClick={clearActiveSketch}
-                  title="Clear this sketch's geometry"
-                  data-testid="clear-sketch"
-                >
-                  clear sketch
-                </button>
-                <span className="tool-separator" />
-                <button
-                  className="text-action is-primary"
-                  type="button"
-                  onClick={finishActiveMode}
-                  title={
-                    activeFeature?.type === "extrude"
-                      ? "Done selecting this extrude's profiles"
-                      : "Finish the sketch"
-                  }
-                  data-testid="finish-sketch"
-                >
-                  {activeFeature?.type === "extrude" ? "done" : "finish sketch"}{" "}
-                  <span className="key">↵</span>
-                </button>
-              </div>
-
-              {tool === "select" ? (
-                <ToolOptionsRow
-                  kicker="filter"
-                  options={["all", "points", "curves", "dimensions"]}
-                  value={sketchFilter}
-                  onChange={(value) =>
-                    setSketchFilter(value as SketchSelectionFilter)
-                  }
-                  note={selectionFilterNote(sketchFilter)}
-                  testPrefix="sketch-filter"
-                />
-              ) : tool === "polygon" ? (
-                <div className="tool-options"><label className="tool-kicker">Sides <select aria-label="Polygon sides"
-                  value={polygonSides} onChange={event => setPolygonSides(Number(event.target.value))}>
-                  {Array.from({ length: 30 }, (_, i) => <option key={i + 3}>{i + 3}</option>)}
-                </select></label><span className="tool-note">Pick the centre, then a corner.</span></div>
-              ) : tool === "slot" ? (
-                <div className="tool-options"><span className="tool-kicker">centre-to-centre slot</span>
-                  <span className="tool-note">Pick two centres, then a point on the side to set the width.</span></div>
-              ) : tool === "rect" ? (
-                <ToolOptionsRow
-                  kicker="rectangle"
-                  options={["corner", "center", "3-point"]}
-                  value={rectVariant}
-                  onChange={(value) =>
-                    setRectVariant(value as RectangleVariant)
-                  }
-                  note="corner drags two opposite corners; center starts at the middle; 3-point sets a side then the height"
-                  testPrefix="rect-variant"
-                />
-              ) : tool === "circle" ? (
-                <ToolOptionsRow
-                  kicker="circle"
-                  options={["center", "2-point", "3-point"]}
-                  value={circleVariant}
-                  onChange={(value) =>
-                    setCircleVariant(value as CircleVariant)
-                  }
-                  note="center then radius; two diameter ends; three points on the circle"
-                  testPrefix="circle-variant"
-                />
-              ) : tool === "arc" ? (
-                <ToolOptionsRow
-                  kicker="arc"
-                  options={["3-point", "center", "tangent"]}
-                  value={arcVariant}
-                  onChange={(value) => setArcVariant(value as ArcVariant)}
-                  note="3-point: start, end, then the curve; center: centre, start, end; tangent: start on a line endpoint"
-                  testPrefix="arc-variant"
-                />
-              ) : tool === "dimension" ? (
-                <div
-                  className="tool-options"
-                  role="toolbar"
-                  aria-label="New dimension"
-                >
-                  <span className="tool-kicker">new dimension</span>
-                  <span
-                    className="seg"
-                    role="group"
-                    aria-label="New dimension kind"
-                  >
-                    <button
-                      type="button"
-                      className={!referenceDimensions ? "is-selected" : ""}
-                      aria-pressed={!referenceDimensions}
-                      onClick={() => setReferenceDimensions(false)}
-                      data-testid="dimension-kind-driving"
-                    >
-                      driving
-                    </button>
-                    <button
-                      type="button"
-                      className={referenceDimensions ? "is-selected" : ""}
-                      aria-pressed={referenceDimensions}
-                      onClick={() => setReferenceDimensions(true)}
-                      data-testid="reference-toggle"
-                    >
-                      reference
-                    </button>
-                  </span>
-                  <span className="tool-note">
-                    {referenceDimensions
-                      ? "measures only — no DOF spent"
-                      : "constrains the geometry"}
-                  </span>
-                </div>
-              ) : null}
+              <SketchToolbar
+                tool={tool} onTool={changeTool} filter={sketchFilter} onFilter={setSketchFilter}
+                projecting={projectDraft !== null} onProject={beginProjectDraft}
+                onClear={clearActiveSketch} onFinish={finishActiveMode} pickingExtrude={activeFeature?.type === "extrude"}
+                polygonSides={polygonSides} setPolygonSides={setPolygonSides}
+                rectVariant={rectVariant} setRectVariant={setRectVariant}
+                arcVariant={arcVariant} setArcVariant={setArcVariant}
+                circleVariant={circleVariant} setCircleVariant={setCircleVariant}
+                referenceDimensions={referenceDimensions} setReferenceDimensions={setReferenceDimensions}
+              />
 
               <div className="sketch-canvas-wrap">
                 <SketchCanvas
@@ -10431,105 +10149,6 @@ function describeSelection(
     item.label = `${item.label} ${next}`;
   }
   return result;
-}
-
-function selectionFilterNote(value: string): string {
-  return value === "all"
-    ? "Everything can be picked"
-    : `Only ${value} can be picked`;
-}
-
-/**
- * The contextual row under the tool line. One option is on at a time; the row
- * only exists for tools that have options (select filters today, create
- * variants later). It is shared by sketch and model mode.
- */
-function ToolOptionsRow({
-  kicker,
-  options,
-  value,
-  onChange,
-  note,
-  testPrefix,
-  disabled = false,
-}: {
-  kicker: string;
-  options: readonly string[];
-  value: string;
-  onChange: (value: string) => void;
-  note: string;
-  testPrefix: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="tool-options" role="toolbar" aria-label="Tool options">
-      {/* The current filter's consequence is a tooltip, not inline prose: it is
-          self-evident from the enabled options and the hit feedback. */}
-      <span className="tool-kicker" title={note}>
-        {kicker}
-      </span>
-      {options.map((option) => (
-        <button
-          key={option}
-          className={`tool-option${option === value ? " is-on" : ""}`}
-          type="button"
-          aria-pressed={option === value}
-          disabled={disabled}
-          title={
-            disabled
-              ? "The filter is fixed while this form is open"
-              : undefined
-          }
-          onClick={() => onChange(option)}
-          data-testid={`${testPrefix}-${option}`}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ToolButton({
-  label,
-  shortcut,
-  active,
-  onClick,
-  testId,
-  disabled = false,
-  title,
-}: {
-  label: string;
-  shortcut?: string;
-  active?: boolean;
-  onClick: () => void;
-  testId: string;
-  disabled?: boolean;
-  title?: string;
-}) {
-  const labelText = shortcut ? `${label} (${shortcut})` : label;
-  return (
-    <button
-      className={`tool-button${active ? " is-active" : ""}`}
-      type="button"
-      title={title ?? labelText}
-      aria-label={labelText}
-      aria-pressed={active}
-      disabled={disabled}
-      // Pointer clicks should not leave focus on the toolbar (or on a timeline
-      // step clicked earlier), so Enter keeps meaning "end the armed tool".
-      onMouseDown={(event) => {
-        event.preventDefault();
-        const active = document.activeElement as HTMLElement | null;
-        if (active && active !== document.body) active.blur();
-      }}
-      onClick={onClick}
-      data-testid={testId}
-    >
-      <span className="tool-label">{label}</span>
-      {shortcut ? <kbd className="tool-key">{shortcut}</kbd> : null}
-    </button>
-  );
 }
 
 function StatusBadge({

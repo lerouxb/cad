@@ -1,6 +1,6 @@
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
-import reactHooks from "eslint-plugin-react-hooks";
+import { reactCompilerLint } from "./scripts/react-compiler-lint.mjs";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -16,7 +16,7 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  reactHooks.configs.flat.recommended,
+  reactCompilerLint,
   prettier,
   {
     files: ["**/*.{ts,tsx}"],
