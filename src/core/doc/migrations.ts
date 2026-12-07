@@ -98,6 +98,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v60 adds optional extrude start references and signed end offsets. Older
   // records use the sketch plane and zero end offset.
   // v61 also accepts existing station numbers on circular cut patterns.
+  // v65 adds the paired enclosure seam. Older histories need no new fields.
   // v64 adds linked sketch curves, projected vertices and profile-based datum planes.
   // v63 permits a full circle as the curved participant in a tangent constraint.
   // The stored IDs and all older arc constraints retain their original meaning.
@@ -201,6 +202,8 @@ export function validateDoc(raw: unknown): Doc | null {
     );
   };
   for (const feature of features) {
+    if (feature.type === "seam" && [feature.targetBodyId, feature.rim.source, feature.mate?.bodyId, feature.mate?.ref.source].some(
+      id => id && ids.has(bodyCreatorId(id)) && !before(id, feature.id))) return null;
     if (feature.type === "combine" && [feature.targetBodyId, feature.toolBodyId].some(
       id => ids.has(bodyCreatorId(id)) && !before(id, feature.id),
     )) return null;
@@ -576,6 +579,15 @@ function validateFeature(raw: unknown): Feature | null {
     };
   }
 
+  if (raw.type === "seam") {
+    const rim = validateTopoRef(raw.rim);
+    const mate = validateBodyFace(raw.mate);
+    if (!rim || !mate || typeof raw.targetBodyId !== "string" || !raw.targetBodyId ||
+      mate.bodyId === raw.targetBodyId || typeof raw.clearance !== "number" ||
+      !Number.isFinite(raw.clearance) || raw.clearance < 0.05 || raw.clearance > 0.6) return null;
+    return { type: "seam", id, name, rim, mate, clearance: raw.clearance, targetBodyId: raw.targetBodyId,
+      ...(raw.suppressed === true && { suppressed: true }) };
+  }
   if (raw.type === "combine") {
     const { targetBodyId, toolBodyId, operation, keepTool } = raw;
     if (typeof targetBodyId !== "string" || !targetBodyId || typeof toolBodyId !== "string" ||

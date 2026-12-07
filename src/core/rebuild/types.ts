@@ -9,6 +9,7 @@ import type {
   ExtrudeParams,
   KernelExtrudeFeature,
   KernelMoveBodyFeature,
+  KernelSeamFeature,
   KernelCombineFeature,
   KernelMirrorFeature,
   KernelStepImportFeature,
@@ -121,6 +122,7 @@ export type FeatureOutput =
   | Pick<KernelStepImportFeature, "kind" | "source" | "partKey" | "partKeys">
   | Pick<KernelMirrorFeature, "kind" | "targetBodyId" | "frame" | "cutFeatureId">
   | Pick<KernelSplitFeature, "kind" | "targetBodyId" | "plane">
+  | Pick<KernelSeamFeature, "kind" | "targetBodyId" | "rim" | "mate" | "clearance">
   | Pick<KernelCombineFeature, "kind" | "operation" | "targetBodyId" | "toolBodyId" | "keepTool">
   | Pick<KernelMoveBodyFeature, "kind" | "copy" | "rotation" | "alignment" | "delta" | "targetBodyId">
   | SketchRebuildOutput

@@ -322,3 +322,5 @@ In Project, choose a line, arc or circle from an earlier parallel sketch. Constr
 Selecting one sketch region in either stage also offers **Datum plane…**. Its offset is measured from the selected profile’s plane. A removed region appears as a lost profile in the plane editor, where another region can be selected.
 
 A selected face offers **Boundary edges**, including its inner loops. A selected edge offers **Tangent chain**, which stops at sharp corners and branches. The expanded edges highlight on the model and appear in the selection count before the user chooses Fillet or Chamfer.
+
+**Lip and groove** starts on a flat rim face. Pick an opposing face on a second body, or use the filtered face list. The outer loop defines the path. Swap exchanges the two bodies. The editor sections the pair while previewing the 1 mm lip, its 0.10 mm top clearance and the adjustable clearance on each flank. Apply changes both bodies in one history step.

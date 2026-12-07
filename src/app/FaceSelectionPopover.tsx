@@ -5,6 +5,7 @@ import { faceRefKey } from "../core/doc/datum";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface FaceSelectionPopoverProps {
+  onSeam?: () => void;
   onBoundary?: () => void;
   measurement: MeasureResult | null;
   faces: readonly TopoRef[];
@@ -44,7 +45,7 @@ export function FaceSelectionPopover({
   onOffset,
   onNewSketch,
   canNewSketch = false,
-  onBoundary,
+  onSeam, onBoundary,
   axisAction, onLookAt, onDatum, onSection,
   onClear,
   position,
@@ -95,6 +96,7 @@ export function FaceSelectionPopover({
         <span className="tool-kicker">feature</span>
         {axisAction && <button className="sc-chip" type="button" onClick={axisAction.run}>{axisAction.label}</button>}
         {onDatum && <button className="sc-chip" type="button" onClick={onDatum}>Datum plane…</button>}
+        {onSeam && <button className="sc-chip" type="button" onClick={onSeam}>Lip and groove…</button>}
         {onHole && <button className="sc-chip" type="button" onClick={onHole}>Hole…</button>}
         {onNewSketch && canNewSketch ? (
           <button

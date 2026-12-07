@@ -296,6 +296,13 @@ export interface KernelSplitFeature extends KernelFeatureBase {
   plane: { frame: PlaneFrame } | BodyFaceTarget;
 }
 
+export interface KernelSeamFeature extends KernelFeatureBase {
+  kind: "seam";
+  targetBodyId: string;
+  rim: TopoRef;
+  mate: BodyFaceTarget;
+  clearance: number;
+}
 export interface KernelCombineFeature extends KernelFeatureBase {
   kind: "combine";
   operation: Exclude<KernelOperation, "new">;
@@ -349,6 +356,7 @@ export type KernelFeature =
   | KernelMirrorFeature
   | KernelStepImportFeature
   | KernelSplitFeature
+  | KernelSeamFeature
   | KernelCombineFeature
   | KernelMoveBodyFeature
   | KernelExtrudeFeature

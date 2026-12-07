@@ -107,6 +107,7 @@ const paths = {
   mirror: "M5 22l16-9v12z M33 3v30 M61 22l-16-9v12z",
   extrude: plate,
   pattern: "M3 19l10-4 8 3-10 4z M23 14l10-4 8 3-10 4z M43 9l10-4 8 3-10 4z",
+  seam: plate + " M10 15l16-6 15 5-16 7z",
   split: plate + " M19 15l19 8v5",
   hole: plate + " M25 19a4 1.8 0 1 0 8 0 4 1.8 0 1 0-8 0",
   combine: plate + " M22 17a6 2 0 1 0 12 0 6 2 0 1 0-12 0",

@@ -261,6 +261,11 @@ function evaluateFeature(
       }] };
       return { ...base, status: "ok", diagnostics: [], output: { kind: "pattern", targetBodyId, axis, pitch, count, cutFeatureId: feature.cutFeatureId, includeOriginalCut: feature.includeOriginalCut, skippedInstances: feature.skippedInstances, circular: feature.circular, secondDirection: feature.secondDirection } };
     }
+    if (feature.type === "seam") {
+      const { targetBodyId, rim, mate, clearance } = feature;
+      if (!mate) return { ...base, output: null, status: "error", diagnostics: [{ severity: "error", code: "missing-mate", message: "Pick the opposing rim on the mating body." }] };
+      return { ...base, status: "ok", diagnostics: [], output: { kind: "seam", targetBodyId, rim, mate, clearance } };
+    }
     if (feature.type === "combine") {
       const { targetBodyId, toolBodyId, operation, keepTool } = feature;
       return { ...base, status: "ok", diagnostics: [],
@@ -927,7 +932,7 @@ function evaluateChamfer(
   return evaluateEdgeBlend(feature, "chamfer", feature.distance, base, byId);
 }
 
-const solidKinds = new Set(["hole", "extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "combine", "split", "pattern", "mirror", "stepImport"]);
+const solidKinds = new Set(["hole", "extrude", "revolve", "fillet", "chamfer", "shell", "offsetFace", "move", "seam", "combine", "split", "pattern", "mirror", "stepImport"]);
 
 function evaluateEdgeBlend(
   feature: EdgeBlendFeature,
@@ -1263,7 +1268,7 @@ function evaluateShell(
 export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
   return result.features.flatMap((feature): KernelFeature[] => {
     if (feature.status !== "ok" || !feature.output) return [];
-    if (feature.output.kind === "datumAxis" || feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "combine" || feature.output.kind === "split") {
+    if (feature.output.kind === "datumAxis" || feature.output.kind === "hole" || feature.output.kind === "stepImport" || feature.output.kind === "mirror" || feature.output.kind === "pattern" || feature.output.kind === "move" || feature.output.kind === "seam" || feature.output.kind === "combine" || feature.output.kind === "split") {
       return [{...feature.output, featureId:feature.featureId, cacheKey:feature.cacheKey}];
     }
     if (feature.output.kind === "extrude") {

@@ -9,7 +9,7 @@ import type { BodyFaceTarget, BodyRotation, FaceAlignment } from "../core/doc/ty
 import { offsetSectionWall, onSegment, sectionPoint } from "./extrudedOffset";
 import { offsetTurnedSection } from "./revolvedOffset";
 import { revolvedCavity } from "./revolvedShell";
-import type { KernelRevolveFeature, KernelDatumAxis, KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
+import type { KernelSeamFeature, KernelRevolveFeature, KernelDatumAxis, KernelHoleFeature, KernelExtrudeFeature, KernelMirrorFeature, KernelPatternFeature, KernelSplitFeature } from "../core/kernel/protocol";
 import { revolveProfileError } from "../core/features/revolve";
 import { importedBodyId, bodyCreatorId, copyOutputId, patternInstances, patternParameterError, splitOutputId } from "../core/doc/bodies";
 import {
@@ -69,6 +69,7 @@ import {
   measureVolumeProps,
   normalAt,
   outerWire,
+  offsetWire2D,
   registerKernel,
   projectPointOnFace,
   revolve,
@@ -685,6 +686,55 @@ function currentFacePlane(bodies: ReadonlyMap<string, BodyState>, target: BodyFa
   throw new Error("The referenced planar face is missing or ambiguous. Pick its replacement.");
 }
 
+function buildSeam(feature: KernelSeamFeature, bodies: ReadonlyMap<string, BodyState>): BodyState[] {
+  const lip = currentFacePlane(bodies, { bodyId: feature.targetBodyId, ref: feature.rim });
+  const groove = currentFacePlane(bodies, feature.mate);
+  if (feature.targetBodyId === feature.mate.bodyId || dot(lip.normal, groove.normal) > -0.99999)
+    throw new Error("Choose opposing planar rims on two different bodies.");
+  if (!(feature.clearance >= 0.05 && feature.clearance <= 0.6)) throw new Error("Flank clearance must be between 0.05 and 0.60 mm.");
+  return withScope(scope => {
+    const lipWire = scope.track(outerWire(lip.face));
+    const grooveWire = scope.track(outerWire(groove.face));
+    // Both tools follow the lip outline. Translate it along the mating normal so
+    // an exploded lid still receives its groove in the assembled position.
+    const delta = scale(lip.normal, dot(add(groove.origin, scale(lip.origin, -1)), lip.normal));
+    const placed = scope.track(translate(lipWire, delta));
+    const a = scope.track(unwrap(face(placed as ClosedWire & PlanarWire)));
+    const b = scope.track(unwrap(face(grooveWire as ClosedWire & PlanarWire)));
+    const lipPrism = scope.track(unwrap(extrude(a, lip.normal)));
+    const matePrism = scope.track(unwrap(extrude(b, lip.normal)));
+    const common = scope.track(unwrap(intersectWithEvolution(lipPrism, matePrism)).shape);
+    const overlap = unwrap(measureVolume(common));
+    if (Math.abs(unwrap(measureVolume(lipPrism)) - overlap) > 1e-4 || Math.abs(unwrap(measureVolume(matePrism)) - overlap) > 1e-4)
+      throw new Error("The two outer rim outlines must coincide when assembled. Pick the outside rim of the mating body.");
+    const results: BodyState[] = [];
+    try {
+      for (const isLip of [true, false]) {
+        const input = bodies.get(isLip ? feature.targetBodyId : feature.mate.bodyId)!;
+        const wire = isLip ? lipWire : placed;
+        const gap = isLip ? 0 : feature.clearance;
+        const outside = scope.track(unwrap(offsetWire2D(wire, -(0.7 - gap), "intersection")));
+        const inside = scope.track(unwrap(offsetWire2D(wire, -(1.7 + gap), "intersection")));
+        const outerFace = scope.track(unwrap(face(outside as ClosedWire & PlanarWire)));
+        const ring = scope.track(addHoles(outerFace, [inside as ClosedWire & PlanarWire]));
+        const tool = scope.track(unwrap(extrude(ring, scale(lip.normal, isLip ? 1 : 1.1))));
+        const result = unwrap(isLip ? fuseWithEvolution(input.solid, tool) : cutWithEvolution(input.solid, tool));
+        const solid = result.shape as Solid;
+        try {
+          const change = (unwrap(measureVolume(solid)) - unwrap(measureVolume(input.solid))) * (isLip ? 1 : -1);
+          if (!isValid(solid) || getSolids(solid).length !== 1 || Math.abs(change - unwrap(measureVolume(tool))) > 1e-4)
+            throw new Error("The rim needs enough continuous stock for the full seam.");
+          const toolRoles: RoleTable = new Map([[feature.featureId, assignRoles(tool, isLip ? "lip" : "groove")]]);
+          let roles: RoleTable = new Map([...input.roles, ...toolRoles]);
+          for (const origin of roles.keys()) roles = updateRoles(roles, origin, result.evolution);
+          results.push({ ...input, solid, roles: adoptUntrackedFaces(solid, tool, feature.featureId, toolRoles, roles), turn: undefined, prism: undefined });
+        } catch (error) { solid.delete(); throw error; }
+      }
+      return results;
+    } catch (error) { for (const result of results) result.solid.delete(); throw error; }
+  });
+}
+
 interface CutPlane {
   origin: Vec3;
   normal: Vec3;
@@ -767,6 +817,7 @@ function targetBodyId(feature: Exclude<KernelFeature, KernelDatumAxis>, bodies: 
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The body to split is missing. Restore or reselect it.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
   }
+  if (feature.kind === "seam") return feature.targetBodyId;
   if (feature.kind === "combine") {
     if (feature.targetBodyId === feature.toolBodyId) throw new Error("Choose two different bodies.");
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The target body is missing. Reselect it or restore its earlier step.", { missingBodyId: feature.targetBodyId });
@@ -1213,7 +1264,7 @@ function resolvedRevolve(params: KernelRevolveFeature["params"], bodies: Readonl
 }
 
 function evaluateBody(
-  feature: Exclude<KernelFeature, KernelDatumAxis | KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
+  feature: Exclude<KernelFeature, KernelDatumAxis | KernelSeamFeature | KernelHoleFeature | KernelSplitFeature | KernelPatternFeature>,
   id: string,
   bodies: ReadonlyMap<string, BodyState>,
   statuses: FeatureBuildStatus[],
@@ -1466,6 +1517,9 @@ function buildFeatures(features: KernelFeature[], progress?: (message: string) =
           let diff: BodyDiff | null | undefined;
           if (feature.kind === "stepImport" && feature.partKeys) {
             created = importPlacedBodies(id, feature.source, feature.partKeys, true, progress);
+            body = created[0]!;
+          } else if (feature.kind === "seam") {
+            created = buildSeam(feature, bodies);
             body = created[0]!;
           } else if (feature.kind === "hole") {
             const target = bodies.get(id)!;

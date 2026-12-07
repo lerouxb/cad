@@ -1,4 +1,4 @@
-import type { HoleFeature, BodyPatternFeature, MirrorBodyFeature, SplitBodyFeature } from "./types";
+import type { SeamFeature, HoleFeature, BodyPatternFeature, MirrorBodyFeature, SplitBodyFeature } from "./types";
 import { bodyCreatorId } from "./bodies";
 import { insertIntoGroup, moveGroupedStep } from "./groups";
 import type { PlaneFrame } from "../types";
@@ -318,10 +318,11 @@ export function featureInsertionIndex(
   return index;
 }
 
-export function placeBodyOperation(doc: Doc, feature: HoleFeature | MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
+export function placeBodyOperation(doc: Doc, feature: SeamFeature | HoleFeature | MoveBodyFeature | CombineFeature | MirrorBodyFeature | SplitBodyFeature | BodyPatternFeature, afterId: string | null): Doc {
   if (doc.features.some(step => step.id === feature.id)) return updateFeature(doc, feature.id, () => feature);
   const inputs = feature.type === "combine" ? [feature.targetBodyId, feature.toolBodyId] : [feature.targetBodyId];
   if (feature.type === "pattern" && feature.circular?.datumAxisId) inputs.push(feature.circular.datumAxisId);
+  if (feature.type === "seam") inputs.push(feature.rim.source, ...(feature.mate ? [feature.mate.bodyId, feature.mate.ref.source] : []));
   if (feature.type === "hole") inputs.push(...feature.centres.map(point => point.sketchId));
   if ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId) inputs.push(feature.cutFeatureId);
   if ((feature.type === "split" || feature.type === "mirror") && feature.plane.kind === "datum") inputs.push(feature.plane.featureId);
@@ -796,6 +797,9 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         break;
       case "hole":
         sources = [feature.targetBodyId, ...feature.centres.map(point => point.sketchId)];
+        break;
+      case "seam":
+        sources = [feature.targetBodyId, feature.rim.source, ...(feature.mate ? [feature.mate.bodyId, feature.mate.ref.source] : [])];
         break;
       case "combine":
         sources = [feature.targetBodyId, feature.toolBodyId];
