@@ -38,6 +38,25 @@ workers respectively. Ten workers timed out during solver startup. Six and
 seven finished within three seconds of each other, with six using about 10%
 less CPU time. Remeasure when the workload or hardware changes.
 
+## Agent feedback timing · 7 December 2026
+
+The two changes below overlapped in the same local session. Timings start at the first write to the checkout and end at the verified commit. First feedback is the earliest identifiable test or compiler result in the retained logs. A quiet typecheck on the blend change has no recorded completion timestamp.
+
+| Change | Edit to first feedback | Edit to first passing browser journey | Edit to commit | Full verification |
+| --- | ---: | ---: | ---: | --- |
+| Blend-edge selection (`e1d4023`) | 1m 07s, blend journey passed | 1m 07s | 14m 26s | 3m 06s to the marquee failure, including 137 passes. After the fix, the focused marquee took 7.5s, verification in the project directory took 6s, and resuming the remaining 152 tests took 2m 35s. |
+| Lip and groove (`be247b0`) | 17s, type errors | 13m 06s | 18m 55s | The final gate passed on its first run in 5m 19s. About 46s preceded Chromium and 4m 33s went to the full browser command. The first focused browser attempt had already reported an invalid fixture document 2m 23s after the edit. |
+
+Across the combined **25m 11s**, the two features’ verification commands occupied about **15m 27s** of wall time. About **56s** more fell inside foreground tool calls. The remaining **8m 48s** includes preparing edits, interpreting results and other interleaved work. These are unions of intervals from timestamped session calls and local command logs. An approval, command and returned result share a single tool interval, so pure transport overhead cannot be isolated. Median call-to-result time was 0.11s in the blend window and 0.12s in the seam window. The two rows above should not be added.
+
+The saved seam trace shows Chromium launched in **0.12s** and navigation took **0.56s**. Vite returned HTTP 403 for the kernel WASM from a copied checkout. The browser reported the compile error, then the fixture waited another **58s** for a ready badge. On a healthy, timestamped precommit replay, static verification took 5.9s and starting the full runner, bundling and serving the app took a further 1.3s before the test list began. Individual test durations overlap across six workers.
+
+The largest time savings came from the retry path.
+
+1. **Surface a terminal startup error immediately.** Two seam runs waited out the same bad WASM response. Their intervals overlapped and occupied **1m 50s** altogether. With the same Pocket enclosure journey, production assets and a local HTTP 403 for the same WASM URL, the old fixture reported failure in **61.34s** and the updated fixture in **1.65s**. Both commands exited unsuccessfully. The new diagnostic names the engine and includes its compile error. Healthy engines still have the existing startup allowance.
+2. **Verify the scoped fix in the project checkout.** Running verification from a temporary source copy with linked dependencies consumed **53s** and failed lint there. The same staged blend revision verified in **6s** in the project directory. Keep other edits out of that checkout until a failing gate has resumed. Resuming from the checkpoint preserved the 137 passing cases.
+3. **Include the neighbouring gesture when a dialog changes its footprint.** The new blend journey passed, but the taller selection popover covered the starting point of a box drag. Run the blend journey and the model marquee case together before precommit when changing that popover. In this run the failure surfaced 3m 06s into the gate, and the repaired marquee case took 7.5s on its own. This moves feedback earlier. The total commit-time saving depends on where the suite stops and how many cases resume.
+
 ## Layout
 
 For PCB import, part selection and fit-check controls, use

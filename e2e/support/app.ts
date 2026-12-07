@@ -68,12 +68,13 @@ export const test = base.extend<{ app: Page; emptySketch: Page; startingExample:
       await context.addInitScript(installLibraryReader);
       const page = await context.newPage();
       await page.goto("/");
-      await expect(page.getByTestId("solver-status")).toContainText("ready", {
-        timeout: 60_000,
-      });
-      await expect(page.getByTestId("kernel-status")).toContainText("ready", {
-        timeout: 60_000,
-      });
+      await Promise.all(["solver", "kernel"].map(async engine => {
+        const status = page.getByTestId(`${engine}-status`).and(page.locator(".ready, .error"));
+        await status.waitFor({ timeout: 60_000 });
+        const failure = await status.evaluate(badge => badge.classList.contains("error")
+          ? badge.getAttribute("title") || badge.textContent : null);
+        if (failure) throw new Error(`${engine} startup failed: ${failure}`);
+      }));
       await use(page);
       await context.close();
     },
