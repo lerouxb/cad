@@ -1,0 +1,179 @@
+<div id="flange-history-study">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Instrument+Sans:wght@400;500;600&display=swap');
+#flange-history-study .bench{
+ color-scheme:light dark;--paper:light-dark(#fff,#212326);--ink:light-dark(#242629,#eff1f2);--second:light-dark(#555b5e,#c0c6c8);--rule:light-dark(#afb2b4,#62676b);--soft:light-dark(#dff2e7,#234436);--mark:light-dark(#23734e,#82d7ac);--metal:light-dark(#d9dad4,#727572);--wall:light-dark(#a3a69e,#505550);--wall-dark:light-dark(#858981,#424743);
+ background:var(--paper);color:var(--ink);font:500 14px/1.35 "Instrument Sans",system-ui,sans-serif;container-type:inline-size;border-block:2px solid var(--ink)
+}
+#flange-history-study .bench *{box-sizing:border-box}
+#flange-history-study .header,#flange-history-study .status,#flange-history-study .trials{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 14px}
+#flange-history-study .header{border-bottom:1px solid var(--rule)}
+#flange-history-study .name,#flange-history-study .step-name{font:600 19px/1.12 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+#flange-history-study .meta,#flange-history-study .eyebrow,#flange-history-study .status,#flange-history-study .trials{font:12px/1.4 ui-monospace,monospace;color:var(--second)}
+#flange-history-study .eyebrow{letter-spacing:.07em;text-transform:uppercase}
+#flange-history-study .scene{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(185px,1fr);align-items:center;padding:6px 16px}
+#flange-history-study .scene svg{width:100%;height:auto;max-height:265px}
+#flange-history-study fieldset{margin:0;padding:0;border:0;min-width:0}
+#flange-history-study legend{margin-bottom:8px}
+#flange-history-study button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);padding:4px 8px;border-radius:2px}
+#flange-history-study .picks{display:grid;justify-items:start;gap:3px}
+#flange-history-study .picks button{border-color:transparent;text-align:left;display:flex;align-items:center;gap:8px}
+#flange-history-study .picks button:before{content:"";width:8px;height:8px;border:1px solid var(--rule);border-radius:50%}
+#flange-history-study .picks button[aria-pressed=true]{background:var(--soft);border-color:var(--mark)}
+#flange-history-study .picks button[aria-pressed=true]:before{background:var(--mark);border-color:var(--mark)}
+#flange-history-study .status{border-block:1px solid var(--rule);min-height:36px;color:var(--ink)}
+#flange-history-study .history{padding:10px 12px 12px}
+#flange-history-study .strip{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));gap:7px}
+#flange-history-study .station{min-width:0;display:grid;grid-template-rows:28px 18px minmax(40px,auto) 22px 18px;align-items:start}
+#flange-history-study .draw{display:flex;align-items:center;gap:5px;height:27px}
+#flange-history-study .mini{width:39px;height:26px;flex:none;color:var(--ink)}
+#flange-history-study .shaft{position:relative;flex:1;background:var(--rule);height:1px;margin-right:2px;transform:rotate(-2deg)}
+#flange-history-study .shaft:after{content:"";position:absolute;right:0;top:-3px;width:6px;height:6px;border:solid var(--second);border-width:1px 1px 0 0;transform:rotate(45deg)}
+#flange-history-study .index{font:11px ui-monospace,monospace;text-transform:uppercase;color:var(--second)}
+#flange-history-study .step-name{font-size:17px}
+#flange-history-study .output{font:11px/1.3 "Instrument Sans",system-ui,sans-serif;color:var(--second);max-width:100%;width:max-content;border:1px solid var(--rule);border-radius:12px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flange-history-study .flag{display:inline-flex;align-items:center;width:max-content;max-width:100%;gap:4px;font:11px ui-monospace,monospace;color:var(--mark)}
+#flange-history-study .flag:before{content:"";width:7px;height:7px;border:1px solid currentColor;border-radius:50%;flex:none}
+#flange-history-study .direct .flag:before{background:currentColor}
+#flange-history-study .direct .mini{background:radial-gradient(ellipse,var(--soft) 45%,transparent 75%)}
+#flange-history-study .direct .index{color:var(--mark);font-weight:600}
+#flange-history-study .context .index{color:var(--mark)}
+#flange-history-study .trials{border-top:1px solid var(--rule);justify-content:flex-start;column-gap:18px}
+#flange-history-study .trials label{display:flex;align-items:center;gap:5px}
+#flange-history-study .trials input{accent-color:var(--mark)}
+#flange-history-study .group-toggle{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
+#flange-history-study .cad-line{stroke:var(--ink);stroke-width:1.15;vector-effect:non-scaling-stroke}
+#flange-history-study .mini *{vector-effect:non-scaling-stroke}
+#flange-history-study .picked-wall{fill:color-mix(in srgb,var(--mark) 42%,var(--wall))}
+#flange-history-study .picked-edge{fill:none;stroke:var(--mark);stroke-opacity:.55;stroke-width:6;pointer-events:none}
+#flange-history-study [data-hit]{cursor:crosshair}
+@container(max-width:680px){#flange-history-study .strip{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}#flange-history-study .station{grid-template-rows:26px 16px minmax(35px,auto) 22px 17px}}
+@container(max-width:460px){#flange-history-study .scene{grid-template-columns:1fr;padding:6px 10px 9px}#flange-history-study .scene svg{max-height:165px}#flange-history-study .picks{display:flex;flex-wrap:wrap}#flange-history-study .picks button{padding:4px;font-size:12px}#flange-history-study .status{min-height:54px}#flange-history-study .step-name{font-size:15px}}
+@media(pointer:coarse){#flange-history-study .picks button,#flange-history-study .trials label,#flange-history-study .group-toggle{min-height:44px}}
+</style>
+<div class="viz-carousel" aria-label="Timeline highlight rules">
+<section data-variant="Geometry origin"></section>
+<section data-variant="Body creator" hidden></section>
+<section data-variant="Feature history" hidden></section>
+</div>
+<script>
+(()=>{
+const root=document.getElementById("flange-history-study");
+const variants=[...root.querySelectorAll("[data-variant]")];
+const steps=[
+ ["Sketch","Annular blank"],["Extrude","Flange"],["Axis","Bore centreline"],
+ ["Sketch","Bolt hole diameter"],["Cut","Drill one hole"],["Pattern","Bolt circle"],["Chamfer","Break one rim"]
+];
+const choices={body:"Flange body",face:"Patterned hole face",rim:"Patterned hole rim",pair:"Hole rim + outer rim",seed:"Seed hole rim",seedface:"Seed hole face",outer:"Outer rim",none:"Clear selection"};
+const menus=["body","face","rim","pair","none"];
+let state={pick:"face",station:1,collapsed:false,chamfer:false};
+function restore(saved){
+ const s=saved?.modelContent??saved??{};
+ state={pick:Object.hasOwn(choices,s.pick)?s.pick:"face",station:Number.isInteger(s.station)&&s.station>=1&&s.station<=5?s.station:1,collapsed:s.collapsed===true,chamfer:s.chamfer===true};
+}
+restore(window.openai?.widgetState);
+function save(){window.openai?.setWidgetState?.({modelContent:{...state},privateContent:null})?.catch(()=>{});}
+const style=variants.map(()=>({wash:true}));
+function mapping(v){
+ const {pick,station,chamfer}=state,tag=new Map(),add=(i,role,main=false)=>tag.set(i,{role,main});
+ const patterned=["face","rim","pair"].includes(pick),trimmed=chamfer&&station===1&&patterned;
+ if(pick==="none")return tag;
+ if(v===1){add(2,"Body creator",true);return tag;}
+ if(pick==="body"||pick==="outer"||pick==="pair")add(2,pick==="body"?"Body creator":"Outer rim",true);
+ if(pick==="seed"||pick==="seedface")add(5,"Seed cut",true);
+ if(patterned)add(6,"Instance",true);
+ if(trimmed){if(pick==="face")add(7,"Trimmed");else {add(6,"Prior rim",v===2);add(7,"New rim",true);}}
+ if(v===0){if(trimmed&&pick!=="face")tag.delete(6);if(trimmed&&pick==="face")tag.delete(7);return tag;}
+ if(pick==="body"){add(5,"Cut body");add(6,"Cut body");if(chamfer)add(7,"Cut body");}
+ if(pick==="outer")add(1,"Profile");
+ if(pick==="rim" || pick==="seed")add(2,"Top face");
+ if(pick==="seed"||pick==="seedface"||patterned)add(4,"Diameter");
+ if(patterned){add(5,"Seed cut");add(3,"Axis");}
+ return tag;
+}
+function description(v){
+ const {pick,station,chamfer}=state;
+ if(pick==="none")return "Selection cleared";
+ if(v===1)return "02 Flange created the body that owns this selection.";
+ if(pick==="body")return v===0?"02 Flange created this body.":"02 created the body. The marked operations changed its solid.";
+ if(pick==="outer")return v===0?"02 Flange introduced the outside rim.":"01 supplied the profile for the rim created by 02.";
+ if(pick==="seed"||pick==="seedface")return v===0?"05 Drill one hole introduced the seed geometry.":pick==="seed"?"05 formed the rim where its cut met the top face from 02.":"04 set the diameter of the hole cut by 05.";
+ if(chamfer&&station===1)return pick==="face"? (v===0?"06 introduced this wall. Its cylindrical surface survives the chamfer.":"06 introduced this wall. The trial chamfer trimmed its upper boundary.") :
+ (pick==="pair"?"02 created the outer rim. ":"")+(v===0?"07 created the new rim on the chamfer.":"06 supplied the patterned hole. 07 replaced its upper rim.");
+ if(pick==="pair")return v===0?"02 made the outside rim. 06 made the picked hole rim.":"Two origins, with the seed cut, diameter and axis shown for the patterned rim.";
+ return v===0?"06 Bolt circle introduced this copy of the hole.":pick==="rim"?"06 formed this rim where the copied cut met the flange face from 02.":"06 placed this copy using the seed cut, its diameter and the bore axis.";
+}
+function mini(i){
+ const ellipse=(x,y,rx,ry)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'"/>';
+ let ring=ellipse(20,14,16,8)+ellipse(20,14,6,3);
+ const shape=i===1?ring:i===2||i===6||i===8?ring+'<path d="M4 14v4c0 11 32 11 32 0v-4"/>'+(i===2?"":Array.from({length:6},(_,j)=>ellipse(20+11*Math.cos(j*Math.PI/3),14+5.4*Math.sin(j*Math.PI/3),1.6,.9)).join("")):
+ i===3?'<path stroke-dasharray="4 2" d="M20 2v23"/>'+ellipse(20,17,10,4):
+ i===4?ellipse(20,14,8,4):i===5?ellipse(20,9,7,3.8)+'<path d="M13 9v9q7 8 14 0V9"/>'+ellipse(20,18,7,3.8):ellipse(20,12,13,6)+ellipse(20,13,9,4);
+ return '<svg class="mini" aria-hidden="true" viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="1.15">'+shape+'</svg>';
+}
+function drawing(v){
+ const {pick,station,chamfer}=state, hole=(j)=>{const a=(j-1)*Math.PI/3;return [174+92*Math.cos(a),98+52*Math.sin(a)];};
+ const selected=pick==="body",pair=pick==="pair",bodyFill=selected?"color-mix(in srgb,var(--mark) 30%,var(--metal))":"var(--metal)";
+ function opening(x,y,rx,ry,id,j){
+  const outer=j===-1,seed=j===0,focus=j===station,wall=(focus&&pick==="face")||(seed&&pick==="seedface"),rim=(focus&&(pick==="rim"||pair))||(seed&&pick==="seed");
+  const bevel=chamfer&&j===1,margin=bevel?3:0;
+  const hit=outer?"body":seed?"seedface":"face",edge=outer?"body":seed?"seed":"rim";
+  const oval=(r,h,attrs)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+h+'" '+attrs+'/>';
+  const wallColor=wall||selected?"var(--mark)":"var(--wall-dark)";
+  const light=wall||selected?"var(--soft)":"var(--metal)";
+  return '<defs><linearGradient id="'+id+'shade"><stop stop-color="'+wallColor+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient><clipPath id="'+id+'">'+oval(rx,ry,'')+'</clipPath></defs>'+
+   (bevel?oval(rx+margin,ry+1.6,'class="cad-line" fill="var(--wall-dark)"'):'')+
+   oval(rx,ry,'fill="url(#'+id+'shade)" class="cad-line"')+
+   '<g clip-path="url(#'+id+')"><ellipse cx="'+x+'" cy="'+(y+12)+'" rx="'+rx+'" ry="'+ry+'" class="cad-line" fill="var(--paper)"/></g>'+
+   (rim?oval(rx+margin,ry+(bevel?1.6:0),'class="picked-edge"')+oval(rx+margin,ry+(bevel?1.6:0),'class="cad-line" fill="none"'):'')+
+   oval(rx,ry,'fill="transparent" data-hit="'+hit+'" data-station="'+j+'"')+
+   oval(rx+margin,ry+(bevel?1.6:0),'fill="none" stroke="transparent" stroke-width="'+(outer?3:4)+'" data-hit="'+edge+'" data-station="'+j+'"');
+ }
+ let view='<path d="M48 98a126 71 0 0 0 252 0v19a126 71 0 0 1-252 0Z" fill="'+(selected?'color-mix(in srgb,var(--mark) 30%,var(--wall))':'var(--wall)')+'" class="cad-line" data-hit="body"/>'+
+ '<ellipse cx="174" cy="98" rx="126" ry="71" fill="'+bodyFill+'" class="cad-line" data-hit="body"/>';
+ if(pick==="outer"||pair)view+='<ellipse cx="174" cy="98" rx="126" ry="71" class="picked-edge"/><ellipse cx="174" cy="98" rx="126" ry="71" fill="none" class="cad-line"/>';
+ view+='<ellipse cx="174" cy="98" rx="126" ry="71" fill="none" stroke="transparent" stroke-width="5" data-hit="outer"/>';
+ view+=opening(174,98,50.4,28.4,'mainbore'+v,-1);
+ for(let j=0;j<6;j++){const [x,y]=hole(j);view+=opening(x,y,8.4,4.75,'bore'+v+'s'+j,j);}
+ return '<svg viewBox="21 9 307 196" role="img" aria-label="Angled view of a flange with a central bore and six through holes"><rect x="21" y="9" width="307" height="196" fill="transparent" data-hit="none"/>'+view+'</svg>';
+}
+function render(v){
+ const panel=variants[v].querySelector(".bench"),roles=mapping(v);
+ panel.querySelector(".model").innerHTML=drawing(v);
+ const parts=steps.slice(0,state.chamfer?7:6).map(([type,name],j)=>({i:j+1,idx:String(j+1).padStart(2,"0"),type,name,tag:roles.get(j+1)}));
+ if(state.collapsed){
+   const all=parts.slice(3,6).filter(s=>s.tag);
+   parts.splice(3,3,{i:8,idx:"04–06",type:"Group",name:"Bolt holes",tag:all.length?{main:all.some(s=>s.tag.main),role:all.length+" related"}:null});
+ }
+ const strip=panel.querySelector(".strip");strip.style.setProperty("--steps",parts.length);
+ strip.innerHTML=parts.map((s,i)=>'<div class="station '+(s.tag?(s.tag.main?'direct':'context'):'')+'"><div class="draw">'+mini(s.i)+(i<parts.length-1?'<span class="shaft"></span>':'')+'</div><span class="index">'+s.idx+' · '+s.type+'</span><div class="step-name"><span>'+s.name+'</span></div><span class="output">'+({1:"＋ Sketch",2:"＋ Flange",3:"＋ Axis",4:"＋ Sketch",5:"→ Flange",6:"→ Flange",7:"→ Flange",8:"3 steps"}[s.i])+'</span>'+(s.tag?'<span class="flag">'+s.tag.role+'</span>':'')+'</div>').join("");
+ if(!style[v].wash)strip.querySelectorAll(".direct .mini").forEach(el=>el.style.background="transparent");
+ panel.querySelector(".status").textContent=description(v);
+ panel.querySelectorAll("[data-choice]").forEach(b=>b.setAttribute("aria-pressed",String(state.pick===b.dataset.choice)));
+ panel.querySelector("[data-chamfer]").checked=state.chamfer;
+ const g=panel.querySelector(".group-toggle");g.textContent=state.collapsed?"Expand trial group (04–06)":"Collapse trial group (04–06)";g.setAttribute("aria-expanded",String(!state.collapsed));
+}
+function update(){variants.forEach((_,i)=>render(i));}
+variants.forEach((panel,v)=>{
+ panel.innerHTML='<div class="bench"><div class="header"><span class="name">Bolt-circle flange<span class="meta">.cad</span></span><span class="eyebrow">Full model · end of history</span></div><div class="scene"><div class="model"></div><fieldset><legend class="eyebrow">Selection</legend><div class="picks">'+menus.map(k=>'<button type="button" class="cursor-interaction" data-choice="'+k+'">'+choices[k]+'</button>').join("")+'</div></fieldset></div><div class="status" role="status"></div><div class="history"><div class="strip" aria-label="Feature history"></div></div><div class="trials"><button type="button" class="group-toggle cursor-interaction"></button><label><input type="checkbox" data-chamfer> Trial chamfer on one rim</label></div></div>';
+ panel.addEventListener("click",event=>{
+  const b=event.target.closest("[data-choice],[data-hit],.group-toggle,[data-chamfer]");
+  if(!b)return;
+  if(b.matches(".group-toggle"))state.collapsed=!state.collapsed;
+  else if(b.hasAttribute("data-chamfer")){state.chamfer=b.checked;if(state.chamfer)state.station=1;}
+  else {
+   const next=b.dataset.choice??b.dataset.hit;
+   if(event.shiftKey && ((state.pick==="outer" && next==="rim")||(state.pick==="rim" && next==="outer")))state.pick="pair";
+   else if(event.shiftKey && state.pick==="pair" && (next==="rim"||next==="outer"))state.pick=next==="rim"?"outer":"rim";
+   else state.pick=next;
+   const n=Number(b.dataset.station);if(n>=1&&n<=5)state.station=n;
+  }
+  update();save();
+ });
+ render(v);
+ if(globalThis.Tweak){const tweak=new Tweak({container:panel.querySelector(".history"),onChange:()=>render(v)});tweak.addToggle(style[v],"wash",{label:"Wash behind drawing"});}
+});
+window.addEventListener("openai:set_globals",e=>{if(e.detail?.globals&&"widgetState" in e.detail.globals){restore(e.detail.globals.widgetState);update();}});
+})();
+</script>
+</div>
