@@ -7,6 +7,8 @@ and Delete…. The app uses the drawing strip, anchored insert and step menus, a
 Static design targets for the CAD app, exploring a **typography-first, paper-and-ink**
 interface for the sketch → model → STL workflow.
 
+When comparing study variants, try the same modelling action in each and ask what the visual details help you see or do. A wash on a picked face shows exactly what a cut will affect. A second “selected” badge earns its space only if it answers a different question. Use the same test for headings, dividers and motion. [LLM UI Smells & How to Avoid Them](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb)
+
 Open [`index.html`](index.html) directly in a browser. No build step, no server, no
 dependencies. The shared files are plain HTML/CSS/JS and are **not imported by
 `src/`**; they exist to make design decisions visible before implementation.

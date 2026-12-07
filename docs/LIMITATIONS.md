@@ -17,7 +17,7 @@ or an ADR.
 
 | ID | Dependency | Blocked capability | Current workaround | Upstream opportunity |
 | --- | --- | --- | --- | --- |
-| U1 | `occt-wasm` / `brepjs` | Local face offset / face replacement on a solid | Planar sweep, ruled loft for slanted planar neighbours, cylindrical sector; unsupported cases are visible errors | Expose per-face offsets on an owning solid, e.g. `offsetFaces(solid, faces, distance)` |
+| U1 | `occt-wasm` / `brepjs` | Local face offset / face replacement on a solid | Planar sweep, ruled loft for slanted planar neighbours, cylindrical sector; unsupported cases are visible errors | Released in [occt-wasm 5.26.0](https://github.com/andymai/occt-wasm/releases/tag/v5.26.0). App integration and geometry trials remain. |
 | U3 | `slvs` 3.3.0 | No dedicated circle–line constraint in the installed binding | A helper contact point and radius line solve the full-circle case. Shared-endpoint arc–arc has a native primitive. | Native circle–line support merged upstream. [SolveSpace #1492](https://github.com/solvespace/solvespace/issues/1492) · [PR #1828](https://github.com/solvespace/solvespace/pull/1828) |
 | U4 | `slvs` | Collinear primitive | One document `collinear` constraint maps to `parallel` + point-on-line | Native collinear constraint (or an exact helper) |
 | U5 | `slvs` | Robust handling of invalid constraint arguments | The adapter validates types and re-instantiates the module; bad arguments still abort the WASM instance | Return an error and keep the instance usable. [SolveSpace #1766, open](https://github.com/solvespace/solvespace/issues/1766) |
@@ -26,14 +26,14 @@ or an ADR.
 
 ## Details
 
-### U1 — no local face offset
+### U1 — selected-face offsets
 
 `occt-wasm@5.22.2` exposes whole-solid offset and offset with history.
 Both operate on all faces of the input solid. In `brepjs@20.28.5`,
 `offsetFace(face, distance)` takes an individual face and returns a shape.
 A local edit also needs the owning solid so it can trim the neighbouring faces.
 
-This blocks a general **move this face and rebuild its neighbours** operation,
+On the pinned kernel this blocks a general **move this face and rebuild its neighbours** operation,
 on arbitrary trimmed surfaces, tangent top-edge fillets and tangent-capped partial cylinders. Some complete curved faces can be rebuilt from their generating feature. The app supports:
 
 - planar/prismatic sweep when the sweep preserves the neighbours;
@@ -43,7 +43,9 @@ on arbitrary trimmed surfaces, tangent top-edge fillets and tangent-capped parti
 - complete faces of a full revolve by editing its line/arc section and replaying supported extrusion tools;
 - a side wall of an extruded line/arc outline, including sketch rounds, with later extrude cuts and joins replayed.
 
-The installed binding already exposes `sew` and `sewAndSolidify`. Sewing the six existing faces of a 20 × 25 × 30 mm box produced a valid 15,000 mm³ solid. Sewing consumes boundaries that already fit. A general local-offset operation also has to extend and retrim the neighbouring faces. Native OCCT already exposes `BRepOffset_MakeOffset::SetOffsetOnFace`. The installed WASM binding lacks the corresponding selected-face entry point. Native trials succeeded on one box face, two adjacent box faces and a cylindrical bore. [Native OCCT declaration](https://github.com/Open-Cascade-SAS/OCCT/blob/master/src/ModelingAlgorithms/TKOffset/BRepOffset/BRepOffset_MakeOffset.hxx) The WASM binding request includes those reproductions. [occt-wasm #600](https://github.com/andymai/occt-wasm/issues/600) OCCT has a related open report for invalid geometry when offsetting a filleted shape. [OCCT #1706](https://github.com/Open-Cascade-SAS/OCCT/issues/1706)
+Version 5.26.0 ships `offsetFaces` and `offsetFacesWithHistory`. Neighbours extend or trim to the moved faces. Tangent faces can move together, and conflicting distances within a tangent chain are rejected. Upstream tested a box face, adjacent box faces and a cylindrical bore. For integration, check the generated face history against our downstream references and compare the affected faces with the user’s selection. [Release](https://github.com/andymai/occt-wasm/releases/tag/v5.26.0) · [Issue #600](https://github.com/andymai/occt-wasm/issues/600) · [Implementation and test cases](https://github.com/andymai/occt-wasm/pull/601)
+
+The earlier sewing trial established that six matching faces of a 20 × 25 × 30 mm box sew into a valid 15,000 mm³ solid. Filleted offsets still warrant independent validity checks. [Related OCCT report](https://github.com/Open-Cascade-SAS/OCCT/issues/1706)
 
 ### U3/U4/U5 — slvs gaps
 
@@ -70,5 +72,5 @@ These are our decisions or our remaining algorithms, not dependency gaps:
 ## Mining this list
 
 When picking an upstream contribution, prefer an entry with a minimal
-reproduction and a clear API shape. U1 covers local face offset. U5 has an open solver report. U3 tracks a merged upstream improvement and a tested local construction.
+reproduction and a clear API shape. U1 tracks adoption of the released selected-face binding. U5 has an open solver report. U3 tracks a merged upstream improvement and a tested local construction.
 U2 was resolved upstream. [Merge ownership and regression coverage](decisions/0006-offset-faces.md).

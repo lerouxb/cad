@@ -7,6 +7,7 @@ and Delete…. The app uses the drawing strip, anchored insert and step menus, a
 Instructions for anyone (human or AI) working in this repo.
 
 Develop UI studies interactively in chat with the Visualize skill when available. Keep the study in `work/` and record the chosen behaviour in the relevant design contract once a direction is selected.
+Use the [UI study guide](docs/mockups/README.md) when reviewing variants for visual clutter or redundant copy.
 
 ## What this is
 
