@@ -5,6 +5,7 @@ import { faceRefKey } from "../core/doc/datum";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface FaceSelectionPopoverProps {
+  onBoundary?: () => void;
   measurement: MeasureResult | null;
   faces: readonly TopoRef[];
   onHole?: () => void;
@@ -43,6 +44,7 @@ export function FaceSelectionPopover({
   onOffset,
   onNewSketch,
   canNewSketch = false,
+  onBoundary,
   axisAction, onLookAt, onDatum, onSection,
   onClear,
   position,
@@ -87,6 +89,8 @@ export function FaceSelectionPopover({
           {onSection && <button className="sc-chip" type="button" onClick={onSection}>Section here</button>}
         </div>
       )}
+      {onBoundary && <div className="sc-chip-row"><span className="tool-kicker">select</span>
+        <button type="button" className="sc-chip" onClick={onBoundary}>Boundary edges</button></div>}
       <div className="sc-chip-row">
         <span className="tool-kicker">feature</span>
         {axisAction && <button className="sc-chip" type="button" onClick={axisAction.run}>{axisAction.label}</button>}

@@ -439,6 +439,7 @@ export interface MeshTimings {
 }
 
 export type KernelRequest =
+  | { type: "blendEdges"; requestId: number; cacheKey: string; bodyId?: string; seeds: (TopoRef | EdgeRef)[] }
   | { type: "checkFit"; sectionMeshes?: boolean; requestId: number; cacheKey: string; targetBodyId: string; importId: string }
   | { type: "inspectStep"; forRebuild?: boolean; requestId: number; source: string }
   | { type: "releaseStepInspection"; requestId: number }
@@ -474,6 +475,8 @@ export type KernelRequest =
     };
 
 export type KernelResponse =
+  | { type: "blendEdges"; requestId: number; edges: EdgeRef[] }
+  | { type: "blendEdges"; requestId: number; error: string }
   | { type: "fitChecked"; requestId: number; result: FitResult }
   | { type: "fitChecked"; requestId: number; error: string }
   | { type: "progress"; gen: number; message: string }

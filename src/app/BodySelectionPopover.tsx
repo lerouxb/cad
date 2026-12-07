@@ -4,6 +4,7 @@ import { edgeRefKey, type MeasureResult, type EdgeRef } from "../core/kernel/pro
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface BodySelectionPopoverProps {
+  onChain?: () => void;
   measurement: MeasureResult | null;
   edges: readonly EdgeRef[];
   axisAction?: { label: string; run: () => void };
@@ -30,6 +31,7 @@ function edgeDetail(edge: EdgeRef, length = edge.hint.length): string {
 export function BodySelectionPopover({
   measurement,
   edges,
+  onChain,
   axisAction, onFillet,
   onChamfer,
   onClear,
@@ -65,6 +67,8 @@ export function BodySelectionPopover({
         ))}
       </div>
       <SelectionMeasurements result={measurement} />
+      {onChain && <div className="sc-chip-row"><span className="tool-kicker">select</span>
+        <button type="button" className="sc-chip" onClick={onChain}>Tangent chain</button></div>}
       <div className="sc-chip-row">
         <span className="tool-kicker">feature</span>
         {axisAction && <button className="sc-chip" type="button" onClick={axisAction.run}>{axisAction.label}</button>}

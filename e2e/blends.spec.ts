@@ -6,7 +6,7 @@ import {
   collectErrors,
 } from "./support/app";
 import {
-  addVisibleEdges,
+  addVisibleEdges, pickTopFace, scanVisibleEdges,
   modelScreenPoint,
   fitView,
   waitForCameraSettled,
@@ -86,6 +86,30 @@ test("creates a fillet on four vertical edges", async ({ app: page }) => {
     "data-faces",
     "11",
   );
+  await pickTopFace(page);
+  await page.getByRole("button", { name: "Boundary edges" }).click();
+  await expect(page.getByTestId("body-selection-popover")).toHaveAttribute("data-count", "9");
+  await page.getByTestId("clear-body-selection").click();
+  const rim = (await scanVisibleEdges(page)).find(e =>
+    e.length > 25 && e.ref.faces?.every(f => f.hint?.surfaceType === "PLANE") &&
+    Math.abs((e.ref.hint?.midpoint?.[2] ?? -99) - 12) < 0.1);
+  expect(rim).toBeDefined();
+  await page.mouse.click(rim!.x, rim!.y);
+  await page.getByRole("button", { name: "Tangent chain" }).click();
+  await expect(page.getByTestId("body-selection-popover")).toHaveAttribute("data-count", "8");
+  await page.getByTestId("start-chamfer").click();
+  await expect(page.getByTestId("chamfer-feature-edges")).toContainText("8 selected");
+  await page.getByTestId("chamfer-feature-distance").fill("0.5");
+  await page.getByTestId("chamfer-feature-apply").click();
+  const chamfer = page.locator('[data-feature-type="chamfer"]').filter({ hasNotText: "Beveled plate" });
+  await expect(chamfer).toHaveAttribute("data-status", "ok");
+  await page.getByTestId("timeline-extrude").click();
+  await setSlider(page.getByTestId("height-slider"), 18);
+  await page.getByTestId("feature-popover-apply").click();
+  await page.reload();
+  await chamfer.click();
+  await expect(page.getByTestId("chamfer-feature-edges")).toContainText("8 selected");
+  await expect(chamfer).toHaveAttribute("data-status", "ok");
   expect(errors).toEqual([]);
 });
 

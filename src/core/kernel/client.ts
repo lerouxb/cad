@@ -82,6 +82,17 @@ export class KernelClient {
   private inspectionId = 0;
   private inspections = new Map<number, { resolve(parts: StepPart[]): void; reject(error: Error): void }>();
 
+  private edgeSetId = 0;
+  private edgeSets = new Map<number, { resolve(edges: EdgeRef[]): void; reject(error: Error): void }>();
+
+  blendEdges(cacheKey: string, seeds: (TopoRef | EdgeRef)[], bodyId?: string): Promise<EdgeRef[]> {
+    const requestId = ++this.edgeSetId;
+    return new Promise((resolve, reject) => {
+      this.edgeSets.set(requestId, { resolve, reject });
+      this.post({ type: "blendEdges", cacheKey, seeds, bodyId, requestId });
+    });
+  }
+
   private nextFitId = 0;
   private fits = new Map<number, { resolve(result: FitResult): void; reject(error: Error): void }>();
 
@@ -106,6 +117,8 @@ export class KernelClient {
   }
 
   private rejectQueries(message: string) {
+    for (const pending of this.edgeSets.values()) pending.reject(new Error(message));
+    this.edgeSets.clear();
     for (const pending of this.inspections.values()) pending.reject(new Error(message));
     this.inspections.clear();
     for (const pending of this.fits.values()) pending.reject(new Error(message));
@@ -247,6 +260,13 @@ export class KernelClient {
       case "stepDrawing":
         this.handlers.onStepDrawing?.(message.key, message.path);
         break;
+      case "blendEdges": {
+        const pending = this.edgeSets.get(message.requestId);
+        this.edgeSets.delete(message.requestId);
+        if ("edges" in message) pending?.resolve(message.edges);
+        else pending?.reject(new Error(message.error));
+        break;
+      }
       case "fitChecked": {
         const pending = this.fits.get(message.requestId);
         this.fits.delete(message.requestId);

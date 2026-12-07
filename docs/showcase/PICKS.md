@@ -320,3 +320,5 @@ An Extrude start can use the sketch plane, a parallel datum or a planar face. Up
 In Project, choose a line, arc or circle from an earlier parallel sketch. Construction curves are available even when there is no solid. Projected curves start as construction geometry. Replace source keeps attached dimensions and constraints when a source curve disappears. To project a body corner, pick its two incident edges and choose **Project shared vertex**. The resulting fixed point follows the common endpoint when the body changes.
 
 Selecting one sketch region in either stage also offers **Datum plane…**. Its offset is measured from the selected profile’s plane. A removed region appears as a lost profile in the plane editor, where another region can be selected.
+
+A selected face offers **Boundary edges**, including its inner loops. A selected edge offers **Tangent chain**, which stops at sharp corners and branches. The expanded edges highlight on the model and appear in the selection count before the user chooses Fillet or Chamfer.

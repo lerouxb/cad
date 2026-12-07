@@ -143,9 +143,10 @@ test("box and lasso select model edges", async ({ app: page }) => {
   );
 
   // An empty box is a no-op, not "select nothing".
+  const stage = (await page.locator("canvas.viewport-canvas").boundingBox())!;
   await drag([
-    { x: 220, y: 480 },
-    { x: 280, y: 540 },
+    { x: stage.x + stage.width - 80, y: stage.y + stage.height - 70 },
+    { x: stage.x + stage.width - 20, y: stage.y + stage.height - 15 },
   ]);
   expect(await selectedEdgeRefs(page)).toHaveLength(1);
 

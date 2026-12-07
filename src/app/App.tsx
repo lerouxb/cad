@@ -2396,6 +2396,31 @@ export function App({ saved }: { saved: Doc | null }) {
     setModelFilter("all");
   };
 
+  const edgeSetSequence = useRef(0);
+  useEffect(() => {
+    edgeSetSequence.current++;
+  }, [faceSelection, edgeSelection, activeCacheKey, activeFeatureId, mode, doc]);
+  const expandBlendSelection = async (family: "face" | "edge"): Promise<void> => {
+    const picks = family === "face" ? faceSelection : edgeSelection;
+    if (!activeCacheKey || !clientRef.current || !picks.length) return;
+    const seq = ++edgeSetSequence.current;
+    try {
+      const edges = await clientRef.current.blendEdges(activeCacheKey,
+        family === "face" ? selectedFaceRefs : selectedEdgeRefs, picks[0]?.bodyId);
+      if (seq !== edgeSetSequence.current) return;
+      const selection = edges.map(edge => ({ ...edgeBodyPick(edge), bodyId: picks[0]?.bodyId }));
+      setFaceSelection([]);
+      setBodyPick(null);
+      setSelectOther(null);
+      setEdgeSelection(selection);
+      setModelFilter("edges");
+      viewportRef.current?.setFaceSelection([]);
+      viewportRef.current?.setEdgeSelection(selection);
+    } catch (error) {
+      if (seq === edgeSetSequence.current) setHistoryNotice(error instanceof Error ? error.message : "The edge selection could not be expanded.");
+    }
+  };
+
   /** Start a UI-only fillet/chamfer draft from the selected edges. */
   const beginBlendDraft = (kind: "fillet" | "chamfer"): void => {
     const edges = selectedEdgeRefs;
@@ -9345,6 +9370,7 @@ export function App({ saved }: { saved: Doc | null }) {
               axisAction={measurement?.straightEdge && edgeSelection.length === 1 ? {
                 label: replacingAxis ? "Replace axis edge" : "Create datum axis", run: () => { const pick = edgeSelection[0]; if (pick?.edgeRef) saveDatumAxis({ edge: pick.edgeRef }, pick.bodyId); },
               } : undefined}
+              onChain={new Set(edgeSelection.map(p => p.bodyId)).size === 1 ? () => void expandBlendSelection("edge") : undefined}
               onFillet={() => beginBlendDraft("fillet")}
               onChamfer={() => beginBlendDraft("chamfer")}
             />
@@ -9417,6 +9443,7 @@ export function App({ saved }: { saved: Doc | null }) {
             !supportOpen &&
             !datumDraft ? (
             <FaceSelectionPopover
+              onBoundary={new Set(faceSelection.map(p => p.bodyId)).size === 1 ? () => void expandBlendSelection("face") : undefined}
               faces={selectedFaceRefs}
               axisAction={selectedFaceRefs.length === 1 && selectedFaceRefs[0]?.hint.surfaceType === "CYLINDRE" ? {
                 label: replacingAxis ? "Replace axis face" : "Create datum axis",

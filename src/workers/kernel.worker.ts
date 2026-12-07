@@ -1,3 +1,4 @@
+import { tangentChains } from "./tangentChains";
 import { measureBoltCircle, type CircularRim } from "../core/kernel/boltCircle";
 import { seatDepth } from "../core/features/hole";
 import { displayTolerance, openDisplayCache, type ImportDisplayCache } from "./importDisplayCache";
@@ -199,6 +200,35 @@ async function handle(request: KernelRequest): Promise<void> {
       return;
     }
 
+    if (request.type === "blendEdges") {
+      const prefix = solidCache.get(request.cacheKey);
+      const seed = request.seeds[0];
+      const body = prefix && seed && (request.bodyId ? prefix.bodies.get(request.bodyId) :
+        bodyForSource(prefix, seed.kind === "face" ? seed.source : seed.faces[0].source));
+      if (!body) throw new Error("The selected body is no longer available.");
+      const refs = topoEdgeRefs(body.solid, topoRefs(body.solid, body.roles, new Map()));
+      const hashes = new Set<number>();
+      for (const input of request.seeds) {
+        if (input.kind === "face") {
+          const resolved = resolveFaceOnSolid(body.solid, body.roles, input);
+          if ("broken" in resolved) throw new Error("The selected face could not be resolved.");
+          for (const edge of getEdges(resolved.face)) hashes.add(getHashCode(edge));
+        } else {
+          const resolved = resolveEdgeOnSolid(body.solid, body.roles, input);
+          if ("broken" in resolved) throw new Error(resolved.broken);
+          hashes.add(getHashCode(resolved.edge));
+        }
+      }
+      const selected = seed.kind === "face" ? hashes : tangentChains(body.solid, refs, [...hashes]);
+      const edges: EdgeRef[] = [];
+      for (const hash of selected) {
+        const ref = refs.get(hash);
+        if (ref && ref.faces[0] !== ref.faces[1]) edges.push(ref);
+      }
+      if (!edges.length) throw new Error("The selection has no pickable boundary edges.");
+      reply({ type: "blendEdges", requestId: request.requestId, edges });
+      return;
+    }
     if (request.type === "faceBoundary") {
       const prefix = solidCache.get(request.cacheKey);
       const entry = prefix && bodyForSource(prefix, request.ref.source);
@@ -431,6 +461,7 @@ async function handle(request: KernelRequest): Promise<void> {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (request.type === "blendEdges") { reply({ type: "blendEdges", requestId: request.requestId, error: message }); return; }
     if (request.type === "checkFit") {
       reply({ type: "fitChecked", requestId: request.requestId, error: message });
       return;
