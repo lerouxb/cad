@@ -1746,6 +1746,31 @@ body {
 .timeline-item.is-active .step-drawing {
   background: radial-gradient(ellipse closest-side, var(--step-wash) 30%, transparent 95%);
 }
+.timeline-item[data-geometry-origin]:not(.is-active) .step-drawing {
+  background: radial-gradient(ellipse closest-side, var(--marker-soft), transparent 95%);
+}
+.geometry-origin-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-2);
+  font: var(--type-micro)/var(--leading-micro) var(--font-mono);
+  pointer-events: none;
+}
+.geometry-origin-mark::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--marker);
+  box-shadow: 0 0 0 1px var(--ink-3);
+}
+.timeline-item > .geometry-origin-mark {
+  position: absolute;
+  top: 2px;
+  left: 66px;
+}
+.group-stack .geometry-origin-mark { margin-inline-start: 8px; }
 .timeline-item.is-active .step-name {
   text-decoration: underline var(--marker) 2px;
   text-underline-offset: 3px;

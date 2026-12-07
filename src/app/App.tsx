@@ -31,6 +31,7 @@ import {
 } from "react";
 import { FeatureDrawing } from "./FeatureDrawing";
 import { DialogAnchorContext } from "./DialogLeader";
+import { geometryOrigins } from "./geometryOrigins";
 import { TimelineContents } from "./TimelineContents";
 import { disbandGroup, groupSteps, liftFromGroup, renameGroup, stepGroup } from "../core/doc/groups";
 import { TimelinePanel } from "./TimelinePanel";
@@ -7826,6 +7827,15 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const modelSelectionActive = mode === "model" && !supportOpen && !datumDraft && !draftStageOpen &&
     !blendDraft && !shellDraft && !offsetDraft && !projectDraft && !measureOpen && !exportOpen;
+  const originSteps = useMemo(() => {
+    if (mode !== "model") return new Set<string>();
+    if (selectedBodyId) return geometryOrigins(doc.features, [], selectedBodyId);
+    if (measureOpen) return geometryOrigins(doc.features, measureTargets);
+    if (!modelSelectionActive || bodyOperation) return new Set<string>();
+    const picks = bodyPick?.kind === "datum" ? [bodyPick] : selectionPicks;
+    return geometryOrigins(doc.features, picks, profileSelection.length ? modelProfileSource : null);
+  }, [mode, doc.features, selectedBodyId, measureOpen, measureTargets, modelSelectionActive,
+    bodyOperation, bodyPick, selectionPicks, profileSelection.length, modelProfileSource]);
   const visibleSketches = useMemo(() => {
     if (mode !== "model" || !rebuild) return [];
     return buildDoc.features.flatMap(feature => {
@@ -9390,7 +9400,7 @@ export function App({ saved }: { saved: Doc | null }) {
           }}
         >
           <div className="timeline-track" ref={timelineTrackRef} tabIndex={-1}>
-            <TimelineContents doc={doc} gap={gapButton} collapsed={collapsedGroups}
+            <TimelineContents doc={doc} originSteps={originSteps} gap={gapButton} collapsed={collapsedGroups}
               preview={transientId ? { id: transientId, index: previewIndex, node:
                 <div className="timeline-item is-preview" data-preview-id={transientId} aria-label={`Preview ${previewKind}`}>
                   <FeatureDrawing feature={{ type: previewKind }} />
@@ -9586,6 +9596,7 @@ export function App({ saved }: { saved: Doc | null }) {
                     }}
                     data-testid={testId}
                     data-feature-id={feature.id}
+                    data-geometry-origin={originSteps.has(feature.id) || undefined}
                     data-feature-type={feature.type}
                     data-status={status}
                     data-hidden={(isDatumPlaneFeature(feature) || feature.type === "datumPoint" || feature.type === "datumAxis" || isSketchFeature(feature)) && feature.hidden ? "true" : undefined}
@@ -9598,6 +9609,7 @@ export function App({ saved }: { saved: Doc | null }) {
                     }
                   >
                     <FeatureDrawing feature={feature} outline={status === "error" ? undefined : stepDrawings.get(drawingKeys[index]!)} />
+                    {originSteps.has(feature.id) && <span className="geometry-origin-mark" title="Origin of selected geometry">Origin</span>}
                     <button
                       type="button"
                       className="step-menu-trigger"

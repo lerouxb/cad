@@ -961,6 +961,13 @@ test("groups adjacent drawings, edits the folded group, inserts and lifts out", 
   await group.getByRole("button", { name: "Collapse group" }).click();
   await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
   await expect(group).toContainText("2 steps");
+  await fitView(page);
+  const top = await modelScreenPoint(page, [18, 0, 12]);
+  await page.mouse.click(top.x, top.y);
+  await expect(group.locator(".group-stack")).toContainText("1 origin");
+  await expect(page.getByTestId("timeline")).toHaveAttribute("data-active-feature", "");
+  await page.keyboard.press("Escape");
+  await expect(group.locator(".geometry-origin-mark")).toHaveCount(0);
   expect(await trackHeight()).toBe(groupedHeight);
   await group.getByRole("button", { name: "Edit group Group", exact: true }).click();
   await page.getByRole("textbox", { name: "Group name" }).fill("Plate blank");

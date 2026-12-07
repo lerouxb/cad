@@ -73,8 +73,8 @@ export class ImportDisplayCache {
     this.dirty = true;
     const { positions, indices, normals, edgePositions, stats } = mesh;
     this.meshes.set(id, { positions, indices, normals, edgePositions, stats,
-      faceGroups: mesh.faceGroups.map(({ start, count, ref }) => ({ start, count, ref })),
-      edgeGroups: mesh.edgeGroups.map(({ start, count, ref, closed }) => ({ start, count, ref, closed })),
+      faceGroups: mesh.faceGroups.map(({ start, count, ref, geometrySource }) => ({ start, count, ref, geometrySource })),
+      edgeGroups: mesh.edgeGroups.map(({ start, count, ref, closed, geometrySources }) => ({ start, count, ref, closed, geometrySources })),
     });
   }
 

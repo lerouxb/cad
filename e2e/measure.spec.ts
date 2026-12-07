@@ -145,6 +145,17 @@ testWithExample("locating-plate")("selecting the two mounting holes distinguishe
 
 testWithExample("bolt-circle-flange")("five top rims measure the bolt circle and the unselected station", async ({ app }) => {
   await fitView(app);
+  const marked = app.locator(".timeline-item[data-geometry-origin] .step-name");
+  const timeline = app.getByTestId("timeline");
+  await timeline.locator('[data-feature-id="bolt-circle"] .body-trigger').click();
+  await expect(marked).toHaveText(["Flange"]);
+  await app.keyboard.press("Escape");
+  await app.getByTestId("model-filter-faces").click();
+  const wall = await modelScreenPoint(app, [11, 11 * Math.sqrt(3), 5]);
+  await app.mouse.click(wall.x, wall.y);
+  await expect(marked).toHaveText(["Bolt circle"]);
+  await expect(timeline).toHaveAttribute("data-active-feature", "");
+  await app.keyboard.press("Escape");
   await app.getByRole("button", { name: "XY", exact: true }).click();
   await waitForCameraSettled(app);
   await app.getByTestId("model-filter-edges").click();
@@ -158,10 +169,43 @@ testWithExample("bolt-circle-flange")("five top rims measure the bolt circle and
       if (mode === "selection" && station > 0) await app.keyboard.down("Shift");
       await app.mouse.click(point.x, point.y);
       await app.keyboard.up("Shift");
+      await expect(marked).toHaveText(station === 0 ? ["Drill one hole"] : ["Drill one hole", "Bolt circle"]);
     }
     await expect(diameter).toHaveText("44 mm");
     await expect(gaps).toContainText("120°");
     await expect(gaps).toHaveText(/^(?:(?:60|120)° · ){4}(?:60|120)°$/);
     await app.keyboard.press("Escape");
+    await expect(marked).toHaveCount(0);
   }
+  await test.step("a new chamfer rim has its own origin", async () => {
+    await app.getByTestId("model-filter-edges").click();
+    const holeY = 11 * Math.sqrt(3);
+    const rim = await modelScreenPoint(app, [13, holeY, 5]);
+    const outer = await modelScreenPoint(app, [-30, 0, 5]);
+    await app.mouse.click(rim.x, rim.y);
+    await app.keyboard.down("Shift");
+    await app.mouse.click(outer.x, outer.y);
+    await app.keyboard.up("Shift");
+    await expect(marked).toHaveText(["Flange", "Bolt circle"]);
+    await app.keyboard.down("Shift");
+    await app.mouse.click(outer.x, outer.y);
+    await app.keyboard.up("Shift");
+    await expect(marked).toHaveText(["Bolt circle"]);
+    await app.getByTestId("start-chamfer").click();
+    await app.getByTestId("chamfer-feature-distance").fill("1");
+    await app.getByTestId("chamfer-feature-apply").click();
+    const chamfer = timeline.locator('[data-feature-type="chamfer"]');
+    await expect(chamfer).toHaveAttribute("data-status", "ok");
+    await app.getByTestId("model-filter-edges").click();
+    const newRim = await modelScreenPoint(app, [14, holeY, 5]);
+    const chamferId = (await chamfer.getAttribute("data-feature-id"))!;
+    const canvas = app.locator("canvas.viewport-canvas");
+    await expect.poll(async () => {
+      await app.mouse.move(newRim.x, newRim.y);
+      return canvas.getAttribute("data-hover-edge-ref");
+    }).toContain(chamferId);
+    await app.mouse.click(newRim.x, newRim.y);
+    await expect(chamfer).toHaveAttribute("data-geometry-origin", "true");
+    await expect(marked).toHaveCount(1);
+  });
 });

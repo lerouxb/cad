@@ -3993,7 +3993,8 @@ function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyM
   const shells = getShells(solid).length;
   const valid = isValid(solid);
   record("healthMs");
-  const refs = topoRefs(solid, roles);
+  const earlierSources = new Map<TopoRef, string>();
+  const refs = topoRefs(solid, roles, earlierSources);
   const edgeRefs = topoEdgeRefs(solid, refs);
   const faceGroups = mesh.faceGroups.map((group) => {
     const ref = refs.get(group.faceId);
@@ -4002,7 +4003,7 @@ function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyM
       count: group.count,
       faceId: group.faceId,
       origin: group.origin,
-      ...(ref ? { ref } : {}),
+      ...(ref ? { ref, geometrySource: earlierSources.get(ref) } : {}),
     };
   });
   const faceKeys = new Set(
@@ -4037,7 +4038,9 @@ function meshSolid(solid: Solid, roles: RoleTable, timings?: MeshTimings): BodyM
     if (count > 0) {
       const closed = count > 2 && Math.hypot(points[first]! - points[end - 3]!,
         points[first + 1]! - points[end - 2]!, points[first + 2]! - points[end - 1]!) < 1e-6;
-      edgeGroups.push({ start, count, edgeId, ref, closed });
+      const geometrySources: [string, string] | undefined = earlierSources.has(a) || earlierSources.has(b)
+        ? [earlierSources.get(a) ?? a.source, earlierSources.get(b) ?? b.source] : undefined;
+      edgeGroups.push({ start, count, edgeId, ref, closed, geometrySources });
     }
   }
   const segments = new Float32Array(edgePositions);
@@ -4205,7 +4208,7 @@ function sameDomainFace(
 }
 
 /** Turn the propagated role table into JSON-safe refs for the final body. */
-function topoRefs(solid: Solid, roles: RoleTable): Map<number, TopoRef> {
+function topoRefs(solid: Solid, roles: RoleTable, earlierSources: Map<TopoRef, string>): Map<number, TopoRef> {
   const refs = new Map<number, TopoRef>();
   try {
     type Face3D = Parameters<typeof captureHint>[0];
@@ -4220,7 +4223,7 @@ function topoRefs(solid: Solid, roles: RoleTable): Map<number, TopoRef> {
           if (!face) continue;
           const hint = captureHint(face);
           const ref = createRef(source, role, face);
-          refs.set(hash, {
+          const pickRef: TopoRef = {
             source: ref.origin,
             kind: "face",
             role: ref.role,
@@ -4244,7 +4247,12 @@ function topoRefs(solid: Solid, roles: RoleTable): Map<number, TopoRef> {
               ...(hint.area !== undefined ? { area: hint.area } : {}),
               ...cylinderHint(face),
             },
-          });
+          };
+          // Roles propagate in history order. Keep the latest alias for durable picks
+          // and the first surviving source for the timeline, including after several moves.
+          const prior = refs.get(hash);
+          if (prior) earlierSources.set(pickRef, earlierSources.get(prior) ?? prior.source);
+          refs.set(hash, pickRef);
         }
       }
     }

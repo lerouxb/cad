@@ -3,6 +3,7 @@ import type { Doc, Feature, TimelineGroup } from "../core/doc/types";
 
 interface Props {
   doc: Doc;
+  originSteps: ReadonlySet<string>;
   preview?: { id: string; index: number; node: ReactNode };
   collapsed: ReadonlySet<string>;
   onFold: (group: TimelineGroup) => void;
@@ -11,7 +12,7 @@ interface Props {
   children: (feature: Feature, index: number) => ReactNode;
 }
 
-export function TimelineContents({ doc, preview, collapsed, onFold, onEdit, gap, children }: Props) {
+export function TimelineContents({ doc, originSteps, preview, collapsed, onFold, onEdit, gap, children }: Props) {
   const first = new Map(doc.groups?.map(group => [group.members[0], group]));
   const items: ReactNode[] = [<Fragment key="first-gap">{gap(0)}</Fragment>];
   function cell(feature: Feature, index: number) {
@@ -37,6 +38,7 @@ export function TimelineContents({ doc, preview, collapsed, onFold, onEdit, gap,
       continue;
     }
     const folded = collapsed.has(group.id);
+    const originCount = folded ? group.members.filter(id => originSteps.has(id)).length : 0;
     const foldLabel = folded ? "Expand group" : "Collapse group";
     items.push(
       <section key={group.id} className="timeline-group" aria-label={group.name} data-group-id={group.id}>
@@ -48,7 +50,9 @@ export function TimelineContents({ doc, preview, collapsed, onFold, onEdit, gap,
           <span className="group-lift" data-lift-group={group.id}>↑ Lift out of {group.name}</span>
         </div>
         {folded ? <button type="button" className="group-stack" data-group-stack={group.id}
-          onClick={() => onFold(group)}>{group.members.length} steps</button> :
+          onClick={() => onFold(group)}>{group.members.length} steps
+            {originCount > 0 && <span className="geometry-origin-mark">{originCount} {originCount === 1 ? "origin" : "origins"}</span>}
+          </button> :
           group.members.flatMap((id, offset) => {
             const at = index + offset, member = doc.features[at]!;
             return [offset > 0 && <Fragment key={`before-${id}`}>{gap(at, doc.features[at - 1])}</Fragment>, ...cell(member, at)];

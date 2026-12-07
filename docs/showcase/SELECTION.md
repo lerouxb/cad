@@ -425,6 +425,12 @@ from the same sketch. Use the Profiles click filter or Select Other when a face
 shares the plane. Extrude and Revolve use the selected sketch as their source.
 The sketch chip’s eye toggles visibility and survives save/reopen.
 
+### Geometry origins in the timeline
+
+Selecting a body chip marks the step that created that body. Selecting a model face marks the first surviving source of that face. For an edge shared by two faces, use the later of their two origins in the current history. For example, on the Bolt-circle flange, the seed hole wall and rim point to **Drill one hole**, while the copied walls and rims point to **Bolt circle**. The outer rim points to **Flange**. A move preserves a face’s origin. A newly cut bevel has its own origin.
+
+Show a quiet wash on the drawing and a small **Origin** label. Multiple picks, including Measure targets, mark each distinct origin once. A folded group shows the number of distinct origins inside it. Selecting geometry leaves the history cursor, group expansion and scroll position alone. Clearing the selection clears its marks. If geometry has no known source, omit its mark. [Interactive flange study](../../work/flange-history-highlights.html)
+
 ### Model selection and the camera
 
 A single planar face offers **look at face**. Selected profiles from one visible sketch offer **look at sketch**. A picked datum offers **look at plane**. Each turns the model view normal to the support and keeps the current magnification. **Frame selection** beside **Fit** frames the entire selected set and makes its center the orbit pivot, preserving the current viewing direction. Both actions keep the selection active. The **Body edges** display setting controls the idle ink outlines. Hover and selected geometry retain their usual highlights.

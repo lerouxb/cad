@@ -122,6 +122,8 @@ export function edgeRefsEqual(a: EdgeRef, b: EdgeRef): boolean {
 }
 
 export interface FaceGroup {
+  /** Earlier face lineage when the pick reference uses a later alias (such as Move). */
+  geometrySource?: string;
   /** Start index in the triangle index buffer. */
   start: number;
   /** Number of indices in this group. */
@@ -134,6 +136,8 @@ export interface FaceGroup {
 }
 
 export interface EdgeGroup {
+  /** Lineage of the two incident faces when it differs from their pick references. */
+  geometrySources?: [string, string];
   closed?: boolean;
   bodyId?: string;
   /** Start and count use line segments (two XYZ vertices per segment). */
