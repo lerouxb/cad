@@ -4,7 +4,8 @@ import { signedPointLineDistance } from "./dimensions";
 import { rotatePolygonForDrag } from "./polygonDrag";
 
 import type { Vec2 } from "../types";
-import { allCurves, type Sketch } from "./types";
+import { perpendicularFoot } from "./geometry";
+import { allCurves, findSketchCurve, findSketchPoint, type Sketch } from "./types";
 
 export type { DragTarget };
 
@@ -426,11 +427,32 @@ function solveWithModule(s: SlvsModule, sketch: Sketch, drag?: DragTarget): Solv
         break;
       }
       case "tangent": {
-        const a = sketch.curves.find((curve) => curve.id === constraint.a);
-        const b = sketch.curves.find((curve) => curve.id === constraint.b);
+        const a = findSketchCurve(sketch, constraint.a);
+        const b = findSketchCurve(sketch, constraint.b);
         const arc = a?.type === "arc" ? a : b?.type === "arc" ? b : null;
-        const line =
-          a?.type === "line" ? a : b?.type === "line" ? b : null;
+        const line = a?.type === "line" ? a : b?.type === "line" ? b : null;
+        const circle = a?.type === "circle" ? a : b?.type === "circle" ? b : null;
+        if (circle && line) {
+          const center = findSketchPoint(sketch, circle.center);
+          const start = findSketchPoint(sketch, line.a);
+          const end = findSketchPoint(sketch, line.b);
+          if (!center || !start || !end) break;
+          const foot = perpendicularFoot([center.x, center.y], [start.x, start.y], [end.x, end.y]);
+          if (!foot) break;
+          // Start with a nonzero radius even when the centre lies on the line.
+          const dx = end.x - start.x, dy = end.y - start.y;
+          const scale = Math.hypot(center.x - foot[0], center.y - foot[1]) < 1e-8
+            ? circle.radius / Math.hypot(dx, dy) : 0;
+          const contact = s.addPoint2D(group, foot[0] - dy * scale, foot[1] + dx * scale, workplane);
+          const radius = s.addLine2D(group, need(entities, circle.center), contact, workplane);
+          for (const [kind, entity] of [[s.C_PT_ON_LINE, line.id], [s.C_PT_ON_CIRCLE, circle.id]] as const) {
+            const onCurve = s.addConstraint(group, kind, workplane, 0, contact, none,
+              need(entities, entity), none, none, none, false, false);
+            constraintIds.set(onCurve.h, constraint.id);
+          }
+          added = s.perpendicular(group, radius, need(entities, line.id), workplane, false);
+          break;
+        }
         if (!arc || !line) break;
         const shared = [arc.start, arc.end].find(
           (id) => id === line.a || id === line.b,

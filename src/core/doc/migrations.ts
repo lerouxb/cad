@@ -98,6 +98,8 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v60 adds optional extrude start references and signed end offsets. Older
   // records use the sketch plane and zero end offset.
   // v61 also accepts existing station numbers on circular cut patterns.
+  // v63 permits a full circle as the curved participant in a tangent constraint.
+  // The stored IDs and all older arc constraints retain their original meaning.
   // v62 adds a body target for sealed shells. Older shell steps keep their face openings.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);

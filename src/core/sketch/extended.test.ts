@@ -8,7 +8,7 @@ import {
   setDimensionValue,
 } from "./dimensions";
 import { applySolution, distance } from "./geometry";
-import { initSolver, solveDrag, solveSketch } from "./solver";
+import { initSolver, solveDrag, solveDragTargets, solveSketch } from "./solver";
 import type { Sketch } from "./types";
 
 function point(sketch: Sketch, id: string) {
@@ -72,6 +72,52 @@ describe("M1 constraints", () => {
     expect(
       distance(dragged!.points.p!, dragged!.points[circle.center]!),
     ).toBeCloseTo(10, 3);
+  });
+
+  it("keeps mirrored mounting holes equal and a dragged strap line tangent after reopening", () => {
+    let sketch: Sketch = {
+      points: [
+        { id: "bottom", x: 0, y: -20, fixed: true }, { id: "top", x: 0, y: 20, fixed: true },
+        { id: "left", x: -8, y: 1 }, { id: "right", x: 8, y: 0 },
+        { id: "a", x: -18, y: 5 }, { id: "b", x: -3, y: 5 },
+      ],
+      curves: [
+        { id: "axis", type: "line", a: "bottom", b: "top", construction: true },
+        { id: "leftHole", type: "circle", center: "left", radius: 3 },
+        { id: "rightHole", type: "circle", center: "right", radius: 2 },
+        { id: "edge", type: "line", a: "a", b: "b" },
+      ],
+      constraints: [{ id: "diam", type: "diameter", circle: "leftHole", value: 6 }],
+    };
+    const holes = ["axis", "rightHole", "leftHole"];
+    expect(applicableConstraints(sketch, holes).map(a => a.type)).toContain("symmetric");
+    sketch = applyConstraint(sketch, "symmetric", holes);
+    expect(applyConstraint(sketch, "symmetric", holes)).toBe(sketch);
+    const tangent = ["edge", "leftHole"];
+    expect(applicableConstraints(sketch, tangent).map(a => a.type)).toContain("tangent");
+    sketch = applyConstraint(sketch, "tangent", tangent);
+    expect(applyConstraint(sketch, "tangent", tangent)).toBe(sketch);
+    const base = solveSketch(sketch);
+    expect(base.ok).toBe(true);
+    sketch = applySolution(sketch, base);
+    sketch = setDimensionValue(sketch, { kind: "diameter", circle: "leftHole" }, 8);
+    const resized = solveSketch(sketch);
+    expect(resized.ok).toBe(true);
+    const reopened: Sketch = JSON.parse(JSON.stringify(applySolution(sketch, resized)));
+    const moved = solveDragTargets(reopened, ["a", "b"].map(id => ({
+      pointId: id, x: point(reopened, id).x + 1, y: point(reopened, id).y + 2,
+    })));
+    expect(moved?.ok).toBe(true);
+    for (const result of [resized, moved!]) {
+      expect(result.radii.rightHole).toBeCloseTo(4, 5);
+      const [x, y] = result.points.left!;
+      expect(result.points.right![0]).toBeCloseTo(-x, 5);
+      expect(result.points.right![1]).toBeCloseTo(y, 5);
+      const [ax, ay] = result.points.a!, [bx, by] = result.points.b!;
+      const gap = Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / Math.hypot(bx - ax, by - ay);
+      expect(gap).toBeCloseTo(4, 5);
+      expect(Object.keys(result.points)).toHaveLength(6);
+    }
   });
 
   it("solves symmetric points about a line", () => {

@@ -1,3 +1,4 @@
+import { perpendicularFoot } from "../core/sketch/geometry";
 import type { Vec2 } from "../core/types";
 import {
   allCurves,
@@ -237,12 +238,16 @@ export function perpendicularCorner(
   ];
 }
 
-/** The shared contact of a tangent line/arc pair, or null (fallback T badges). */
+/** Locate the contact of an arc or full circle with the tangent line. */
 export function tangentContact(
-  arc: ArcCurve,
+  arc: ArcCurve | Extract<SketchCurve, { type: "circle" }>,
   line: LineCurve,
   points: Record<string, Vec2>,
 ): Vec2 | null {
+  if (arc.type === "circle") {
+    const center = points[arc.center], a = points[line.a], b = points[line.b];
+    return center && a && b ? perpendicularFoot(center, a, b) : null;
+  }
   const shared = [arc.start, arc.end].find(
     (id) => id === line.a || id === line.b,
   );
@@ -669,7 +674,7 @@ export function constraintMarks(
         const a = curves.get(constraint.a);
         const b = curves.get(constraint.b);
         const arc =
-          a?.type === "arc" ? a : b?.type === "arc" ? b : null;
+          a?.type === "arc" || a?.type === "circle" ? a : b?.type === "arc" || b?.type === "circle" ? b : null;
         const curve =
           a?.type === "line" ? a : b?.type === "line" ? b : null;
         if (!arc || !curve || curve.type !== "line") break;
@@ -699,7 +704,7 @@ export function constraintMarks(
           });
           break;
         }
-        const arcMid = arcGeometryPoint(arc, points);
+        const arcMid = arc.type === "arc" ? arcGeometryPoint(arc, points) : null;
         if (arcMid) {
           badge(constraint.id, constraint.type, arcMid, "T", style);
         }

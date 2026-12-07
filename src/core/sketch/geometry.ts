@@ -21,6 +21,15 @@ export function sketchGeometry(sketch: Sketch): SolvedGeometry {
   };
 }
 
+/** Foot of the perpendicular on the infinite line through a and b. */
+export function perpendicularFoot(point: Vec2, a: Vec2, b: Vec2): Vec2 | null {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared < 1e-18) return null;
+  const t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSquared;
+  return [a[0] + t * dx, a[1] + t * dy];
+}
+
 export interface Bounds2 {
   minX: number;
   minY: number;

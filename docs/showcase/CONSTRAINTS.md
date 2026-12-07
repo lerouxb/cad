@@ -137,8 +137,8 @@ changes on hover/selection.
 | **Equal** | two lines, or two circles | one tick per equal group, across each entity | 30 % on lines; top of circles | a tick is perpendicular to the line, radial on a circle | second equal group = two ticks; third = three; group order is document order |
 | **Point on line** | point + line | hollow ring + a short normal tick | at the point | the tick turns with the line | an endpoint is already coincident; no duplicate ring |
 | **Point on circle** | point + circle/arc | hollow ring + a radial tick | at the point | radial | applies to circles and arcs |
-| **Tangent** | line + arc | hollow diamond at the contact + a short tangent tick | the contact point | the tick follows the tangent | line–arc only in v1; `T` badges are the fallback when the contact cannot be resolved |
-| **Symmetric** | two points + axis, or two lines + axis | dashed connector + two inward chevrons + a centreline axis | between the pair, across the axis | **chevrons rotate with the axis** (see §5) | never a static `⇄` |
+| **Tangent** | line + arc or full circle | hollow diamond at the contact + a short tangent tick | the contact point | the tick follows the tangent | arc contacts use a shared endpoint. Circle contacts use the perpendicular foot from the centre to the line. `T` badges are the fallback when the contact cannot be resolved |
+| **Symmetric** | two points, two lines or two circles + axis | dashed connector + two inward chevrons + a centreline axis | between the pair, across the axis | **chevrons rotate with the axis** (see §5) | never a static `⇄` |
 | **Midpoint** | point + line | a short tick across the line at the point + a half-filled dot | at the point | the tick is perpendicular to the line | the point itself is the evidence |
 | **Coincident** | two points | a shared point is the mark; two distinct point ids get one filled dot + a thin ring | at the location | — | never mark every shared endpoint |
 | **Fix** | one point | a padlock/pin | at the point | upright | the origin and axes use reference styling, not this pin |
@@ -192,6 +192,7 @@ The four line cases, explicitly:
 | two vertical lines | horizontal | vertical (collinear pair) | up / down |
 | two horizontal lines | vertical | horizontal (collinear pair) | left / right |
 | two horizontal lines | horizontal | vertical | up / down |
+- A pair of circles mirrored about a line has symmetric centres and equal radii. The centre chevrons and the radius ticks can each be selected and removed.
 - **Three-line selection:** the document stores two point-pair `symmetric`
   constraints with the same `about`. Draw **one** symmetric relationship — one
   axis, one connector per line pair — not two sets of badges. The pair is two

@@ -64,6 +64,30 @@ interface Selection {
   points: SketchPoint[];
 }
 
+function circleMirrorPair(selection: Selection) {
+  const [a, b] = selection.circles;
+  const axis = selection.lines[0];
+  if (!axis || !a || !b || a.center === b.center || selection.curves.length !== 3 ||
+      selection.points.length || a.projectionId || b.projectionId) return null;
+  return { a, b, axis };
+}
+
+function tangentPair(selection: Selection) {
+  const line = selection.lines[0];
+  const curve = selection.circles[0] ?? selection.arcs[0];
+  if (!line || !curve || selection.curves.length !== 2 || selection.points.length) return null;
+  if (curve.type === "arc") {
+    if (line.reference || ![curve.start, curve.end].some(id => id === line.a || id === line.b)) return null;
+  } else if (curve.center === line.a || curve.center === line.b || (curve.projectionId && line.reference)) {
+    return null;
+  }
+  return { line, curve };
+}
+
+function samePair(constraint: { a: string; b: string }, a: string, b: string) {
+  return (constraint.a === a && constraint.b === b) || (constraint.a === b && constraint.b === a);
+}
+
 function isFreePoint(point: SketchPoint): boolean {
   return !point.fixed && !point.reference;
 }
@@ -218,15 +242,8 @@ export function applicableConstraints(
   ) {
     push("symmetric");
   }
-  if (
-    selection.curves.length === 2 &&
-    selection.lines.length === 1 &&
-    selection.arcs.length === 1 &&
-    selection.points.length === 0 &&
-    !selection.lines[0]?.reference
-  ) {
-    push("tangent");
-  }
+  if (circleMirrorPair(selection)) push("symmetric");
+  if (tangentPair(selection)) push("tangent");
   return actions;
 }
 
@@ -240,6 +257,7 @@ export function appliedConstraints(
   ids: readonly string[],
 ): ConstraintAction[] {
   const wanted = new Set(ids);
+  const circles = circleMirrorPair(inspect(sketch, ids));
   const actions: ConstraintAction[] = [];
   for (const constraint of sketch.constraints) {
     if (isDimensionConstraint(constraint)) continue;
@@ -266,9 +284,8 @@ export function appliedConstraints(
         break;
       case "symmetric":
         applies =
-          wanted.has(constraint.a) &&
-          wanted.has(constraint.b) &&
-          wanted.has(constraint.about);
+          wanted.has(constraint.about) && ((wanted.has(constraint.a) && wanted.has(constraint.b)) ||
+            Boolean(circles && samePair(constraint, circles.a.center, circles.b.center)));
         break;
       case "fix":
         applies = wanted.has(constraint.point);
@@ -363,6 +380,18 @@ export function applyConstraint(
   } else if (type === "fix") {
     constraint = { id: newId("c"), type, point: selection.points[0]!.id };
   } else if (type === "symmetric") {
+    const circles = circleMirrorPair(selection);
+    if (circles) {
+      const { a, b, axis } = circles;
+      const additions: SketchConstraint[] = [];
+      if (!sketch.constraints.some(c => c.type === "symmetric" && c.about === axis.id && samePair(c, a.center, b.center))) {
+        additions.push({ id: newId("c"), type, a: a.center, b: b.center, about: axis.id });
+      }
+      if (!sketch.constraints.some(c => c.type === "equal" && samePair(c, a.id, b.id))) {
+        additions.push({ id: newId("c"), type: "equal", a: a.id, b: b.id });
+      }
+      return { ...sketch, constraints: [...sketch.constraints, ...additions] };
+    }
     // Two edges + an axis become two point-pair symmetric constraints. The
     // axis is the selected reference line, otherwise the last selected line.
     const linePair = symmetricLinePair(sketch, selection, ids);
@@ -395,11 +424,9 @@ export function applyConstraint(
     if (!about || !a || !b) return sketch;
     constraint = { id: newId("c"), type, a: a.id, b: b.id, about: about.id };
   } else if (type === "tangent") {
-    const arc = selection.arcs[0]!;
-    const line = selection.lines[0]!;
-    const shared = [arc.start, arc.end].find((id) => id === line.a || id === line.b);
-    if (!shared) return sketch;
-    constraint = { id: newId("c"), type, a: arc.id, b: line.id };
+    const pair = tangentPair(selection);
+    if (!pair) return sketch;
+    constraint = { id: newId("c"), type, a: pair.curve.id, b: pair.line.id };
   }
 
   if (!constraint) return sketch;
@@ -590,6 +617,7 @@ function isApplicable(selection: Selection, type: Exclude<ConstraintType, "conce
         isFreePoint(selection.points[0]!)
       );
     case "symmetric":
+      if (circleMirrorPair(selection)) return true;
       if (
         selection.curves.length === 3 &&
         selection.lines.length === 3 &&
@@ -603,13 +631,7 @@ function isApplicable(selection: Selection, type: Exclude<ConstraintType, "conce
         selection.points.length === 2
       );
     case "tangent":
-      return (
-        selection.curves.length === 2 &&
-        selection.lines.length === 1 &&
-        selection.arcs.length === 1 &&
-        selection.points.length === 0 &&
-        !selection.lines[0]?.reference
-      );
+      return Boolean(tangentPair(selection));
   }
 }
 
@@ -708,6 +730,12 @@ function hasConstraint(
         constraint.type === "fix" && constraint.point === selection.points[0]!.id,
     );
   }
+  if (type === "symmetric" && selection.circles.length === 2) {
+    const pair = circleMirrorPair(selection);
+    return Boolean(pair && sketch.constraints.some(c => c.type === "symmetric" && c.about === pair.axis.id &&
+      samePair(c, pair.a.center, pair.b.center)) && sketch.constraints.some(c => c.type === "equal" &&
+      samePair(c, pair.a.id, pair.b.id)));
+  }
   if (type === "symmetric" && selection.lines.length === 3) {
     const linePair = symmetricLinePair(sketch, selection, ids);
     if (!linePair) return false;
@@ -731,15 +759,9 @@ function hasConstraint(
         constraint.about === selection.lines[0]!.id,
     );
   }
-  if (type === "tangent" && selection.arcs[0] && selection.lines[0]) {
-    const arc = selection.arcs[0].id;
-    const line = selection.lines[0].id;
-    return sketch.constraints.some(
-      (constraint) =>
-        constraint.type === "tangent" &&
-        ((constraint.a === arc && constraint.b === line) ||
-          (constraint.a === line && constraint.b === arc)),
-    );
+  if (type === "tangent") {
+    const pair = tangentPair(selection);
+    return Boolean(pair && sketch.constraints.some(c => c.type === "tangent" && samePair(c, pair.curve.id, pair.line.id)));
   }
   return false;
 }

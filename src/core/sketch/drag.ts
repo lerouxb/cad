@@ -698,6 +698,26 @@ function buildRows(sketch: Sketch, params: Parameters): Row[] {
         const b = byId.get(constraint.b);
         const arc = a?.type === "arc" ? a : b?.type === "arc" ? b : null;
         const line = a?.type === "line" ? a : b?.type === "line" ? b : null;
+        const circle = a?.type === "circle" ? a : b?.type === "circle" ? b : null;
+        if (circle && line) {
+          const center = pointById.get(circle.center);
+          const from = pointById.get(line.a), to = pointById.get(line.b);
+          if (!center || !from || !to) break;
+          const dx = to.x - from.x, dy = to.y - from.y;
+          const length = Math.hypot(dx, dy);
+          if (length < 1e-9) break;
+          const nx = -dy / length, ny = dx / length;
+          const cx = center.x - from.x, cy = center.y - from.y;
+          const along = (cx * dx + cy * dy) / (length * length);
+          const r = row();
+          addCoefficient(r, pointSlot(circle.center), nx, ny);
+          addCoefficient(r, pointSlot(line.a), (along - 1) * nx, (along - 1) * ny);
+          addCoefficient(r, pointSlot(line.b), -along * nx, -along * ny);
+          const slot = params.radiusIndex.get(circle.id);
+          if (slot !== undefined) r.set(slot, cx * nx + cy * ny < 0 ? 1 : -1);
+          if (r.size) rows.push(r);
+          break;
+        }
         if (!arc || !line) break;
         const center = pointById.get(arc.center);
         const lineA = pointById.get(line.a);
