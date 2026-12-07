@@ -19,7 +19,11 @@ For the enclosure specifically, start with the [Disqo build trials](DISQO_ENCLOS
 
 ## M3 follow-up — Browser layout and rebuild inspection
 
-**In progress.** Browser layout and per-step timings have shipped. The remaining milestone is recovering an earlier autosave as a copy, with predictable storage cost for a populated PCB and safe recovery when two tabs are open.
+**In progress.** Browser layout and per-step timings have shipped. The remaining persistence work is recovering an earlier autosave as a copy, with predictable storage cost for a populated PCB and safe recovery when two tabs are open.
+
+Review the December 7 workspace findings one decision at a time. Compare each proposal with the current app before changing a contract. The open questions are where an editor opens relative to the geometry being edited, how to read measurements during a rebuild, how to reach a failed step from a valid surviving solid, what status belongs in a sketch-only prefix, and how the document menu distinguishes opening a file from inserting a body. The walkthrough found the selected timeline step legible with its existing drawing, underline and chip. Keep that as the baseline. [Walkthrough and screenshots](DESIGN_AUDIT.md#december-7-walkthrough)
+
+Revisit the truncated feature summary, when step menus should be visible, what belongs below the timeline, and whether local files need body counts when studying those surfaces again. Treat pausing downstream rebuilds after a failure as a separate history decision from improving the repair message. [Screen studies](DESIGN_AUDIT.md#screen-studies)
 
 ## M4 — Sketch supports and extrusion limits
 
@@ -32,8 +36,10 @@ Resolve general to-object and first/last intersections against the target body a
 **In progress.** Close gaps in direct editing, visual inspection and output.
 
 - Sketch refinements include tangent and bisector construction, trace images, constraint-mark collisions and dimension leaders.
-- Extend signed face offsets to tangent chains and trimmed or mixed surfaces. A blend rebuild needs a feature-graph decision. Compare rolling-ball and setback fillet corners on the Disqo clip. Add drafted extrudes and improve offset limits. [Refinement trials](MILESTONE_TRIALS.md#model-refinement) · [Offset audit](OFFSET_FACE_AUDIT.md)
+- Evaluate the released selected-face offset binding against the existing single-wall edit. The bore and eight-wall gasket passed on enclosure gauges, but a single pick on a rounded rectangle moved its opposite wall too. Verify which surfaces moved and whether downstream references still resolve. Study explicit tangent-chain selection before adopting that broader edit. Later, compare trimmed and mixed surfaces with the original Disqo geometry. [Offset trial](LIMITATIONS.md#u1--selected-face-offsets) · [Offset audit](OFFSET_FACE_AUDIT.md)
+- A blend rebuild needs a feature-graph decision. Compare rolling-ball and setback fillet corners on the Disqo clip. Add drafted extrudes and improve offset limits. [Refinement trials](MILESTONE_TRIALS.md#model-refinement)
 - Measure rows of holes, inspect coaxial holes across bodies, and derive mass from volume and density. Support inch entry at the UI boundary.
+- Later interaction studies include dimensions drawn on the model, choosing between overlapping sketch hits, selecting a whole body in the viewport, and printer profiles and orientation at export. Use the existing measurement, selection and export controls as the comparisons. [Study inventory](DESIGN_AUDIT.md#tool-showcase)
 - Combine multiple cutting planes in a saved section. Trial print-overhang inspection and configurable PNG export. [Refinement trials](MILESTONE_TRIALS.md#model-refinement)
 
 ## M6 — More shape
