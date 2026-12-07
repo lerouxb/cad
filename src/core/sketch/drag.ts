@@ -628,23 +628,13 @@ function buildRows(sketch: Sketch, params: Parameters): Row[] {
         if (length < 1e-9) break;
         const nx = -dy / length;
         const ny = dx / length;
-        // First-order form: (P - A) . n = value, with n frozen at the current
-        // configuration. The solver corrects the second-order error.
-        const signed = (p.x - a.x) * nx + (p.y - a.y) * ny - constraint.value;
+        // A rotating baseline moves the perpendicular foot by the weighted
+        // normal velocities of its two endpoints.
+        const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (length * length);
         const r = row();
         addCoefficient(r, pointSlot(constraint.point), nx, ny);
-        addCoefficient(
-          r,
-          pointSlot(line.a),
-          -nx - (signed * dy) / (length * length),
-          -ny + (signed * dx) / (length * length),
-        );
-        addCoefficient(
-          r,
-          pointSlot(line.b),
-          (signed * dy) / (length * length),
-          -(signed * dx) / (length * length),
-        );
+        addCoefficient(r, pointSlot(line.a), (along - 1) * nx, (along - 1) * ny);
+        addCoefficient(r, pointSlot(line.b), -along * nx, -along * ny);
         if (r.size) rows.push(r);
         break;
       }

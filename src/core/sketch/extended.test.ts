@@ -3,6 +3,7 @@ import { addCircle, addPolyline, emptySketch } from "./create";
 import { applicableConstraints, applyConstraint } from "./constraints";
 import {
   addDimension,
+  dimensionTargetForSelection,
   setDimensionPlacement,
   setDimensionValue,
 } from "./dimensions";
@@ -212,6 +213,27 @@ describe("M1 constraints", () => {
     const dragged = solveDrag(settled, { pointId: "p", x: 30, y: 40 });
     expect(dragged).not.toBeNull();
     expect(Math.abs(dragged!.points.p![1])).toBeCloseTo(25, 3);
+  });
+
+  it("drives PCB wall spacing from a pair of parallel lines and can leave it as a reference", () => {
+    const outline = addPolyline(emptySketch(), [{ point: [0, 0] }, { point: [20, 0] }], false);
+    const walls = addPolyline(outline, [{ point: [5, -2] }, { point: [25, -2] }], false);
+    const [base, wall] = walls.curves.map(c => line(walls, c.id));
+    walls.points.slice(0, 2).forEach(p => { p.fixed = true; });
+    walls.constraints = [{ id: "parallel", type: "parallel", a: base!.id, b: wall!.id }];
+    const ids = [base!.id, wall!.id];
+    expect(dimensionTargetForSelection({ ...walls, constraints: [] }, ids)?.kind).toBe("angle");
+    const target = dimensionTargetForSelection(walls, ids)!;
+    expect(target).toEqual({ kind: "pointLineDistance", point: wall!.a, line: base!.id });
+    expect(dimensionTargetForSelection(walls, ids.toReversed())).toEqual(target);
+    const reference = addDimension(walls, target, false, {});
+    expect(solveSketch(reference).dof).toBe(solveSketch(walls).dof);
+    const moved = solveSketch(setDimensionValue(addDimension(walls, target, true, {}), target, 3));
+    expect(moved.ok).toBe(true);
+    for (const id of [wall!.a, wall!.b]) expect(moved.points[id]![1]).toBeCloseTo(-3, 5);
+    const above = { ...walls, points: walls.points.map(p => ({ ...p, y: -p.y })) };
+    const widened = solveSketch(setDimensionValue(addDimension(above, target, true, {}), target, 4));
+    for (const id of [wall!.a, wall!.b]) expect(widened.points[id]![1]).toBeCloseTo(4, 5);
   });
 
   it("drives an angle dimension in degrees", () => {

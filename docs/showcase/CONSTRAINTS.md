@@ -218,7 +218,8 @@ angle.
 | **Point to point** | two points | extension lines from both points; dimension line parallel to the pair, at `offset`; slash ticks at both ends | `56.2` above the line, centred at `along` | this is also a line length |
 | **Aligned** | a diagonal line (or two diagonal points) | the dimension line is parallel to the measured segment | upright, above the line | the default for a diagonal; never project X/Y unless a future “horizontal/vertical distance” variant says so |
 | **Point to line** | point + line | dimension line along the perpendicular from the point to its projection; extension lines; right-angle mark at the foot | `18.0` outside | the line itself is the witness |
-| **Angle** | two lines | two extension lines from the vertex; an arc at `offset`; open arrowheads at both ends | `45.0°` outside the arc, upright | the smaller angle (0–180°) is measured |
+| **Parallel gap** | two lines constrained parallel, or two horizontal or two vertical lines | perpendicular distance from one endpoint to the other line | editable distance or reference | the parallel constraint keeps the gap constant along both walls |
+| **Angle** | two other lines | two extension lines from the vertex; an arc at `offset`; open arrowheads at both ends | `45.0°` outside the arc, upright | the smaller angle (0–180°) is measured |
 | **Radius** | circle or arc | leader from the centre to the arc; an open arrow at the arc; a centre cross | `R 12.5` | arcs default to radius |
 | **Diameter** | circle | a dimension line through the centre with arrows at both circumference points, or a leader when it does not fit | `Ø 25.0` | circles default to diameter |
 | **Reference** | any of the above | same geometry | `(89.0)` in italic, `--ink-3` | only measures; not in DOF; not highlighter-coloured |
@@ -260,8 +261,7 @@ angle.
   field. They do not change the DOF.
 - **Collision:** default offsets stagger parallel dimensions; labels are
   draggable. Automatic collision avoidance is out of scope for v1 (open).
-- **Angle on parallel lines:** the tool can measure 0°; decide whether to
-  suppress the angle chip or show `0.0°`. Open.
+- Two lines constrained parallel, or both constrained horizontal or vertical, offer their perpendicular gap. Other pairs offer the angle between them.
 - **Angle flip:** the smaller angle is drawn. Dragging the label across the
   vertex does not currently choose the supplementary angle. Open.
 - **Diameter fit:** a through-line is the primary form; a leader is the fallback

@@ -69,6 +69,16 @@ export function dimensionTargetForSelection(
     points.length === 0 &&
     curves.every((curve) => curve.type === "line")
   ) {
+    const [a, b] = curves as [SketchLine, SketchLine];
+    if (constrainedParallel(sketch, a, b)) {
+      // Parallelism makes either endpoint measure the same perpendicular gap.
+      // Prefer a movable endpoint so a reference line can serve as the baseline.
+      for (const [source, baseline] of [[b, a], [a, b]] as const) {
+        const endpoint = [source.a, source.b].find(id => isFreePoint(sketch, id));
+        if (endpoint) return { kind: "pointLineDistance", point: endpoint, line: baseline.id };
+      }
+      return { kind: "pointLineDistance", point: b.a, line: a.id };
+    }
     return {
       kind: "angle",
       a: curves[0]!.id,
@@ -76,6 +86,20 @@ export function dimensionTargetForSelection(
     };
   }
   return null;
+}
+
+function constrainedParallel(sketch: Sketch, a: SketchLine, b: SketchLine): boolean {
+  if (sketch.constraints.some(c => c.type === "parallel" &&
+    ((c.a === a.id && c.b === b.id) || (c.a === b.id && c.b === a.id)))) return true;
+  function direction(line: SketchLine) {
+    if (line.reference && line.id === "axis-x") return "horizontal";
+    if (line.reference && line.id === "axis-y") return "vertical";
+    return sketch.constraints.find(c => (c.type === "horizontal" || c.type === "vertical") &&
+      ("line" in c ? c.line === line.id :
+        (c.a === line.a && c.b === line.b) || (c.a === line.b && c.b === line.a)))?.type;
+  }
+  const first = direction(a);
+  return first !== undefined && first === direction(b);
 }
 
 export interface DimensionPlacement {
@@ -432,6 +456,12 @@ export function pointLineDistance(
   pointId: string,
   lineId: string,
 ): number | null {
+  const signed = signedPointLineDistance(sketch, pointId, lineId);
+  return signed === null ? null : Math.abs(signed);
+}
+
+/** SolveSpace measures positive distance to the right of the directed line. */
+export function signedPointLineDistance(sketch: Sketch, pointId: string, lineId: string): number | null {
   const point = findSketchPoint(sketch, pointId);
   const line = lineById(sketch, lineId);
   const points = line ? linePoints(sketch, line) : null;
@@ -440,9 +470,7 @@ export function pointLineDistance(
   const dy = points.b[1] - points.a[1];
   const length = Math.hypot(dx, dy);
   if (length < 1e-9) return null;
-  return Math.abs(
-    (point.x - points.a[0]) * dy - (point.y - points.a[1]) * dx,
-  ) / length;
+  return ((point.x - points.a[0]) * dy - (point.y - points.a[1]) * dx) / length;
 }
 
 /** Smaller angle between two lines, in degrees. */

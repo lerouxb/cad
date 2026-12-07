@@ -156,12 +156,11 @@ test("creates, edits and deletes parametric dimensions", async ({ emptySketch: p
   await expect(page.getByTestId("dof")).toContainText("4 DOF");
 
   await page.getByTestId("tool-select").click();
-  // Off the midpoint: the H badge sits on the line there and is its own handle.
-  await clickSketch(
-    page,
-    before.minX + (before.maxX - before.minX) * 0.25,
-    before.minY,
-  );
+  // Pick the two parallel side walls away from their midpoint constraint badges.
+  await clickSketch(page, before.minX, before.minY + height * 0.25);
+  await page.keyboard.down("Shift");
+  await clickSketch(page, before.maxX, before.minY + height * 0.25);
+  await page.keyboard.up("Shift");
   await page.getByTestId("tool-dimension").click();
   await expect(page.getByTestId("reference-toggle")).toBeVisible();
   await clickSketch(page, (before.minX + before.maxX) / 2 + 10, before.minY + 14);
@@ -180,12 +179,11 @@ test("creates, edits and deletes parametric dimensions", async ({ emptySketch: p
   expect(resized.maxX - resized.minX).toBeCloseTo(100, 0);
   expect(resized.maxY - resized.minY).toBeCloseTo(height, 0);
 
-  // A reference dimension measures without constraining.
-  await clickSketch(
-    page,
-    resized.maxX,
-    resized.minY + (resized.maxY - resized.minY) * 0.75,
-  );
+  // The other wall pair can report a reference gap without constraining it.
+  await clickSketch(page, resized.minX + 25, resized.minY);
+  await page.keyboard.down("Shift");
+  await clickSketch(page, resized.minX + 25, resized.maxY);
+  await page.keyboard.up("Shift");
   await page.getByTestId("tool-dimension").click();
   await expect(page.getByTestId("reference-toggle")).toBeVisible();
   await page.getByTestId("reference-toggle").click();

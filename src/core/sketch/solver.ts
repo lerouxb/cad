@@ -1,5 +1,6 @@
 import type { Entity, SlvsModule } from "slvs";
 import { projectDrag, type DragTarget } from "./drag";
+import { signedPointLineDistance } from "./dimensions";
 import { rotatePolygonForDrag } from "./polygonDrag";
 
 import type { Vec2 } from "../types";
@@ -399,7 +400,7 @@ function solveWithModule(s: SlvsModule, sketch: Sketch, drag?: DragTarget): Solv
           group,
           s.C_PT_LINE_DISTANCE,
           workplane,
-          constraint.value,
+          (signedPointLineDistance(sketch, constraint.point, constraint.line) ?? 0) < 0 ? -constraint.value : constraint.value,
           need(entities, constraint.point),
           none,
           need(entities, constraint.line),
