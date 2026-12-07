@@ -6,6 +6,21 @@ The constrained sketch → exact solid → editable history → face sketch → 
 
 Evidence comes from the study notes and contracts, the app source, existing test cases, and a Chrome spot check of the running model against study 03. The tables cover the eight screen studies and the tool showcase. Pixel matching across themes, zoom levels, and input devices would require a separate visual pass.
 
+## December 7 walkthrough
+
+I opened an editable plate from disk in a fresh Chromium profile at 1440 × 900, placed a sketch point, previewed the mounting-hole cut, and selected its timeline step. I also reopened a copy with a missing cut target. For the pending-state capture I held one preview request before delivery to the worker, captured the actual UI, then released it. That capture shows which information stays on screen during a wait. It does not measure typical rebuild time.
+
+| Moment | What the app showed | Proposed change |
+| --- | --- | --- |
+| [Cut preview](images/ui-audit/cut.png) | At the default camera and dialog position, the editor covered the holes and most of the plate. The [boolean study](showcase/booleans.html) makes removed material visible beside the operation controls. The footer also repeated the operation and profile count, then truncated the summary. | Give the projected bounds of the edited geometry priority when choosing the initial dialog position. Keep the leader to the step and the user's ability to drag. Test by checking whether both cut rims are visible on first open. |
+| [Waiting for a rebuild](images/ui-audit/rebuilding.png) | After the height edit the stage still said **Kernel ready**, showed the previous 26,387.3 mm³ and displayed the previous rebuild time. Those numbers looked current. The idle line in the [history study](mockups/01-history.html) does not distinguish an old result from a pending result either. | Show “Updating Extrude 1…” in the existing status line while the result is pending. Mark the retained measurements as previous or hide them until the matching revision arrives. Keep timing behind its existing details control. |
+| [Lost cut target](images/ui-audit/error.png) | The surviving plate has a valid B-rep. At the same time the failed cut has a missing-body chip and a truncated message below the timeline. The [error study](mockups/06-errors.html) identifies the affected step and gives a recovery action. | Give the lower line a short, actionable message such as “Mounting holes cut needs a target body” with a link to the step’s repair control. Preserve the solid-health result for the geometry that actually built. |
+| [Sketch edit](images/ui-audit/sketch.png) | Adding one free point changed the sketch readout to **2 DOF**. “No body” appeared alongside it while editing the first sketch, before any solid step. The [sketch study](mockups/02-sketch.html) keeps attention on the drawing and its constraints. | Keep the DOF count. Omit the body count in this ordinary sketch-only prefix. |
+| [Document menu](images/ui-audit/document.png) | “In this browser” explained the recent files. “On disk” grouped loading geometry with three different ways to save a file. The app retained the grouping of the [document-menu study](../work/file-dropdown.html) as new commands were added. | Keep the location labels. Try putting “Import STEP body…” alongside “Open .cad from disk…” and test whether a user can distinguish adding a body from replacing the document. |
+| [Timeline selection](images/ui-audit/timeline.png) | With the editor closed, the cut’s drawing, underline and output chip kept the active step legible. The model remained visible during selection. This matches the [timeline study](mockups/01-history.html). | Keep the selected-step treatment. An extra selection badge would repeat information already visible in the drawing and name. |
+
+I would start with dialog placement and pending measurements. Both affect whether someone can trust a geometry edit while making it. The document-menu grouping can wait for the next file-menu study. [Design review reference](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb)
+
 ## Screen studies
 
 | Study | What the app does | Discrepancy or follow-up |
