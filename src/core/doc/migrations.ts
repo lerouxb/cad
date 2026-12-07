@@ -98,6 +98,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v60 adds optional extrude start references and signed end offsets. Older
   // records use the sketch plane and zero end offset.
   // v61 also accepts existing station numbers on circular cut patterns.
+  // v64 adds linked sketch curves, projected vertices and profile-based datum planes.
   // v63 permits a full circle as the curved participant in a tangent constraint.
   // The stored IDs and all older arc constraints retain their original meaning.
   // v62 adds a body target for sealed shells. Older shell steps keep their face openings.
@@ -228,6 +229,11 @@ export function validateDoc(raw: unknown): Doc | null {
       if (def.kind === "threePoints" && def.pointIds.some(id => !before(id, feature.id) || features[indexById.get(id)!]?.type !== "datumPoint")) return null;
       if (def.kind === "angled" && (!before(def.axisId, feature.id) || features[indexById.get(def.axisId)!]?.type !== "datumAxis")) return null;
       for (const base of datumPlaneRefs(feature.definition)) {
+        if (base.kind === "profile") {
+          const index = indexById.get(base.featureId);
+          if (index === undefined || features[index]?.type !== "sketch" || !before(base.featureId, feature.id)) return null;
+          continue;
+        }
         if (base.kind !== "datum") continue;
         const source = features.find(
           (candidate) => candidate.id === base.featureId,
@@ -241,6 +247,8 @@ export function validateDoc(raw: unknown): Doc | null {
         }
       }
     }
+    if (isSketchFeature(feature) && feature.curveLinks?.some(link =>
+      ids.has(link.sketchId) && (!before(link.sketchId, feature.id) || features[indexById.get(link.sketchId)!]?.type !== "sketch"))) return null;
     if (isSketchFeature(feature) && feature.support.kind === "datum") {
       const support = feature.support;
       const source = features.find(
@@ -364,9 +372,15 @@ function validateFeature(raw: unknown): Feature | null {
     const sketch = isSketch(raw.sketch) ? raw.sketch : null;
     if (!sketch) return null;
     const support = validateSupport(raw.support);
+    if (support?.kind === "profile") return null;
     if (!support) return null;
     const projections = validateProjections(raw.projections);
     if (projections === null) return null;
+    const links = raw.curveLinks;
+    if (links !== undefined && (!Array.isArray(links) || !links.every(link => isRecord(link) &&
+      typeof link.id === "string" && typeof link.sketchId === "string" && typeof link.curveId === "string" &&
+      typeof link.label === "string" && ["line", "circle", "arc"].includes(String(link.curveType))) ||
+      new Set(links.map(link => link.id)).size !== links.length)) return null;
     return {
       id,
       type: "sketch",
@@ -375,6 +389,7 @@ function validateFeature(raw: unknown): Feature | null {
       support,
       sketch,
       ...(projections.length > 0 ? { projections } : {}),
+      ...(Array.isArray(links) && links.length ? { curveLinks: links } : {}),
       ...(raw.suppressed === true ? { suppressed: true } : {}),
     };
   }
@@ -713,7 +728,9 @@ function validateProjections(raw: unknown): FaceProjection[] | null {
   const projections: FaceProjection[] = [];
   for (const item of raw) {
     if (!isRecord(item) || typeof item.id !== "string") return null;
-    if (item.kind !== "faceBoundary") return null;
+    if (item.kind !== "faceBoundary" && item.kind !== "edgeBoundary" && item.kind !== "vertex") return null;
+    const edge = validateEdgeRef(item.edge), secondEdge = validateEdgeRef(item.secondEdge);
+    if ((item.kind !== "faceBoundary" && !edge) || (item.kind === "vertex" && !secondEdge)) return null;
     const source = validateTopoRef(item.source);
     if (!source) return null;
     if (typeof item.label !== "string") return null;
@@ -727,7 +744,9 @@ function validateProjections(raw: unknown): FaceProjection[] | null {
     }
     projections.push({
       id: item.id,
-      kind: "faceBoundary",
+      kind: item.kind,
+      ...(edge && { edge }), ...(secondEdge && { secondEdge }),
+      ...(typeof item.closed === "boolean" && { closed: item.closed }),
       source,
       label: item.label,
       loops: item.loops as [number, number][][],
@@ -752,6 +771,11 @@ function validateSupport(raw: unknown): PlaneRef | null {
   }
   if (isRecord(raw) && raw.kind === "world" && isWorldPlane(raw.plane)) {
     return { kind: "world", plane: raw.plane };
+  }
+  if (isRecord(raw) && raw.kind === "profile" && typeof raw.featureId === "string" &&
+      typeof raw.regionId === "string" && raw.regionId && typeof raw.label === "string") {
+    const frame = validateFrame(raw.frame);
+    if (frame) return { kind: "profile", featureId: raw.featureId, regionId: raw.regionId, label: raw.label, frame };
   }
   if (isRecord(raw) && raw.kind === "face") {
     const ref = validateTopoRef(raw.ref);

@@ -11,6 +11,7 @@ interface ProfilePopoverProps {
   onAuto: () => void;
   onExtrude: () => void;
   onRevolve: () => void;
+  onDatum?: () => void;
   onLookAt?: () => void;
   onClear: () => void;
   position: PopoverPosition;
@@ -30,6 +31,7 @@ export function ProfilePopover({
   onAuto,
   onExtrude,
   onRevolve,
+  onDatum,
   onLookAt,
   onClear,
   position,
@@ -120,6 +122,7 @@ export function ProfilePopover({
         >
           revolve…
         </button>
+        {onDatum && count === 1 && <button className="sc-chip" type="button" onClick={onDatum} data-testid="profile-plane">datum plane…</button>}
       </div>
     </StagePopover>
   );

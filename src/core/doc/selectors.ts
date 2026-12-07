@@ -334,7 +334,7 @@ export function placeBodyOperation(doc: Doc, feature: HoleFeature | MoveBodyFeat
 
 function planeRefDependencies(ref: PlaneRef): string[] {
   if (ref.kind === "face") return [ref.ref.source];
-  if (ref.kind === "datum") return [ref.featureId];
+  if (ref.kind === "datum" || ref.kind === "profile") return [ref.featureId];
   return [];
 }
 
@@ -714,6 +714,7 @@ export function deleteFeature(
         ((feature.type === "pattern" || feature.type === "mirror") && feature.cutFeatureId && removed.has(feature.cutFeatureId)) ||
         ((isExtrudeFeature(feature) || isRevolveFeature(feature)) &&
           removed.has(feature.sketchId)) ||
+        (isSketchFeature(feature) && feature.curveLinks?.some(link => removed.has(link.sketchId))) ||
         (isSketchFeature(feature) &&
           feature.support.kind === "datum" &&
           removed.has(feature.support.featureId)) ||
@@ -748,7 +749,7 @@ export function deleteFeature(
 export function datumBaseFeatureIds(
   definition: DatumPlaneDefinition,
 ): string[] {
-  const ids = datumPlaneRefs(definition).flatMap(ref => ref.kind === "datum" ? [ref.featureId] : []);
+  const ids = datumPlaneRefs(definition).flatMap(ref => ref.kind === "datum" || ref.kind === "profile" ? [ref.featureId] : []);
   if (definition.kind === "angled") ids.push(definition.axisId);
   if (definition.kind === "threePoints") ids.push(...definition.pointIds);
   return ids;
@@ -777,9 +778,10 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
       case "sketch":
         sources = [
           ...planeRefDependencies(feature.support),
+          ...(feature.curveLinks ?? []).map(link => link.sketchId),
           ...(feature.projections ?? []).flatMap((p) => [
             p.source.source,
-            ...edgeSourceIds(p.edge ? [p.edge] : []),
+            ...edgeSourceIds([...(p.edge ? [p.edge] : []), ...(p.secondEdge ? [p.secondEdge] : [])]),
           ]),
         ];
         break;
@@ -876,12 +878,12 @@ export function renameFeature(doc: Doc, featureId: string, name: string): Doc {
   const renamed = updateFeature(doc, featureId, (feature) =>
     feature.name === trimmed ? feature : { ...feature, name: trimmed },
   );
-  if (!target || !isDatumPlaneFeature(target)) return renamed;
+  if (!target || (!isDatumPlaneFeature(target) && !isSketchFeature(target))) return renamed;
 
   // Datum supports cache a display label. Keep it in sync with the feature name
   // without making the sketch depend on the datum's mutable name at render time.
   const relabel = (ref: PlaneRef): PlaneRef =>
-    ref.kind === "datum" && ref.featureId === featureId
+    (ref.kind === "datum" || ref.kind === "profile") && ref.featureId === featureId
       ? { ...ref, label: trimmed }
       : ref;
   return {

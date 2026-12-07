@@ -1,3 +1,6 @@
+import { datumPlaneRefs } from "../core/doc/types";
+import { linkLabel, parallelSketchPlanes, projectLinkedCurve } from "../core/sketch/linkedCurve";
+import type { SketchCurveLink } from "../core/doc/types";
 import { addChamfer, chamferCorner } from "../core/sketch/chamfer";
 import { RebuildTimings } from "./RebuildTimings";
 import type { BodyFaceTarget } from "../core/doc/types";
@@ -61,7 +64,7 @@ import {
   sketchToWorld,
 } from "../core/doc/support";
 import {
-  applyProjectionGeometry,
+  applyProjectionGeometry, sharedVertex,
   newProjectionId,
   projectPointToPlane,
   projectedCircle,
@@ -686,6 +689,9 @@ interface OffsetDraft {
 
 /** Project picked body faces into the active sketch as fixed references. */
 interface ProjectDraft {
+  vertex?: boolean;
+  repairVertexId?: string;
+  curves: SketchCurveLink[];
   sketchId: string;
   faces: TopoRef[];
   edges: EdgeRef[];
@@ -2700,6 +2706,7 @@ export function App({ saved }: { saved: Doc | null }) {
     projectApplySeq.current += 1;
     setProjectDraft({
       sketchId: target.id,
+      curves: [],
       faces: [],
       edges: [],
       returnMode: mode,
@@ -2717,6 +2724,14 @@ export function App({ saved }: { saved: Doc | null }) {
     setCancelToken((token) => token + 1);
     setFitToken((token) => token + 1);
   };
+
+  const projectTarget = projectDraft && sketchFeatureById(doc, projectDraft.sketchId);
+  const projectCurves = projectTarget ? doc.features.slice(0, doc.features.indexOf(projectTarget)).flatMap(step => {
+    const source = step.type === "sketch" && !step.suppressed && rebuild?.sketchById.get(step.id);
+    if (!source || !parallelSketchPlanes(source.frame ?? worldPlaneFrame("XY"), supportFrame(projectTarget.support))) return [];
+    return source.sketch.curves.map((curve, i) => ({ sketchId: step.id, curveId: curve.id,
+      curveType: curve.type, label: linkLabel(step.name, curve, i) }));
+  }) : [];
 
   const cancelProjectDraft = (): void => {
     const draft = projectDraft;
@@ -2761,10 +2776,10 @@ export function App({ saved }: { saved: Doc | null }) {
     cacheKey: string,
     edge: EdgeRef,
     frame: PlaneFrame,
-  ): Promise<{ edge: EdgeRef; points: Vec2[]; closed: boolean }> => {
+  ): Promise<{ edge: EdgeRef; points: Vec2[]; world: Vec3[]; closed: boolean }> => {
     const boundary = await client.requestEdgeBoundary(cacheKey, edge);
     return {
-      edge,
+      edge, world: boundary.points,
       points: boundary.points.map((point) =>
         projectPointToPlane(point, frame),
       ),
@@ -2777,8 +2792,7 @@ export function App({ saved }: { saved: Doc | null }) {
     const client = clientRef.current;
     if (
       !draft ||
-      (draft.faces.length === 0 && draft.edges.length === 0) ||
-      !client ||
+      (draft.faces.length === 0 && draft.edges.length === 0 && draft.curves.length === 0) ||
       projectBusy
     ) {
       return;
@@ -2801,7 +2815,7 @@ export function App({ saved }: { saved: Doc | null }) {
     // Project the body as it exists at this sketch's step, not the source
     // feature: a later boolean may have trimmed or split it.
     const bodyKey = activeCacheKey;
-    if (!bodyKey) {
+    if ((!bodyKey || !client) && (draft.faces.length || draft.edges.length)) {
       setProjectBusy(false);
       setProjectError("There is no body at this step to project.");
       return;
@@ -2809,11 +2823,11 @@ export function App({ saved }: { saved: Doc | null }) {
 
     void Promise.all([
       Promise.all(
-        draft.faces.map((face) => projectLoop(client, bodyKey, face, frame)),
+        draft.faces.map((face) => projectLoop(client!, bodyKey!, face, frame)),
       ),
       Promise.all(
         draft.edges.map((edge) =>
-          projectEdgeLoop(client, bodyKey, edge, frame),
+          projectEdgeLoop(client!, bodyKey!, edge, frame),
         ),
       ),
     ])
@@ -2825,6 +2839,17 @@ export function App({ saved }: { saved: Doc | null }) {
         let sketch = sketchFeature.sketch;
         const projections = [...(sketchFeature.projections ?? [])];
         const added: string[] = [];
+        const curveLinks = [...(sketchFeature.curveLinks ?? [])];
+        for (const link of draft.curves) {
+          const source = rebuild?.sketchById.get(link.sketchId);
+          const next = source && projectLinkedCurve(sketch, frame, source.sketch, source.frame ?? worldPlaneFrame("XY"), link);
+          if (!next) throw new Error(`Cannot project ${link.label} onto this plane.`);
+          const index = curveLinks.findIndex(existing => existing.id === link.id);
+          if (index < 0) curveLinks.push(link);
+          else curveLinks[index] = link;
+          sketch = next;
+          added.push(link.id);
+        }
         for (const result of faceResults) {
           if (result.loops.length === 0) continue;
           const id = newProjectionId();
@@ -2841,7 +2866,23 @@ export function App({ saved }: { saved: Doc | null }) {
           });
           added.push(id);
         }
-        for (const result of edgeResults) {
+        if (draft.vertex) {
+          const [a, b] = edgeResults;
+          const point = a && b && !a.closed && !b.closed && sharedVertex(a.world, b.world);
+          if (!point || edgeResults.length !== 2) throw new Error("Pick two edges that share one vertex.");
+          const id = draft.repairVertexId ?? newProjectionId();
+          const loops = [[projectPointToPlane(point, frame)]];
+          const next = applyProjectionGeometry(sketch, id, "Projected vertex", loops, false, false);
+          if (!next) throw new Error("The projected vertex could not be updated.");
+          sketch = next;
+          const record = { id, kind: "vertex" as const, label: "Projected vertex", source: a.edge.faces[0],
+            edge: a.edge, secondEdge: b.edge, loops, closed: false };
+          const index = projections.findIndex(p => p.id === id);
+          if (index >= 0) projections[index] = record;
+          else projections.push(record);
+          added.push(id);
+        }
+        for (const result of draft.vertex ? [] : edgeResults) {
           if (result.points.length < 2) continue;
           const id = newProjectionId();
           const label = "Projected edge";
@@ -2878,6 +2919,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   ...sketchFeature,
                   sketch: outcome?.ok ? applySolution(sketch, outcome) : sketch,
                   projections,
+                  ...(curveLinks.length && { curveLinks }),
                 }
               : feature,
           ),
@@ -4071,7 +4113,7 @@ export function App({ saved }: { saved: Doc | null }) {
   const openDatumDraft = (
     anchorId: string | null = activeFeatureId,
     atStart = false,
-    base?: Extract<PlaneRef, { kind: "face" }>,
+    base?: Extract<PlaneRef, { kind: "face" | "profile" }>,
   ): void => {
     dismissEditor();
     setExtrudeDraft(null);
@@ -4090,6 +4132,12 @@ export function App({ saved }: { saved: Doc | null }) {
     setHistoryNotice(null);
     setSelection([]);
     setMode("model");
+  };
+
+  const startProfilePlane = (sketch: SketchFeature, regionId: string): void => {
+    const frame = rebuild?.sketchById.get(sketch.id)?.frame ?? supportFrame(sketch.support);
+    openDatumDraft(sketch.id, false, { kind: "profile", featureId: sketch.id, regionId, label: sketch.name, frame });
+    setProfileSelection([]);
   };
 
   /** Move the history cursor without opening an editor; used by insert gaps. */
@@ -5535,7 +5583,7 @@ export function App({ saved }: { saved: Doc | null }) {
         (circle) => circle.projectionId === projectionId,
       );
       const representationStale = closed && wantsCircle !== hasCircle;
-      if (same && !representationStale) return;
+      if (same && !representationStale && !projection.stale) return;
       let sketch: Sketch | null = null;
       if (
         representationStale &&
@@ -5549,7 +5597,7 @@ export function App({ saved }: { saved: Doc | null }) {
           false,
           closed,
         );
-      } else if (!same) {
+      } else if (!same || projection.stale) {
         sketch = applyProjectionGeometry(
           target.sketch,
           projectionId,
@@ -5588,13 +5636,8 @@ export function App({ saved }: { saved: Doc | null }) {
       });
     };
 
-    const isSolidOutput = (kind: string | undefined): boolean =>
-      kind === "extrude" ||
-      kind === "revolve" ||
-      kind === "fillet" ||
-      kind === "chamfer" ||
-      kind === "shell" ||
-      kind === "offsetFace";
+    const solidKeys = new Set(extractKernelFeatures(rebuild)
+      .filter(step => step.kind !== "datumAxis").map(step => step.cacheKey));
 
     // The body available to each sketch: the last solid result before it. A
     // sketch after the history cursor is not in `rebuild`, so it is skipped
@@ -5602,12 +5645,12 @@ export function App({ saved }: { saved: Doc | null }) {
     const prefixBySketch = new Map<string, string | null>();
     let prefixKey: string | null = null;
     for (const result of rebuild.features) {
-      if (result.output?.kind === "sketch") {
+      if (result.type === "sketch") {
         prefixBySketch.set(result.featureId, prefixKey);
       } else if (
         result.status === "ok" &&
         result.cacheKey &&
-        isSolidOutput(result.output?.kind)
+        solidKeys.has(result.cacheKey)
       ) {
         prefixKey = result.cacheKey;
       }
@@ -5635,6 +5678,26 @@ export function App({ saved }: { saved: Doc | null }) {
       }
       for (const projection of projections) {
         if (projection.id === supportProjectionId) continue;
+        if (projection.kind === "vertex" && projection.edge && projection.secondEdge) {
+          const first = projection.edge, second = projection.secondEdge;
+          const key = `${bodyKey}|vertex|${edgeRefKey(first)}|${edgeRefKey(second)}`;
+          const cached = edgeBoundaryCache.current.get(key);
+          if (cached) {
+            queueMicrotask(() => applyUserProjection(feature.id, projection.id, [cached.points], false));
+          } else if (!edgeBoundaryPending.current.has(key)) {
+            edgeBoundaryPending.current.add(key);
+            void Promise.all([client.requestEdgeBoundary(bodyKey, first), client.requestEdgeBoundary(bodyKey, second)])
+              .then(([a, b]) => {
+                const point = !a.closed && !b.closed && sharedVertex(a.points, b.points);
+                if (!point) { markProjectionStale(feature.id, projection.id); return; }
+                edgeBoundaryCache.current.set(key, { points: [point], closed: false });
+                applyUserProjection(feature.id, projection.id, [[point]], false);
+              }).catch((error: unknown) => {
+                if (!(error instanceof Error && error.message.includes("no longer cached"))) markProjectionStale(feature.id, projection.id);
+              }).finally(() => edgeBoundaryPending.current.delete(key));
+          }
+          continue;
+        }
         if (projection.kind === "edgeBoundary") {
           if (!projection.edge) continue;
           const key = `${bodyKey}|edge|${edgeRefKey(projection.edge)}`;
@@ -6540,6 +6603,21 @@ export function App({ saved }: { saved: Doc | null }) {
       return [...next];
     });
   };
+
+  useEffect(() => {
+    if (!rebuild) return;
+    const latest = getState();
+    if (latest.doc !== doc || previewDoc !== buildDoc) return;
+    let changed = false;
+    const features = doc.features.map(feature => {
+      if (feature.type !== "sketch" || !feature.curveLinks?.length) return feature;
+      const solved = rebuild.sketchById.get(feature.id)?.sketch;
+      if (!solved || JSON.stringify(solved) === JSON.stringify(feature.sketch)) return feature;
+      changed = true;
+      return { ...feature, sketch: solved };
+    });
+    if (changed) replace({ ...latest, doc: { ...doc, features }, solved: null, solvedFor: null });
+  }, [doc, buildDoc, previewDoc, rebuild, getState, replace]);
 
   const selectedProfileRegions = useMemo(
     () =>
@@ -7749,6 +7827,18 @@ export function App({ saved }: { saved: Doc | null }) {
       });
     }
     for (const ref of [datumDraft?.base, datumDraft?.second]) {
+      if (ref?.kind === "profile") {
+        const source = buildDoc.features.find(f => f.id === ref.featureId && !f.suppressed);
+        const regions = source?.type === "sketch" ? rebuild?.sketchById.get(source.id)?.regions ?? [] : [];
+        regions.forEach((region, index) => {
+          const key = `profile:${ref.featureId}:${region.id}`;
+          if (!options.some(option => option.key === key)) options.push({ key,
+            label: `${source!.name} · Profile ${index + 1}`, ref: { ...ref, regionId: region.id,
+              frame: rebuild?.sketchById.get(ref.featureId)?.frame ?? worldPlaneFrame("XY") } });
+        });
+        if (!regions.some(r => r.id === ref.regionId)) options.push({
+          key: `profile:${ref.featureId}:${ref.regionId}`, label: `${ref.label} · lost profile`, ref });
+      }
       if (ref?.kind === "face" && !options.some(o => o.key === `face:${ref.ref.role}`))
         options.push({ key: `face:${ref.ref.role}`, label: `Face · ${ref.ref.role}`, ref });
     }
@@ -7765,7 +7855,7 @@ export function App({ saved }: { saved: Doc | null }) {
       });
     }
     return options;
-  }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame, datumDraft]);
+  }, [buildDoc, supportFace, supportFaceFrame, resolvedDatumFrame, datumDraft, rebuild]);
   const importPreviewKey = importDraft && solidFeatures.find(f => f.featureId === importDraft.id && f.kind === "stepImport" && f.partKey === importDraft.partKey && JSON.stringify(f.partKeys) === JSON.stringify(importDraft.parts?.map(p => p.key)))?.cacheKey;
   const importStatus = importPreviewKey ? workerStatuses.find(s => s.buildKey === importPreviewKey) : undefined;
   useEffect(() => {
@@ -7790,6 +7880,9 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     if (!supportPreviewActive) return null;
     if (!supportOpen && datumDraft) {
+      for (const ref of datumPlaneRefs(draftPlaneDefinition(datumDraft))) {
+        if (ref.kind === "profile" && !rebuild?.sketchById.get(ref.featureId)?.regions.some(region => region.id === ref.regionId)) return null;
+      }
       if (pointPlane) return pointPlane.frame;
       const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
       return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
@@ -8650,6 +8743,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 onAll={selectAllProfileRegions}
                 onVoids={selectAllProfileVoids}
                 onAuto={autoSelectProfileRegions}
+                onDatum={activeSketchFeature ? () => startProfilePlane(activeSketchFeature, selectedProfileRegions[0]!.id) : undefined}
                 onExtrude={extrudeSelectedProfiles}
                 onRevolve={() => beginRevolveDraft([...profileSelection])}
                 onClear={() => setProfileSelection([])}
@@ -8947,6 +9041,7 @@ export function App({ saved }: { saved: Doc | null }) {
               onVoids={() => setProfileSelection(modelRegions.filter(r => r.kind === "void").map(r => r.id))}
               onAuto={() => setProfileSelection(selectExtrudeRegions(modelRegions, []).ids)}
               onClear={() => setProfileSelection([])}
+              onDatum={() => startProfilePlane(modelSource, chosenModelRegions[0]!.id)}
               onExtrude={() => beginExtrudeDraft(chosenModelRegions.map(r => r.id), modelSource)}
               onRevolve={() => beginRevolveDraft(chosenModelRegions.map(r => r.id), modelSource)} />
           )}
@@ -9174,6 +9269,15 @@ export function App({ saved }: { saved: Doc | null }) {
           </DialogAnchorContext.Provider>
           {projectDraft ? (
             <ProjectPopover
+              vertex={Boolean(projectDraft.vertex)}
+              lostVertices={projectTarget?.projections?.filter(p => p.kind === "vertex" && p.stale) ?? []}
+              onVertex={(vertex, repairVertexId) => setProjectDraft({ ...projectDraft, vertex, repairVertexId })}
+              curves={projectCurves}
+              existingLinks={projectTarget?.curveLinks ?? []}
+              pickedCurves={projectDraft.curves}
+              onCurve={(source, replaceId) => setProjectDraft({ ...projectDraft, curves: [
+                ...projectDraft.curves.filter(link => link.id !== replaceId), { ...source, id: replaceId ?? newProjectionId() }] })}
+              onRemoveCurve={id => setProjectDraft({ ...projectDraft, curves: projectDraft.curves.filter(c => c.id !== id) })}
               faces={projectDraft.faces}
               edges={projectDraft.edges}
               busy={projectBusy}

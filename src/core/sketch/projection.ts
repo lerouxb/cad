@@ -127,7 +127,7 @@ export function applyProjectionGeometry(
 
   loops.forEach((source, loopIndex) => {
     const loop = pathPoints(source, closed);
-    if (loop.length < 2) return;
+    if (!loop.length || (closed && loop.length < 2)) return;
     const analytic = closed ? projectedCircle(loop) : null;
     if (analytic) {
       const centerId = `${projectionId}-c${loopIndex}`;
@@ -268,4 +268,12 @@ export function sameProjectedLoops(
     }
   }
   return true;
+}
+
+/** Two open B-rep edges identify a vertex when exactly one endpoint coincides. */
+export function sharedVertex(a: readonly Vec3[], b: readonly Vec3[]): Vec3 | null {
+  if (a.length < 2 || b.length < 2) return null;
+  const near = (p: Vec3, q: Vec3) => p.every((v, i) => Math.abs(v - q[i]!) < 1e-5);
+  const hits = [a[0]!, a.at(-1)!].filter(p => near(p, b[0]!) || near(p, b.at(-1)!));
+  return hits.length === 1 ? hits[0]! : null;
 }

@@ -113,6 +113,7 @@ export function planarArrangement(sketch: Sketch): PlanarArrangement {
     ...(sketch.references?.lines.filter(
       (line) => line.projectionId !== undefined && !line.construction,
     ) ?? []),
+    ...(sketch.references?.arcs?.filter(arc => arc.projectionId && !arc.construction) ?? []),
     ...(sketch.references?.circles?.filter(
       (circle) => circle.projectionId !== undefined && !circle.construction,
     ) ?? []),

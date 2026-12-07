@@ -1,3 +1,4 @@
+import type { SketchCurveLink } from "../core/doc/types";
 import { formatArea, formatLength } from "../core/format";
 import type { EdgeRef, TopoRef } from "../core/kernel/protocol";
 import { faceRefKey } from "../core/doc/datum";
@@ -6,6 +7,14 @@ import { countLabel, InputRow, PickList } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface ProjectPopoverProps {
+  vertex: boolean;
+  lostVertices: readonly { id: string; label: string }[];
+  onVertex: (vertex: boolean, repairId?: string) => void;
+  curves: readonly Omit<SketchCurveLink, "id">[];
+  pickedCurves: readonly SketchCurveLink[];
+  existingLinks: readonly SketchCurveLink[];
+  onCurve: (source: Omit<SketchCurveLink, "id">, replaceId?: string) => void;
+  onRemoveCurve: (id: string) => void;
   faces: readonly TopoRef[];
   edges: readonly EdgeRef[];
   busy: boolean;
@@ -39,7 +48,7 @@ function edgeDetail(edge: EdgeRef): string {
  */
 export function ProjectPopover({
   faces,
-  edges,
+  edges, vertex, lostVertices, onVertex, curves, pickedCurves, existingLinks, onCurve, onRemoveCurve,
   busy,
   error,
   position,
@@ -49,7 +58,19 @@ export function ProjectPopover({
   onApply,
   onCancel,
 }: ProjectPopoverProps) {
-  const count = faces.length + edges.length;
+  const count = faces.length + edges.length + pickedCurves.length;
+  const chooseCurve = (label: string, replace?: SketchCurveLink) => (
+    <select aria-label={label} value="" onChange={event => {
+      const curve = curves[Number(event.target.value)];
+      if (curve) onCurve(curve, replace?.id);
+    }}>
+      <option value="" disabled>{label}…</option>
+      {curves.map((curve, i) => (!replace || curve.curveType === replace.curveType) &&
+        ![...existingLinks, ...pickedCurves].some(link => link.id !== replace?.id &&
+          curve.sketchId === link.sketchId && curve.curveId === link.curveId) &&
+        <option key={i} value={i}>{curve.label}</option>)}
+    </select>
+  );
   return (
     <StagePopover
       kicker="project"
@@ -58,16 +79,22 @@ export function ProjectPopover({
       position={position}
       onMove={onMove}
       problem={{ message: error, testId: "project-error" }}
-      hint="click faces or edges on the body; Shift adds or removes"
+      hint="Click faces or edges on the body. Shift adds or removes."
       summary={`${count} selected · project`}
       cancel={{ label: "cancel", onClick: onCancel, testId: "project-cancel" }}
       primary={{
         label: busy ? "projecting…" : "project",
         onClick: onApply,
         testId: "project-apply",
-        disabled: count === 0 || busy,
+        disabled: count === 0 || busy || (vertex && edges.length !== 2),
       }}
     >
+      {curves.length > 0 && <label className="field-row"><span className="tool-kicker">Sketch curve</span>
+        {chooseCurve("Choose earlier curve")}</label>}
+      {existingLinks.map(link => <label className="field-row" key={link.id}>
+        <span>{link.label}</span>{chooseCurve("Replace source", link)}</label>)}
+      <PickList rows={pickedCurves.map(link => ({ id: link.id, label: link.label, detail: "linked" }))}
+        onRemove={index => onRemoveCurve(pickedCurves[index]!.id)} testId="project-curves" removeTestId="project-remove-curve" />
       <InputRow
         label="faces"
         value={countLabel(faces.length)}
@@ -89,6 +116,13 @@ export function ProjectPopover({
         value={countLabel(edges.length)}
         valueTestId="project-edges"
       />
+      {(edges.length === 2 || vertex) && <label className="field-row">
+        <input type="checkbox" checked={vertex} onChange={event => onVertex(event.target.checked)} />
+        Project shared vertex
+      </label>}
+      {lostVertices.map(p => <button key={p.id} type="button" className="text-action" onClick={() => onVertex(true, p.id)}>
+        Reselect {p.label}
+      </button>)}
       <PickList
         rows={edges.map((edge, index) => ({
           id: edgeRefKey(edge),

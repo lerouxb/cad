@@ -1,3 +1,4 @@
+import { projectLinkedCurve } from "../sketch/linkedCurve";
 import { resolveHole } from "../features/hole";
 import { patternParameterError } from "../doc/bodies";
 import { expandLayouts } from "../sketch/layout";
@@ -321,8 +322,24 @@ function evaluateSketch(
   inputs: RebuildInputs,
   deps: RebuildDeps,
 ): FeatureResult {
-  const outcome =
-    inputs.sketchOutcomes?.get(feature.id) ?? deps.solveSketch(feature.sketch);
+  const lostVertex = feature.projections?.find(projection => projection.kind === "vertex" && projection.stale);
+  if (lostVertex) return { ...base, status: "error", output: null, diagnostics: [{
+    severity: "error", code: "lost-projected-vertex", message: "Projected vertex lost. Open Project to reselect its two edges.",
+  }] };
+  let input = feature.sketch;
+  for (const link of feature.curveLinks ?? []) {
+    const source = byId.get(link.sketchId);
+    const projected = source?.status === "ok" && source.output?.kind === "sketch" &&
+      projectLinkedCurve(input, resolveSupportFrame(feature.support, byId), source.output.sketch,
+        source.output.frame ?? supportFrame({ kind: "world", plane: "XY" }), link);
+    if (!projected) return { ...base, status: "error", output: null, diagnostics: [{
+      severity: "error", code: "lost-sketch-projection",
+      message: `Cannot project ${link.label}. Open Project to reselect a curve on a parallel sketch.`,
+    }] };
+    input = projected;
+  }
+  const outcome = input === feature.sketch
+    ? inputs.sketchOutcomes?.get(feature.id) ?? deps.solveSketch(input) : deps.solveSketch(input);
 
   if (!outcome.ok) {
     const diagnostics: RebuildDiagnostic[] = [
@@ -342,7 +359,7 @@ function evaluateSketch(
     return { ...base, status: "error", output: null, diagnostics };
   }
 
-  const source = applySolution(feature.sketch, outcome);
+  const source = applySolution(input, outcome);
   const expanded = expandLayouts(source);
   const {error} = expanded;
   if (error) return { ...base, status: "error", output: null, diagnostics: [{severity:"error", code:"sketch-layout", message:error}] };
@@ -406,6 +423,15 @@ function resolveSupportFrame(
   byId: Map<string, FeatureResult>,
   onLost?: () => void,
 ): PlaneFrame {
+  if (ref.kind === "profile") {
+    const source = byId.get(ref.featureId);
+    if (source?.status === "ok" && source.output?.kind === "sketch" &&
+        source.output.regions.some(region => region.id === ref.regionId)) {
+      return source.output.frame ?? supportFrame({ kind: "world", plane: "XY" });
+    }
+    onLost?.();
+    return ref.frame;
+  }
   if (ref.kind !== "datum") return supportFrame(ref);
   const result = byId.get(ref.featureId);
   if (result?.status === "ok" && result.output?.kind === "datum") {

@@ -469,6 +469,8 @@ export function toggleConstruction(sketch: Sketch, ids: readonly string[]): Sket
                 ? { ...line, construction: makeConstruction }
                 : line,
             ),
+            ...(sketch.references.arcs && { arcs: sketch.references.arcs.map(arc =>
+              wanted.has(arc.id) && arc.projectionId ? { ...arc, construction: makeConstruction } : arc) }),
             circles: (sketch.references.circles ?? []).map((circle) =>
               wanted.has(circle.id) && circle.projectionId !== undefined
                 ? { ...circle, construction: makeConstruction }

@@ -48,6 +48,12 @@ test("profile helpers switch material/void and Shift cannot mix families", async
   await page.getByTestId("profile-clear").click();
   await expect(page.getByTestId("profile-popover")).toHaveCount(0);
   await expect(page.getByTestId("selection-panel")).toHaveCount(0);
+  await clickSketch(page, -20, 10);
+  await page.getByTestId("profile-plane").click();
+  await expect(page.getByTestId("datum-base").locator("option:checked")).toContainText("Profile");
+  await page.getByTestId("datum-distance").fill("-2.5");
+  await page.getByTestId("datum-apply").click();
+  await expect(page.getByTestId("datum-popover")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

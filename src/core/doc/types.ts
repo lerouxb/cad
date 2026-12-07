@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 63;
+export const CURRENT_SCHEMA_VERSION = 64;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -18,6 +18,7 @@ export type ExtrudeLimit = { kind: "face" } & BodyFaceTarget | { kind: "datum"; 
  * datum support points at a datum-plane feature and keeps the last-known frame.
  */
 export type PlaneRef =
+  | { kind: "profile"; featureId: string; regionId: string; label: string; frame: PlaneFrame }
   | { kind: "world"; plane: WorldPlane }
   | { kind: "face"; ref: TopoRef; frame: PlaneFrame }
   | {
@@ -61,7 +62,16 @@ export interface DatumPlaneFeature {
   suppressed?: boolean;
 }
 
+export interface SketchCurveLink {
+  id: string;
+  sketchId: string;
+  curveId: string;
+  curveType: "line" | "circle" | "arc";
+  label: string;
+}
+
 export interface SketchFeature {
+  curveLinks?: SketchCurveLink[];
   hidden?: boolean;
   id: string;
   type: "sketch";
@@ -76,7 +86,9 @@ export interface SketchFeature {
 export interface FaceProjection {
   id: string;
   /** A face boundary (one or more closed loops) or a picked edge path. */
-  kind: "faceBoundary" | "edgeBoundary";
+  kind: "faceBoundary" | "edgeBoundary" | "vertex";
+  /** Two incident edges identify the vertex independently of edge orientation. */
+  secondEdge?: EdgeRef;
   /** For an edge, its first adjacent face; it drives the source-face action. */
   source: TopoRef;
   /** The picked edge, when kind is edgeBoundary. */

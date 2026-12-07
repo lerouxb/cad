@@ -314,3 +314,9 @@ The datum plane editor previews offsets, midplanes, a signed angle around an ear
 An Extrude start can use the sketch plane, a parallel datum or a planar face. Up to plane has an independent End target. Both offsets are signed along the sketch normal, including when a picked face points the other way.
 
 **Closed Shell.** Choose **Shell body…** from a body chip to form a sealed cavity. The form shows the target body and inward wall thickness. Changing either previews the result. Shell started from a face selection keeps the editable list of openings.
+
+### Linked sketch references
+
+In Project, choose a line, arc or circle from an earlier parallel sketch. Construction curves are available even when there is no solid. Projected curves start as construction geometry. Replace source keeps attached dimensions and constraints when a source curve disappears. To project a body corner, pick its two incident edges and choose **Project shared vertex**. The resulting fixed point follows the common endpoint when the body changes.
+
+Selecting one sketch region in either stage also offers **Datum plane…**. Its offset is measured from the selected profile’s plane. A removed region appears as a lost profile in the plane editor, where another region can be selected.

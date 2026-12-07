@@ -64,6 +64,9 @@ export interface SketchCircle {
  * with adjacent line segments.
  */
 export interface SketchArc {
+  reference?: boolean;
+  projectionId?: string;
+  referenceLabel?: string;
   id: string;
   type: "arc";
   center: string;
@@ -147,6 +150,7 @@ export interface SketchReferences {
   lines: SketchLine[];
   /** Projected circular boundaries, kept analytic so point-on-circle works. */
   circles?: SketchCircle[];
+  arcs?: SketchArc[];
 }
 
 export interface Sketch {
@@ -172,6 +176,7 @@ export function allCurves(sketch: Sketch): SketchCurve[] {
         ...sketch.curves,
         ...sketch.references.lines,
         ...(sketch.references.circles ?? []),
+        ...(sketch.references.arcs ?? []),
       ]
     : sketch.curves;
 }

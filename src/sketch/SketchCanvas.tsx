@@ -375,6 +375,7 @@ export function SketchCanvas({
     regionsSelectable && selectionFilter === "all";
   const color = palette[tone];
   const curveStroke = (curve: SketchCurve) => {
+    if (curve.reference) return { stroke: curve.construction ? palette.dimension : palette.ink, strokeDasharray: curve.construction ? "2 3" : undefined };
     const moved = moveSources.has(curve.id);
     return {
       stroke: moved || curve.construction ? palette.construction : color,
@@ -1814,6 +1815,7 @@ export function SketchCanvas({
     }
 
     onSelect(curve.id, additiveSelection(event));
+    if (curve.reference) return;
 
     if (curve.type === "line") {
       // Reference axes are fixed; select them but never drag them.
@@ -2344,7 +2346,7 @@ export function SketchCanvas({
         );
       })}
 
-      {sketch.curves.map((curve) => {
+      {[...sketch.curves, ...(sketch.references?.arcs ?? [])].map((curve) => {
         if (curve.type !== "arc") return null;
         const d = arcPathData(curve, points);
         if (!d) return null;
@@ -2377,6 +2379,7 @@ export function SketchCanvas({
             ) : null}
             <path
               data-geometry-id={curve.id}
+              data-projection-id={curve.projectionId}
               d={d}
               fill="none"
               {...curveStroke(curve)}
@@ -2496,7 +2499,7 @@ export function SketchCanvas({
                 />
               );
             })}
-          {sketch.curves.map((curve) => {
+          {[...sketch.curves, ...(editingEdge ? [] : sketch.references?.arcs ?? [])].map((curve) => {
             if (curve.type === "line") {
               const a = points[curve.a];
               const b = points[curve.b];

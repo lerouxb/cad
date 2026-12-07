@@ -260,6 +260,55 @@ describe("ordered rebuild", () => {
     }
   });
 
+  it("rebuilds PCB outline links as exact lines, arcs and circles and repairs a lost source", async () => {
+    await initSolver();
+    const source = createSketchFeature({
+      points: [{ id: "p", x: 0, y: 0 }, { id: "a", x: 5, y: 0 }, { id: "b", x: 0, y: 5 }],
+      curves: [{ id: "arc", type: "arc", start: "a", end: "b", center: "p" },
+        { id: "line", type: "line", a: "a", b: "b", construction: true },
+        { id: "circle", type: "circle", center: "p", radius: 2 }],
+      constraints: [],
+    });
+    const target = { ...createSketchFeature(emptySketch()), curveLinks: source.sketch.curves.map(c =>
+      ({ id: `link-${c.id}`, sketchId: source.id, curveId: c.id, label: c.id, curveType: c.type })) };
+    const doc = { ...exampleDoc(), features: [source, target] };
+    const reopened = migrateDoc(JSON.parse(JSON.stringify(doc)))!;
+    const result = rebuildDocument(reopened);
+    const refs = result.sketchById.get(target.id)?.sketch.references;
+    expect(refs?.arcs).toMatchObject([{ id: "link-arc", center: "link-arc-p0" }]);
+    expect(refs?.lines.find(l => l.id === "link-line")?.construction).toBe(true);
+    expect(refs?.circles).toMatchObject([{ id: "link-circle", radius: 2 }]);
+    const moved = { ...source, sketch: { ...source.sketch, points: source.sketch.points.map(p => ({ ...p, x: p.x + 3 })) } };
+    expect(rebuildDocument({ ...doc, features: [moved, target] }).sketchById.get(target.id)?.sketch.references?.points
+      .find(p => p.id === "link-arc-p0")?.x).toBeCloseTo(3);
+    const replacement = { ...moved, sketch: { ...moved.sketch, curves: moved.sketch.curves.map(c =>
+      c.type === "arc" ? { ...c, id: "new-arc" } : c) } };
+    expect(rebuildDocument({ ...doc, features: [replacement, target] }).features[1]?.status).toBe("error");
+    const repaired = { ...target, curveLinks: target.curveLinks.map(l => l.curveType === "arc" ? { ...l, curveId: "new-arc" } : l) };
+    expect(rebuildDocument({ ...doc, features: [replacement, repaired] }).sketchById.get(target.id)?.sketch.references?.arcs?.[0]?.id).toBe("link-arc");
+  });
+
+  it("offsets a profile plane with its supporting sketch and reports a lost region", () => {
+    const { deps } = countingDeps();
+    const world = { kind: "world" as const, plane: "XY" as const };
+    const definition = { kind: "offset" as const, base: world, distance: 5 };
+    const support = addDatumPlaneFeature(exampleDoc(), definition, datumDefinitionFrame(definition)!);
+    const outline = addSketchFeature(support.doc, { sketch: addCircle(emptySketch(), { point: [0, 0] }, 8),
+      support: { kind: "datum", featureId: support.feature.id, frame: support.feature.frame, label: support.feature.name } });
+    const base = { kind: "profile" as const, featureId: outline.feature.id,
+      regionId: regionsFromSketch(outline.feature.sketch)[0]!.id, label: outline.feature.name, frame: support.feature.frame };
+    const offset = { kind: "offset" as const, base, distance: -2.5 };
+    const plane = addDatumPlaneFeature(outline.doc, offset, datumDefinitionFrame(offset)!);
+    const restored = migrateDoc(JSON.parse(JSON.stringify(plane.doc)))!;
+    const moved = updateDatumPlaneFeature(restored, support.feature.id, step => ({ ...step,
+      definition: { ...definition, distance: 10 } }));
+    const result = rebuildDocument(moved, {}, deps).features.find(step => step.featureId === plane.feature.id);
+    expect(result?.output).toMatchObject({ kind: "datum", frame: { origin: [0, 0, 7.5] } });
+    const lost = updateDatumPlaneFeature(moved, plane.feature.id, step => ({ ...step,
+      definition: { ...offset, base: { ...base, regionId: "removed-region" } } }));
+    expect(rebuildDocument(lost, {}, deps).features.find(step => step.featureId === plane.feature.id)?.status).toBe("error");
+  });
+
   it("marks a lost face support without masking it with the rebuild cache", () => {
     const { deps } = countingDeps();
     const doc = exampleDoc();

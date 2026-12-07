@@ -51,6 +51,7 @@ interface DatumPlanePopoverProps {
 
 function refKey(ref: PlaneRef): string {
   if (ref.kind === "world") return `world:${ref.plane}`;
+  if (ref.kind === "profile") return `profile:${ref.featureId}:${ref.regionId}`;
   if (ref.kind === "face") return `face:${ref.ref.role}`;
   return `datum:${ref.featureId}`;
 }

@@ -12,7 +12,7 @@ import {
   projectPointToPlane,
   projectedCircle,
   projectionHasDependents,
-  sameProjectedLoops,
+  sameProjectedLoops, sharedVertex,
 } from "./projection";
 import { initSolver, solveSketch } from "./solver";
 
@@ -38,6 +38,18 @@ const frame = {
 };
 
 describe("face projections", () => {
+  it("keeps a shared body vertex as a single fixed point when both edges reverse", () => {
+    const a = [[0, 0, 5], [0, 8, 5]] as const, b = [[0, 8, 5], [3, 8, 5]] as const;
+    for (const point of [sharedVertex(a, b), sharedVertex([...a].reverse(), [...b].reverse())]) {
+      expect(point).toEqual([0, 8, 5]);
+      const result = applyProjectionGeometry(emptySketch(), "strap", "Strap corner", [[projectPointToPlane(point!, frame)]], false, false);
+      expect(result?.references?.points.filter(p => p.projectionId === "strap")).toMatchObject([{ x: -10, y: -12, fixed: true }]);
+      expect(result?.references?.lines.filter(l => l.projectionId === "strap")).toEqual([]);
+    }
+    expect(sharedVertex(a, a)).toBeNull();
+    expect(sharedVertex(a, [[5, 5, 5], [6, 6, 5]] as const)).toBeNull();
+  });
+
   it("projects world points and creates fixed reference geometry", () => {
     expect(projectPointToPlane([15, 24, 5], frame)).toEqual([5, 4]);
     const sketch = applyProjectionGeometry(

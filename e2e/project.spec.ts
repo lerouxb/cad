@@ -102,6 +102,32 @@ test("projects a picked body edge as an open reference line", async ({
   expect(await projected.first().evaluate((element) => element.tagName)).toBe(
     "line",
   );
+  await page.getByTestId("tool-project").click();
+  const earlier = page.getByRole("combobox", { name: "Choose earlier curve" });
+  const construction = earlier.locator("option").filter({ hasText: "construction line" }).first();
+  await earlier.selectOption((await construction.getAttribute("value"))!);
+  await page.getByTestId("project-apply").click();
+  await expect(page.getByTestId("project-popover")).toHaveCount(0);
+  await page.reload();
+  await page.locator('[data-feature-type="sketch"]').filter({ hasText: "Mounting holes" }).click();
+  await page.getByTestId("tool-project").click();
+  await expect(page.getByRole("combobox", { name: "Replace source" })).toHaveCount(1);
+  await fitView(page);
+  const visible = await scanVisibleEdges(page);
+  // A pair of horizontal plate edges on the same cap, one along X and one along Y.
+  const sides = visible.filter(e => e.ref.hint?.midpoint && e.ref.faces?.every(f => f.hint?.surfaceType === "PLANE"));
+  const pair = sides.flatMap(a => sides.flatMap(b => {
+    const p = a.ref.hint!.midpoint!, q = b.ref.hint!.midpoint!;
+    return Math.abs(a.length - b.length) > 1 && Math.abs(p[2] - q[2]) < 0.001 &&
+      Math.abs(p[0] - q[0]) > 1 && Math.abs(p[1] - q[1]) > 1 ? [[a, b] as const] : [];
+  }))[0];
+  expect(pair, JSON.stringify(visible)).toBeDefined();
+  const [first, second] = pair!;
+  await page.mouse.click(first.x, first.y);
+  await page.mouse.click(second.x, second.y);
+  await page.getByLabel("Project shared vertex").check();
+  await page.getByTestId("project-apply").click();
+  await expect(page.getByTestId("project-popover")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

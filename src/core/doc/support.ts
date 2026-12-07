@@ -147,6 +147,7 @@ export function isDefaultSupport(support: PlaneRef): boolean {
 
 export function supportLabel(support: PlaneRef): string {
   if (support.kind === "world") return support.plane;
+  if (support.kind === "profile") return `Profile · ${support.label}`;
   if (support.kind === "datum") return `Datum · ${support.label}`;
   return `Face · ${support.ref.role}`;
 }

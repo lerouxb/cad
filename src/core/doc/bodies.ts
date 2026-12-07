@@ -41,7 +41,7 @@ export function supportBodySources(feature: Feature): string[] {
   if (feature.type === "sketch") {
     return [
       ...(feature.support.kind === "face" ? [feature.support.ref.source] : []),
-      ...(feature.projections ?? []).flatMap(p => [p.source.source, ...(p.edge?.faces.map(f => f.source) ?? [])]),
+      ...(feature.projections ?? []).flatMap(p => [p.source.source, ...(p.edge?.faces.map(f => f.source) ?? []), ...(p.secondEdge?.faces.map(f => f.source) ?? [])]),
     ];
   }
   if (feature.type === "datum") {

@@ -1,6 +1,6 @@
 import { faceRefKey, type TopoRef } from "../kernel/protocol";
 import type { PlaneFrame } from "../types";
-import { datumDefinitionFrame, framesClose, stabilizeFrame } from "./support";
+import { datumDefinitionFrame, framesClose, stabilizeFrame, supportFrame } from "./support";
 import {
   isDatumPlaneFeature,
   isSketchFeature,
@@ -62,6 +62,7 @@ export function refreshDatumFrames(
       return { ...feature, definition: nextDefinition, frame };
     }
 
+    if (isSketchFeature(feature)) frames.set(feature.id, supportFrame(updateRef(feature.support)));
     if (isSketchFeature(feature) && feature.support.kind === "datum") {
       const support = feature.support;
       const frame = frames.get(support.featureId);
