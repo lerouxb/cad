@@ -312,3 +312,5 @@ Select a sketch point and choose **Create datum point**, or insert a datum point
 The datum plane editor previews offsets, midplanes, a signed angle around an earlier straight axis, and planes through three named points. Click visible datum markers in sequence or choose a named point in each row. Clicking a chosen marker clears its row. For a three-point plane, the first point is the origin, the second sets positive X and the third chooses the side. All three rows remain editable. Coincident or collinear positions explain why Apply is unavailable.
 
 An Extrude start can use the sketch plane, a parallel datum or a planar face. Up to plane has an independent End target. Both offsets are signed along the sketch normal, including when a picked face points the other way.
+
+**Closed Shell.** Choose **Shell body…** from a body chip to form a sealed cavity. The form shows the target body and inward wall thickness. Changing either previews the result. Shell started from a face selection keeps the editable list of openings.

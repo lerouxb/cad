@@ -249,6 +249,8 @@ export interface KernelChamferFeature extends KernelFeatureBase {
 
 /** A shell on the current body; `faces` are the faces to remove. */
 export interface KernelShellFeature extends KernelFeatureBase {
+  /** Whole-body shell with a sealed cavity; face-based shells omit this field. */
+  targetBodyId?: string;
   kind: "shell";
   faces: TopoRef[];
   thickness: number;

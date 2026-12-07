@@ -138,11 +138,12 @@ export function createChamferFeature(
 export function createShellFeature(
   faces: readonly TopoRef[],
   thickness: number,
-  options: { name?: string; id?: string } = {},
+  options: { name?: string; id?: string; targetBodyId?: string } = {},
 ): ShellFeature {
   return {
     id: options.id ?? newId("feat"),
     type: "shell",
+    ...(options.targetBodyId && { targetBodyId: options.targetBodyId }),
     name: options.name ?? "Shell 1",
     faces: [...faces],
     thickness,

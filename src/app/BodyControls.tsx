@@ -20,6 +20,7 @@ export function BodyControls({
   onMove,
   onCombine,
   onSplit,
+  onShell,
   onMirror,
   onPattern,
   onHole,
@@ -34,6 +35,7 @@ export function BodyControls({
   onMove: () => void;
   onCombine?: () => void;
   onMirror?: () => void;
+  onShell?: () => void;
   onSplit?: () => void;
   onHole?: () => void;
   onPattern?: (circular: boolean) => void;
@@ -76,6 +78,7 @@ export function BodyControls({
       {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(false)}>Linear pattern…</button>}
       {onPattern && <button type="button" className="grid-option" onClick={() => onPattern(true)}>Circular pattern…</button>}
       {onMirror && <button type="button" className="grid-option" onClick={onMirror}>Mirror body…</button>}
+      {onShell && <button type="button" className="grid-option" onClick={onShell}>Shell body…</button>}
       {onSplit && <button type="button" className="grid-option" onClick={onSplit}>Split body…</button>}
       {onCombine && <button type="button" className="grid-option" onClick={onCombine}>Combine…</button>}
       <button className="grid-option" disabled={!canMove} onClick={onIsolate}>

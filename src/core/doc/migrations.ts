@@ -98,6 +98,7 @@ function readDocument(raw: UnknownRecord): Doc | null {
   // v60 adds optional extrude start references and signed end offsets. Older
   // records use the sketch plane and zero end offset.
   // v61 also accepts existing station numbers on circular cut patterns.
+  // v62 adds a body target for sealed shells. Older shell steps keep their face openings.
   if (typeof version === "number" && Number.isInteger(version) && version >= 28 && version < CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   if (version === CURRENT_SCHEMA_VERSION) return validateDoc(raw);
   // Shape-compatible upgrades:
@@ -263,6 +264,7 @@ export function validateDoc(raw: unknown): Doc | null {
         }
       }
     }
+    if (feature.type === "shell" && feature.targetBodyId && ids.has(bodyCreatorId(feature.targetBodyId)) && !before(feature.targetBodyId, feature.id)) return null;
     if (feature.type === "shell" || feature.type === "offset") {
       // Shell open faces and offset faces come from earlier solid features
       // for the same reason.
@@ -591,15 +593,18 @@ function validateFeature(raw: unknown): Feature | null {
   }
 
   if (raw.type === "shell") {
+    const target = raw.targetBodyId;
+    if (target !== undefined && (typeof target !== "string" || !target)) return null;
     const thickness = raw.thickness;
     if (typeof thickness !== "number" || !Number.isFinite(thickness)) {
       return null;
     }
     const faces = validateTopoRefs(raw.faces);
-    if (!faces || faces.length === 0) return null;
+    if (!faces || (target ? faces.length !== 0 : faces.length === 0)) return null;
     return {
       id,
       type: "shell",
+      ...(target && { targetBodyId: target }),
       name,
       faces,
       thickness,

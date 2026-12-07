@@ -1142,7 +1142,7 @@ function evaluateShell(
       ],
     };
   }
-  if (feature.faces.length === 0) {
+  if (!feature.targetBodyId && feature.faces.length === 0) {
     return {
       ...base,
       status: "error",
@@ -1222,6 +1222,7 @@ function evaluateShell(
 
   const output: ShellRebuildOutput = {
     kind: "shell",
+    ...(feature.targetBodyId && { targetBodyId: feature.targetBodyId }),
     faces: feature.faces,
     thickness: feature.thickness,
   };
@@ -1292,6 +1293,7 @@ export function extractKernelFeatures(result: RebuildResult): KernelFeature[] {
       return [
         {
           kind: "shell",
+          ...(feature.output.targetBodyId && { targetBodyId: feature.output.targetBodyId }),
           featureId: feature.featureId,
           cacheKey: feature.cacheKey,
           faces: feature.output.faces,

@@ -3,7 +3,7 @@ import type { PlaneFrame, Vec2, Vec3 } from "../types";
 import type { EdgeRef, TopoRef } from "../kernel/protocol";
 
 /** The document schema version. Bump this on every shape change. */
-export const CURRENT_SCHEMA_VERSION = 61;
+export const CURRENT_SCHEMA_VERSION = 62;
 
 export type WorldPlane = "XY" | "XZ" | "YZ";
 
@@ -197,6 +197,8 @@ export interface ChamferFeature {
  * stable refs, never kernel hashes.
  */
 export interface ShellFeature {
+  /** Whole-body shell with a sealed cavity; face-based shells omit this field. */
+  targetBodyId?: string;
   id: string;
   type: "shell";
   name: string;

@@ -98,6 +98,8 @@ export interface ChamferRebuildOutput {
 }
 
 export interface ShellRebuildOutput {
+  /** Whole-body shell with a sealed cavity; face-based shells omit this field. */
+  targetBodyId?: string;
   kind: "shell";
   /** Faces removed by the shell (the openings). */
   faces: TopoRef[];

@@ -553,6 +553,7 @@ export function addShellFeature(
   faces: readonly TopoRef[],
   thickness: number,
   options: {
+    targetBodyId?: string;
     name?: string;
     id?: string;
     afterFeatureId?: string | null;
@@ -560,6 +561,7 @@ export function addShellFeature(
   } = {},
 ): { doc: Doc; feature: ShellFeature } {
   const feature = createShellFeature(faces, thickness, {
+    targetBodyId: options.targetBodyId,
     name: options.name ?? nextFeatureName(doc, "shell"),
     ...(options.id ? { id: options.id } : {}),
   });
@@ -568,7 +570,7 @@ export function addShellFeature(
       doc,
       feature,
       options.afterFeatureId,
-      faceSourceIds(faces),
+      options.targetBodyId ? [bodyCreatorId(options.targetBodyId)] : faceSourceIds(faces),
       options.atStart,
     ),
     feature,
@@ -830,6 +832,8 @@ function orderError(features: readonly Feature[], original: readonly Feature[]):
         sources = edgeSourceIds(feature.edges);
         break;
       case "shell":
+        sources = feature.targetBodyId ? [feature.targetBodyId] : faceSourceIds(feature.faces);
+        break;
       case "offset":
         sources = faceSourceIds(feature.faces);
         break;

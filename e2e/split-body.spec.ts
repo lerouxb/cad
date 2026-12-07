@@ -8,6 +8,8 @@ import { openCadFile, testWithExample, expect, volume, meshBounds, setSlider, to
 import { dragScreen } from "./support/sketch";
 import { fitView, modelScreenPoint } from "./support/model";
 
+import { createExampleDocumentById } from "../src/core/doc/examples";
+
 function blockWithPartingPlane() {
   const doc = createDocument(addRectangle(emptySketch(), [-20, -12], [20, 12]), { height: 12, extrudeId: "block" });
   const definition: DatumPlaneDefinition = { kind: "offset", base: { kind: "world", plane: "YZ" }, distance: 3 };
@@ -231,4 +233,51 @@ testWithExample(null)("a seating face drives the parting plane and a lost refere
   await lift.locator(".step-drawing").click();
   await expect(lift).toHaveAttribute("data-status", "ok");
   await expect.poll(() => meshBounds(app)).toBe("-20,-12,0,20,12,42");
+});
+
+testWithExample(null)("a closed chamfered case splits into a hollow case and lid", async ({ app }) => {
+  const doc = createExampleDocumentById("chamfered-plate");
+  const plane: DatumPlaneDefinition = { kind: "offset", base: { kind: "world", plane: "XY" }, distance: 6 };
+  doc.features.push(createDatumPlaneFeature(plane, datumDefinitionFrame(plane)!, { id: "seam", name: "Lid seam", hidden: true }));
+  await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+  const shellVolume = (t: number) => {
+    const innerChamfer = Math.max(0, 2 - (2 - Math.sqrt(2)) * t);
+    return 60 * (40 * 12 - 4) - (60 - 2*t) * ((40 - 2*t) * (12 - 2*t) - innerChamfer ** 2);
+  };
+  await app.getByTestId("feature-chamfered-top").locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Shell body…" }).click();
+  await app.getByTestId("shell-feature-thickness").fill("2.5");
+  await expect.poll(() => volume(app)).toBeCloseTo(shellVolume(2.5), 1);
+  await expect(app.getByTestId("body-health")).toHaveAttribute("data-shells", "2");
+  await app.getByTestId("shell-feature-apply").click();
+  const shell = app.locator('[data-feature-type="shell"]');
+  await shell.locator(".body-trigger").click();
+  await app.getByRole("button", { name: "Split body…", exact: true }).click();
+  const splitEditor = app.getByRole("dialog", { name: "Split body" });
+  await splitEditor.getByLabel("Splitting plane").selectOption("datum/seam");
+  await splitEditor.getByRole("button", { name: "Apply" }).click();
+  const split = app.locator('[data-feature-type="split"]');
+  await expect(split).toHaveAttribute("data-status", "ok");
+  await shell.locator(".step-drawing").click();
+  await app.getByTestId("shell-feature-thickness").fill("2");
+  await app.getByTestId("shell-feature-apply").click();
+  await split.locator(".step-drawing").click();
+  await expect.poll(() => volume(app)).toBeCloseTo(shellVolume(2), 1);
+  await app.getByTestId("file-menu").click();
+  const downloading = app.waitForEvent("download");
+  await app.getByTestId("download-doc").click();
+  const buffer = readFileSync((await (await downloading).path())!);
+  await openCadFile(app, { name: "Case.cad", mimeType: "application/json", buffer });
+  await expect.poll(() => volume(app)).toBeCloseTo(shellVolume(2), 1);
+  const health = app.getByTestId("body-health");
+  await expect(health).toHaveAttribute("data-valid", "true");
+  await expect(health).toHaveAttribute("data-bodies", "2");
+  await expect(health).toHaveAttribute("data-shells", "2");
+  await app.getByRole("button", { name: "View options" }).click();
+  await app.getByRole("button", { name: "Section view", exact: true }).click();
+  await app.getByLabel("Section plane", { exact: true }).selectOption("YZ");
+  const id = (await split.getAttribute("data-feature-id"))!;
+  for (const side of ["positive", "negative"] as const) {
+    await expect(app.locator(".viewport-canvas")).toHaveAttribute("data-section-bodies", new RegExp(splitOutputId(id, side)));
+  }
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatLength } from "../core/format";
 import type { TopoRef } from "../core/kernel/protocol";
 import { MeasureField } from "./MeasureField";
@@ -5,6 +6,8 @@ import { countLabel, facePickRows, InputRow, PickList } from "./PickRows";
 import { StagePopover, type PopoverPosition } from "./StagePopover";
 
 interface ShellPopoverProps {
+  closedBody?: ReactNode;
+  ready: boolean;
   thickness: number;
   missingFaces: ReadonlySet<string>;
   replacing?: string;
@@ -28,6 +31,8 @@ interface ShellPopoverProps {
  * summary, quiet cancel and a primary apply. Thickness edits rebuild live.
  */
 export function ShellPopover({
+  closedBody,
+  ready,
   thickness,
   missingFaces,
   replacing,
@@ -44,7 +49,7 @@ export function ShellPopover({
   onCancel,
 }: ShellPopoverProps) {
   const count = faces.length;
-  const faceSummary = `${count} open face${count === 1 ? "" : "s"}`;
+  const faceSummary = closedBody ? "closed cavity" : `${count} open face${count === 1 ? "" : "s"}`;
   return (
     <StagePopover
       kicker={isDraft ? "new feature" : "shell feature"}
@@ -52,7 +57,7 @@ export function ShellPopover({
       testId="shell-feature-popover"
       position={position}
       onMove={onMove}
-      hint={replacing ? "click a replacement face in the model" : "click faces in the model to open or close them"}
+      hint={closedBody ? "the wall extends inward on every face" : replacing ? "click a replacement face in the model" : "click faces in the model to open or close them"}
       summary={`${formatLength(thickness)} mm · ${faceSummary}`}
       cancel={{
         label: "cancel",
@@ -63,9 +68,10 @@ export function ShellPopover({
         label: isDraft ? "shell" : "apply",
         onClick: onApply,
         testId: "shell-feature-apply",
-        disabled: count === 0 || !(thickness > 0) || missingFaces.size > 0 || Boolean(replacing),
+        disabled: (!closedBody && count === 0) || !ready || !(thickness > 0) || missingFaces.size > 0 || Boolean(replacing),
       }}
     >
+      {closedBody ? <InputRow label="body" value={closedBody} /> : <>
       <InputRow
         label="open faces"
         value={countLabel(count)}
@@ -77,6 +83,7 @@ export function ShellPopover({
         removeTestId="shell-remove-face"
         testId="shell-feature-face-list"
       />
+      </>}
 
       <MeasureField
         label="thickness"

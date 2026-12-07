@@ -95,7 +95,7 @@ import {
   type Solid,
   type ValidSolid,
 } from "brepjs";
-import { OcctKernel, type ShapeHandle } from "occt-wasm";
+import { JoinType, OcctKernel, type ShapeHandle } from "occt-wasm";
 import type { PlaneFrame, Vec2, Vec3 } from "../core/types";
 import type {
   FitResult,
@@ -726,6 +726,10 @@ function targetBodyId(feature: Exclude<KernelFeature, KernelDatumAxis>, bodies: 
   }
   if (feature.kind === "pattern") {
     if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The pattern source is missing. Restore or reselect its body.", { missingBodyId: feature.targetBodyId });
+    return feature.targetBodyId;
+  }
+  if (feature.kind === "shell" && feature.targetBodyId) {
+    if (!bodies.has(feature.targetBodyId)) throw new UnresolvedInputs("The body to shell is missing. Restore or reselect it.", { missingBodyId: feature.targetBodyId });
     return feature.targetBodyId;
   }
   if (feature.kind === "split") {
@@ -3325,6 +3329,27 @@ function shellTurn(body: BodyState, opening: Face, thickness: number): Solid | u
   }
 }
 
+/** Subtract the inward parallel solid. A sealed cavity has a separate inner shell. */
+function closedShell(base: Solid, thickness: number): Solid {
+  if (!rawKernel || !kernelAdapter) throw new Error("The shell kernel is unavailable.");
+  const kernel = rawKernel;
+  const outer = kernelAdapter.shapeId(base.wrapped) as ShapeHandle;
+  const inner = kernel.offset(outer, -thickness, 1e-5, JoinType.Intersection);
+  try {
+    if (kernel.subShapeCount(inner, "solid") !== 1 || !kernel.isValid(inner) || kernel.getVolume(inner) <= 1e-8)
+      throw new Error("This wall thickness leaves no valid closed cavity.");
+    const hollow = kernel.cut(outer, inner);
+    try {
+      const expected = kernel.getVolume(outer) - kernel.getVolume(inner);
+      if (kernel.subShapeCount(hollow, "solid") !== 1 || kernel.subShapeCount(hollow, "shell") !== kernel.subShapeCount(outer, "shell") + 1 ||
+          !kernel.isValid(hollow) || Math.abs(kernel.getVolume(hollow) - expected) > Math.max(1e-6, expected * 1e-7))
+        throw new Error("The cavity crosses the outer wall. Try a thinner wall.");
+      const [solid] = kernel.getSubShapes(hollow, "solid");
+      return castShape(kernelAdapter.adoptShape(solid!)) as Solid;
+    } finally { kernel.release(hollow); }
+  } finally { kernel.release(inner); }
+}
+
 /**
  * Hollow the current body, removing `faces` as openings. OCCT offsets the
  * remaining faces inward by `thickness`; the outer faces keep their roles, and
@@ -3340,6 +3365,11 @@ function buildShellFeature(
   const thickness = feature.thickness;
   if (!Number.isFinite(thickness) || thickness <= 0) {
     throw new Error("Shell thickness must be greater than zero.");
+  }
+  if (feature.targetBodyId) {
+    const solid = closedShell(base, thickness);
+    const remap = remapRolesByGeometry(base, solid, baseRoles);
+    return { solid, roles: adoptUnnamedFaces(solid, remap, feature.featureId, "shell") };
   }
   if (feature.faces.length === 0) {
     throw new Error("Select at least one face to open.");

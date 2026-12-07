@@ -664,6 +664,8 @@ function sketchDrawingCurves(sketch: Sketch, geometry: ReturnType<typeof sketchG
 }
 
 interface ShellDraft {
+  /** Whole-body shell with a sealed cavity; face-based shells omit this field. */
+  targetBodyId?: string;
   replaceFaceKey?: string;
   mode: "new" | "edit";
   featureId: string | null;
@@ -1660,7 +1662,7 @@ export function App({ saved }: { saved: Doc | null }) {
     // A new shell previews the same way: a synthetic feature after the prefix.
     if (
       shellDraft?.mode === "new" &&
-      shellDraft.faces.length > 0 &&
+      (shellDraft.targetBodyId || shellDraft.faces.length > 0) &&
       shellDraft.thickness > 0 &&
       features.length > 0
     ) {
@@ -1672,11 +1674,13 @@ export function App({ saved }: { saved: Doc | null }) {
           featureId: "shell-draft",
           cacheKey: `shell-draft-${stableHash(
             canonicalJson({
+              targetBodyId: draft.targetBodyId,
               faces: draft.faces,
               thickness: draft.thickness,
               upstream: features.map((feature) => feature.cacheKey),
             }),
           )}`,
+          targetBodyId: draft.targetBodyId,
           faces: draft.faces,
           thickness: draft.thickness,
         },
@@ -1886,7 +1890,7 @@ export function App({ saved }: { saved: Doc | null }) {
         continue;
       }
       let source = featureStates.get(step.id)?.worker?.bodyId;
-      if (!source && (step.type === "mirror" || step.type === "hole" || step.type === "pattern" || step.type === "combine" || step.type === "move" || step.type === "extrude" || step.type === "revolve")) source = step.targetBodyId;
+      if (!source && "targetBodyId" in step) source = step.targetBodyId;
       // Paused and suppressed refinements have no current worker status. Their
       // face references still identify which earlier body owns the chip.
       if (!source && ("edges" in step || "faces" in step)) {
@@ -1955,6 +1959,10 @@ export function App({ saved }: { saved: Doc | null }) {
     }
     return missing;
   };
+  const shellStatusId = shellDraft?.mode === "new" ? "shell-draft" : shellDraft?.featureId;
+  const shellBuildKey = shellDraft?.targetBodyId && solidFeatures.find(feature => feature.featureId === shellStatusId)?.cacheKey;
+  const closedShellReady = !shellDraft?.targetBodyId || activeWorkerStatuses.some(status =>
+    status.featureId === shellStatusId && status.buildKey === shellBuildKey && status.status === "ok");
   const missingShellFaces = missingFacesFor(shellDraft, "shell-draft");
   const missingOffsetFaces = missingFacesFor(offsetDraft, "offset-draft");
   const workerDiagnostics = useMemo(
@@ -2461,6 +2469,7 @@ export function App({ saved }: { saved: Doc | null }) {
     setSupportOpen(false);
     setShellBaseline(feature);
     setShellDraft({
+      targetBodyId: feature.targetBodyId,
       mode: "edit",
       featureId: feature.id,
       faces: [...feature.faces],
@@ -2486,6 +2495,7 @@ export function App({ saved }: { saved: Doc | null }) {
       const next = updateShellFeature(current.doc, baseline.id, (feature) => ({
         ...feature,
         faces: baseline.faces,
+        targetBodyId: baseline.targetBodyId,
         thickness: baseline.thickness,
       }));
       if (next !== current.doc) {
@@ -2509,14 +2519,16 @@ export function App({ saved }: { saved: Doc | null }) {
   };
 
   /** Start a UI-only shell draft from the selected faces. */
-  const beginShellDraft = (): void => {
-    const faces = selectedFaceRefs;
-    if (faces.length === 0) return;
+  const beginShellDraft = (targetBodyId?: string): void => {
+    const faces = targetBodyId ? [] : selectedFaceRefs;
+    if (!targetBodyId && faces.length === 0) return;
     dismissEditor();
     setDatumDraft(null);
     setSupportOpen(false);
     setHistoryNotice(null);
+    setTimelineMenu(null);
     setShellDraft({
+      targetBodyId,
       mode: "new",
       featureId: null,
       faces: [...faces],
@@ -2579,14 +2591,14 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const applyShellDraft = (): void => {
     const draft = shellDraft;
-    if (!draft || missingShellFaces.size || draft.replaceFaceKey || draft.faces.length === 0 || !(draft.thickness > 0)) return;
+    if (!draft || !closedShellReady || missingShellFaces.size || draft.replaceFaceKey || (!draft.targetBodyId && draft.faces.length === 0) || !(draft.thickness > 0)) return;
     const current = getState();
     if (draft.mode === "new") {
       const result = addShellFeature(
         current.doc,
         draft.faces,
         draft.thickness,
-        { afterFeatureId: draft.anchorId },
+        { targetBodyId: draft.targetBodyId, afterFeatureId: draft.anchorId },
       );
       commit({
         doc: result.doc,
@@ -3108,7 +3120,7 @@ export function App({ saved }: { saved: Doc | null }) {
     info?: PickInfo,
   ): void => {
     // A filtered-out hit is not a background click: keep the selection.
-    if (info?.blocked) return;
+    if (info?.blocked || (pick && shellDraft?.targetBodyId)) return;
     if (modelAxisPicking) {
       if (pick?.kind === "edge" && pick.edgeRef && pick.bodyId) {
         const axis: RevolveAxis = { kind: "edge", bodyId: pick.bodyId, edge: pick.edgeRef };
@@ -3438,7 +3450,7 @@ export function App({ saved }: { saved: Doc | null }) {
     picks: readonly BodyPick[],
     additive: boolean,
   ): void => {
-    if (supportOpen) return;
+    if (supportOpen || shellDraft?.targetBodyId) return;
     // An extrude/revolve preview owns the canvas; a marquee is not a pick
     // surface (DRAFT_VIEW D10). The tool row is disabled, but a stale armed
     // tool can still deliver one.
@@ -9259,6 +9271,21 @@ export function App({ saved }: { saved: Doc | null }) {
             />
           ) : shellDraft ? (
             <ShellPopover
+              closedBody={shellDraft.targetBodyId && <select className="detail-input" aria-label="Shell body"
+                value={shellDraft.targetBodyId} onChange={event => {
+                  const targetBodyId = event.target.value;
+                  setShellDraft({ ...shellDraft, targetBodyId });
+                  if (shellDraft.mode === "edit" && shellDraft.featureId) {
+                    const state = getState();
+                    commit({ ...state, doc: updateShellFeature(state.doc, shellDraft.featureId, step => ({ ...step, targetBodyId })) });
+                  }
+                }}>
+                {!(shellDraft.mode === "new" ? combineBodies : targetBodies).some(body => body.id === shellDraft.targetBodyId) &&
+                  <option value={shellDraft.targetBodyId}>Missing body</option>}
+                {(shellDraft.mode === "new" ? combineBodies : targetBodies).map(body =>
+                  <option key={body.id} value={body.id}>{body.bodyName ?? body.name}</option>)}
+              </select>}
+              ready={closedShellReady}
               thickness={shellDraft.thickness}
               max={shellThicknessMax}
               faces={shellDraft.faces}
@@ -9324,7 +9351,7 @@ export function App({ saved }: { saved: Doc | null }) {
                 viewportRef.current?.clearPick();
               }}
               onHole={faceSelection.length === 1 && faceSelection[0]?.bodyId ? () => beginHole(faceSelection[0]!.bodyId!) : undefined}
-              onShell={beginShellDraft}
+              onShell={() => beginShellDraft()}
               onOffset={beginOffsetDraft}
             />
           ) : null}
@@ -9436,7 +9463,7 @@ export function App({ saved }: { saved: Doc | null }) {
                     : isChamferFeature(feature)
                       ? `${feature.distance} mm · ${feature.edges.length} edge${feature.edges.length === 1 ? "" : "s"}`
                       : isShellFeature(feature)
-                        ? `${feature.thickness} mm · ${feature.faces.length} open face${feature.faces.length === 1 ? "" : "s"}`
+                        ? `${feature.thickness} mm · ${feature.targetBodyId ? "closed cavity" : `${feature.faces.length} open face${feature.faces.length === 1 ? "" : "s"}`}`
                         : isOffsetFaceFeature(feature)
                           ? `${Math.abs(feature.distance)} mm · ${feature.distance < 0 ? "in" : "out"} · ${feature.faces.length} face${feature.faces.length === 1 ? "" : "s"}`
                           : isRevolveFeature(feature)
@@ -9779,6 +9806,7 @@ export function App({ saved }: { saved: Doc | null }) {
                   isolated={isolatedBody === menuBody.id}
                   canMove={!menuBody.suppressed && renderedBodies.some(body => body.id === menuBody.id)
                     && buildDoc.features.some(feature => feature.id === bodyCreatorId(menuBody.id))}
+                  onShell={combineBodies.some(body => body.id === menuBody.id) ? () => beginShellDraft(menuBody.id) : undefined}
                   onHole={combineBodies.some(body => body.id === menuBody.id) ? () => beginHole(menuBody.id) : undefined}
                   onPattern={combineBodies.some(body => body.id === menuBody.id) ? circular => beginPattern(menuBody.id, circular) : undefined}
                   onMirror={combineBodies.some(body => body.id === menuBody.id) ? () => beginPlaneOperation(menuBody.id, "mirror") : undefined}
