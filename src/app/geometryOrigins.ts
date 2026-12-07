@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { bodyCreatorId } from "../core/doc/bodies";
 import type { Feature } from "../core/doc/types";
 import type { BodyPick } from "../viewer/picking";
@@ -25,4 +26,26 @@ function pickSources(pick: BodyPick): string[] {
   if (pick.edgeRef) return pick.edgeRef.faces.map(face => face.source);
   if (pick.ref) return [pick.ref.source];
   return pick.datumId ? [pick.datumId] : [];
+}
+
+interface OriginSelection {
+  features: readonly Feature[];
+  bodyId: string | null;
+  measuring: boolean;
+  measurements: readonly BodyPick[];
+  selecting: boolean;
+  pick: BodyPick | null;
+  selection: readonly BodyPick[];
+  profileSource: string | null;
+}
+
+export function useGeometryOrigins({
+  features, bodyId, measuring, measurements, selecting, pick, selection, profileSource,
+}: OriginSelection) {
+  return useMemo(() => {
+    if (bodyId) return geometryOrigins(features, [], bodyId);
+    if (measuring) return geometryOrigins(features, measurements);
+    if (!selecting) return new Set<string>();
+    return geometryOrigins(features, pick?.kind === "datum" ? [pick] : selection, profileSource);
+  }, [features, bodyId, measuring, measurements, selecting, pick, selection, profileSource]);
 }

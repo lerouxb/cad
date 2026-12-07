@@ -2721,7 +2721,56 @@ export function SketchCanvas({
         onSelectConstraint={onSelectConstraint}
       />
 
-      <g pointerEvents={tool === "select" || tool === "dimension" ? undefined : "none"}>
+      {sketch.points.map((point) => {
+        if (point.fixed || point.construction) return null;
+        const position = points[point.id];
+        if (!position) return null;
+        const active = dragging === point.id;
+        const isSelected = selectedNow(point.id);
+        const isHovered = hoveredNow(point.id);
+        return (
+          <g key={point.id}>
+            {(tool === "select" || tool === "dimension") && pointsSelectable ? (
+              <circle
+                cx={position[0]}
+                cy={position[1]}
+                r={hitRadius}
+                fill="none"
+                pointerEvents="all"
+                style={{ cursor: active ? "grabbing" : "grab" }}
+                data-point-id={point.id}
+                onPointerDown={(event) =>
+                  tool === "dimension"
+                    ? pickDimensionPoint(event, point.id)
+                    : startPointDrag(event, point.id)
+                }
+              />
+            ) : null}
+            <circle
+              cx={position[0]}
+              cy={position[1]}
+              r={active ? pointRadius * 1.35 : pointRadius}
+              fill={
+                isSelected || isHovered
+                  ? palette.marker
+                  : point.standalone
+                    ? palette.halo
+                    : active
+                      ? color
+                      : palette.pointFill
+              }
+              stroke={isSelected || isHovered ? palette.markerInk : color}
+              strokeWidth={1.6}
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+              data-standalone={point.standalone ? "true" : undefined}
+            />
+          </g>
+        );
+      })}
+
+      {/* A visible dimension label takes precedence over a nearby point’s invisible hit area. */}
+      <g pointerEvents={dimensionsSelectable && (tool === "select" || tool === "dimension") ? undefined : "none"}>
         {sketch.constraints.map((constraint) => {
           if (constraint.type === "distance") {
             const a = points[constraint.a];
@@ -2960,54 +3009,6 @@ export function SketchCanvas({
             stroke={originSelected ? palette.marker : palette.dim}
           />
       </g>
-
-      {sketch.points.map((point) => {
-        if (point.fixed || point.construction) return null;
-        const position = points[point.id];
-        if (!position) return null;
-        const active = dragging === point.id;
-        const isSelected = selectedNow(point.id);
-        const isHovered = hoveredNow(point.id);
-        return (
-          <g key={point.id}>
-            {(tool === "select" || tool === "dimension") && pointsSelectable ? (
-              <circle
-                cx={position[0]}
-                cy={position[1]}
-                r={hitRadius}
-                fill="none"
-                pointerEvents="all"
-                style={{ cursor: active ? "grabbing" : "grab" }}
-                data-point-id={point.id}
-                onPointerDown={(event) =>
-                  tool === "dimension"
-                    ? pickDimensionPoint(event, point.id)
-                    : startPointDrag(event, point.id)
-                }
-              />
-            ) : null}
-            <circle
-              cx={position[0]}
-              cy={position[1]}
-              r={active ? pointRadius * 1.35 : pointRadius}
-              fill={
-                isSelected || isHovered
-                  ? palette.marker
-                  : point.standalone
-                    ? palette.halo
-                    : active
-                      ? color
-                      : palette.pointFill
-              }
-              stroke={isSelected || isHovered ? palette.markerInk : color}
-              strokeWidth={1.6}
-              vectorEffect="non-scaling-stroke"
-              pointerEvents="none"
-              data-standalone={point.standalone ? "true" : undefined}
-            />
-          </g>
-        );
-      })}
 
       {tool === "line" && draft.length > 0 ? (
         <g>

@@ -14,6 +14,9 @@ The suite is split by what it costs and what it proves. Keep it that way.
    `npm run e2e -- e2e/measure.spec.ts -g "plate thickness"`. It uses the dev
    server on port 4173. `npm run verify` checks types, lint, typography and all
    unit tests. TypeScript and ESLint keep local caches in `node_modules/.cache/cad`.
+   Use the npm lint command for React Compiler checks. It gives ESLint a 4 MB
+   JavaScript stack. With the default stack on macOS, even an uncached lint of
+   `App.tsx` missed memoization diagnostics that Linux CI reported.
 2. Run `npm run precommit` for the final tree. After verify, the full suite
    builds once and serves its own production bundle on port 4174. Edits on the
    dev server cannot reload that bundle while the run is in progress.

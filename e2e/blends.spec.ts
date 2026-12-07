@@ -106,10 +106,18 @@ test("creates a fillet on four vertical edges", async ({ app: page }) => {
   await page.getByTestId("timeline-extrude").click();
   await setSlider(page.getByTestId("height-slider"), 18);
   await page.getByTestId("feature-popover-apply").click();
+  await expect.poll(() => page.evaluate(async () => {
+    const saved = await window.readSavedCad();
+    return saved && JSON.parse(saved).features.find((f: { type: string }) => f.type === "extrude")?.height;
+  })).toBe(18);
   await page.reload();
   await chamfer.click();
   await expect(page.getByTestId("chamfer-feature-edges")).toContainText("8 selected");
   await expect(chamfer).toHaveAttribute("data-status", "ok");
+  await page.getByTestId("load-example").click();
+  await expect(page.getByTestId("undo")).toBeDisabled();
+  await page.getByTestId("example-plate").click();
+  await expect(page.getByTestId("example-menu")).toBeHidden();
   expect(errors).toEqual([]);
 });
 

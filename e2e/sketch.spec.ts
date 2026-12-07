@@ -497,7 +497,14 @@ test("rounds a rectangle corner with a parametric fillet", async ({ app: page })
   // slightly. The right-triangle cut should remove approximately 600 mm³.
   expect(Math.abs(roundedVolume - chamferedVolume - 600)).toBeLessThan(25);
   await enterSketch(page);
-  await page.locator("[data-dimension-id]").filter({ hasText: /^10(?:\.0)?$/ }).dblclick();
+  // Keep the label editable even where its text overlaps the chamfer endpoint's pick radius.
+  const dimension = page.locator("[data-dimension-id]").filter({ hasText: /^10(?:\.0)?$/ });
+  const endpoint = await sketchPoint(page, 30, 30);
+  await dimension.hover();
+  await page.mouse.down();
+  await page.mouse.move(endpoint.x, endpoint.y, { steps: 4 });
+  await page.mouse.up();
+  await dimension.dblclick();
   await page.getByTestId("dimension-input").fill("8");
   await page.getByTestId("dimension-input").press("Enter");
   await page.getByTestId("timeline-extrude").click();

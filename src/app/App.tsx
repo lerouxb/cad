@@ -35,7 +35,7 @@ import {
 } from "react";
 import { FeatureDrawing } from "./FeatureDrawing";
 import { DialogAnchorContext } from "./DialogLeader";
-import { geometryOrigins } from "./geometryOrigins";
+import { useGeometryOrigins } from "./geometryOrigins";
 import { TimelineContents } from "./TimelineContents";
 import { disbandGroup, groupSteps, liftFromGroup, renameGroup, stepGroup } from "../core/doc/groups";
 import { TimelinePanel } from "./TimelinePanel";
@@ -2363,6 +2363,7 @@ export function App({ saved }: { saved: Doc | null }) {
         current.doc,
         baseline.id,
         (feature) => {
+          if (feature === baseline) return feature;
           if (feature.type === "fillet" && baseline.type === "fillet") {
             return {
               ...feature,
@@ -7849,9 +7850,7 @@ export function App({ saved }: { saved: Doc | null }) {
     ) : null;
   const supportFace =
     bodyPick?.kind === "face" ? (bodyPick.ref ?? null) : null;
-  const supportFaceFrame = supportFace
-    ? frameFromHint(supportFace.hint)
-    : null;
+  const supportFaceFrame = useMemo(() => supportFace ? frameFromHint(supportFace.hint) : null, [supportFace]);
   const supportFaceSupported = Boolean(supportFace && supportFaceFrame);
   const datumSupportOptions = useMemo<DatumSupportOption[]>(() => {
     const options: DatumSupportOption[] = [
@@ -7923,49 +7922,33 @@ export function App({ saved }: { saved: Doc | null }) {
     }));
   }, [datumDraft, featureStates]);
   const supportPreviewActive = supportOpen || datumDraft !== null;
-  const supportPreviewFrame = useMemo<PlaneFrame | null>(() => {
+  const axisKey = datumDraft && featureStates.get(datumDraft.axisId)?.result?.cacheKey;
+  const draftAxis = axisKey ? axesByBuildKey.get(axisKey) : undefined;
+  const sketchResults = rebuild?.sketchById;
+  const datumFrame = useMemo(() => {
+    if (!datumDraft) return null;
+    const definition = draftPlaneDefinition(datumDraft);
+    for (const ref of datumPlaneRefs(definition)) {
+      if (ref.kind === "profile" && !sketchResults?.get(ref.featureId)?.regions.some(region => region.id === ref.regionId)) return null;
+    }
+    return pointPlane ? pointPlane.frame : datumDefinitionFrame(definition, draftAxis);
+  }, [datumDraft, pointPlane, draftAxis, sketchResults]);
+  const worldFrame = useMemo(() => worldPlaneFrame(supportPlane), [supportPlane]);
+  const faceFrame = useMemo(() => supportFaceFrame && supportFaceFlipped
+    ? flipFrame(supportFaceFrame) : supportFaceFrame, [supportFaceFrame, supportFaceFlipped]);
+  function previewSupport(): PlaneFrame | null {
     if (planeDraft) {
       const result = rebuild?.features.find(step => step.featureId === planeDraft.id)?.output;
       if (result?.kind === "split") return "frame" in result.plane ? result.plane.frame
         : workerStatuses.find(status => status.buildKey === bodyPreviewKey)?.splitFrame ?? null;
       return result?.kind === "mirror" ? result.frame : null;
     }
-    if (!supportPreviewActive) return null;
-    if (!supportOpen && datumDraft) {
-      for (const ref of datumPlaneRefs(draftPlaneDefinition(datumDraft))) {
-        if (ref.kind === "profile" && !rebuild?.sketchById.get(ref.featureId)?.regions.some(region => region.id === ref.regionId)) return null;
-      }
-      if (pointPlane) return pointPlane.frame;
-      const axisKey = featureStates.get(datumDraft.axisId)?.result?.cacheKey;
-      return datumDefinitionFrame(draftPlaneDefinition(datumDraft), axisKey ? axesByBuildKey.get(axisKey) : undefined);
-    }
-    if (supportFace) {
-      if (!supportFaceFrame) return null;
-      return supportFaceFlipped
-        ? flipFrame(supportFaceFrame)
-        : supportFaceFrame;
-    }
-    if (supportDatumId) {
-      const feature = findFeature(doc, supportDatumId);
-      if (feature?.type === "datum") return resolvedDatumFrame(feature);
-    }
-    return worldPlaneFrame(supportPlane);
-  }, [
-    planeDraft,
-    rebuild,
-    workerStatuses,
-    bodyPreviewKey,
-    supportPreviewActive, featureStates, axesByBuildKey, pointPlane,
-    supportOpen,
-    datumDraft,
-    supportFace,
-    supportFaceFrame,
-    supportFaceFlipped,
-    supportDatumId,
-    doc,
-    resolvedDatumFrame,
-    supportPlane,
-  ]);
+    if (!supportOpen) return datumFrame;
+    if (supportFace) return faceFrame;
+    const datum = supportDatumId ? findFeature(doc, supportDatumId) : null;
+    return datum?.type === "datum" ? resolvedDatumFrame(datum) : worldFrame;
+  }
+  const supportPreviewFrame = previewSupport();
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -7984,15 +7967,16 @@ export function App({ saved }: { saved: Doc | null }) {
 
   const modelSelectionActive = mode === "model" && !supportOpen && !datumDraft && !draftStageOpen &&
     !blendDraft && !shellDraft && !offsetDraft && !projectDraft && !measureOpen && !exportOpen;
-  const originSteps = useMemo(() => {
-    if (mode !== "model") return new Set<string>();
-    if (selectedBodyId) return geometryOrigins(doc.features, [], selectedBodyId);
-    if (measureOpen) return geometryOrigins(doc.features, measureTargets);
-    if (!modelSelectionActive || bodyOperation) return new Set<string>();
-    const picks = bodyPick?.kind === "datum" ? [bodyPick] : selectionPicks;
-    return geometryOrigins(doc.features, picks, profileSelection.length ? modelProfileSource : null);
-  }, [mode, doc.features, selectedBodyId, measureOpen, measureTargets, modelSelectionActive,
-    bodyOperation, bodyPick, selectionPicks, profileSelection.length, modelProfileSource]);
+  const originSteps = useGeometryOrigins({
+    features: doc.features,
+    bodyId: mode === "model" ? selectedBodyId : null,
+    measuring: mode === "model" && measureOpen,
+    measurements: measureTargets,
+    selecting: modelSelectionActive && !bodyOperation,
+    pick: bodyPick,
+    selection: selectionPicks,
+    profileSource: profileSelection.length ? modelProfileSource : null,
+  });
   const visibleSketches = useMemo(() => {
     if (mode !== "model" || !rebuild) return [];
     return buildDoc.features.flatMap(feature => {
